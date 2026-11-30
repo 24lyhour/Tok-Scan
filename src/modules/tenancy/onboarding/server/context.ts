@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation'
 import { cache } from 'react'
 
 import { limitsFor } from '@/modules/core'
+import { MANAGER_ROLES, orgIdsWithRole } from '@/modules/core/payload'
 import { TABLE_LIMITS } from '@/modules/tables'
 import type { Organization, Outlet, Table } from '@/payload-types'
 import { CONSOLE_ROUTES } from '@/shared/config/app-routes'
@@ -85,6 +86,19 @@ export const getOnboardingContext = cache(async () => {
 })
 
 export type OnboardingContext = Awaited<ReturnType<typeof getOnboardingContext>>
+
+/**
+ * For app pages AFTER onboarding (menu, menu design…): the owner's organization and first outlet,
+ * and whether they may change the restaurant's setup (owner / admin). Cached per request.
+ */
+export const getOrgContext = cache(async () => {
+     const { payload, user, organization, outlet } = await getOnboardingContext()
+     if (!organization || !outlet) redirect(onboardingRoutes.resume)
+     const canEdit = orgIdsWithRole(user, MANAGER_ROLES).includes(organization.id)
+     return { payload, user, organization, outlet, canEdit }
+})
+
+export type OrgContext = Awaited<ReturnType<typeof getOrgContext>>
 
 /** Page guard: earlier steps can be re-opened to edit them, later steps can't be skipped to. */
 export async function requireStep(page: Exclude<OnboardingStep, 'done'>) {

@@ -231,6 +231,18 @@ export interface Organization {
    */
   code: string;
   logo?: (number | null) | Media;
+  cover?: (number | null) | Media;
+  description?: {
+    en?: string | null;
+    km?: string | null;
+    zh?: string | null;
+  };
+  social?: {
+    facebook?: string | null;
+    instagram?: string | null;
+    tiktok?: string | null;
+    telegram?: string | null;
+  };
   brand?: {
     primaryColor?: string | null;
   };
@@ -242,6 +254,12 @@ export interface Organization {
   status?: ('trial' | 'pending_approval' | 'active' | 'suspended' | 'closed') | null;
   statusChangedAt?: string | null;
   statusChangedBy?: (number | null) | Admin;
+  menuTemplate?:
+    | ('pure-elegance' | 'maison-luxe' | 'minimal-atelier' | 'rustic-harvest' | 'urban-bites' | 'grand-hospitality')
+    | null;
+  menuLanguage?: ('en' | 'km' | 'zh') | null;
+  menuShowKhr?: boolean | null;
+  plan?: ('trial' | 'starter' | 'growth' | 'premium' | 'chain') | null;
   trialEndsAt?: string | null;
   onboarding?: {
     step?: ('organization' | 'outlet' | 'tables' | 'done') | null;
@@ -281,6 +299,11 @@ export interface Outlet {
   name: string;
   address?: string | null;
   phone?: string | null;
+  wifi?: {
+    name?: string | null;
+    password?: string | null;
+    showOnMenu?: boolean | null;
+  };
   currency?: {
     primary?: ('USD' | 'KHR') | null;
     secondary?: ('KHR' | 'USD') | null;
@@ -587,6 +610,22 @@ export interface OrganizationsSelect<T extends boolean = true> {
   slug?: T;
   code?: T;
   logo?: T;
+  cover?: T;
+  description?:
+    | T
+    | {
+        en?: T;
+        km?: T;
+        zh?: T;
+      };
+  social?:
+    | T
+    | {
+        facebook?: T;
+        instagram?: T;
+        tiktok?: T;
+        telegram?: T;
+      };
   brand?:
     | T
     | {
@@ -597,6 +636,10 @@ export interface OrganizationsSelect<T extends boolean = true> {
   status?: T;
   statusChangedAt?: T;
   statusChangedBy?: T;
+  menuTemplate?: T;
+  menuLanguage?: T;
+  menuShowKhr?: T;
+  plan?: T;
   trialEndsAt?: T;
   onboarding?:
     | T
@@ -617,6 +660,13 @@ export interface OutletsSelect<T extends boolean = true> {
   name?: T;
   address?: T;
   phone?: T;
+  wifi?:
+    | T
+    | {
+        name?: T;
+        password?: T;
+        showOnMenu?: T;
+      };
   currency?:
     | T
     | {

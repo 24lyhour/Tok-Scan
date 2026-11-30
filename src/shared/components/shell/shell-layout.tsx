@@ -22,12 +22,3 @@ export function ShellLayout({
           </div>
      )
 }
-
-/** Round initials avatar for the user card at the bottom of the sidebar. */
-export function initials(name: string) {
-     const parts = name
-          .replace(/@.*/, '')
-          .split(/[\s._-]+/)
-          .filter(Boolean)
-     return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toUpperCase() || 'T'
-}

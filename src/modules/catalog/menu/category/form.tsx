@@ -11,7 +11,7 @@ import { CATEGORY_FIELDS, categorySchema } from '../../validation/category.schem
 import { validate } from '../../validation/errors'
 import { saveCategory } from './actions'
 
-/** Add a category (no `category`) or rename one — a small modal. */
+/** Add a category (no `category`) or rename one — the default form drawer (right). */
 export function CategoryFormModal({
      isOpen,
      onOpenChange,
@@ -26,8 +26,6 @@ export function CategoryFormModal({
 
      return (
           <TokScanFormModal
-               layout="modal"
-               size="sm"
                title={category ? copy.editTitle : copy.addTitle}
                isOpen={isOpen}
                onOpenChange={onOpenChange}

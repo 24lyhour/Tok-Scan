@@ -6,7 +6,21 @@ export const APP_ROUTES = {
      dashboard: '/dashboard',
      /** Menu: categories + dishes (Module 8) */
      menu: '/menu',
+     /** Guest menu design: choose one of the templates */
+     menuDesign: '/menu/design',
+     /** Full-page preview with the restaurant's own menu (opens in a new tab). The template is a
+      *  query parameter, not part of the path; without it the current design is shown. */
+     menuPreview: (template?: string) =>
+          template
+               ? `/menu/design/preview?template=${encodeURIComponent(template)}`
+               : '/menu/design/preview',
      tables: '/tables',
+     /** Settings (Module 13) — opens on Restaurant profile */
+     settings: '/settings',
+     /** The organization's logo, cover, description and social links */
+     settingsProfile: '/settings/profile',
+     /** Guest menu defaults: design, first language, Riel prices */
+     settingsMenu: '/settings/menu',
 } as const
 
 /** tok-scan super-admin console (guide p.27) — route `src/app/(frontend)/console`. */

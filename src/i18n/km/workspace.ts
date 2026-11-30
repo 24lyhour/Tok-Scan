@@ -17,6 +17,7 @@ export const workspace: WorkspaceContent = {
                menu: 'គ្រប់គ្រងម៉ឺនុយ',
                categories: 'ប្រភេទ',
                products: 'ផលិតផល',
+               design: 'ការរចនាម៉ឺនុយ',
                orders: 'ការកុម្ម៉ង់',
                billing: 'វិក្កយបត្រ',
                payments: 'ការទូទាត់',

@@ -29,7 +29,8 @@ const toCategory = (c: Category, dishes: number): MenuCategory => ({
      dishes,
 })
 
-function toDish(p: Product): MenuDish {
+/** A database dish → what the pages show (shared with the guest menu loader) */
+export function toDish(p: Product): MenuDish {
      const photo =
           typeof p.photo === 'object' && p.photo?.url ? { id: p.photo.id, url: p.photo.url } : null
      return {

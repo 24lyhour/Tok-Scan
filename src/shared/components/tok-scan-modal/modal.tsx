@@ -14,32 +14,86 @@ import {
 import { useTranslations } from '@/i18n/client'
 import { cn } from '@/shared/lib/utils'
 
-type Layout = 'modal' | 'drawer'
-type Size = 'sm' | 'md' | 'lg'
+export type ModalPlacement = 'center' | 'right' | 'left' | 'top' | 'bottom'
+export type ModalSize = 'sm' | 'md' | 'lg' | 'xl' | 'full'
 
-const MODAL_WIDTH: Record<Size, string> = {
-     sm: 'sm:max-w-sm',
-     md: 'sm:max-w-lg',
-     lg: 'sm:max-w-2xl',
+/** Width of centred and side modals (from `sm` up; phones always use the full width) */
+const WIDTH: Record<'center' | 'side', Record<ModalSize, string>> = {
+     center: { sm: '24rem', md: '32rem', lg: '42rem', xl: '56rem', full: 'calc(100vw - 2rem)' },
+     side: { sm: '24rem', md: '28rem', lg: '36rem', xl: '48rem', full: '100vw' },
 }
-const DRAWER_WIDTH: Record<Size, string> = {
-     sm: 'sm:max-w-sm',
-     md: 'sm:max-w-md',
-     lg: 'sm:max-w-xl',
+/** Height of top and bottom sheets */
+const SHEET_HEIGHT: Record<ModalSize, string> = {
+     sm: '30dvh',
+     md: '45dvh',
+     lg: '60dvh',
+     xl: '80dvh',
+     full: '100dvh',
+}
+
+const OVERLAY: Record<ModalPlacement, string> = {
+     center: 'items-end justify-center sm:items-center sm:p-4',
+     right: 'justify-end',
+     left: 'justify-start',
+     top: 'items-start',
+     bottom: 'items-end',
+}
+
+/** Shape + slide-in direction per placement (motion: guide p.28, sheet 280 ms) */
+const PANEL: Record<ModalPlacement, string> = {
+     center: 'max-h-[92dvh] w-full rounded-t-3xl sm:w-(--modal-w) sm:max-w-[calc(100vw-2rem)] sm:rounded-2xl duration-200 motion-safe:data-entering:slide-in-from-bottom-4',
+     right: 'h-(--modal-h) w-full sm:w-(--modal-w) sm:max-w-full sm:rounded-l-3xl duration-[280ms] motion-safe:data-entering:slide-in-from-right motion-safe:data-exiting:slide-out-to-right',
+     left: 'h-(--modal-h) w-full sm:w-(--modal-w) sm:max-w-full sm:rounded-r-3xl duration-[280ms] motion-safe:data-entering:slide-in-from-left motion-safe:data-exiting:slide-out-to-left',
+     top: 'h-(--modal-h) max-h-dvh w-full rounded-b-3xl duration-[280ms] motion-safe:data-entering:slide-in-from-top motion-safe:data-exiting:slide-out-to-top',
+     bottom: 'h-(--modal-h) max-h-dvh w-full rounded-t-3xl duration-[280ms] motion-safe:data-entering:slide-in-from-bottom motion-safe:data-exiting:slide-out-to-bottom',
+}
+
+/** Size, position and dimensions — the same options for every modal, form modal and confirm */
+export type ModalLayoutProps = {
+     /** Where it appears. center (default): card (phones: bottom sheet) · right / left: side drawer
+      *  (phones: full screen) · top / bottom: sheet across the screen */
+     placement?: ModalPlacement
+     /** Width (center, left, right) or height (top, bottom): sm · md (default) · lg · xl · full */
+     size?: ModalSize
+     /** Exact width instead of `size`, e.g. "1000px" or "70vw" (never wider than the screen) */
+     width?: string
+     /** "full" = full screen height · "auto" = as tall as the content · or e.g. "80vh" */
+     height?: 'full' | 'auto' | (string & {})
+     /** Extra classes for the panel */
+     className?: string
+     /** true = clicking outside or pressing Esc does NOT close it — only ✕ / Cancel (long forms) */
+     persistent?: boolean
+}
+
+function panelVars(placement: ModalPlacement, size: ModalSize, width?: string, height?: string) {
+     const sheet = placement === 'top' || placement === 'bottom'
+     const side = placement === 'left' || placement === 'right'
+     const h =
+          height === 'full'
+               ? '100dvh'
+               : height === 'auto'
+                 ? 'auto'
+                 : (height ?? (sheet ? SHEET_HEIGHT[size] : side ? '100dvh' : 'auto'))
+     return {
+          '--modal-w': width ?? WIDTH[side ? 'side' : 'center'][size],
+          '--modal-h': h,
+     }
 }
 
 /**
  * THE modal for tok-scan (guide p.28: "side drawers for edit, modals for confirm"). react-aria:
  * focus trap, Esc / click outside closes it, screen-reader labels.
  *
- *   layout="modal"   centred card (phones: bottom sheet) — short forms, confirmations
- *   layout="drawer"  panel from the right (phones: full screen) — edit forms (dish, table, member)
+ *   placement="center"            card — short forms, confirmations, previews
+ *   placement="right" | "left"    side drawer — edit forms (dish, table, member)
+ *   placement="top" | "bottom"    sheet across the screen
+ *   size="sm|md|lg|xl|full"  ·  width="1000px"  ·  height="full|auto|80vh"  ·  persistent
  *
  * Open it with a react-aria `Button` as `trigger`, or from code with `isOpen` + `onOpenChange`
  * (e.g. clicking a table row). Put content in `ModalBody` / `ModalFooter`; a form wraps both so
  * its submit button stays inside the <form>:
  *
- *   <TokScanModal layout="drawer" title="Edit dish" isOpen={open} onOpenChange={setOpen}>
+ *   <TokScanModal placement="right" title="Edit dish" isOpen={open} onOpenChange={setOpen}>
  *        {(close) => (
  *             <form {...form.formProps} className="flex min-h-0 flex-1 flex-col">
  *                  <ModalBody>…fields…</ModalBody>
@@ -51,20 +105,21 @@ const DRAWER_WIDTH: Record<Size, string> = {
 export function TokScanModal({
      title,
      description,
-     layout = 'modal',
+     placement = 'center',
      size = 'md',
+     width,
+     height,
+     className,
      role = 'dialog',
      trigger,
      isOpen,
      onOpenChange,
-     isDismissable = true,
+     persistent = false,
      hideClose = false,
      children,
-}: {
+}: ModalLayoutProps & {
      title: ReactNode
      description?: ReactNode
-     layout?: Layout
-     size?: Size
      /** `alertdialog` for "Are you sure?" questions */
      role?: 'dialog' | 'alertdialog'
      /** A react-aria `Button` that opens it… */
@@ -72,40 +127,31 @@ export function TokScanModal({
      /** …or open it from code */
      isOpen?: boolean
      onOpenChange?: (open: boolean) => void
-     /** Close on Esc / click outside (turn off while a form has unsaved changes, if needed) */
-     isDismissable?: boolean
      /** Hide the ✕ in the header (confirmations use their own Cancel button) */
      hideClose?: boolean
      children: ReactNode | ((close: () => void) => ReactNode)
 }) {
      const { m } = useTranslations('common')
-     const drawer = layout === 'drawer'
 
      const overlay = (
           <ModalOverlay
                isOpen={isOpen}
                onOpenChange={onOpenChange}
-               isDismissable={isDismissable}
+               isDismissable={!persistent}
+               isKeyboardDismissDisabled={persistent}
                className={cn(
                     'fixed inset-0 z-50 flex bg-ink/40',
                     'data-entering:animate-in data-entering:fade-in-0 data-exiting:animate-out data-exiting:fade-out-0',
-                    drawer ? 'justify-end' : 'items-end justify-center sm:items-center sm:p-4',
+                    OVERLAY[placement],
                )}
           >
                <Modal
+                    style={panelVars(placement, size, width, height)}
                     className={cn(
-                         'flex w-full flex-col overflow-hidden bg-card shadow-dialog outline-none',
-                         drawer
-                              ? cn(
-                                     'h-dvh sm:rounded-l-3xl',
-                                     DRAWER_WIDTH[size],
-                                     'duration-[280ms] motion-safe:data-entering:animate-in motion-safe:data-entering:slide-in-from-right motion-safe:data-exiting:animate-out motion-safe:data-exiting:slide-out-to-right',
-                                )
-                              : cn(
-                                     'max-h-[92dvh] rounded-t-3xl sm:rounded-2xl',
-                                     MODAL_WIDTH[size],
-                                     'duration-200 motion-safe:data-entering:animate-in motion-safe:data-entering:slide-in-from-bottom-4 motion-safe:data-exiting:animate-out motion-safe:data-exiting:fade-out-0',
-                                ),
+                         'flex flex-col overflow-hidden bg-card shadow-dialog outline-none',
+                         'motion-safe:data-entering:animate-in motion-safe:data-exiting:animate-out motion-safe:data-exiting:fade-out-0',
+                         PANEL[placement],
+                         className,
                     )}
                >
                     <AriaDialog role={role} className="flex min-h-0 flex-1 flex-col outline-none">

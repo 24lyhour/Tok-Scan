@@ -21,6 +21,7 @@ export async function MenuPage({ searchParams }: { searchParams: SearchParams })
      const { payload, organization, outlet, canEdit } = await getMenuContext()
      const query = parseMenuQuery(await searchParams)
      const data = await loadMenu(payload, organization.id, query)
+     const design = (await getTranslations('templates')).m
 
      return (
           <TranslationsProvider namespaces={['catalog']}>
@@ -30,6 +31,7 @@ export async function MenuPage({ searchParams }: { searchParams: SearchParams })
                     base={APP_ROUTES.menu}
                     canEdit={canEdit}
                     exchangeRate={outlet.currency?.exchangeRate ?? 4100}
+                    design={{ href: APP_ROUTES.menuDesign, label: design.open }}
                />
           </TranslationsProvider>
      )

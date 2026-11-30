@@ -4,6 +4,7 @@ import type { PluralForms } from '@/shared/i18n/format'
 
 export const catalog = {
      meta: { title: 'Menu' },
+     intro: 'Categories, dishes, availability and prices in one place. The order of categories here is the order guests see.',
      categories: {
           title: 'Categories',
           all: 'All dishes',
@@ -39,6 +40,8 @@ export const catalog = {
           firstTitle: 'Add your first dish',
           firstBody:
                'Start with a category (e.g. Khmer Classics), then add dishes with a photo and a price.',
+          firstBodyReady:
+               'Your categories are ready. Add dishes with a photo, a price and options.',
           needCategory: 'Add a category first',
      },
      categoryForm: {

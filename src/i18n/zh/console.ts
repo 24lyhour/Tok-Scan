@@ -70,6 +70,13 @@ export const console: ConsoleContent = {
           suspended: '已暂停',
           closed: '已关闭',
      },
+     plans: {
+          trial: '免费试用',
+          starter: 'Starter',
+          growth: 'Growth',
+          premium: 'Premium',
+          chain: 'Chain',
+     },
      detail: {
           select: '选择一个机构以查看详情。',
           verification: '资质验证',
@@ -105,6 +112,9 @@ export const console: ConsoleContent = {
           slugHint: '修改后，该餐厅已打印的二维码将失效。',
           trialEnds: '试用结束',
           trialHint: '延长试用可给餐厅更多时间。留空表示没有结束日期。',
+          plan: '套餐',
+          planHint:
+               '决定各项限制并解锁菜单设计（Growth 及以上：全部 6 款）。在线计费上线前由 tok-scan 在此设置。',
           owner: '所有者',
           ownerName: '全名',
           ownerEmail: '登录邮箱',

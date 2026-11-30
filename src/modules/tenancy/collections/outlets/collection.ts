@@ -38,6 +38,16 @@ export const Outlets: CollectionConfig = {
           { name: 'address', type: 'text', maxLength: OUTLET_LIMITS.address },
           { name: 'phone', type: 'text' },
           {
+               // Shown on this branch's guest menu (tap to copy) unless hidden
+               name: 'wifi',
+               type: 'group',
+               fields: [
+                    { name: 'name', type: 'text', maxLength: OUTLET_LIMITS.wifiName },
+                    { name: 'password', type: 'text', maxLength: OUTLET_LIMITS.wifiPassword },
+                    { name: 'showOnMenu', type: 'checkbox', defaultValue: true },
+               ],
+          },
+          {
                name: 'currency',
                type: 'group',
                fields: [

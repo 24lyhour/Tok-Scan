@@ -1,5 +1,8 @@
 import type { CollectionConfig } from 'payload'
 
+import { PLAN_TIERS } from '@/modules/core'
+import { defaultLocale, localeCodes } from '@/shared/i18n/locales'
+import { FREE_MENU_TEMPLATE, MENU_TEMPLATE_IDS } from '@/modules/templates/rules'
 import {
      ADMIN_GROUPS,
      nobody,
@@ -7,14 +10,18 @@ import {
      orgMembersRead,
      ADMINS_SLUG,
      superAdminOnly,
+     translatedTextField,
 } from '@/modules/core/payload'
 import {
      BUSINESS_TYPES,
      DEFAULT_BRAND_COLOR,
+     isSocialLink,
      ONBOARDING_STEPS,
      ORG_STATUSES,
      ORGANIZATION_LIMITS,
+     SOCIAL_NETWORKS,
 } from './constants'
+import { requireUnlockedTemplate } from './hooks/require-unlocked-template'
 import { trackStatusChange } from './hooks/track-status-change'
 import { checkSlugFormat, slugify } from './slug'
 
@@ -31,7 +38,7 @@ export const Organizations: CollectionConfig = {
           listSearchableFields: ['name', 'slug', 'code'],
           group: ADMIN_GROUPS.platform,
      },
-     hooks: { beforeChange: [trackStatusChange] },
+     hooks: { beforeChange: [trackStatusChange, requireUnlockedTemplate] },
      access: {
           read: orgMembersRead,
           // Created by the onboarding action (server code); never deleted — closed instead
@@ -67,6 +74,28 @@ export const Organizations: CollectionConfig = {
                admin: { description: 'Short code used in invoice and order numbers, e.g. MHB' },
           },
           { name: 'logo', type: 'upload', relationTo: 'media' },
+          // Guest menu profile (guide p.25): cover photo, short description, social links
+          { name: 'cover', type: 'upload', relationTo: 'media' },
+          translatedTextField({
+               name: 'description',
+               maxLength: ORGANIZATION_LIMITS.description,
+               textarea: true,
+          }),
+          {
+               name: 'social',
+               type: 'group',
+               fields: SOCIAL_NETWORKS.map((network) => ({
+                    name: network,
+                    type: 'text' as const,
+                    maxLength: ORGANIZATION_LIMITS.social,
+                    // Same rule as the Settings form (the API can't store a broken link)
+                    validate: (value: unknown) => {
+                         const link = String(value ?? '')
+                         if (link.length > ORGANIZATION_LIMITS.social) return 'tooLong'
+                         return isSocialLink(link) || 'linkInvalid'
+                    },
+               })),
+          },
           {
                name: 'brand',
                type: 'group',
@@ -112,6 +141,37 @@ export const Organizations: CollectionConfig = {
                // Written by trackStatusChange when a super-admin changes the status
                access: { update: superAdminOnly },
                admin: { position: 'sidebar', readOnly: true },
+          },
+          {
+               // Guest menu design (decided 2026-11-30): free trial / Starter get the free template,
+               // Growth and up get all six; tok-scan staff can set any (requireUnlockedTemplate)
+               name: 'menuTemplate',
+               type: 'select',
+               defaultValue: FREE_MENU_TEMPLATE,
+               options: [...MENU_TEMPLATE_IDS],
+          },
+          {
+               // Settings → Guest menu: the language guests see first (they can switch)
+               name: 'menuLanguage',
+               type: 'select',
+               defaultValue: defaultLocale,
+               options: [...localeCodes],
+          },
+          {
+               // Settings → Guest menu: show "≈ KHR 26,700" under USD prices (branch exchange rate)
+               name: 'menuShowKhr',
+               type: 'checkbox',
+               defaultValue: true,
+          },
+          {
+               // Until billing exists (Module 15), tok-scan staff set it in the console. It decides
+               // the limits (outlets, tables, staff) and which menu templates are unlocked.
+               name: 'plan',
+               type: 'select',
+               defaultValue: 'trial',
+               options: [...PLAN_TIERS],
+               access: { update: superAdminOnly },
+               admin: { position: 'sidebar' },
           },
           {
                name: 'trialEndsAt',

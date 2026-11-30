@@ -69,9 +69,9 @@ export function OrgTable({
           {
                id: 'plan',
                header: m.table.plan,
-               cell: () => (
+               cell: (row) => (
                     <span className="rounded-full bg-paper px-2 py-0.5 text-xs font-semibold text-ink-2">
-                         {m.table.trialPlan}
+                         {m.plans[row.plan]}
                     </span>
                ),
           },

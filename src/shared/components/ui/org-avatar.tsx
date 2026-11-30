@@ -1,3 +1,4 @@
+import { initials } from '@/shared/lib/initials'
 import { cn } from '@/shared/lib/utils'
 
 /**
@@ -14,8 +15,6 @@ export function OrgAvatar({
      color?: string | null
      className?: string
 }) {
-     const words = name.trim().split(/\s+/).filter(Boolean)
-     const letters = ((words[0]?.[0] ?? 'T') + (words[1]?.[0] ?? '')).toUpperCase()
      return (
           <span
                aria-hidden
@@ -25,7 +24,7 @@ export function OrgAvatar({
                )}
                style={color ? { backgroundColor: color } : undefined}
           >
-               {letters}
+               {initials(name)}
           </span>
      )
 }

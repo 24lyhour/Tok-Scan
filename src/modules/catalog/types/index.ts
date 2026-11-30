@@ -47,4 +47,7 @@ export type MenuDish = Pick<Product, 'id' | 'name' | 'price' | 'status'> & {
      optionGroups: MenuOptionGroup[]
 }
 
+/** The guest menu: categories in order, each with its dishes on the menu (active; sold out shown) */
+export type GuestMenuCategory = Pick<Category, 'id' | 'name'> & { dishes: MenuDish[] }
+
 export type { MenuQuery, MenuTab } from '../menu/query'

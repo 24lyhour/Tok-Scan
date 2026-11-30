@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation'
 
 import { TranslationsProvider } from '@/i18n/provider'
 import { getTranslations } from '@/i18n/server'
+import { planOf } from '@/modules/core'
 import { getPublicOrigin } from '@/modules/tenancy'
 import type { User } from '@/payload-types'
 import { CONSOLE_ROUTES } from '@/shared/config/app-routes'
@@ -62,6 +63,7 @@ export async function OrgEditPage({ params }: { params: Params }) {
                               businessType: org.businessType ?? 'restaurant',
                               businessTypeOther: org.businessTypeOther ?? '',
                               trialEndsAt: org.trialEndsAt?.slice(0, 10) ?? '',
+                              plan: planOf(org),
                               ownerName: owner?.name ?? '',
                               ownerEmail: owner?.email ?? '',
                          }}

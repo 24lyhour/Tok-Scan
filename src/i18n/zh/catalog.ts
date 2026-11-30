@@ -2,6 +2,7 @@ import type { CatalogContent } from '../en/catalog'
 
 export const catalog: CatalogContent = {
      meta: { title: '菜单' },
+     intro: '分类、菜品、供应状态和价格集中管理。这里的分类顺序就是顾客看到的顺序。',
      categories: {
           title: '分类',
           all: '全部菜品',
@@ -36,6 +37,7 @@ export const catalog: CatalogContent = {
           empty: '没有符合条件的菜品。',
           firstTitle: '添加第一道菜',
           firstBody: '先创建一个分类（如高棉经典），再添加带图片和价格的菜品。',
+          firstBodyReady: '分类已准备好。添加带图片、价格和选项的菜品。',
           needCategory: '请先添加分类',
      },
      categoryForm: {

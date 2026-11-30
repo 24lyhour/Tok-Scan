@@ -9,6 +9,7 @@
 export { ChoiceChips } from './choice-chips'
 export { ColorSwatches } from './color-swatches'
 export { Field, FormAlert, inputClass, RequiredMark } from './field'
+export { ImageInput } from './image-input'
 export { PasswordInput } from './password-input'
 export { Stepper } from './stepper'
 export { SubmitButton } from './submit-button'

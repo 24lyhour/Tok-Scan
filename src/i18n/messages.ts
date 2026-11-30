@@ -46,6 +46,8 @@ export type {
      ConsentContent,
      ConsoleContent,
      LandingContent,
+     SettingsContent,
      OnboardingContent,
+     TemplatesContent,
      WorkspaceContent,
 } from './en'

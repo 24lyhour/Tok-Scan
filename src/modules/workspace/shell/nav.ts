@@ -8,6 +8,7 @@ import {
      ClipboardList,
      LayoutDashboard,
      Package,
+     Palette,
      QrCode,
      ReceiptText,
      Settings,
@@ -29,6 +30,7 @@ export const NAV_ITEMS = [
      'menu',
      'categories',
      'products',
+     'design',
      'orders',
      'billing',
      'payments',
@@ -62,6 +64,8 @@ export const NAV: { group: NavGroupId; items: NavItem[] }[] = [
                { id: 'menu', icon: BookOpen, href: APP_ROUTES.menu },
                { id: 'categories', icon: Tag, href: APP_ROUTES.menu },
                { id: 'products', icon: Package, href: APP_ROUTES.menu },
+               // Guest menu templates (6; one free, all from Growth)
+               { id: 'design', icon: Palette, href: APP_ROUTES.menuDesign },
           ],
      },
      {
@@ -80,18 +84,21 @@ export const NAV: { group: NavGroupId; items: NavItem[] }[] = [
                { id: 'customers', icon: Users },
                { id: 'staff', icon: UserRound },
                { id: 'reports', icon: ChartColumn },
-               { id: 'settings', icon: Settings },
+               { id: 'settings', icon: Settings, href: APP_ROUTES.settings },
           ],
      },
 ]
 
 /** The menu item (and its group) for a URL — gives every app page its title. */
 export function navItemFor(pathname: string): { group: NavGroupId; item: NavItem } {
+     // The most specific link wins: /menu/design → "Menu design", not "Menu Management"
+     let best: { group: NavGroupId; item: NavItem } | undefined
      for (const { group, items } of NAV) {
-          const item = items.find(
-               (i) => i.href && (pathname === i.href || pathname.startsWith(`${i.href}/`)),
-          )
-          if (item) return { group, item }
+          for (const item of items) {
+               const href = item.href
+               if (!href || !(pathname === href || pathname.startsWith(`${href}/`))) continue
+               if (!best || href.length > (best.item.href?.length ?? 0)) best = { group, item }
+          }
      }
-     return { group: 'overview', item: NAV[0]!.items[0]! }
+     return best ?? { group: 'overview', item: NAV[0]!.items[0]! }
 }

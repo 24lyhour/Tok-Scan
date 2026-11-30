@@ -1,10 +1,9 @@
 'use client'
 
-import { ImagePlus } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 
 import { useTranslations } from '@/i18n/client'
-import { Field, inputClass, Toggle } from '@/shared/components/form'
+import { Field, ImageInput, inputClass, Toggle } from '@/shared/components/form'
 import { TokScanFormModal } from '@/shared/components/tok-scan-modal'
 import { formatMoney, interpolate, usdToKhr } from '@/shared/i18n/format'
 import { pickText } from '@/shared/i18n/translated-text'
@@ -41,8 +40,8 @@ export function DishFormModal({
 
      return (
           <TokScanFormModal
-               layout="drawer"
                size="lg"
+               persistent
                title={dish ? copy.editTitle : copy.addTitle}
                isOpen={isOpen}
                onOpenChange={onOpenChange}
@@ -57,13 +56,21 @@ export function DishFormModal({
                     <div className="space-y-5 pb-4">
                          {dish && <input type="hidden" name="id" value={dish.id} />}
 
-                         <PhotoField
+                         <ImageInput
                               id={form.id('photo')}
                               inputProps={form.fieldProps('photo', { hint: true })}
+                              label={copy.photo}
+                              hint={copy.photoHint}
                               currentUrl={dish?.photo?.url ?? null}
+                              removeName="removePhoto"
+                              accept={PHOTO_TYPES.join(',')}
                               error={form.error('photo')}
                               onPick={() => form.clearError('photo')}
-                              copy={copy}
+                              labels={{
+                                   choose: copy.choosePhoto,
+                                   replace: copy.replacePhoto,
+                                   remove: copy.removePhoto,
+                              }}
                          />
 
                          <Field
@@ -330,91 +337,6 @@ function PriceField({
                          }}
                          className={cn(inputClass, 'tabular pl-7')}
                     />
-               </div>
-          </Field>
-     )
-}
-
-/** Photo with preview: choose / replace, or remove the current one. */
-function PhotoField({
-     id,
-     inputProps,
-     currentUrl,
-     error,
-     onPick,
-     copy,
-}: {
-     id: string
-     inputProps: object
-     currentUrl: string | null
-     error?: string
-     onPick: () => void
-     copy: {
-          photo: string
-          photoHint: string
-          choosePhoto: string
-          replacePhoto: string
-          removePhoto: string
-     }
-}) {
-     const fileRef = useRef<HTMLInputElement>(null)
-     const [preview, setPreview] = useState<string | null>(currentUrl)
-     const [removed, setRemoved] = useState(false)
-     // Free the browser's copy of a picked file
-     useEffect(
-          () => () => {
-               if (preview?.startsWith('blob:')) URL.revokeObjectURL(preview)
-          },
-          [preview],
-     )
-
-     return (
-          <Field id={id} label={copy.photo} hint={copy.photoHint} error={error}>
-               <div className="flex items-center gap-4">
-                    <span className="flex aspect-[4/3] w-28 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-line bg-paper text-ink-3">
-                         {preview ? (
-                              // eslint-disable-next-line @next/next/no-img-element -- local preview or stored photo
-                              <img src={preview} alt="" className="size-full object-cover" />
-                         ) : (
-                              <ImagePlus aria-hidden className="size-6" />
-                         )}
-                    </span>
-                    <div className="flex flex-col items-start gap-1.5">
-                         <input
-                              {...inputProps}
-                              ref={fileRef}
-                              type="file"
-                              accept={PHOTO_TYPES.join(',')}
-                              className="sr-only"
-                              onChange={(e) => {
-                                   const file = e.target.files?.[0]
-                                   setPreview(file ? URL.createObjectURL(file) : currentUrl)
-                                   setRemoved(false)
-                                   onPick()
-                              }}
-                         />
-                         <button
-                              type="button"
-                              onClick={() => fileRef.current?.click()}
-                              className="rounded-xl border border-line bg-white px-3 py-2 text-sm font-semibold text-ink hover:bg-paper"
-                         >
-                              {preview ? copy.replacePhoto : copy.choosePhoto}
-                         </button>
-                         {preview && (
-                              <button
-                                   type="button"
-                                   onClick={() => {
-                                        if (fileRef.current) fileRef.current.value = ''
-                                        setPreview(null)
-                                        setRemoved(Boolean(currentUrl))
-                                   }}
-                                   className="text-xs font-semibold text-error hover:underline"
-                              >
-                                   {copy.removePhoto}
-                              </button>
-                         )}
-                         {removed && <input type="hidden" name="removePhoto" value="on" />}
-                    </div>
                </div>
           </Field>
      )

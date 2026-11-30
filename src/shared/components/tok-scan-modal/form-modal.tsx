@@ -7,7 +7,7 @@ import { useTranslations } from '@/i18n/client'
 import { FormAlert, SubmitButton, useActionForm } from '@/shared/components/form'
 import type { FormState, Validation } from '@/shared/lib/validation'
 
-import { ModalBody, ModalFooter, TokScanModal } from './modal'
+import { type ModalLayoutProps, ModalBody, ModalFooter, TokScanModal } from './modal'
 
 type ActionForm<F extends string, C extends string> = ReturnType<typeof useActionForm<F, C>>
 
@@ -17,12 +17,9 @@ export type ModalForm<F extends string, C extends string> = ActionForm<F, C> & {
      error: (field: F) => string | undefined
 }
 
-type FormModalProps<F extends string, C extends string> = {
+type FormModalProps<F extends string, C extends string> = ModalLayoutProps & {
      title: string
      description?: string
-     /** drawer (default) for edit forms · modal for short forms */
-     layout?: 'modal' | 'drawer'
-     size?: 'sm' | 'md' | 'lg'
      /** A react-aria `Button` that opens it… */
      trigger?: ReactElement
      /** …or open it from code (e.g. a table row) */
@@ -44,11 +41,12 @@ type FormModalProps<F extends string, C extends string> = {
 }
 
 /**
- * A form in a modal or drawer — the ONE way tok-scan edits data in a pop-up. Built in: Zod
+ * A form in a modal or drawer — the ONE way tok-scan edits data in a pop-up. Same position and
+ * size options as TokScanModal (`placement`, `size`, `width`, `height`); default: right drawer. Built in: Zod
  * validation (browser + server, via useActionForm), translated field errors, a form-level alert,
  * Cancel / Save with "disabled until required fields are filled", and closing after a save.
  *
- *   <TokScanFormModal title="Edit dish" isOpen={open} onOpenChange={setOpen}
+ *   <TokScanFormModal placement="right" width="1000px" title="Edit dish" isOpen={open} onOpenChange={setOpen}
  *        action={saveDish} validate={(fd) => validate(dishSchema, formValues(fd))} fields={DISH_FIELDS}
  *        submitLabel="Save changes" pendingLabel="Saving…" errorText={(c) => m.errors[c]}>
  *        {(form) => <Field id={form.id('nameEn')} error={form.error('nameEn')} …>…</Field>}
@@ -57,8 +55,12 @@ type FormModalProps<F extends string, C extends string> = {
 export function TokScanFormModal<F extends string, C extends string>({
      title,
      description,
-     layout = 'drawer',
+     placement = 'right',
      size = 'md',
+     width,
+     height,
+     className,
+     persistent,
      trigger,
      isOpen,
      onOpenChange,
@@ -68,8 +70,12 @@ export function TokScanFormModal<F extends string, C extends string>({
           <TokScanModal
                title={title}
                description={description}
-               layout={layout}
+               placement={placement}
                size={size}
+               width={width}
+               height={height}
+               className={className}
+               persistent={persistent}
                trigger={trigger}
                isOpen={isOpen}
                onOpenChange={onOpenChange}
@@ -92,7 +98,17 @@ function FormModalContent<F extends string, C extends string>({
      close,
 }: Omit<
      FormModalProps<F, C>,
-     'title' | 'description' | 'layout' | 'size' | 'trigger' | 'isOpen' | 'onOpenChange'
+     | 'title'
+     | 'description'
+     | 'placement'
+     | 'size'
+     | 'width'
+     | 'height'
+     | 'className'
+     | 'persistent'
+     | 'trigger'
+     | 'isOpen'
+     | 'onOpenChange'
 > & { close: () => void }) {
      const { m } = useTranslations('common')
      const form = useActionForm<F, C>({

@@ -26,4 +26,29 @@ export type BrandColor = (typeof BRAND_COLORS)[BrandColorId]
 export const BRAND_COLOR_VALUES = Object.values(BRAND_COLORS) as BrandColor[]
 export const DEFAULT_BRAND_COLOR: BrandColor = BRAND_COLORS.green
 
-export const ORGANIZATION_LIMITS = { name: 80, code: 6, businessTypeOther: 40 } as const
+export const ORGANIZATION_LIMITS = {
+     name: 80,
+     code: 6,
+     businessTypeOther: 40,
+     /** Short text under the name on the guest menu */
+     description: 300,
+     /** A social link (URL or @handle) */
+     social: 200,
+} as const
+
+/** Social links shown in the guest menu footer */
+export const SOCIAL_NETWORKS = ['facebook', 'instagram', 'tiktok', 'telegram'] as const
+export type SocialNetwork = (typeof SOCIAL_NETWORKS)[number]
+
+/** Brand names — the same in every language, so they aren't translated */
+export const SOCIAL_NETWORK_NAMES: Record<SocialNetwork, string> = {
+     facebook: 'Facebook',
+     instagram: 'Instagram',
+     tiktok: 'TikTok',
+     telegram: 'Telegram',
+}
+
+/** A social link is a full http(s) address or an @handle; blank = none. Form and database agree. */
+export function isSocialLink(value: string): boolean {
+     return value === '' || /^https?:\/\/\S+$/i.test(value) || /^@?[\w.]{2,64}$/.test(value)
+}

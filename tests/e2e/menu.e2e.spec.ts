@@ -19,7 +19,7 @@ test('an owner builds the menu: category, dish with options, sold out', async ({
      await page.goto('/menu')
      await expect(page.getByRole('heading', { name: 'Add your first dish' })).toBeVisible()
 
-     // 1. A category (small modal)
+     // 1. A category (form drawer on the right, the default)
      await page.getByRole('button', { name: 'Add category' }).first().click()
      const categoryModal = page.getByRole('dialog', { name: 'Add category' })
      await categoryModal.getByLabel(/^Name \(English\)/).fill('Khmer Classics')
@@ -57,7 +57,11 @@ test('an owner builds the menu: category, dish with options, sold out', async ({
      const edit = page.getByRole('dialog', { name: 'Edit dish' })
      await expect(edit.getByLabel('Group name 1')).toHaveValue('Portion')
      await expect(edit.getByLabel('Extra (USD) 2')).toHaveValue('1.5')
+     // A long form is "persistent": Esc doesn't close it (no lost typing); Cancel does
+     await page.keyboard.press('Escape')
+     await expect(edit).toBeVisible()
      await edit.getByRole('button', { name: 'Cancel' }).click()
+     await expect(edit).toBeHidden()
 })
 
 test('a category with dishes can’t be deleted', async ({ page }) => {

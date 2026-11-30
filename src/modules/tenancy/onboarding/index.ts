@@ -19,7 +19,12 @@ export { dropStaleOtherType, organizationCoreFields, requireOtherType } from './
 export { outletMetadata, OutletStepPage } from './outlet/page'
 export { ResumeOnboarding } from './resume'
 export { onboardingRoutes } from './routes'
-export { getOnboardingContext, getPublicOrigin } from './server/context'
+export {
+     getOnboardingContext,
+     getOrgContext,
+     getPublicOrigin,
+     type OrgContext,
+} from './server/context'
 export { SignupPage, signupMetadata } from './signup/page'
 export { printQrMetadata, PrintQrPage } from './tables/print-page'
 export { tablesMetadata, TablesStepPage } from './tables/page'

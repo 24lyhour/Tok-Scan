@@ -3,7 +3,7 @@ import 'server-only'
 import { redirect } from 'next/navigation'
 import { cache } from 'react'
 
-import { limitsFor } from '@/modules/core'
+import { limitsFor, planOf } from '@/modules/core'
 import { orgIdsWithRole, type OrgRole } from '@/modules/core/payload'
 import {
      canPrintQr,
@@ -87,7 +87,7 @@ export const getWorkspaceContext = cache(async () => {
           role: roleIn(organization.id),
           organizations,
           outlets,
-          plan: { limits: limitsFor(organization) },
+          plan: { tier: planOf(organization), limits: limitsFor(organization) },
           rows,
           qrUnlocked: canPrintQr(rows),
      }

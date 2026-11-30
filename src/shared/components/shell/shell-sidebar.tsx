@@ -122,16 +122,17 @@ function SidebarBody({
 }: Props & { onNavigate?: () => void }) {
      const pathname = usePathname()
      const { bg, activeIcon } = TONES[tone]
-     // Only ONE item is active: the first whose page matches (several items may share a page,
-     // e.g. Menu / Categories / Products all open /menu)
+     // Only ONE item is active: the most specific link that matches (several items may share a
+     // page, e.g. Menu / Categories / Products → /menu; /menu/design beats /menu)
      const activeId = groups
           .flatMap((g) => g.items)
-          .find(
+          .filter(
                (i) =>
                     i.href &&
                     !i.locked &&
                     (pathname === i.href || pathname.startsWith(`${i.href}/`)),
-          )?.id
+          )
+          .sort((a, b) => (b.href?.length ?? 0) - (a.href?.length ?? 0))[0]?.id
 
      return (
           <aside className={cn('flex h-full flex-col overflow-y-auto px-3 py-4 text-white', bg)}>

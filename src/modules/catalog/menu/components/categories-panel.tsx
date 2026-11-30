@@ -62,7 +62,7 @@ export function CategoriesPanel({
                     )}
                </div>
                <ul className="space-y-0.5">
-                    <li>
+                    <li className="flex items-center gap-1">
                          <Link
                               href={menuHref(base, query, { category: null })}
                               className={row(!query.category)}
@@ -70,11 +70,13 @@ export function CategoriesPanel({
                               <span className="truncate">{copy.all}</span>
                               <span className="tabular text-xs text-ink-3">{total}</span>
                          </Link>
+                         {/* Same width as a category's edit + delete, so the counts line up */}
+                         {canEdit && <span aria-hidden className="w-15 shrink-0" />}
                     </li>
                     {categories.map((c) => {
                          const name = pickText(c.name, locale)
                          return (
-                              <li key={c.id} className="group flex items-center gap-1">
+                              <li key={c.id} className="flex items-center gap-1">
                                    <Link
                                         href={menuHref(base, query, { category: c.id })}
                                         className={row(query.category === c.id)}
@@ -88,7 +90,7 @@ export function CategoriesPanel({
                                         </span>
                                    </Link>
                                    {canEdit && (
-                                        <span className="flex opacity-100 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
+                                        <span className="flex w-15 shrink-0 justify-end">
                                              <button
                                                   type="button"
                                                   onClick={() => onEdit(c)}

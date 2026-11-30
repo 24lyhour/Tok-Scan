@@ -2,6 +2,7 @@ import type { CatalogContent } from '../en/catalog'
 
 export const catalog: CatalogContent = {
      meta: { title: 'ម៉ឺនុយ' },
+     intro: 'ប្រភេទ មុខម្ហូប ភាពមាន និងតម្លៃ នៅកន្លែងតែមួយ។ លំដាប់ប្រភេទនៅទីនេះ គឺជាលំដាប់ដែលភ្ញៀវឃើញ។',
      categories: {
           title: 'ប្រភេទ',
           all: 'មុខម្ហូបទាំងអស់',
@@ -36,6 +37,7 @@ export const catalog: CatalogContent = {
           empty: 'រកមិនឃើញមុខម្ហូបទេ។',
           firstTitle: 'បន្ថែមមុខម្ហូបដំបូងរបស់អ្នក',
           firstBody: 'ចាប់ផ្ដើមដោយប្រភេទមួយ (ឧ. ម្ហូបខ្មែរ) រួចបន្ថែមមុខម្ហូបជាមួយរូបភាព និងតម្លៃ។',
+          firstBodyReady: 'ប្រភេទរបស់អ្នករួចរាល់ហើយ។ បន្ថែមមុខម្ហូបជាមួយរូបភាព តម្លៃ និងជម្រើស។',
           needCategory: 'សូមបន្ថែមប្រភេទជាមុនសិន',
      },
      categoryForm: {

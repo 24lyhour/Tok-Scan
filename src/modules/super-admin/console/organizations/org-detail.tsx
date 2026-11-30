@@ -62,7 +62,7 @@ export function OrgDetail({
                     <div className="min-w-0 flex-1">
                          <p className="truncate font-bold text-ink">{org.name}</p>
                          <p className="truncate text-xs text-ink-3">
-                              /r/{org.slug} · {m.table.trialPlan}
+                              /r/{org.slug} · {m.plans[org.plan]}
                          </p>
                     </div>
                     <OrgStatusPill status={org.status} label={m.status[org.status]} />

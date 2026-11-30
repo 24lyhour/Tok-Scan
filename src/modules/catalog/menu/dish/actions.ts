@@ -3,10 +3,11 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
+import { uploadMedia } from '@/modules/core/payload'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formValues } from '@/shared/lib/validation'
 
-import { getMenuContext, type MenuContext } from '../../server/context'
+import { getMenuContext } from '../../server/context'
 import { menuErrorFrom } from '../../server/errors'
 import {
      DISH_FIELDS,
@@ -17,23 +18,6 @@ import {
 import { type MenuFormState, validate } from '../../validation/errors'
 import { idSchema, optionalIdSchema } from '../../validation/id.schema'
 import type { DeleteResult } from '../category/actions'
-
-/** Store a new photo in `media` (it belongs to the restaurant, like the logo). */
-async function uploadPhoto(ctx: MenuContext, photo: File, alt: string): Promise<number> {
-     const media = await ctx.payload.create({
-          collection: 'media',
-          data: { alt, tenant: ctx.organization.id },
-          file: {
-               data: Buffer.from(await photo.arrayBuffer()),
-               mimetype: photo.type,
-               name: photo.name,
-               size: photo.size,
-          },
-          user: ctx.user,
-          overrideAccess: false,
-     })
-     return media.id
-}
 
 /** Dish data for Payload (the photo is handled separately) */
 function toProductData(d: DishInput) {
@@ -67,7 +51,12 @@ export async function saveDish(
 
      try {
           const photo = dish.photo
-               ? await uploadPhoto(ctx, dish.photo, dish.name.en)
+               ? await uploadMedia(payload, {
+                      file: dish.photo,
+                      alt: dish.name.en,
+                      tenant: organization.id,
+                      user,
+                 })
                : dish.removePhoto
                  ? null
                  : undefined

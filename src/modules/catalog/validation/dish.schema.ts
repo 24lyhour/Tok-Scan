@@ -3,6 +3,7 @@ import { z } from 'zod'
 
 import { toTranslatedText } from '@/shared/i18n/translated-text'
 import {
+     imageFileField,
      numberField,
      optionalText,
      requiredText,
@@ -65,15 +66,13 @@ const optionGroupsField = z
      })
      .pipe(z.array(optionGroupSchema).max(PRODUCT_LIMITS.optionGroups, 'optionsInvalid'))
 
-/** Optional photo. An empty file input posts an empty File → "no new photo". */
-const photoField = z.preprocess(
-     (v) => (v instanceof File && v.size > 0 ? v : undefined),
-     z
-          .file()
-          .max(PRODUCT_LIMITS.photoBytes, 'photoSize')
-          .mime([...PHOTO_TYPES], 'photoType')
-          .optional(),
-)
+/** Optional photo (an empty file input = no new photo) */
+const photoField = imageFileField({
+     maxBytes: PRODUCT_LIMITS.photoBytes,
+     types: PHOTO_TYPES,
+     sizeCode: 'photoSize',
+     typeCode: 'photoType',
+})
 
 export const dishSchema = z
      .object({
