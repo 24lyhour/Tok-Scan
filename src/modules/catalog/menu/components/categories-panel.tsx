@@ -33,7 +33,6 @@ export function CategoriesPanel({
 }) {
      const { m, locale } = useTranslations('catalog')
      const copy = m.categories
-     const [error, setError] = useState<string | null>(null)
 
      const row = (active: boolean) =>
           cn(
@@ -103,10 +102,7 @@ export function CategoriesPanel({
                                              >
                                                   <Pencil aria-hidden className="size-3.5" />
                                              </button>
-                                             <CategoryDeleteButton
-                                                  category={c}
-                                                  onError={setError}
-                                             />
+                                             <CategoryDeleteButton category={c} />
                                         </span>
                                    )}
                               </li>
@@ -115,11 +111,6 @@ export function CategoriesPanel({
                </ul>
                {categories.length === 0 && (
                     <p className="px-3 py-2 text-xs text-ink-3">{copy.empty}</p>
-               )}
-               {error && (
-                    <p role="alert" className="mt-2 px-1 text-xs text-error">
-                         {error}
-                    </p>
                )}
           </aside>
      )

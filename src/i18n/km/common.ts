@@ -56,6 +56,11 @@ export const common: CommonMessages = {
                generic: 'មានបញ្ហាអ្វីមួយ។ សូមព្យាយាមម្ដងទៀត។',
           },
      },
+     toast: {
+          region: 'ការជូនដំណឹង',
+          saved: 'បានរក្សាទុកការផ្លាស់ប្ដូរ',
+          deleted: 'បានលុប',
+     },
      states: {
           loading: 'កំពុងផ្ទុក…',
           saving: 'កំពុងរក្សាទុក…',

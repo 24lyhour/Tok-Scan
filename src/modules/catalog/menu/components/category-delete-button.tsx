@@ -8,21 +8,16 @@ import { useTranslations } from '@/i18n/client'
 import { TokScanConfirmModal } from '@/shared/components/tok-scan-modal'
 import { interpolate } from '@/shared/i18n/format'
 import { pickText } from '@/shared/i18n/translated-text'
+import { toast } from '@/shared/components/toast'
 
 import type { MenuCategory } from '../../types'
 import { deleteCategory } from '../category/actions'
 
 /**
  * 🗑 for one category, with "Delete …?" confirm. A category that still has products can't be
- * deleted (the confirm says so; the server refuses too). `onError` shows a failed delete.
+ * deleted (the confirm says so; the server refuses too). The result shows as a toast.
  */
-export function CategoryDeleteButton({
-     category,
-     onError,
-}: {
-     category: MenuCategory
-     onError: (message: string | null) => void
-}) {
+export function CategoryDeleteButton({ category }: { category: MenuCategory }) {
      const { m, locale } = useTranslations('catalog')
      const copy = m.categories
      const common = useTranslations('common').m
@@ -57,7 +52,8 @@ export function CategoryDeleteButton({
                                    onClick={() =>
                                         startTransition(async () => {
                                              const result = await deleteCategory(category.id)
-                                             onError(result.ok ? null : m.errors[result.error])
+                                             if (result.ok) toast.success(common.toast.deleted)
+                                             else toast.error(m.errors[result.error])
                                              close()
                                         })
                                    }

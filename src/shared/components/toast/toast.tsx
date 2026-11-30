@@ -1,0 +1,105 @@
+'use client'
+
+import { CircleAlert, CircleCheck, Info, TriangleAlert, X } from 'lucide-react'
+import {
+     Button,
+     Text,
+     UNSTABLE_Toast as Toast,
+     UNSTABLE_ToastContent as ToastContent,
+     UNSTABLE_ToastQueue as ToastQueue,
+     UNSTABLE_ToastRegion as ToastRegion,
+} from 'react-aria-components'
+
+import { useTranslations } from '@/i18n/client'
+import { cn } from '@/shared/lib/utils'
+
+export type ToastTone = 'success' | 'error' | 'warning' | 'info'
+type ToastMessage = { tone: ToastTone; title: string; description?: string }
+export type ToastOptions = {
+     /** A second line under the title */
+     description?: string
+     /** Milliseconds before it closes itself (default: 4 s; errors 8 s). 0 = stays until closed */
+     timeout?: number
+}
+
+/** One queue for the whole app (react-aria: announced to screen readers, F6 jumps to it) */
+const queue = new ToastQueue<ToastMessage>({ maxVisibleToasts: 4 })
+
+function show(tone: ToastTone, title: string, { description, timeout }: ToastOptions = {}) {
+     const ms = timeout ?? (tone === 'error' ? 8000 : 4000)
+     return queue.add({ tone, title, description }, ms > 0 ? { timeout: ms } : undefined)
+}
+
+/**
+ * THE toast for tok-scan — a short message in the corner that closes itself. Call it from any
+ * client component (after a server action answers):
+ *
+ *   toast.success('Changes saved')
+ *   toast.error(m.errors[code])
+ *   toast.info('Dinner menu starts at 17:00', { description: '…', timeout: 0 })
+ *
+ * <Toaster /> is mounted once in the root layout. Form drawers (TokScanFormModal) already show
+ * "Changes saved" after a save.
+ */
+export const toast = {
+     success: (title: string, options?: ToastOptions) => show('success', title, options),
+     error: (title: string, options?: ToastOptions) => show('error', title, options),
+     warning: (title: string, options?: ToastOptions) => show('warning', title, options),
+     info: (title: string, options?: ToastOptions) => show('info', title, options),
+     /** Close one toast early (the key `toast.success(…)` returned) */
+     dismiss: (key: string) => queue.close(key),
+}
+
+const TONE = {
+     success: { icon: CircleCheck, color: 'text-success' },
+     error: { icon: CircleAlert, color: 'text-error' },
+     warning: { icon: TriangleAlert, color: 'text-saffron-600' },
+     info: { icon: Info, color: 'text-progress' },
+} as const
+
+/** Where toasts appear: bottom-right (phones: bottom, full width), above modals. Mount once. */
+export function Toaster() {
+     const { m } = useTranslations('common')
+     return (
+          <ToastRegion
+               queue={queue}
+               aria-label={m.toast.region}
+               className="fixed inset-x-4 bottom-4 z-[60] flex flex-col-reverse items-stretch gap-2 outline-none sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-96"
+          >
+               {({ toast: item }) => {
+                    const { icon: Icon, color } = TONE[item.content.tone]
+                    return (
+                         <Toast
+                              toast={item}
+                              className="flex items-start gap-3 rounded-2xl border border-line bg-white px-4 py-3 shadow-dialog outline-none animate-in fade-in-0 slide-in-from-bottom-2 duration-200 data-focus-visible:ring-3 data-focus-visible:ring-brand-300"
+                         >
+                              <Icon aria-hidden className={cn('mt-0.5 size-5 shrink-0', color)} />
+                              <ToastContent className="min-w-0 flex-1">
+                                   <Text
+                                        slot="title"
+                                        className="block text-sm font-semibold text-ink"
+                                   >
+                                        {item.content.title}
+                                   </Text>
+                                   {item.content.description && (
+                                        <Text
+                                             slot="description"
+                                             className="mt-0.5 block text-xs text-ink-3"
+                                        >
+                                             {item.content.description}
+                                        </Text>
+                                   )}
+                              </ToastContent>
+                              <Button
+                                   slot="close"
+                                   aria-label={m.actions.close}
+                                   className="-mt-0.5 -mr-1 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-3 outline-none hover:bg-paper hover:text-ink data-focus-visible:ring-3 data-focus-visible:ring-brand-300"
+                              >
+                                   <X aria-hidden className="size-4" />
+                              </Button>
+                         </Toast>
+                    )
+               }}
+          </ToastRegion>
+     )
+}

@@ -56,6 +56,11 @@ export const common: CommonMessages = {
                generic: '出了点问题，请重试。',
           },
      },
+     toast: {
+          region: '通知',
+          saved: '更改已保存',
+          deleted: '已删除',
+     },
      states: {
           loading: '加载中…',
           saving: '保存中…',

@@ -61,6 +61,12 @@ export const common = {
                generic: 'Something went wrong. Please try again.',
           },
      },
+     /** Toasts (short messages in the corner) */
+     toast: {
+          region: 'Notifications',
+          saved: 'Changes saved',
+          deleted: 'Deleted',
+     },
      states: {
           loading: 'Loading…',
           saving: 'Saving…',

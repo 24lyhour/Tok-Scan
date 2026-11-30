@@ -1,6 +1,5 @@
 'use client'
 
-import { CheckCircle2 } from 'lucide-react'
 import { useState } from 'react'
 
 import { useTranslations } from '@/i18n/client'
@@ -18,6 +17,7 @@ import {
 import { formatMoney, interpolate, usdToKhr } from '@/shared/i18n/format'
 import { type Locale, locales } from '@/shared/i18n/locales'
 import { formValues } from '@/shared/lib/validation'
+import { toast } from '@/shared/components/toast'
 
 import { SettingsSection } from '../components/settings-section'
 import { validate } from '../validation/errors'
@@ -34,7 +34,7 @@ export type GuestMenuValues = {
      showKhr: boolean
 }
 
-/** Keeps "Saved" on screen while the form re-mounts with the saved data (keyed by `version`). */
+/** Re-mounts the form with the saved data after a save (keyed by `version`); a toast confirms it. */
 export function GuestMenuEditor({
      version,
      values,
@@ -50,17 +50,16 @@ export function GuestMenuEditor({
      exchangeRate: number
      canEdit: boolean
 }) {
-     const [saved, setSaved] = useState(false)
+     const common = useTranslations('common').m
      return (
-          <div onInput={() => setSaved(false)}>
+          <div>
                <GuestMenuForm
                     key={version}
                     values={values}
                     templates={templates}
                     exchangeRate={exchangeRate}
                     canEdit={canEdit}
-                    saved={saved}
-                    onSaved={() => setSaved(true)}
+                    onSaved={() => toast.success(common.toast.saved)}
                />
           </div>
      )
@@ -71,14 +70,12 @@ function GuestMenuForm({
      templates,
      exchangeRate,
      canEdit,
-     saved,
      onSaved,
 }: {
      values: GuestMenuValues
      templates: { id: MenuTemplateId; name: string; locked: boolean }[]
      exchangeRate: number
      canEdit: boolean
-     saved: boolean
      onSaved: () => void
 }) {
      const { m } = useTranslations('settings')
@@ -172,14 +169,6 @@ function GuestMenuForm({
 
                {canEdit ? (
                     <div className="flex flex-col-reverse items-center gap-3 sm:flex-row sm:justify-end">
-                         <p aria-live="polite" className="text-sm font-semibold text-brand-700">
-                              {saved && !form.pending && (
-                                   <span className="inline-flex items-center gap-1.5">
-                                        <CheckCircle2 aria-hidden className="size-4" />
-                                        {m.saved}
-                                   </span>
-                              )}
-                         </p>
                          <div className="w-full sm:w-48">
                               <SubmitButton
                                    pending={form.pending}

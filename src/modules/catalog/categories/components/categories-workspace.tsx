@@ -5,7 +5,6 @@ import Link from 'next/link'
 import { useState } from 'react'
 
 import { useTranslations } from '@/i18n/client'
-import { FormAlert } from '@/shared/components/form'
 import { TokScanList, TokScanTable, type TableColumn } from '@/shared/components/tok-scan-table'
 import { StatusPill } from '@/shared/components/ui/status-pill'
 import { localizeDigits, plural } from '@/shared/i18n/format'
@@ -47,7 +46,6 @@ export function CategoriesWorkspace({
      const [editing, setEditing] = useState<{ open: boolean; item?: MenuCategory }>({
           open: false,
      })
-     const [error, setError] = useState<string | null>(null)
 
      const columns: TableColumn<MenuCategory>[] = [
           {
@@ -123,7 +121,7 @@ export function CategoriesWorkspace({
                                      >
                                           <Pencil aria-hidden className="size-3.5" />
                                      </button>
-                                     <CategoryDeleteButton category={c} onError={setError} />
+                                     <CategoryDeleteButton category={c} />
                                 </span>
                            ),
                       },
@@ -146,7 +144,6 @@ export function CategoriesWorkspace({
                          </button>
                     )}
                </div>
-               <FormAlert message={error ?? undefined} />
                <TokScanList
                     tabs={{
                          label: copy.columns.status,

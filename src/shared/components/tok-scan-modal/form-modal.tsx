@@ -6,6 +6,7 @@ import { Button } from 'react-aria-components'
 import { useTranslations } from '@/i18n/client'
 import { FormAlert, SubmitButton, useActionForm } from '@/shared/components/form'
 import type { FormState, Validation } from '@/shared/lib/validation'
+import { toast } from '@/shared/components/toast'
 
 import { type ModalLayoutProps, ModalBody, ModalFooter, TokScanModal } from './modal'
 
@@ -37,6 +38,8 @@ type FormModalProps<F extends string, C extends string> = ModalLayoutProps & {
      errorText: (code: C) => string
      /** After a successful save (the modal closes itself) */
      onSuccess?: () => void
+     /** Toast after a save — default "Changes saved"; false = none */
+     successMessage?: string | false
      children: (form: ModalForm<F, C>) => ReactNode
 }
 
@@ -44,7 +47,8 @@ type FormModalProps<F extends string, C extends string> = ModalLayoutProps & {
  * A form in a modal or drawer — the ONE way tok-scan edits data in a pop-up. Same position and
  * size options as TokScanModal (`placement`, `size`, `width`, `height`); default: right drawer. Built in: Zod
  * validation (browser + server, via useActionForm), translated field errors, a form-level alert,
- * Cancel / Save with "disabled until required fields are filled", and closing after a save.
+ * Cancel / Save with "disabled until required fields are filled", closing + a "Changes saved" toast
+ * after a save.
  *
  *   <TokScanFormModal placement="right" width="1000px" title="Edit dish" isOpen={open} onOpenChange={setOpen}
  *        action={saveDish} validate={(fd) => validate(dishSchema, formValues(fd))} fields={DISH_FIELDS}
@@ -94,6 +98,7 @@ function FormModalContent<F extends string, C extends string>({
      pendingLabel,
      errorText,
      onSuccess,
+     successMessage,
      children,
      close,
 }: Omit<
@@ -117,6 +122,7 @@ function FormModalContent<F extends string, C extends string>({
           fields,
           onSuccess: () => {
                onSuccess?.()
+               if (successMessage !== false) toast.success(successMessage ?? m.toast.saved)
                close()
           },
      })
