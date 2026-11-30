@@ -4,12 +4,12 @@
  * rules that every module's collections use.
  */
 export * from './access'
-export { planOf } from './plans'
+export { menuLimitFor, planOf } from './plans'
 export { ADMIN_GROUPS } from './admin-groups'
 export { enforcePlanLimit } from './plan-limits'
 export { adminTitleField, translatedTextField } from './fields/translated-text-field'
 export { appendSortOrder } from './sort-order'
-export { uploadMedia } from './upload-media'
+export { ownMediaId, uploadMedia } from './upload-media'
 export { requireCaptchaOnApiLogin } from './require-captcha'
 export { coreCollections, coreTenantScoped, Media, mediaStorage } from './collections'
 export { emailAdapter } from './email'

@@ -8,13 +8,15 @@ import { useTranslations } from '@/i18n/client'
 import { TableCard, TableSearch, TableTabs } from '@/shared/components/tok-scan-table'
 import { localizeDigits } from '@/shared/i18n/format'
 
-import type { MenuCategory, MenuDish, MenuQuery } from '../../types'
+import type { MenuCategory, MenuDish, MenuQuery, MenuSummary } from '../../types'
 import { CategoryFormModal } from '../category/form'
 import type { MenuData } from '../data'
 import { DishFormModal } from '../dish/form'
+import { MenuFormModal } from '../menus/form'
 import { MENU_TABS, menuHref } from '../query'
 import { CategoriesPanel } from './categories-panel'
 import { DishesTable } from './dishes-table'
+import { MenusBar } from './menus-bar'
 
 type Editing<T> = { open: boolean; item?: T }
 
@@ -42,6 +44,7 @@ export function MenuWorkspace({
      const copy = m.dishes
      const [category, setCategory] = useState<Editing<MenuCategory>>({ open: false })
      const [dish, setDish] = useState<Editing<MenuDish>>({ open: false })
+     const [menu, setMenu] = useState<Editing<MenuSummary>>({ open: false })
      const hasCategories = data.categories.length > 0
      const addDish = () => setDish({ open: true })
      const addCategory = () => setCategory({ open: true })
@@ -84,6 +87,15 @@ export function MenuWorkspace({
                          {addDishButton}
                     </div>
                </div>
+               <MenusBar
+                    menus={data.menus}
+                    limit={data.menuLimit}
+                    query={query}
+                    base={base}
+                    canEdit={canEdit}
+                    onAdd={() => setMenu({ open: true })}
+                    onEdit={(item) => setMenu({ open: true, item })}
+               />
                <div className="grid items-start gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]">
                     <CategoriesPanel
                          categories={data.categories}
@@ -155,12 +167,21 @@ export function MenuWorkspace({
                     {canEdit && (
                          <>
                               <CategoryFormModal
+                                   key={`category-${category.item?.id ?? `new-${query.menu ?? 'all'}`}`}
                                    isOpen={category.open}
                                    onOpenChange={(open) => setCategory((c) => ({ ...c, open }))}
                                    category={category.item}
+                                   menus={data.menus}
+                                   defaultMenu={query.menu}
+                              />
+                              <MenuFormModal
+                                   key={`menu-${menu.item?.id ?? 'new'}`}
+                                   isOpen={menu.open}
+                                   onOpenChange={(open) => setMenu((x) => ({ ...x, open }))}
+                                   menu={menu.item}
                               />
                               <DishFormModal
-                                   key={dish.item?.id ?? 'new'}
+                                   key={`dish-${dish.item?.id ?? 'new'}`}
                                    isOpen={dish.open}
                                    onOpenChange={(open) => setDish((d) => ({ ...d, open }))}
                                    dish={dish.item}

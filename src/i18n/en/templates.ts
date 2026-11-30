@@ -96,6 +96,7 @@ export const templates = {
           directions: 'Directions',
           openToday: 'Open today · {opens}–{closes}',
           closedToday: 'Closed today',
+          nextMenu: '{name} from {time}',
           follow: 'Follow us',
           previewBar: 'Preview · {name}',
           previewHint: 'Only you see this bar. Sample dishes are shown until you add your own.',

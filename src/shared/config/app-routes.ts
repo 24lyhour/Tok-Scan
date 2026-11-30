@@ -8,6 +8,10 @@ export const APP_ROUTES = {
      menu: '/menu',
      /** Guest menu design: choose one of the templates */
      menuDesign: '/menu/design',
+     /** Every category (sidebar → Categories) */
+     menuCategories: '/menu/categories',
+     /** Every product, with filters (sidebar → Products) */
+     menuProducts: '/menu/products',
      /** Full-page preview with the restaurant's own menu (opens in a new tab). The template is a
       *  query parameter, not part of the path; without it the current design is shown. */
      menuPreview: (template?: string) =>

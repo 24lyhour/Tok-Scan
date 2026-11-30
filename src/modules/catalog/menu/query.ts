@@ -1,19 +1,24 @@
-/** The Menu page's filters live in the URL (?category, ?tab, ?q) — parsed here, plain and testable. */
+/** The Menu page's filters live in the URL (?menu, ?category, ?tab, ?q) — parsed here, plain and testable. */
 export const MENU_TABS = ['all', 'active', 'soldOut', 'draft'] as const
 export type MenuTab = (typeof MENU_TABS)[number]
 
-export type MenuQuery = { category: number | null; tab: MenuTab; q: string }
+export type MenuQuery = { menu: number | null; category: number | null; tab: MenuTab; q: string }
 
 const isMenuTab = (value: unknown): value is MenuTab => MENU_TABS.some((t) => t === value)
 
 type Params = Record<string, string | string[] | undefined>
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)
 
+const positiveId = (v: string | string[] | undefined) => {
+     const n = Number(first(v))
+     return Number.isInteger(n) && n > 0 ? n : null
+}
+
 export function parseMenuQuery(params: Params): MenuQuery {
-     const category = Number(first(params.category))
      const tab = first(params.tab)
      return {
-          category: Number.isInteger(category) && category > 0 ? category : null,
+          menu: positiveId(params.menu),
+          category: positiveId(params.category),
           tab: isMenuTab(tab) ? tab : 'all',
           q: (first(params.q) ?? '').trim().slice(0, 80),
      }
@@ -23,6 +28,7 @@ export function parseMenuQuery(params: Params): MenuQuery {
 export function menuHref(base: string, query: MenuQuery, change: Partial<MenuQuery>): string {
      const next = { ...query, ...change }
      const params = new URLSearchParams()
+     if (next.menu) params.set('menu', String(next.menu))
      if (next.category) params.set('category', String(next.category))
      if (next.tab !== 'all') params.set('tab', next.tab)
      if (next.q) params.set('q', next.q)

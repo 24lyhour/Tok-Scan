@@ -3,7 +3,7 @@
 import { useState } from 'react'
 
 import { useTranslations } from '@/i18n/client'
-import { Field, ImageInput, inputClass, Toggle } from '@/shared/components/form'
+import { Field, ImageInput, inputClass, Select, SwitchRow } from '@/shared/components/form'
 import { TokScanFormModal } from '@/shared/components/tok-scan-modal'
 import { formatMoney, interpolate, usdToKhr } from '@/shared/i18n/format'
 import { pickText } from '@/shared/i18n/translated-text'
@@ -40,7 +40,6 @@ export function DishFormModal({
 
      return (
           <TokScanFormModal
-               size="lg"
                persistent
                title={dish ? copy.editTitle : copy.addTitle}
                isOpen={isOpen}
@@ -71,6 +70,7 @@ export function DishFormModal({
                                    replace: copy.replacePhoto,
                                    remove: copy.removePhoto,
                               }}
+                              libraryName="photoId"
                          />
 
                          <Field
@@ -97,7 +97,7 @@ export function DishFormModal({
                                    error={form.error('category')}
                                    required
                               >
-                                   <select
+                                   <Select
                                         {...form.fieldProps('category')}
                                         required
                                         defaultValue={dish?.category ?? defaultCategory ?? ''}
@@ -112,7 +112,7 @@ export function DishFormModal({
                                                   {pickText(c.name, locale)}
                                              </option>
                                         ))}
-                                   </select>
+                                   </Select>
                               </Field>
                               <PriceField
                                    id={form.id('price')}
@@ -215,17 +215,16 @@ export function DishFormModal({
                                    label={copy.badge}
                                    error={form.error('badge')}
                               >
-                                   <select
+                                   <Select
                                         {...form.fieldProps('badge')}
                                         defaultValue={dish?.badge ?? 'none'}
-                                        className={inputClass}
                                    >
                                         {PRODUCT_BADGES.map((b) => (
                                              <option key={b} value={b}>
                                                   {copy.badges[b]}
                                              </option>
                                         ))}
-                                   </select>
+                                   </Select>
                               </Field>
                               <Field
                                    id={form.id('prepMinutes')}
@@ -271,29 +270,6 @@ export function DishFormModal({
 }
 
 /** Toggle with a label and a hint line; posts "on" / "off" under `name`. */
-function SwitchRow({
-     name,
-     label,
-     hint,
-     initial,
-}: {
-     name: string
-     label: string
-     hint: string
-     initial: boolean
-}) {
-     const [on, setOn] = useState(initial)
-     return (
-          <div className="flex items-start justify-between gap-4">
-               <div className="min-w-0">
-                    <p className="text-sm font-medium text-ink">{label}</p>
-                    <p className="text-xs text-ink-3">{hint}</p>
-               </div>
-               <Toggle name={name} checked={on} onChange={setOn} label={label} />
-          </div>
-     )
-}
-
 /** Price in USD with a live "≈ KHR 26,700" hint at the outlet's rate. */
 function PriceField({
      id,

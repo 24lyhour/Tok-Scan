@@ -10,6 +10,7 @@ import {
      Field,
      FormAlert,
      inputClass,
+     Select,
      SubmitButton,
      Toggle,
      useActionForm,
@@ -111,7 +112,7 @@ function GuestMenuForm({
                               label={copy.designLabel}
                               error={error('template')}
                          >
-                              <select
+                              <Select
                                    {...form.fieldProps('template')}
                                    defaultValue={values.template}
                                    onChange={() => form.clearError('template')}
@@ -129,7 +130,7 @@ function GuestMenuForm({
                                                   : t.name}
                                         </option>
                                    ))}
-                              </select>
+                              </Select>
                          </Field>
                     </SettingsSection>
 

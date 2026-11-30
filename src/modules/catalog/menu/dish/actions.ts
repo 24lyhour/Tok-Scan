@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
-import { uploadMedia } from '@/modules/core/payload'
+import { ownMediaId, uploadMedia } from '@/modules/core/payload'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formValues } from '@/shared/lib/validation'
 
@@ -49,6 +49,14 @@ export async function saveDish(
      const dish = result.data
      const { payload, user, organization } = ctx
 
+     // A photo from the media library must be this restaurant's own image
+     const libraryPhoto = dish.photoId
+          ? await ownMediaId(payload, dish.photoId, organization.id)
+          : null
+     if (dish.photoId && libraryPhoto === null) {
+          return { status: 'error', fieldErrors: { photo: 'photoType' } }
+     }
+
      try {
           const photo = dish.photo
                ? await uploadMedia(payload, {
@@ -57,9 +65,7 @@ export async function saveDish(
                       tenant: organization.id,
                       user,
                  })
-               : dish.removePhoto
-                 ? null
-                 : undefined
+               : (libraryPhoto ?? (dish.removePhoto ? null : undefined))
           const data = { ...toProductData(dish), ...(photo !== undefined ? { photo } : {}) }
           if (id.data) {
                await payload.update({
@@ -82,7 +88,7 @@ export async function saveDish(
           return { status: 'error', ...menuErrorFrom(error, DISH_FIELDS) }
      }
 
-     revalidatePath(APP_ROUTES.menu)
+     revalidatePath(APP_ROUTES.menu, 'layout')
      return { status: 'idle' }
 }
 
@@ -107,7 +113,7 @@ export async function setDishAvailable(raw: {
      } catch {
           return { ok: false, error: 'generic' }
      }
-     revalidatePath(APP_ROUTES.menu)
+     revalidatePath(APP_ROUTES.menu, 'layout')
      return { ok: true }
 }
 
@@ -121,6 +127,6 @@ export async function deleteDish(rawId: number): Promise<DeleteResult> {
      } catch {
           return { ok: false, error: 'generic' }
      }
-     revalidatePath(APP_ROUTES.menu)
+     revalidatePath(APP_ROUTES.menu, 'layout')
      return { ok: true }
 }

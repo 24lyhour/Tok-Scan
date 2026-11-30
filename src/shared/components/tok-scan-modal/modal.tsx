@@ -20,7 +20,8 @@ export type ModalSize = 'sm' | 'md' | 'lg' | 'xl' | 'full'
 /** Width of centred and side modals (from `sm` up; phones always use the full width) */
 const WIDTH: Record<'center' | 'side', Record<ModalSize, string>> = {
      center: { sm: '24rem', md: '32rem', lg: '42rem', xl: '56rem', full: 'calc(100vw - 2rem)' },
-     side: { sm: '24rem', md: '28rem', lg: '36rem', xl: '48rem', full: '100vw' },
+     /** Drawers: 500 px by default (md) — full screen height */
+     side: { sm: '24rem', md: '500px', lg: '36rem', xl: '48rem', full: '100vw' },
 }
 /** Height of top and bottom sheets */
 const SHEET_HEIGHT: Record<ModalSize, string> = {
@@ -39,13 +40,32 @@ const OVERLAY: Record<ModalPlacement, string> = {
      bottom: 'items-end',
 }
 
-/** Shape + slide-in direction per placement (motion: guide p.28, sheet 280 ms) */
+/** Backdrop fade per placement — the same time as the panel, so neither is left behind */
+const BACKDROP: Record<ModalPlacement, string> = {
+     center: 'data-entering:animate-backdrop-in data-exiting:animate-backdrop-out',
+     right: 'data-entering:animate-backdrop-in-slow data-exiting:animate-backdrop-out-slow',
+     left: 'data-entering:animate-backdrop-in-slow data-exiting:animate-backdrop-out-slow',
+     top: 'data-entering:animate-backdrop-in-slow data-exiting:animate-backdrop-out-slow',
+     bottom: 'data-entering:animate-backdrop-in-slow data-exiting:animate-backdrop-out-slow',
+}
+
+/** Panel open / close time per placement (motion: guide p.28 — dialog 200 ms, sheet 280 ms) */
+const DURATION: Record<ModalPlacement, string> = {
+     center: 'duration-200',
+     right: 'duration-[280ms]',
+     left: 'duration-[280ms]',
+     top: 'duration-[280ms]',
+     bottom: 'duration-[280ms]',
+}
+
+/** Shape + slide direction per placement. Drawers and sheets stay solid while they slide (no fade:
+ *  a fading panel lets the page show through it). Only the centred card fades. */
 const PANEL: Record<ModalPlacement, string> = {
-     center: 'max-h-[92dvh] w-full rounded-t-3xl sm:w-(--modal-w) sm:max-w-[calc(100vw-2rem)] sm:rounded-2xl duration-200 motion-safe:data-entering:slide-in-from-bottom-4',
-     right: 'h-(--modal-h) w-full sm:w-(--modal-w) sm:max-w-full sm:rounded-l-3xl duration-[280ms] motion-safe:data-entering:slide-in-from-right motion-safe:data-exiting:slide-out-to-right',
-     left: 'h-(--modal-h) w-full sm:w-(--modal-w) sm:max-w-full sm:rounded-r-3xl duration-[280ms] motion-safe:data-entering:slide-in-from-left motion-safe:data-exiting:slide-out-to-left',
-     top: 'h-(--modal-h) max-h-dvh w-full rounded-b-3xl duration-[280ms] motion-safe:data-entering:slide-in-from-top motion-safe:data-exiting:slide-out-to-top',
-     bottom: 'h-(--modal-h) max-h-dvh w-full rounded-t-3xl duration-[280ms] motion-safe:data-entering:slide-in-from-bottom motion-safe:data-exiting:slide-out-to-bottom',
+     center: 'max-h-[92dvh] w-full rounded-t-3xl sm:w-(--modal-w) sm:max-w-[calc(100vw-2rem)] sm:rounded-2xl motion-safe:data-entering:slide-in-from-bottom-4 motion-safe:data-entering:fade-in-0 motion-safe:data-exiting:fade-out-0 motion-safe:data-exiting:zoom-out-95',
+     right: 'h-(--modal-h) w-full sm:w-(--modal-w) sm:max-w-full sm:rounded-l-3xl motion-safe:data-entering:slide-in-from-right motion-safe:data-exiting:slide-out-to-right',
+     left: 'h-(--modal-h) w-full sm:w-(--modal-w) sm:max-w-full sm:rounded-r-3xl motion-safe:data-entering:slide-in-from-left motion-safe:data-exiting:slide-out-to-left',
+     top: 'h-(--modal-h) max-h-dvh w-full rounded-b-3xl motion-safe:data-entering:slide-in-from-top motion-safe:data-exiting:slide-out-to-top',
+     bottom: 'h-(--modal-h) max-h-dvh w-full rounded-t-3xl motion-safe:data-entering:slide-in-from-bottom motion-safe:data-exiting:slide-out-to-bottom',
 }
 
 /** Size, position and dimensions — the same options for every modal, form modal and confirm */
@@ -141,7 +161,7 @@ export function TokScanModal({
                isKeyboardDismissDisabled={persistent}
                className={cn(
                     'fixed inset-0 z-50 flex bg-ink/40',
-                    'data-entering:animate-in data-entering:fade-in-0 data-exiting:animate-out data-exiting:fade-out-0',
+                    BACKDROP[placement],
                     OVERLAY[placement],
                )}
           >
@@ -149,7 +169,8 @@ export function TokScanModal({
                     style={panelVars(placement, size, width, height)}
                     className={cn(
                          'flex flex-col overflow-hidden bg-card shadow-dialog outline-none',
-                         'motion-safe:data-entering:animate-in motion-safe:data-exiting:animate-out motion-safe:data-exiting:fade-out-0',
+                         'motion-safe:data-entering:animate-in motion-safe:data-entering:ease-out motion-safe:data-exiting:animate-out motion-safe:data-exiting:ease-in',
+                         DURATION[placement],
                          PANEL[placement],
                          className,
                     )}

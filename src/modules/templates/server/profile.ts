@@ -4,6 +4,7 @@
  * phone, address, opening hours). Pure mapping from the database documents.
  */
 import type { Organization, Outlet } from '@/payload-types'
+import { clockAtRestaurant } from '@/shared/lib/time'
 import {
      type OrganizationProfile,
      organizationProfileOf,
@@ -38,16 +39,8 @@ export function profileOf(organization: Organization, outlet: Outlet): Restauran
      }
 }
 
-/** Restaurants are in Cambodia (Module 14: timezone Asia/Phnom_Penh) */
-const RESTAURANT_TIME_ZONE = 'Asia/Phnom_Penh'
-
 /** Today's weekday where the restaurant is (not where the server runs) — for "Open today" */
 export function todayAtRestaurant(now = new Date()): Weekday | null {
-     const day = new Intl.DateTimeFormat('en-US', {
-          weekday: 'short',
-          timeZone: RESTAURANT_TIME_ZONE,
-     })
-          .format(now)
-          .toLowerCase()
-     return WEEKDAYS.find((d) => d === day) ?? null
+     const { weekday } = clockAtRestaurant(now)
+     return WEEKDAYS.find((d) => d === weekday) ?? null
 }

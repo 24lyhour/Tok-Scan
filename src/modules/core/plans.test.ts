@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { limitsFor, MENU_TEMPLATE_ACCESS, PLAN_LIMITS, planOf, TRIAL_LIMITS } from './plans'
+import {
+     limitsFor,
+     menuLimitFor,
+     MENU_TEMPLATE_ACCESS,
+     PLAN_LIMITS,
+     planOf,
+     TRIAL_LIMITS,
+} from './plans'
 
 describe('plans', () => {
      it('the free trial is 1 outlet and 5 tables', () => {
@@ -36,5 +43,14 @@ describe('plans', () => {
           expect(MENU_TEMPLATE_ACCESS.starter).toBe('free')
           expect(MENU_TEMPLATE_ACCESS.growth).toBe('all')
           expect(MENU_TEMPLATE_ACCESS.premium).toBe('all')
+     })
+})
+
+describe('menuLimitFor', () => {
+     it('free trial and Starter: 3 menus; Growth and up: no limit', () => {
+          expect(menuLimitFor({ plan: 'trial' })).toBe(3)
+          expect(menuLimitFor({ plan: 'starter' })).toBe(3)
+          expect(menuLimitFor({ plan: 'growth' })).toBeNull()
+          expect(menuLimitFor({})).toBe(3)
      })
 })

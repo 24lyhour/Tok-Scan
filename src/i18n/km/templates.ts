@@ -88,6 +88,7 @@ export const templates: TemplatesContent = {
           directions: 'ផែនទី',
           openToday: 'បើកថ្ងៃនេះ · {opens}–{closes}',
           closedToday: 'បិទថ្ងៃនេះ',
+          nextMenu: '{name} ចាប់ពីម៉ោង {time}',
           follow: 'តាមដានយើង',
           previewBar: 'មើលជាមុន · {name}',
           previewHint: 'មានតែអ្នកទេដែលឃើញរបារនេះ។ មុខម្ហូបគំរូបង្ហាញ រហូតដល់អ្នកបន្ថែមមុខម្ហូបរបស់អ្នក។',

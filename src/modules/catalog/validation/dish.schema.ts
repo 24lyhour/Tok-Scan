@@ -18,6 +18,7 @@ import {
      PRODUCT_LIMITS,
      toCents,
 } from '../collections/products/constants'
+import { optionalIdSchema } from './id.schema'
 
 /** `{ en, km, zh }` typed in the options editor (sent as JSON) */
 const translatedInput = (max: number) =>
@@ -94,6 +95,8 @@ export const dishSchema = z
           /** On = hidden from guests (status "draft") */
           draft: switchField(),
           photo: photoField,
+          /** A photo picked from the media library (instead of a new file) */
+          photoId: optionalIdSchema,
           removePhoto: switchField(),
           optionGroups: optionGroupsField,
      })
@@ -107,6 +110,7 @@ export const dishSchema = z
           available: v.available,
           status: v.draft ? ('draft' as const) : ('active' as const),
           photo: v.photo,
+          photoId: v.photoId ?? null,
           removePhoto: v.removePhoto,
           optionGroups: v.optionGroups,
      }))

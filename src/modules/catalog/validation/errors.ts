@@ -16,6 +16,13 @@ export const MENU_ERROR_CODES = [
      'categoryInvalid',
      /** A category that still has dishes can't be deleted (collection hook) */
      'categoryInUse',
+     /** The plan's menu limit is reached (free trial / Starter: 3) */
+     'menuLimit',
+     /** A chosen menu isn't this restaurant's (collection hook) */
+     'menuInvalid',
+     /** Menu schedule: choose at least one day / a valid time */
+     'days',
+     'time',
      'generic',
 ] as const
 export type MenuErrorCode = (typeof MENU_ERROR_CODES)[number]

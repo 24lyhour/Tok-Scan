@@ -119,6 +119,7 @@ function RestaurantProfileForm({
                                    hint={copy.logoHint}
                                    currentUrl={values.logoUrl}
                                    removeName="removeLogo"
+                                   libraryName="logoId"
                                    accept={PROFILE_IMAGE_TYPES.join(',')}
                                    aspect="square"
                                    error={error('logo')}
@@ -132,6 +133,7 @@ function RestaurantProfileForm({
                                    hint={copy.coverHint}
                                    currentUrl={values.coverUrl}
                                    removeName="removeCover"
+                                   libraryName="coverId"
                                    accept={PROFILE_IMAGE_TYPES.join(',')}
                                    aspect="wide"
                                    error={error('cover')}

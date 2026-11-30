@@ -16,6 +16,7 @@ import {
      Field,
      FormAlert,
      inputClass,
+     Select,
      SubmitButton,
      useActionForm,
 } from '@/shared/components/form'
@@ -188,17 +189,13 @@ export function OrgEditForm({
                          hint={copy.planHint}
                          error={msg('plan')}
                     >
-                         <select
-                              {...form.fieldProps('plan')}
-                              defaultValue={initial.plan}
-                              className={inputClass}
-                         >
+                         <Select {...form.fieldProps('plan')} defaultValue={initial.plan}>
                               {PLAN_TIERS.map((plan) => (
                                    <option key={plan} value={plan}>
                                         {consoleText.plans[plan]}
                                    </option>
                               ))}
-                         </select>
+                         </Select>
                     </Field>
                </Section>
 

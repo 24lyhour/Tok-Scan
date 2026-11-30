@@ -3,18 +3,20 @@
  * "Type safety"). Database shapes come from payload-types.ts (generated), values from the
  * collections' constants.ts, form types from validation/.
  */
-import type { Category, Product } from '@/payload-types'
+import type { Category, Menu, Product } from '@/payload-types'
 
+import type { CategoryStatus } from '../collections/categories/constants'
 import type { ProductBadge } from '../collections/products/constants'
 
-/** Database: one menu category / one dish */
-export type { Category, Product }
+/** Database: one menu (Lunch, Dinner…) / one menu category / one dish */
+export type { Category, Menu, Product }
 
 /** Database: one option group on a dish, and one choice in it */
 export type OptionGroup = NonNullable<Product['optionGroups']>[number]
 export type OptionChoice = NonNullable<OptionGroup['choices']>[number]
 
 /** Allowed values */
+export type { CategoryStatus } from '../collections/categories/constants'
 export type { OptionType, ProductBadge, ProductStatus } from '../collections/products/constants'
 
 /** Errors and form results */
@@ -23,11 +25,22 @@ export type { MenuErrorCode, MenuFormState } from '../validation/errors'
 /** Forms: field names (input) and clean data (after Zod) */
 export type { CategoryField, CategoryInput } from '../validation/category.schema'
 export type { DishField, DishInput } from '../validation/dish.schema'
+export type { MenuField, MenuInput } from '../validation/menu.schema'
 
 /* ───────── Screens: what the Menu page shows (derived from the database types) ───────── */
 
-/** A category in the side panel, with how many dishes it has */
-export type MenuCategory = Pick<Category, 'id' | 'name'> & { dishes: number }
+/** A menu (Lunch, Dinner…) with its schedule, as pages and the guest menu use it */
+export type MenuSummary = Pick<Menu, 'id' | 'name'> & {
+     isDefault: boolean
+     schedule: MenuSchedule
+}
+
+/** A category in the side panel, with how many dishes it has and its menus (none = every menu) */
+export type MenuCategory = Pick<Category, 'id' | 'name'> & {
+     dishes: number
+     menus: number[]
+     status: CategoryStatus
+}
 
 /** One choice / option group as the page and forms use them (no database ids) */
 export type MenuChoice = Pick<OptionChoice, 'name'> & { priceDelta: number }
@@ -51,3 +64,5 @@ export type MenuDish = Pick<Product, 'id' | 'name' | 'price' | 'status'> & {
 export type GuestMenuCategory = Pick<Category, 'id' | 'name'> & { dishes: MenuDish[] }
 
 export type { MenuQuery, MenuTab } from '../menu/query'
+export type { MenuNow, MenuSchedule } from '../menu/schedule'
+import type { MenuSchedule } from '../menu/schedule'

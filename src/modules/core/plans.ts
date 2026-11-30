@@ -56,6 +56,23 @@ export const MENU_TEMPLATE_ACCESS: Record<PlanTier, 'free' | 'all'> = {
      chain: 'all',
 }
 
+/**
+ * Menus a restaurant can have, e.g. Breakfast / Lunch / Dinner (decided 2026-11-30): free trial and
+ * Starter 3, Growth and up unlimited (null).
+ */
+export const MENU_LIMITS: Record<PlanTier, number | null> = {
+     trial: 3,
+     starter: 3,
+     growth: null,
+     premium: null,
+     chain: null,
+}
+
+/** How many menus this organization may have (null = no limit) */
+export function menuLimitFor(organization?: { plan?: string | null }): number | null {
+     return MENU_LIMITS[planOf(organization)]
+}
+
 /** Limits a plan-limited resource can be checked against */
 export type LimitedResource = keyof PlanLimits
 

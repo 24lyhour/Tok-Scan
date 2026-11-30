@@ -5,18 +5,25 @@ import Link from 'next/link'
 import type { TemplatesContent } from '@/i18n/messages'
 import { getNamespace } from '@/i18n/messages'
 import { getTranslations } from '@/i18n/server'
-import { type GuestMenuCategory, loadGuestMenu } from '@/modules/catalog'
+import {
+     type GuestMenuCategory,
+     loadGuestMenu,
+     loadMenus,
+     menuNow,
+     restaurantClock,
+} from '@/modules/catalog'
 import { getOrgContext } from '@/modules/tenancy'
 import { OUTLET_DEFAULTS } from '@/modules/tenancy/rules'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { interpolate } from '@/shared/i18n/format'
 import { defaultLocale, isLocale } from '@/shared/i18n/locales'
+import { pickText } from '@/shared/i18n/translated-text'
 
 import { GuestMenu } from '../menu-templates/components/guest-menu'
 import { isMenuTemplateId, menuTemplateOf } from '../menu-templates/registry'
 import { profileOf, todayAtRestaurant } from '../server/profile'
 
-type SearchParams = Promise<{ template?: string | string[] }>
+type SearchParams = Promise<{ template?: string | string[]; menu?: string | string[] }>
 
 export async function menuPreviewMetadata({
      searchParams,
@@ -59,7 +66,7 @@ function sampleMenu(sample: TemplatesContent['sample']): GuestMenuCategory[] {
  * always comes from the session, never from the URL.
  */
 export async function MenuPreviewPage({ searchParams }: { searchParams: SearchParams }) {
-     const { template: requested } = await searchParams
+     const { template: requested, menu: menuParam } = await searchParams
      const { payload, organization, outlet } = await getOrgContext()
      const { m } = await getTranslations('templates')
      // The menu itself in the restaurant's default language (Settings → Guest menu), like guests
@@ -70,7 +77,13 @@ export async function MenuPreviewPage({ searchParams }: { searchParams: SearchPa
           isMenuTemplateId(requested) ? requested : organization.menuTemplate,
      )
 
-     const menu = await loadGuestMenu(payload, organization.id)
+     // The menu on now (or ?menu=<id> to preview another one); off-hours: the default + the next one
+     const menus = await loadMenus(payload, organization.id)
+     const chosen = menus.find((x) => String(x.id) === String(menuParam))
+     const now = menuNow(menus, restaurantClock())
+     const shownMenu = chosen ?? now.current
+     const menu = await loadGuestMenu(payload, organization.id, shownMenu?.id ?? null)
+     const next = !chosen && now.next ? now.next : null
 
      return (
           <>
@@ -101,6 +114,23 @@ export async function MenuPreviewPage({ searchParams }: { searchParams: SearchPa
                     categories={menu.length > 0 ? menu : sampleMenu(menuText.sample)}
                     locale={locale}
                     copy={menuText.guest}
+                    menu={
+                         shownMenu && menus.length > 1
+                              ? {
+                                     name: pickText(shownMenu.name, locale),
+                                     hours:
+                                          shownMenu.schedule.type === 'timed'
+                                               ? `${shownMenu.schedule.opens}–${shownMenu.schedule.closes}`
+                                               : null,
+                                     next: next
+                                          ? interpolate(menuText.guest.nextMenu, {
+                                                 name: pickText(next.menu.name, locale),
+                                                 time: next.opens,
+                                            })
+                                          : null,
+                                }
+                              : null
+                    }
                     khrRate={
                          organization.menuShowKhr === false
                               ? null

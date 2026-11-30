@@ -35,6 +35,7 @@ export function GuestMenu({
      locale,
      copy,
      khrRate,
+     menu = null,
 }: {
      template: MenuTemplate
      /** Logo, cover, description, Wi-Fi, contact, hours, social links */
@@ -48,6 +49,8 @@ export function GuestMenu({
      copy: TemplatesContent['guest']
      /** KHR per USD when the restaurant shows Riel prices too (Settings → Guest menu); else null */
      khrRate: number | null
+     /** The menu on now (Lunch · 11:00–14:30) and, off-hours, the next one ("Dinner from 17:00") */
+     menu?: { name: string; hours: string | null; next: string | null } | null
 }) {
      const description = pickText(profile.description, locale)
      const openToday = today !== null && profile.hours.days.includes(today)
@@ -97,13 +100,23 @@ export function GuestMenu({
                               {description && (
                                    <p className="mt-1.5 text-sm opacity-90">{description}</p>
                               )}
-                              {table && (
-                                   <p className="mt-2 text-sm font-semibold opacity-90">{table}</p>
+                              {(table || menu) && (
+                                   <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold opacity-90">
+                                        {table && <span>{table}</span>}
+                                        {menu && (
+                                             <span className="rounded-full bg-black/15 px-2.5 py-0.5 text-xs">
+                                                  {menu.hours
+                                                       ? `${menu.name} · ${menu.hours}`
+                                                       : menu.name}
+                                             </span>
+                                        )}
+                                   </p>
                               )}
                          </div>
                     </header>
 
                     {(wifi ||
+                         menu?.next ||
                          profile.phone ||
                          profile.address ||
                          profile.hours.days.length > 0) && (
@@ -120,6 +133,12 @@ export function GuestMenu({
                                                     closes: profile.hours.closes,
                                                })
                                              : copy.closedToday}
+                                   </p>
+                              )}
+                              {menu?.next && (
+                                   <p className="flex items-center gap-2 font-semibold text-(--tpl-accent)">
+                                        <Clock aria-hidden className="size-4 shrink-0" />
+                                        {menu.next}
                                    </p>
                               )}
                               {wifi && (

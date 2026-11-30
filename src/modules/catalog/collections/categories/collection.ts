@@ -11,8 +11,9 @@ import {
      translatedTextField,
 } from '@/modules/core/payload'
 
-import { CATEGORY_LIMITS } from './constants'
+import { CATEGORY_LIMITS, CATEGORY_STATUSES } from './constants'
 import { blockDeleteWithProducts } from './hooks/block-delete-with-products'
+import { requireSameTenantMenus } from './hooks/require-same-tenant-menus'
 
 /**
  * Menu categories (Module 8, guide p.9) — e.g. Khmer Classics, Noodles, Drinks. Organization-wide
@@ -23,7 +24,7 @@ export const Categories: CollectionConfig = {
      admin: {
           group: ADMIN_GROUPS.restaurant,
           useAsTitle: 'title',
-          defaultColumns: ['title', 'sortOrder', 'tenant'],
+          defaultColumns: ['title', 'status', 'sortOrder', 'tenant'],
      },
      defaultSort: 'sortOrder',
      access: {
@@ -33,12 +34,31 @@ export const Categories: CollectionConfig = {
           delete: tenantManagers,
      },
      hooks: {
-          beforeChange: [requireTenantManager, appendSortOrder('categories')],
+          beforeChange: [
+               requireTenantManager,
+               requireSameTenantMenus,
+               appendSortOrder('categories'),
+          ],
           beforeDelete: [blockDeleteWithProducts],
      },
      fields: [
           translatedTextField({ name: 'name', required: true, maxLength: CATEGORY_LIMITS.name }),
           adminTitleField(),
+          {
+               // hidden = not on the guest menu (nor its products); kept for later
+               name: 'status',
+               type: 'select',
+               defaultValue: 'active',
+               options: [...CATEGORY_STATUSES],
+               index: true,
+          },
+          {
+               // The menus this category is in (Lunch, Dinner…); none = every menu
+               name: 'menus',
+               type: 'relationship',
+               relationTo: 'menus',
+               hasMany: true,
+          },
           { name: 'sortOrder', type: 'number', index: true },
      ],
 }

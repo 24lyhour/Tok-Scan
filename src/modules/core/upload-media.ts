@@ -1,5 +1,7 @@
 import type { Payload, TypedUser } from 'payload'
 
+import { relationId } from '@/shared/lib/payload'
+
 /**
  * Store an uploaded image in `media` for one organization (logos, covers, dish photos) — the ONE
  * upload path, written as the signed-in user so the media access rules apply. Returns the id.
@@ -23,4 +25,21 @@ export async function uploadMedia(
           overrideAccess: false,
      })
      return media.id
+}
+
+/**
+ * A photo picked from the media library: its id if it is this organization's own image, else
+ * null (media files are public to read, so an id alone must never be trusted).
+ */
+export async function ownMediaId(
+     payload: Payload,
+     id: number,
+     tenant: number,
+): Promise<number | null> {
+     const media = await payload
+          .findByID({ collection: 'media', id, depth: 0, overrideAccess: true })
+          .catch(() => null)
+     return media && relationId(media.tenant) === tenant && media.mimeType?.startsWith('image/')
+          ? media.id
+          : null
 }

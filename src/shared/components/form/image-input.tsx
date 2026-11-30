@@ -1,22 +1,31 @@
 'use client'
 
-import { ImagePlus } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { ImagePlus, Pencil, X } from 'lucide-react'
+import { type DragEvent, useEffect, useRef, useState } from 'react'
 
+import { useTranslations } from '@/i18n/client'
+import { MediaLibraryModal, useMediaLibrary } from '@/shared/components/media-library'
 import { cn } from '@/shared/lib/utils'
 
 import { Field } from './field'
 
-const ASPECT = {
-     square: 'aspect-square w-20',
-     photo: 'aspect-[4/3] w-28',
-     wide: 'aspect-[16/9] w-40',
+/** How the image sits in the box: a logo is shown whole; photos fill the box */
+const FIT = {
+     square: 'object-contain p-4',
+     photo: 'object-cover',
+     wide: 'object-cover',
 } as const
 
 /**
- * An image upload with a preview: choose / replace a file, or remove the current image (posts
- * `<removeName>=on`). Works with useActionForm: pass `form.fieldProps(name, { hint: true })`.
- * Used for dish photos, logos, cover photos…
+ * An image field: ONE full-width drop box (200 px tall by default, like Gravity Forms). Click it
+ * (or drop a photo on it) to add / change the image;
+ * the ✕ on its corner removes it (posts `<removeName>=on`). Works with useActionForm: pass
+ * `form.fieldProps(name, { hint: true })`.
+ *
+ * Inside a media library provider, with `libraryName` (e.g. "photoId"), the click opens the media
+ * library — pick a photo already uploaded, or upload one there; the pick posts
+ * `<libraryName>=<id>`. Without it, the click opens the file picker. Used for dish photos, logos,
+ * cover photos…
  */
 export function ImageInput({
      id,
@@ -27,9 +36,11 @@ export function ImageInput({
      removeName,
      accept,
      aspect = 'photo',
+     height = 200,
      error,
      onPick,
      labels,
+     libraryName,
 }: {
      id: string
      /** `form.fieldProps(name, { hint: true })` — gives the input its name and error wiring */
@@ -42,14 +53,26 @@ export function ImageInput({
      removeName: string
      /** e.g. "image/jpeg,image/png,image/webp" */
      accept: string
-     aspect?: keyof typeof ASPECT
+     /** square = a logo (shown whole) · photo / wide = filled */
+     aspect?: keyof typeof FIT
+     /** Box height in px (full width) */
+     height?: number
      error?: string
      onPick?: () => void
      labels: { choose: string; replace: string; remove: string }
+     /** Hidden field for a photo picked from the media library, e.g. "photoId" */
+     libraryName?: string
 }) {
      const fileRef = useRef<HTMLInputElement>(null)
      const [preview, setPreview] = useState<string | null>(currentUrl)
      const [removed, setRemoved] = useState(false)
+     const [chosen, setChosen] = useState<number | null>(null)
+     const [dragging, setDragging] = useState(false)
+     const [libraryOpen, setLibraryOpen] = useState(false)
+     const library = useMediaLibrary()
+     const text = useTranslations('common').m.mediaLibrary
+     const useLibrary = Boolean(library && libraryName)
+
      // Free the browser's copy of a picked file
      useEffect(
           () => () => {
@@ -58,59 +81,127 @@ export function ImageInput({
           [preview],
      )
 
+     const pickFile = (file: File | undefined) => {
+          setPreview(file ? URL.createObjectURL(file) : currentUrl)
+          setRemoved(false)
+          setChosen(null)
+          onPick?.()
+     }
+
+     /** Click on the tile: the media library, or the file picker */
+     const open = () => (useLibrary ? setLibraryOpen(true) : fileRef.current?.click())
+
+     const remove = () => {
+          if (fileRef.current) fileRef.current.value = ''
+          setPreview(null)
+          setChosen(null)
+          setRemoved(Boolean(currentUrl))
+     }
+
+     const onDrop = (e: DragEvent) => {
+          e.preventDefault()
+          setDragging(false)
+          const file = e.dataTransfer.files[0]
+          if (!file || !fileRef.current) return
+          // Put the dropped file in the form's file input, as if it had been chosen
+          const files = new DataTransfer()
+          files.items.add(file)
+          fileRef.current.files = files.files
+          pickFile(file)
+     }
+
      return (
           <Field id={id} label={label} hint={hint} error={error}>
-               <div className="flex items-center gap-4">
-                    <span
+               <div className="relative">
+                    <button
+                         type="button"
+                         onClick={open}
+                         onDragOver={(e) => {
+                              e.preventDefault()
+                              setDragging(true)
+                         }}
+                         onDragLeave={() => setDragging(false)}
+                         onDrop={onDrop}
+                         aria-label={preview ? labels.replace : labels.choose}
+                         title={preview ? labels.replace : labels.choose}
+                         style={{ height }}
                          className={cn(
-                              'flex shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-line bg-paper text-ink-3',
-                              ASPECT[aspect],
+                              'group relative flex w-full flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl border bg-paper px-6 text-center text-ink-3 outline-none transition-colors focus-visible:ring-3 focus-visible:ring-brand-300',
+                              preview
+                                   ? 'border-line'
+                                   : 'border-2 border-dashed border-ink-3/30 hover:border-brand-500 hover:bg-brand-50/40 hover:text-brand-700',
+                              dragging && 'border-brand-500 bg-brand-50 text-brand-700',
                          )}
                     >
                          {preview ? (
-                              // eslint-disable-next-line @next/next/no-img-element -- local preview or stored image
-                              <img src={preview} alt="" className="size-full object-cover" />
+                              <>
+                                   {/* eslint-disable-next-line @next/next/no-img-element -- local preview or stored image */}
+                                   <img
+                                        src={preview}
+                                        alt=""
+                                        className={cn('absolute inset-0 size-full', FIT[aspect])}
+                                   />
+                                   {/* Hover: "click to change" */}
+                                   <span className="absolute inset-0 flex items-center justify-center gap-2 bg-ink/45 text-sm font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                                        <Pencil aria-hidden className="size-4" />
+                                        {labels.replace}
+                                   </span>
+                              </>
                          ) : (
-                              <ImagePlus aria-hidden className="size-6" />
+                              <>
+                                   <span className="flex size-12 items-center justify-center rounded-full bg-white text-brand-700 shadow-sm">
+                                        <ImagePlus aria-hidden className="size-6" />
+                                   </span>
+                                   <span className="text-sm font-semibold text-ink">
+                                        {labels.choose}
+                                   </span>
+                                   <span className="max-w-xs text-xs">
+                                        {useLibrary ? text.tileLibrary : text.tile}
+                                   </span>
+                              </>
                          )}
-                    </span>
-                    <div className="flex flex-col items-start gap-1.5">
-                         <input
-                              {...inputProps}
-                              ref={fileRef}
-                              type="file"
-                              accept={accept}
-                              className="sr-only"
-                              onChange={(e) => {
-                                   const file = e.target.files?.[0]
-                                   setPreview(file ? URL.createObjectURL(file) : currentUrl)
-                                   setRemoved(false)
-                                   onPick?.()
-                              }}
-                         />
+                    </button>
+                    {preview && (
+                         // ✕ on the corner removes the image
                          <button
                               type="button"
-                              onClick={() => fileRef.current?.click()}
-                              className="rounded-xl border border-line bg-white px-3 py-2 text-sm font-semibold text-ink hover:bg-paper"
+                              onClick={remove}
+                              aria-label={labels.remove}
+                              title={labels.remove}
+                              className="absolute top-2.5 right-2.5 flex size-8 items-center justify-center rounded-full bg-white/95 text-ink-2 shadow-sm outline-none hover:bg-error hover:text-white focus-visible:ring-3 focus-visible:ring-brand-300"
                          >
-                              {preview ? labels.replace : labels.choose}
+                              <X aria-hidden className="size-4" />
                          </button>
-                         {preview && (
-                              <button
-                                   type="button"
-                                   onClick={() => {
-                                        if (fileRef.current) fileRef.current.value = ''
-                                        setPreview(null)
-                                        setRemoved(Boolean(currentUrl))
-                                   }}
-                                   className="text-xs font-semibold text-error hover:underline"
-                              >
-                                   {labels.remove}
-                              </button>
-                         )}
-                         {removed && <input type="hidden" name={removeName} value="on" />}
-                    </div>
+                    )}
+
+                    <input
+                         {...inputProps}
+                         ref={fileRef}
+                         type="file"
+                         accept={accept}
+                         tabIndex={-1}
+                         className="sr-only"
+                         onChange={(e) => pickFile(e.target.files?.[0])}
+                    />
+                    {removed && <input type="hidden" name={removeName} value="on" />}
+                    {chosen !== null && libraryName && (
+                         <input type="hidden" name={libraryName} value={chosen} />
+                    )}
                </div>
+               {useLibrary && (
+                    <MediaLibraryModal
+                         isOpen={libraryOpen}
+                         onOpenChange={setLibraryOpen}
+                         accept={accept}
+                         onSelect={(photo) => {
+                              if (fileRef.current) fileRef.current.value = ''
+                              setPreview(photo.url)
+                              setChosen(photo.id)
+                              setRemoved(false)
+                              onPick?.()
+                         }}
+                    />
+               )}
           </Field>
      )
 }

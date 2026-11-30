@@ -88,6 +88,7 @@ export const templates: TemplatesContent = {
           directions: '导航',
           openToday: '今日营业 · {opens}–{closes}',
           closedToday: '今日休息',
+          nextMenu: '{name} {time} 起',
           follow: '关注我们',
           previewBar: '预览 · {name}',
           previewHint: '只有您能看到此栏。在您添加菜品前显示示例菜品。',

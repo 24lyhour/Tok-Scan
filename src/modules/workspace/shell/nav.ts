@@ -60,10 +60,10 @@ export const NAV: { group: NavGroupId; items: NavItem[] }[] = [
      {
           group: 'catalogue',
           items: [
-               // One Menu page holds categories and dishes (guide p.9)
+               // Menu Management = categories + products together (guide p.9); each also has its own page
                { id: 'menu', icon: BookOpen, href: APP_ROUTES.menu },
-               { id: 'categories', icon: Tag, href: APP_ROUTES.menu },
-               { id: 'products', icon: Package, href: APP_ROUTES.menu },
+               { id: 'categories', icon: Tag, href: APP_ROUTES.menuCategories },
+               { id: 'products', icon: Package, href: APP_ROUTES.menuProducts },
                // Guest menu templates (6; one free, all from Growth)
                { id: 'design', icon: Palette, href: APP_ROUTES.menuDesign },
           ],

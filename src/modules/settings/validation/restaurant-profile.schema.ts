@@ -23,14 +23,23 @@ const image = imageFileField({
      typeCode: 'photoType',
 })
 
+/** A media library photo id; blank = none */
+const libraryId = z.preprocess(
+     (v) => (v === '' || v == null ? undefined : v),
+     z.coerce.number().int().positive().optional(),
+)
+
 const description = optionalText(ORGANIZATION_LIMITS.description)
 const social = optionalText(ORGANIZATION_LIMITS.social).refine(isSocialLink, 'linkInvalid')
 
 export const restaurantProfileSchema = z
      .object({
           logo: image,
+          /** Picked from the media library (instead of a new file) */
+          logoId: libraryId,
           removeLogo: switchField(),
           cover: image,
+          coverId: libraryId,
           removeCover: switchField(),
           descriptionEn: description,
           descriptionKm: description,
@@ -49,8 +58,10 @@ export const restaurantProfileSchema = z
                telegram: v.telegram,
           },
           logo: v.logo,
+          logoId: v.logoId ?? null,
           removeLogo: v.removeLogo,
           cover: v.cover,
+          coverId: v.coverId ?? null,
           removeCover: v.removeCover,
      }))
 
