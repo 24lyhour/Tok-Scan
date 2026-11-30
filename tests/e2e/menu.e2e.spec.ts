@@ -210,6 +210,10 @@ test('categories page: hide a category, status tabs and search', async ({ page }
      await form.getByRole('switch', { name: 'Hide from guests' }).click()
      await form.getByRole('button', { name: 'Save' }).click()
      await expect(form).toBeHidden()
+     // Every form drawer confirms with a toast
+     await expect(
+          page.getByRole('region', { name: 'Notifications' }).getByText('Changes saved'),
+     ).toBeVisible()
      await expect(page.getByRole('row', { name: /Noodles/ })).toContainText('Hidden')
      await expect(page.getByRole('row', { name: /Khmer Classics/ })).toContainText('Active')
 
@@ -230,7 +234,70 @@ test('categories page: hide a category, status tabs and search', async ({ page }
      await page.getByPlaceholder('Search categories').press('Enter')
      await expect(page.getByText('No categories match.')).toBeVisible()
 
-     // Menu Management marks it Hidden too
+     // Menu Management (in the Lunch menu) marks it Hidden too
      await page.goto('/menu')
+     await page.getByRole('region', { name: 'Menus' }).getByRole('link', { name: /Lunch/ }).click()
      await expect(page.getByRole('link', { name: /Noodles/ })).toContainText('Hidden')
+})
+
+test('menus page: every menu in a table; add, make default, filter, search', async ({ page }) => {
+     await apiLogin(page, testOwner)
+     await page.goto('/menu')
+     // From the Menus bar → the table of all menus
+     await page.getByRole('link', { name: 'View all menus' }).click()
+     await expect(page).toHaveURL(/\/menu\/menus$/)
+     const sidebar = page.getByRole('navigation').first()
+     await expect(sidebar.getByRole('link', { name: 'Menus', exact: true })).toHaveAttribute(
+          'aria-current',
+          'page',
+     )
+     const lunch = page.getByRole('row', { name: /Lunch/ })
+     await expect(lunch).toContainText('11:00–14:30')
+     await expect(lunch).toContainText('Default menu')
+
+     // Add "Dinner" from the table
+     await page.getByRole('button', { name: /Add menu/ }).click()
+     const form = page.getByRole('dialog', { name: 'Add menu' })
+     await form.getByLabel(/^Name \(English\)/).fill('Dinner')
+     await form.getByRole('radio', { name: 'All day, every day' }).click()
+     await form.getByRole('button', { name: 'Save menu' }).click()
+     await expect(form).toBeHidden()
+     const dinner = page.getByRole('row', { name: /Dinner/ })
+     await expect(dinner).toContainText('All day')
+
+     // Make Dinner the default: Lunch loses it
+     await dinner.getByRole('button', { name: 'Make default' }).click()
+     await expect(dinner).toContainText('Default menu')
+     await expect(lunch.getByRole('button', { name: 'Make default' })).toBeVisible()
+
+     // Tabs add up; search finds one
+     const tabs = page.getByRole('navigation', { name: 'Status' })
+     await expect(tabs.getByRole('link', { name: /All/ })).toContainText('2')
+     await page.getByPlaceholder('Search menus').fill('din')
+     await page.getByPlaceholder('Search menus').press('Enter')
+     await expect(page.getByRole('row', { name: /Dinner/ })).toBeVisible()
+     await expect(page.getByRole('row', { name: /Lunch/ })).toHaveCount(0)
+})
+
+test('Menu Management: "All menus" lists the menus as a table; a menu shows its categories', async ({
+     page,
+}) => {
+     await apiLogin(page, testOwner)
+     await page.goto('/menu')
+     await page.waitForLoadState('networkidle')
+     // The table of menus
+     await expect(page.getByRole('row', { name: /Lunch/ })).toContainText('11:00–14:30')
+     await expect(page.getByRole('row', { name: /Dinner/ })).toBeVisible()
+     // Opening a menu from the table shows its categories
+     await page.getByRole('row', { name: /Lunch/ }).getByRole('link', { name: 'Lunch' }).click()
+     await expect(page).toHaveURL(/\/menu\?menu=\d+$/)
+     await expect(page.getByRole('link', { name: /Noodles/ })).toBeVisible()
+     // The category form shows "Show in menus" (ticked: the menu being viewed)
+     await page.getByRole('button', { name: 'Add category' }).first().click()
+     const form = page.getByRole('dialog', { name: 'Add category' })
+     await expect(form.getByText('Show in menus')).toBeVisible()
+     await expect(form.getByRole('button', { name: 'Lunch' })).toHaveAttribute(
+          'aria-pressed',
+          'true',
+     )
 })

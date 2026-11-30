@@ -8,6 +8,8 @@ export const APP_ROUTES = {
      menu: '/menu',
      /** Guest menu design: choose one of the templates */
      menuDesign: '/menu/design',
+     /** Every menu (Lunch, Dinner…) with its schedule (sidebar → Menus) */
+     menuMenus: '/menu/menus',
      /** Every category (sidebar → Categories) */
      menuCategories: '/menu/categories',
      /** Every product, with filters (sidebar → Products) */

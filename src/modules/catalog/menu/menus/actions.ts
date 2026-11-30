@@ -82,3 +82,24 @@ export async function deleteMenu(rawId: number): Promise<DeleteResult> {
      revalidatePath(APP_ROUTES.menu, 'layout')
      return { ok: true }
 }
+
+/** Make this menu the default (shown when no schedule matches); the old default is cleared. */
+export async function makeDefaultMenu(rawId: number): Promise<DeleteResult> {
+     const { payload, user, canEdit } = await getMenuContext()
+     const id = idSchema.safeParse(rawId)
+     if (!canEdit || !id.success) return { ok: false, error: 'generic' }
+     try {
+          await payload.update({
+               collection: 'menus',
+               id: id.data,
+               data: { isDefault: true },
+               user,
+               overrideAccess: false,
+          })
+     } catch (error) {
+          payload.logger.error({ err: error, msg: 'Menu: making a menu the default failed' })
+          return { ok: false, error: menuErrorFrom(error).formError ?? 'generic' }
+     }
+     revalidatePath(APP_ROUTES.menu, 'layout')
+     return { ok: true }
+}

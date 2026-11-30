@@ -67,6 +67,14 @@ const nextConfig: NextConfig = {
      turbopack: {
           root: path.resolve(dirname),
      },
+     experimental: {
+          serverActions: {
+               // Forms send photos to server actions (Next's default limit is 1 MB). Photos are
+               // max 2 MB each and Restaurant profile can send a logo + a cover at once; 4.5 MB is
+               // also Vercel's own request limit, so a bigger body would fail there anyway.
+               bodySizeLimit: '4.5mb',
+          },
+     },
 }
 
 export default withPayload(nextConfig, { devBundleServerPackages: false })

@@ -4,6 +4,7 @@
  */
 import {
      BookOpen,
+     CalendarClock,
      ChartColumn,
      ClipboardList,
      LayoutDashboard,
@@ -28,6 +29,7 @@ export type NavGroupId = (typeof NAV_GROUPS)[number]
 export const NAV_ITEMS = [
      'dashboard',
      'menu',
+     'menus',
      'categories',
      'products',
      'design',
@@ -62,6 +64,7 @@ export const NAV: { group: NavGroupId; items: NavItem[] }[] = [
           items: [
                // Menu Management = categories + products together (guide p.9); each also has its own page
                { id: 'menu', icon: BookOpen, href: APP_ROUTES.menu },
+               { id: 'menus', icon: CalendarClock, href: APP_ROUTES.menuMenus },
                { id: 'categories', icon: Tag, href: APP_ROUTES.menuCategories },
                { id: 'products', icon: Package, href: APP_ROUTES.menuProducts },
                // Guest menu templates (6; one free, all from Growth)

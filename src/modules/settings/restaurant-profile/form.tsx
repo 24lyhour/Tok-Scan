@@ -1,6 +1,5 @@
 'use client'
 
-
 import { useTranslations } from '@/i18n/client'
 import {
      ORGANIZATION_LIMITS,

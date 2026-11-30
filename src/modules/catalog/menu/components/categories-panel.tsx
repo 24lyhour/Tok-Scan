@@ -2,7 +2,6 @@
 
 import { Pencil, Plus } from 'lucide-react'
 import Link from 'next/link'
-import { useState } from 'react'
 
 import { useTranslations } from '@/i18n/client'
 import { plural } from '@/shared/i18n/format'

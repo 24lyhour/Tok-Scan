@@ -19,11 +19,14 @@ export function MediaLibraryModal({
      onOpenChange,
      onSelect,
      accept = 'image/jpeg,image/png,image/webp',
+     maxBytes = 2 * 1024 * 1024,
 }: {
      isOpen: boolean
      onOpenChange: (open: boolean) => void
      onSelect: (item: MediaItem) => void
      accept?: string
+     /** Larger files are refused here, before uploading (the server checks again) */
+     maxBytes?: number
 }) {
      const source = useMediaLibrary()
      const { m } = useTranslations('common')
@@ -67,6 +70,9 @@ export function MediaLibraryModal({
      const upload = async (file: File | undefined) => {
           if (!source || !file) return
           setError(null)
+          // Same rules as the server, checked first: no slow upload just to be refused
+          if (!accept.split(',').includes(file.type)) return setError(copy.errors.photoType)
+          if (file.size > maxBytes) return setError(copy.errors.photoSize)
           setUploading(true)
           try {
                const data = new FormData()

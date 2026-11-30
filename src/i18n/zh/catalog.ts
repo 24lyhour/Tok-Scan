@@ -1,7 +1,7 @@
 import type { CatalogContent } from '../en/catalog'
 
 export const catalog: CatalogContent = {
-     meta: { title: '菜单', products: '产品', categories: '分类' },
+     meta: { title: '菜单', menus: '菜单列表', products: '产品', categories: '分类' },
      intro: '分类、菜品、供应状态和价格集中管理。这里的分类顺序就是顾客看到的顺序。',
      categories: {
           title: '分类',
@@ -29,6 +29,24 @@ export const catalog: CatalogContent = {
           hint: '顾客看到当前时段的菜单；★ = 默认菜单，在没有匹配时段时显示。',
           emptyHint: '全天一个菜单。可添加早餐、午餐或晚餐等菜单，各有自己的时间。',
           limitReached: '您的套餐包含 3 个菜单。升级到 Growth 可添加更多。',
+          viewAll: '查看全部菜单',
+     },
+     menusPage: {
+          intro: '您的所有菜单及顾客看到它们的时间。★ = 默认菜单，在没有匹配时段时显示。',
+          search: '搜索菜单',
+          tabs: { all: '全部', live: '正在显示', off: '当前未显示' },
+          status: { live: '正在显示', off: '当前未显示' },
+          columns: {
+               name: '菜单',
+               when: '时间',
+               categories: '分类',
+               status: '状态',
+               default: '默认',
+               actions: '操作',
+          },
+          categories: { other: '{count} 个分类' },
+          makeDefault: '设为默认',
+          noMatch: '没有匹配的菜单。',
      },
      menuForm: {
           addTitle: '添加菜单',
@@ -106,7 +124,7 @@ export const catalog: CatalogContent = {
           translationsHint: '顾客看到自己的语言；留空则显示英文名称。',
           hidden: '对顾客隐藏',
           hiddenHint: '顾客看不到此分类及其产品。可留待以后使用。',
-          menus: '菜单',
+          menus: '显示在哪些菜单',
           menusHint: '仅在勾选的菜单中显示。',
           menusAll: '未勾选：在所有菜单中显示。',
           save: '保存',

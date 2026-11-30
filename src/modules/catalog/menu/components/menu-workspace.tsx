@@ -17,6 +17,8 @@ import { MENU_TABS, menuHref } from '../query'
 import { CategoriesPanel } from './categories-panel'
 import { DishesTable } from './dishes-table'
 import { MenusBar } from './menus-bar'
+import { MenusTable } from '../../menus/components/menus-table'
+import type { MenuRow } from '../../menus/query'
 
 type Editing<T> = { open: boolean; item?: T }
 
@@ -31,6 +33,7 @@ export function MenuWorkspace({
      canEdit,
      exchangeRate,
      design,
+     menuRows,
 }: {
      data: MenuData
      query: MenuQuery
@@ -39,6 +42,8 @@ export function MenuWorkspace({
      exchangeRate: number
      /** Link to Menu design (how guests see the menu) */
      design: { href: string; label: string }
+     /** The menus table ("All menus"): each menu with its categories and whether it's on now */
+     menuRows: MenuRow[]
 }) {
      const { m, locale } = useTranslations('catalog')
      const copy = m.dishes
@@ -46,6 +51,8 @@ export function MenuWorkspace({
      const [dish, setDish] = useState<Editing<MenuDish>>({ open: false })
      const [menu, setMenu] = useState<Editing<MenuSummary>>({ open: false })
      const hasCategories = data.categories.length > 0
+     // With menus, "All menus" shows them as a table; a menu shows its categories + products
+     const overview = data.menus.length > 0 && query.menu === null
      const addDish = () => setDish({ open: true })
      const addCategory = () => setCategory({ open: true })
      const secondaryButton =
@@ -96,104 +103,117 @@ export function MenuWorkspace({
                     onAdd={() => setMenu({ open: true })}
                     onEdit={(item) => setMenu({ open: true, item })}
                />
-               <div className="grid items-start gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]">
-                    <CategoriesPanel
-                         categories={data.categories}
-                         query={query}
-                         base={base}
-                         total={data.totalDishes}
+               {overview ? (
+                    // "All menus": the table of menus — pick one to see its categories and products
+                    <MenusTable
+                         rows={menuRows}
+                         menuBase={base}
                          canEdit={canEdit}
-                         onAdd={addCategory}
-                         onEdit={(item) => setCategory({ open: true, item })}
+                         onEdit={(item) => setMenu({ open: true, item })}
+                         empty={m.menus.emptyHint}
                     />
+               ) : (
+                    <div className="grid items-start gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]">
+                         <CategoriesPanel
+                              categories={data.categories}
+                              query={query}
+                              base={base}
+                              total={data.totalDishes}
+                              canEdit={canEdit}
+                              onAdd={addCategory}
+                              onEdit={(item) => setCategory({ open: true, item })}
+                         />
 
-                    {data.totalDishes === 0 ? (
-                         <section className="flex flex-col items-center rounded-2xl border border-dashed border-line bg-white px-6 py-14 text-center">
-                              <span className="flex size-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-700">
-                                   <UtensilsCrossed aria-hidden className="size-6" />
-                              </span>
-                              <h2 className="mt-4 text-lg font-bold text-ink">{copy.firstTitle}</h2>
-                              <p className="mt-1 max-w-sm text-sm text-ink-3">
-                                   {hasCategories ? copy.firstBodyReady : copy.firstBody}
-                              </p>
-                              {canEdit && (
-                                   <div className="mt-5 flex flex-wrap justify-center gap-2">
-                                        {!hasCategories && (
-                                             <button
-                                                  type="button"
-                                                  onClick={addCategory}
-                                                  className={secondaryButton}
-                                             >
-                                                  <Plus aria-hidden className="size-4" />
-                                                  {m.categories.add}
-                                             </button>
-                                        )}
-                                        {addDishButton}
-                                   </div>
-                              )}
-                         </section>
-                    ) : (
-                         <TableCard>
-                              <TableTabs
-                                   label={copy.columns.status}
-                                   active={query.tab}
-                                   tabs={MENU_TABS.map((tab) => ({
-                                        id: tab,
-                                        label: copy.tabs[tab],
-                                        count: localizeDigits(data.tabCounts[tab], locale),
-                                        href: menuHref(base, query, { tab }),
-                                   }))}
-                              />
-                              <TableSearch
-                                   action={base}
-                                   placeholder={copy.search}
-                                   defaultValue={query.q}
-                                   keep={{
-                                        category: query.category
-                                             ? String(query.category)
-                                             : undefined,
-                                        tab: query.tab === 'all' ? undefined : query.tab,
-                                   }}
-                              />
-                              <DishesTable
-                                   dishes={data.dishes}
-                                   categories={data.categories}
-                                   canEdit={canEdit}
-                                   onEdit={(item) => setDish({ open: true, item })}
-                              />
-                         </TableCard>
-                    )}
+                         {data.totalDishes === 0 ? (
+                              <section className="flex flex-col items-center rounded-2xl border border-dashed border-line bg-white px-6 py-14 text-center">
+                                   <span className="flex size-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-700">
+                                        <UtensilsCrossed aria-hidden className="size-6" />
+                                   </span>
+                                   <h2 className="mt-4 text-lg font-bold text-ink">
+                                        {copy.firstTitle}
+                                   </h2>
+                                   <p className="mt-1 max-w-sm text-sm text-ink-3">
+                                        {hasCategories ? copy.firstBodyReady : copy.firstBody}
+                                   </p>
+                                   {canEdit && (
+                                        <div className="mt-5 flex flex-wrap justify-center gap-2">
+                                             {!hasCategories && (
+                                                  <button
+                                                       type="button"
+                                                       onClick={addCategory}
+                                                       className={secondaryButton}
+                                                  >
+                                                       <Plus aria-hidden className="size-4" />
+                                                       {m.categories.add}
+                                                  </button>
+                                             )}
+                                             {addDishButton}
+                                        </div>
+                                   )}
+                              </section>
+                         ) : (
+                              <TableCard>
+                                   <TableTabs
+                                        label={copy.columns.status}
+                                        active={query.tab}
+                                        tabs={MENU_TABS.map((tab) => ({
+                                             id: tab,
+                                             label: copy.tabs[tab],
+                                             count: localizeDigits(data.tabCounts[tab], locale),
+                                             href: menuHref(base, query, { tab }),
+                                        }))}
+                                   />
+                                   <TableSearch
+                                        action={base}
+                                        placeholder={copy.search}
+                                        defaultValue={query.q}
+                                        keep={{
+                                             category: query.category
+                                                  ? String(query.category)
+                                                  : undefined,
+                                             tab: query.tab === 'all' ? undefined : query.tab,
+                                        }}
+                                   />
+                                   <DishesTable
+                                        dishes={data.dishes}
+                                        categories={data.categories}
+                                        canEdit={canEdit}
+                                        onEdit={(item) => setDish({ open: true, item })}
+                                   />
+                              </TableCard>
+                         )}
+                    </div>
+               )}
 
-                    {canEdit && (
-                         <>
-                              <CategoryFormModal
-                                   key={`category-${category.item?.id ?? `new-${query.menu ?? 'all'}`}`}
-                                   isOpen={category.open}
-                                   onOpenChange={(open) => setCategory((c) => ({ ...c, open }))}
-                                   category={category.item}
-                                   menus={data.menus}
-                                   defaultMenu={query.menu}
-                              />
-                              <MenuFormModal
-                                   key={`menu-${menu.item?.id ?? 'new'}`}
-                                   isOpen={menu.open}
-                                   onOpenChange={(open) => setMenu((x) => ({ ...x, open }))}
-                                   menu={menu.item}
-                              />
-                              <DishFormModal
-                                   key={`dish-${dish.item?.id ?? 'new'}`}
-                                   isOpen={dish.open}
-                                   onOpenChange={(open) => setDish((d) => ({ ...d, open }))}
-                                   dish={dish.item}
-                                   categories={data.categories}
-                                   // The category being viewed, else the first one — never an empty
-                                   // "Choose a category" (Save would stay disabled with one category)
-                                   defaultCategory={query.category ?? data.categories[0]?.id}
-                                   exchangeRate={exchangeRate}
-                              />
-                         </>
-                    )}
-               </div>
+               {canEdit && (
+                    <>
+                         <CategoryFormModal
+                              key={`category-${category.item?.id ?? `new-${query.menu ?? 'all'}`}`}
+                              isOpen={category.open}
+                              onOpenChange={(open) => setCategory((c) => ({ ...c, open }))}
+                              category={category.item}
+                              menus={data.menus}
+                              defaultMenu={query.menu}
+                         />
+                         <MenuFormModal
+                              key={`menu-${menu.item?.id ?? 'new'}`}
+                              isOpen={menu.open}
+                              onOpenChange={(open) => setMenu((x) => ({ ...x, open }))}
+                              menu={menu.item}
+                         />
+                         <DishFormModal
+                              key={`dish-${dish.item?.id ?? 'new'}`}
+                              isOpen={dish.open}
+                              onOpenChange={(open) => setDish((d) => ({ ...d, open }))}
+                              dish={dish.item}
+                              categories={data.categories}
+                              // The category being viewed, else the first one — never an empty
+                              // "Choose a category" (Save would stay disabled with one category)
+                              defaultCategory={query.category ?? data.categories[0]?.id}
+                              exchangeRate={exchangeRate}
+                         />
+                    </>
+               )}
           </div>
      )
 }

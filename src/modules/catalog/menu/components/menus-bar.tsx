@@ -1,19 +1,17 @@
 'use client'
 
-import { Clock, Pencil, Plus, Star, Trash2 } from 'lucide-react'
+import { Clock, List, Pencil, Plus, Star } from 'lucide-react'
 import Link from 'next/link'
-import { useState, useTransition } from 'react'
-import { Button } from 'react-aria-components'
 
 import { useTranslations } from '@/i18n/client'
-import { TokScanConfirmModal } from '@/shared/components/tok-scan-modal'
-import { interpolate, localizeDigits } from '@/shared/i18n/format'
+import { APP_ROUTES } from '@/shared/config/app-routes'
+import { localizeDigits } from '@/shared/i18n/format'
 import { pickText } from '@/shared/i18n/translated-text'
 import { cn } from '@/shared/lib/utils'
 
 import type { MenuQuery, MenuSummary } from '../../types'
-import { deleteMenu } from '../menus/actions'
 import { menuHref } from '../query'
+import { MenuDeleteButton } from './menu-delete-button'
 import { useScheduleLabel } from './schedule-label'
 
 /**
@@ -39,10 +37,7 @@ export function MenusBar({
 }) {
      const { m, locale } = useTranslations('catalog')
      const copy = m.menus
-     const common = useTranslations('common').m
      const scheduleLabel = useScheduleLabel()
-     const [error, setError] = useState<string | null>(null)
-     const [pending, startTransition] = useTransition()
      const full = limit !== null && menus.length >= limit
      const chip = (active: boolean) =>
           cn(
@@ -99,56 +94,7 @@ export function MenusBar({
                                              >
                                                   <Pencil aria-hidden className="size-3.5" />
                                              </button>
-                                             <TokScanConfirmModal
-                                                  title={interpolate(copy.deleteTitle, { name })}
-                                                  description={copy.deleteBody}
-                                                  trigger={
-                                                       <Button
-                                                            aria-label={`${copy.delete} · ${name}`}
-                                                            className="flex size-8 cursor-pointer items-center justify-center rounded-lg text-ink-3 outline-none hover:bg-paper hover:text-error data-focus-visible:ring-3 data-focus-visible:ring-brand-300"
-                                                       >
-                                                            <Trash2
-                                                                 aria-hidden
-                                                                 className="size-3.5"
-                                                            />
-                                                       </Button>
-                                                  }
-                                                  actions={(close) => (
-                                                       <>
-                                                            <button
-                                                                 type="button"
-                                                                 onClick={close}
-                                                                 className="h-11 rounded-xl border border-line px-5 text-sm font-semibold text-ink hover:bg-paper"
-                                                            >
-                                                                 {common.actions.cancel}
-                                                            </button>
-                                                            <button
-                                                                 type="button"
-                                                                 disabled={pending}
-                                                                 onClick={() =>
-                                                                      startTransition(async () => {
-                                                                           const result =
-                                                                                await deleteMenu(
-                                                                                     menu.id,
-                                                                                )
-                                                                           setError(
-                                                                                result.ok
-                                                                                     ? null
-                                                                                     : m.errors[
-                                                                                            result
-                                                                                                 .error
-                                                                                       ],
-                                                                           )
-                                                                           close()
-                                                                      })
-                                                                 }
-                                                                 className="h-11 rounded-xl bg-error px-5 text-sm font-semibold text-white hover:bg-error/90 disabled:opacity-60"
-                                                            >
-                                                                 {copy.delete}
-                                                            </button>
-                                                       </>
-                                                  )}
-                                             />
+                                             <MenuDeleteButton menu={menu} />
                                         </>
                                    )}
                               </span>
@@ -173,14 +119,24 @@ export function MenusBar({
                          </button>
                     )}
                </div>
-               <p className="mt-2 px-1 text-xs text-ink-3">
-                    {full ? copy.limitReached : menus.length === 0 ? copy.emptyHint : copy.hint}
-               </p>
-               {error && (
-                    <p role="alert" className="mt-1 px-1 text-xs text-error">
-                         {error}
+               <div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-1">
+                    <p className="text-xs text-ink-3">
+                         {full
+                              ? copy.limitReached
+                              : menus.length === 0
+                                ? copy.emptyHint
+                                : copy.hint}
                     </p>
-               )}
+                    {menus.length > 0 && (
+                         <Link
+                              href={APP_ROUTES.menuMenus}
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:underline"
+                         >
+                              <List aria-hidden className="size-3.5" />
+                              {copy.viewAll}
+                         </Link>
+                    )}
+               </div>
           </section>
      )
 }

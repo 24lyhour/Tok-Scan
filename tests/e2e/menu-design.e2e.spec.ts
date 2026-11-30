@@ -12,6 +12,7 @@ import {
      testOwner,
      testSuperAdmin,
 } from '../helpers/test-owner'
+import { noisyPng } from '../helpers/png'
 
 test.describe.configure({ mode: 'serial' })
 
@@ -127,10 +128,27 @@ test('Settings → Restaurant profile: logo, description and social links for th
 
      await page.getByLabel('TikTok').fill('')
      await page.getByLabel('Instagram').fill('@e2ebistro')
+     // Logo: pick it in the media library (uploaded there)
+     await page.getByRole('button', { name: 'Choose' }).first().click()
+     const library = page.getByRole('dialog', { name: 'Media library' })
+     await library.getByLabel('Upload photo').setInputFiles({
+          name: 'bistro-logo.png',
+          mimeType: 'image/png',
+          buffer: Buffer.from(
+               'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+               'base64',
+          ),
+     })
+     await library.getByRole('button', { name: 'Use this photo' }).click()
+     await expect(library).toBeHidden()
      await page.getByRole('button', { name: 'Save changes' }).click()
-     await expect(page.getByText('Saved', { exact: true })).toBeVisible()
+     await expect(
+          page.getByRole('region', { name: 'Notifications' }).getByText('Changes saved'),
+     ).toBeVisible()
      await page.reload()
      await expect(page.getByLabel('Instagram')).toHaveValue('@e2ebistro')
+     // The logo now shows in the organization switcher (not the initials)
+     await expect(page.locator('aside img[src*="bistro-logo"]').first()).toBeVisible()
 })
 
 test('Menu design → Profile: shows the restaurant profile, edits branch info; the preview shows both', async ({
@@ -196,7 +214,9 @@ test('Settings → Guest menu: default design, language and Riel prices; the pre
      await page.getByRole('radio', { name: 'ខ្មែរ' }).click()
      await page.getByRole('switch', { name: 'Show prices in Riel too' }).click()
      await page.getByRole('button', { name: 'Save changes' }).click()
-     await expect(page.getByText('Saved', { exact: true })).toBeVisible()
+     await expect(
+          page.getByRole('region', { name: 'Notifications' }).getByText('Changes saved'),
+     ).toBeVisible()
 
      // Same design in Menu design
      await page.goto('/menu/design')
@@ -207,4 +227,41 @@ test('Settings → Guest menu: default design, language and Riel prices; the pre
      await expect(page.getByText('Preview · Urban Bites')).toBeVisible()
      await expect(page.getByRole('button', { name: 'ចម្លង' })).toBeVisible()
      await expect(page.getByText(/≈ KHR/)).toHaveCount(0)
+})
+
+test('photos over 1 MB upload fine (limit 2 MB); bigger ones get a clear message', async ({
+     page,
+}) => {
+     await apiLogin(page, testOwner)
+     await page.goto('/settings/profile')
+     await page.waitForLoadState('networkidle')
+     await page
+          .getByRole('button', { name: /Choose|Replace/ })
+          .nth(1)
+          .click()
+     const library = page.getByRole('dialog', { name: 'Media library' })
+
+     // ~3 MB: refused before uploading
+     await library.getByLabel('Upload photo').setInputFiles({
+          name: 'too-big.png',
+          mimeType: 'image/png',
+          buffer: noisyPng(3 * 1024 * 1024),
+     })
+     await expect(library.getByRole('alert')).toContainText('2 MB or smaller')
+
+     // ~1.5 MB: over Next's default 1 MB, within ours
+     await library.getByLabel('Upload photo').setInputFiles({
+          name: 'big-cover.png',
+          mimeType: 'image/png',
+          buffer: noisyPng(1.5 * 1024 * 1024),
+     })
+     await expect(library.getByRole('button', { name: 'big cover' })).toHaveAttribute(
+          'aria-pressed',
+          'true',
+     )
+     await library.getByRole('button', { name: 'Use this photo' }).click()
+     await page.getByRole('button', { name: 'Save changes' }).click()
+     await expect(
+          page.getByRole('region', { name: 'Notifications' }).getByText('Changes saved'),
+     ).toBeVisible()
 })

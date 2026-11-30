@@ -12,6 +12,8 @@ export type SwitcherOrg = {
      id: number
      name: string
      color: string
+     /** Uploaded logo (Settings → Restaurant profile); none = initials */
+     logoUrl: string | null
      role: 'owner' | 'admin' | 'member'
      outlets: number
      current: boolean
@@ -46,7 +48,7 @@ export function Switcher({
                     aria-label={copy.label}
                     className="flex w-full items-center gap-2.5 rounded-xl border border-saffron-500/50 bg-white/5 p-2 text-left outline-none hover:bg-white/10 data-[focus-visible]:ring-3 data-[focus-visible]:ring-white/30"
                >
-                    <OrgAvatar name={org.name} color={org.color} />
+                    <OrgAvatar name={org.name} color={org.color} logoUrl={org.logoUrl} />
                     <span className="min-w-0 flex-1">
                          <span className="block truncate text-sm font-semibold text-white">
                               {org.name}
@@ -78,7 +80,11 @@ export function Switcher({
                                              o.current && 'bg-brand-50',
                                         )}
                                    >
-                                        <OrgAvatar name={o.name} color={o.color} />
+                                        <OrgAvatar
+                                             name={o.name}
+                                             color={o.color}
+                                             logoUrl={o.logoUrl}
+                                        />
                                         <span className="min-w-0 flex-1">
                                              <span className="block truncate text-sm font-semibold text-ink">
                                                   {o.name}

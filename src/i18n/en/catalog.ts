@@ -3,7 +3,7 @@ import type { MenuErrorCode, ProductBadge } from '@/modules/catalog'
 import type { PluralForms } from '@/shared/i18n/format'
 
 export const catalog = {
-     meta: { title: 'Menu', products: 'Products', categories: 'Categories' },
+     meta: { title: 'Menu', menus: 'Menus', products: 'Products', categories: 'Categories' },
      intro: 'Categories, dishes, availability and prices in one place. The order of categories here is the order guests see.',
      categories: {
           title: 'Categories',
@@ -32,6 +32,24 @@ export const catalog = {
           emptyHint:
                'One menu all day. Add menus like Breakfast, Lunch or Dinner, each with its own times.',
           limitReached: 'Your plan includes 3 menus. Upgrade to Growth for more.',
+          viewAll: 'View all menus',
+     },
+     menusPage: {
+          intro: 'All your menus and when guests see them. ★ = the default, shown when no schedule matches.',
+          search: 'Search menus',
+          tabs: { all: 'All', live: 'Showing now', off: 'Not now' },
+          status: { live: 'Showing now', off: 'Not now' },
+          columns: {
+               name: 'Menu',
+               when: 'When',
+               categories: 'Categories',
+               status: 'Status',
+               default: 'Default',
+               actions: 'Actions',
+          },
+          categories: { one: '{count} category', other: '{count} categories' } as PluralForms,
+          makeDefault: 'Make default',
+          noMatch: 'No menus match.',
      },
      menuForm: {
           addTitle: 'Add menu',
@@ -111,7 +129,7 @@ export const catalog = {
           translationsHint: 'Guests see their language. Left blank, they see the English name.',
           hidden: 'Hide from guests',
           hiddenHint: 'Guests don’t see this category or its products. Keep it for later.',
-          menus: 'Menus',
+          menus: 'Show in menus',
           menusHint: 'Shown only in the ticked menus.',
           menusAll: 'None ticked: shown in every menu.',
           save: 'Save',

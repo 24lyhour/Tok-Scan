@@ -58,7 +58,12 @@ export function OrgDetail({
      return (
           <aside className="flex flex-col overflow-hidden rounded-2xl border border-line bg-white">
                <header className="flex items-start gap-3 border-b border-line p-4">
-                    <OrgAvatar name={org.name} color={org.color} className="size-10 rounded-full" />
+                    <OrgAvatar
+                         name={org.name}
+                         color={org.color}
+                         logoUrl={org.logoUrl}
+                         className="size-10 rounded-full"
+                    />
                     <div className="min-w-0 flex-1">
                          <p className="truncate font-bold text-ink">{org.name}</p>
                          <p className="truncate text-xs text-ink-3">

@@ -11,6 +11,7 @@ import { StatusPill } from '@/shared/components/ui/status-pill'
 import { formatMoney, interpolate } from '@/shared/i18n/format'
 import { pickText } from '@/shared/i18n/translated-text'
 import { cn } from '@/shared/lib/utils'
+import { toast } from '@/shared/components/toast'
 
 import type { MenuCategory, MenuDish } from '../../types'
 import { deleteDish, setDishAvailable } from '../dish/actions'
@@ -140,6 +141,7 @@ function AvailableSwitch({
      disabled: boolean
      label: string
 }) {
+     const errors = useTranslations('catalog').m.errors
      const [on, setOn] = useOptimistic(dish.available)
      const [pending, startTransition] = useTransition()
      return (
@@ -152,7 +154,8 @@ function AvailableSwitch({
                onClick={() =>
                     startTransition(async () => {
                          setOn(!on)
-                         await setDishAvailable({ id: dish.id, available: !on })
+                         const result = await setDishAvailable({ id: dish.id, available: !on })
+                         if (!result.ok) toast.error(errors[result.error])
                     })
                }
                className={cn(
@@ -213,7 +216,9 @@ function RowActions({ dish, onEdit }: { dish: MenuDish; onEdit: (dish: MenuDish)
                                    disabled={pending}
                                    onClick={() =>
                                         startTransition(async () => {
-                                             await deleteDish(dish.id)
+                                             const result = await deleteDish(dish.id)
+                                             if (result.ok) toast.success(common.toast.deleted)
+                                             else toast.error(m.errors[result.error])
                                              close()
                                         })
                                    }

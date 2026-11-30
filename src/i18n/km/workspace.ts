@@ -15,6 +15,7 @@ export const workspace: WorkspaceContent = {
           items: {
                dashboard: 'ផ្ទាំងគ្រប់គ្រង',
                menu: 'គ្រប់គ្រងម៉ឺនុយ',
+               menus: 'ម៉ឺនុយ',
                categories: 'ប្រភេទ',
                products: 'ផលិតផល',
                design: 'ការរចនាម៉ឺនុយ',

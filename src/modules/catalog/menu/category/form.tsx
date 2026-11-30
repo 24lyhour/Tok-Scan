@@ -101,14 +101,6 @@ export function CategoryFormModal({
                               </Field>
                          </div>
                          <p className="text-xs text-ink-3">{copy.translationsHint}</p>
-                         <div className="rounded-xl border border-line p-4">
-                              <SwitchRow
-                                   name="hidden"
-                                   label={copy.hidden}
-                                   hint={copy.hiddenHint}
-                                   initial={category?.status === 'hidden'}
-                              />
-                         </div>
                          {menus.length > 0 && (
                               <Field
                                    id={form.id('menus')}
@@ -132,6 +124,14 @@ export function CategoryFormModal({
                                    </p>
                               </Field>
                          )}
+                         <div className="rounded-xl border border-line p-4">
+                              <SwitchRow
+                                   name="hidden"
+                                   label={copy.hidden}
+                                   hint={copy.hiddenHint}
+                                   initial={category?.status === 'hidden'}
+                              />
+                         </div>
                     </div>
                )}
           </TokScanFormModal>

@@ -1,11 +1,12 @@
 'use client'
 
 import { Check, ExternalLink, Eye, Lock } from 'lucide-react'
-import { useOptimistic, useState, useTransition } from 'react'
+import { useOptimistic, useTransition } from 'react'
 
 import { useTranslations } from '@/i18n/client'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { cn } from '@/shared/lib/utils'
+import { toast } from '@/shared/components/toast'
 
 import { TemplatePreview } from '../../menu-templates/components/template-preview'
 import {
@@ -30,18 +31,19 @@ export function TemplatePicker({
      const { m } = useTranslations('templates')
      const [selected, setSelected] = useOptimistic(current)
      const [pending, startTransition] = useTransition()
-     const [error, setError] = useState<string | null>(null)
+     const common = useTranslations('common').m
 
      const choose = (id: MenuTemplateId) =>
           startTransition(async () => {
-               setError(null)
                setSelected(id)
                try {
                     const result = await chooseMenuTemplate(id)
-                    if (!result.ok) setError(m.errors[result.error])
+                    if (result.ok)
+                         toast.success(common.toast.saved, { description: m.items[id].name })
+                    else toast.error(m.errors[result.error])
                } catch {
                     // Network or server failure: say so instead of silently going back
-                    setError(m.errors.generic)
+                    toast.error(m.errors.generic)
                }
           })
 
@@ -49,11 +51,6 @@ export function TemplatePicker({
           <div className="space-y-4">
                {!canEdit && (
                     <p className="rounded-xl bg-paper px-4 py-3 text-sm text-ink-2">{m.viewOnly}</p>
-               )}
-               {error && (
-                    <p role="alert" className="rounded-xl bg-error/10 px-4 py-3 text-sm text-error">
-                         {error}
-                    </p>
                )}
                <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                     {MENU_TEMPLATE_IDS.map((id) => {

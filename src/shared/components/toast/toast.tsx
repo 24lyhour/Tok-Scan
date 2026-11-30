@@ -38,7 +38,7 @@ function show(tone: ToastTone, title: string, { description, timeout }: ToastOpt
  *   toast.error(m.errors[code])
  *   toast.info('Dinner menu starts at 17:00', { description: '…', timeout: 0 })
  *
- * <Toaster /> is mounted once in the root layout. Form drawers (TokScanFormModal) already show
+ * <Toaster /> is mounted once in the root layout (top-right; `position` changes it). Form drawers (TokScanFormModal) already show
  * "Changes saved" after a save.
  */
 export const toast = {
@@ -57,21 +57,37 @@ const TONE = {
      info: { icon: Info, color: 'text-progress' },
 } as const
 
-/** Where toasts appear: bottom-right (phones: bottom, full width), above modals. Mount once. */
-export function Toaster() {
+export type ToastPosition = 'top-right' | 'top-center' | 'bottom-right' | 'bottom-center'
+
+/** Phones: always full width at the top or bottom. From `sm`: the corner / centre. */
+const POSITION: Record<ToastPosition, string> = {
+     'top-right': 'top-4 flex-col sm:top-6 sm:right-6 sm:left-auto',
+     'top-center': 'top-4 flex-col sm:top-6 sm:left-1/2 sm:-translate-x-1/2',
+     'bottom-right': 'bottom-4 flex-col-reverse sm:right-6 sm:bottom-6 sm:left-auto',
+     'bottom-center': 'bottom-4 flex-col-reverse sm:bottom-6 sm:left-1/2 sm:-translate-x-1/2',
+}
+
+/** Where toasts appear (default: top-right), above modals. Mount once (root layout). */
+export function Toaster({ position = 'top-right' }: { position?: ToastPosition }) {
      const { m } = useTranslations('common')
+     const fromTop = position.startsWith('top')
      return (
           <ToastRegion
                queue={queue}
                aria-label={m.toast.region}
-               className="fixed inset-x-4 bottom-4 z-[60] flex flex-col-reverse items-stretch gap-2 outline-none sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-96"
+               className={cn(
+                    'fixed inset-x-4 z-[60] flex items-stretch gap-2 outline-none sm:inset-x-auto sm:w-96',
+                    POSITION[position],
+                    // Newest next to the edge it comes from
+                    fromTop ? '[&>*]:slide-in-from-top-2' : '[&>*]:slide-in-from-bottom-2',
+               )}
           >
                {({ toast: item }) => {
                     const { icon: Icon, color } = TONE[item.content.tone]
                     return (
                          <Toast
                               toast={item}
-                              className="flex items-start gap-3 rounded-2xl border border-line bg-white px-4 py-3 shadow-dialog outline-none animate-in fade-in-0 slide-in-from-bottom-2 duration-200 data-focus-visible:ring-3 data-focus-visible:ring-brand-300"
+                              className="flex items-start gap-3 rounded-2xl border border-line bg-white px-4 py-3 shadow-dialog outline-none animate-in fade-in-0 duration-200 data-focus-visible:ring-3 data-focus-visible:ring-brand-300"
                          >
                               <Icon aria-hidden className={cn('mt-0.5 size-5 shrink-0', color)} />
                               <ToastContent className="min-w-0 flex-1">
