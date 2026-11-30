@@ -66,3 +66,8 @@ each step, then improve:
 Then: 12 Staff & roles → 4 Payments (KHQR / ABA) → 2 Tracking → 5 Receipt → 7 POS → 9 Orders → 13 Settings & audit → 11 Reports → 15 Plans → 16 Console.
 
 Before building a module, read its pages in [`design-guide.md`](./design-guide.md) and settle its **open questions** there.
+
+logistics i want the the table used the seatlayer react
+
+- table can the assignt the QR code
+- and the QR code can the assignt to table also
