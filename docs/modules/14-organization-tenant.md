@@ -1,11 +1,11 @@
 # Module 14 — Organization / Tenant
 
-|                      |                                                                              |
-| -------------------- | ---------------------------------------------------------------------------- |
-| **Status**           | Spec ready · not implemented                                                 |
-| **Depends on**       | nothing (foundation module)                                                  |
-| **Required by**      | every other module                                                           |
-| **Design reference** | Not covered by the design guide. New screens must reuse its tokens (see §9). |
+|                      |                                                                               |
+| -------------------- | ----------------------------------------------------------------------------- |
+| **Status**           | Mostly built in `src/modules/tenancy`. What's built and what's left: §10      |
+| **Depends on**       | nothing (foundation module)                                                   |
+| **Required by**      | every other module                                                            |
+| **Design reference** | Tok_UIUX_Design_Guide.pdf p.20–27 (see §13, which overrides earlier sections) |
 
 ---
 
@@ -36,13 +36,13 @@ Turn tok-scan from a single-restaurant app into a platform. Many restaurant busi
 
 ## 2. Glossary
 
-| Term               | Meaning                                                                                                                                                                    |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Platform**       | tok-scan itself. Platform staff are `super-admin`.                                                                                                                         |
-| **Organization**   | The restaurant business, e.g. "Tok-Scans & Bar Co." This is the Payload multi-tenant **tenant**. In code the plugin field is named `tenant` and points to `organizations`. |
-| **Outlet**         | A physical location of an organization, e.g. "Mahob — Street 240" or "Mahob — BKK1". Tables, sessions, orders, invoices, payments, KDS and POS belong to an outlet.        |
-| **Member**         | A user who belongs to an organization, with an org role and optional per-outlet roles.                                                                                     |
-| **Active context** | The organization and outlet the current staff user is working in. They are stored in cookies and changed with the switchers.                                               |
+| Term               | Meaning                                                                                                                                                                           |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Platform**       | tok-scan itself. Platform staff are `super-admin`.                                                                                                                                |
+| **Organization**   | The restaurant business, e.g. "Mahob Group" (guide sample) This is the Payload multi-tenant **tenant**. In code the plugin field is named `tenant` and points to `organizations`. |
+| **Outlet**         | A physical location of an organization, e.g. "Mahob — Street 240" or "Mahob — BKK1". Tables, sessions, orders, invoices, payments, KDS and POS belong to an outlet.               |
+| **Member**         | A user who belongs to an organization, with an org role and optional per-outlet roles.                                                                                            |
+| **Active context** | The organization and outlet the current staff user is working in. They are stored in cookies and changed with the switchers.                                                      |
 
 ---
 
@@ -97,13 +97,13 @@ Hooks:
 
 ### 3.3 `users` (updated)
 
-| Field          | Type                                  | Rules                                                                                                  |
-| -------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `email`        | (auth)                                | globally unique. One person can belong to several organizations.                                       |
-| `name`         | text                                  | required                                                                                               |
-| `avatar`       | upload → `media`                      | optional                                                                                               |
-| `tenants`      | array (plugin field, placed manually) | one row per organization membership (see below)                                                        |
-| `pinHash`      | text                                  | hidden, set by Module 12                                                                               |
+| Field     | Type                                  | Rules                                                            |
+| --------- | ------------------------------------- | ---------------------------------------------------------------- |
+| `email`   | (auth)                                | globally unique. One person can belong to several organizations. |
+| `name`    | text                                  | required                                                         |
+| `avatar`  | upload → `media`                      | optional                                                         |
+| `tenants` | array (plugin field, placed manually) | one row per organization membership (see below)                  |
+| `pinHash` | text                                  | hidden, set by Module 12                                         |
 
 Each row of `tenants` (`tenantsArrayField({ rowFields })`) has these fields:
 
@@ -134,7 +134,7 @@ The design guide's single "Admin" role is split into **org-level** and **outlet-
 
 | Level    | Role          | Can do (summary; the full matrix is in Module 12)                                                                    |
 | -------- | ------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Platform | `super-admin` | Everything, in every organization (plugin `userHasAccessToAllTenants`) — accounts in the separate `admins` table                                               |
+| Platform | `super-admin` | Everything, in every organization (plugin `userHasAccessToAllTenants`) — accounts in the separate `admins` table     |
 | Org      | `owner`       | Everything in the organization, including deleting it and transferring ownership. At least 1 per organization.       |
 | Org      | `admin`       | Everything in every outlet of the organization, plus org settings, outlets and members. This is the guide's "Admin". |
 | Org      | `member`      | No org-wide rights; access comes only from `outletRoles`                                                             |
@@ -167,7 +167,7 @@ The design guide's single "Admin" role is split into **org-level** and **outlet-
 5. Never hard delete organizations, outlets or financial records. Set `cleanupAfterTenantDelete: false`; closing an organization sets `status: 'closed'`.
 6. Running numbers (order and invoice sequences) are counted **per outlet**. The guide's ID formats (`ORD-251125-0152`, `INV-2611-00482`) stay the same, but each outlet has its own sequence.
 
-### 5.3 Access helpers (create in `src/access/`)
+### 5.3 Access helpers (`src/modules/core/access.ts`)
 
 ```ts
 isSuperAdmin(user) // user?.collection === 'admins' — tok-scan staff have their own table
@@ -285,51 +285,42 @@ Status chip colors reuse the guide's semantic palette:
 
 ---
 
-## 10. Implementation tasks (for agents)
+## 10. Implementation status (checked 2026-11-30)
 
-Do them in order. Run `yarn generate:types` after any schema change.
+### Built
 
-1. **Install the plugin** at the same version as `payload`:
-   `yarn add @payloadcms/plugin-multi-tenant@3.94.2`
-2. **Access helpers:** `src/access/` (§5.3). Add unit tests in `tests/int/access.int.spec.ts`.
-3. **Collections:**
-     - `src/collections/Organizations.ts`
-     - `src/collections/Outlets.ts`
-     - `src/collections/Invitations.ts`
-     - Update `src/collections/Users.ts` (`platformRole`, plus `tenantsArrayField({ rowFields })` placed manually)
-     - Shared field `src/fields/outletField.ts` (§5.2 rule 2)
-4. **Plugin config** in `src/payload.config.ts`:
-     ```ts
-     multiTenantPlugin<Config>({
-          tenantsSlug: 'organizations',
-          cleanupAfterTenantDelete: false,
-          tenantsArrayField: { includeDefaultField: false },
-          userHasAccessToAllTenants: (user) => isSuperAdmin(user),
-          collections: {
-               outlets: {},
-               invitations: {},
-               media: {},
-               // later modules add their collections here
-          },
-     })
-     ```
-     Confirm the option names against the installed plugin's types before relying on them, and update this spec if any differ.
-5. **Users access:** a user can read themselves and members of organizations where they are an org admin. Only super-admin (an `admins` account) can read all users or change memberships.
-6. **Database:** Postgres runs in push mode in dev. Before the first deploy, create a migration: `yarn payload migrate:create org_tenant`.
-7. **Seed** (`src/seed/orgs.ts`, run in dev only):
-     - 1 super-admin
-     - org "Tok-Scans & Bar" with 2 outlets ("Street 240", "BKK1"), as sample tenant data
-     - 1 owner, 1 manager per outlet, 1 cashier, 1 kitchen user
-     - a second org "Demo Café" with 1 outlet, used for isolation tests
-8. **Frontend routes:**
-     - `src/app/(frontend)/r/[org]/[outlet]/page.tsx` (resolution and unavailable states only; the menu comes in Module 1)
-     - `/signup`
-     - `/onboarding/*`
-     - `/invite/[token]`
-9. **Switcher component** (shadcn `Popover` + `Command`) and the `tok-outlet` cookie handling.
-10. **Tests:** see §11.
+| Area                 | Where                                                        | Notes                                                                                                                                           |
+| -------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `organizations`      | `tenancy/collections/organizations/`                         | name, slug (+ live check, reserved list), `code`, logo, brand colour, business type, status, `trialEndsAt` (staff-only), onboarding step, owner |
+| `outlets`            | `tenancy/collections/outlets/`                               | name, address, phone, currency (USD/KHR, rate 4,100), taxes (VAT 10 %, service 5 %, lighting 3 %), VAT TIN, opening hours, status               |
+| Memberships          | `users.tenants[]` (`tenancy/plugin.ts` → `membershipsField`) | `orgRole`: `owner · admin · member`                                                                                                             |
+| tok-scan staff       | `admins` table (`super-admin/collections/admins.ts`)         | separate from `users`; `isSuperAdmin(user)` = signed in from `admins`                                                                           |
+| Access rules         | `core/access.ts` + `tests/int/access.int.spec.ts`            | data isolation between organizations, owner/admin vs member, staff see everything                                                               |
+| Multi-tenant plugin  | `tenancy/plugin.ts`                                          | organizations = tenant; `cleanupAfterTenantDelete: false`                                                                                       |
+| Sign-up & login      | `tenancy/auth/`, `tenancy/onboarding/signup/`                | email + Google, Cloudflare Turnstile, branded password reset, separate staff login `/admin/login`                                               |
+| Onboarding (4 steps) | `tenancy/onboarding/`                                        | `/signup` → `/onboarding/organization` → `/onboarding/outlet` → `/onboarding/tables`; resumes at the saved step                                 |
+| Go-live checklist    | `tenancy/onboarding/go-live/`                                | "Get {org} live" on the dashboard                                                                                                               |
+| Plan limits          | `core/plans.ts` + `core/plan-limits.ts`                      | free trial: 1 outlet · 5 tables · 3 staff; outlets and tables are enforced on create (staff once Module 12 exists)                              |
 
----
+### Different from this spec (the code is right)
+
+- Organization status values follow §13: `trial · pending_approval · active · suspended · closed` (`overdue` comes with Module 15).
+- Tax and currency live on the **outlet** (set in onboarding step 3), not as organization defaults with outlet overrides.
+- Platform staff are a separate `admins` table, not a `platformRole` on `users` (decided 2026-11-27).
+- Code lives in `src/modules/<module>/` (see `docs/ARCHITECTURE.md`), not `src/access/`, `src/collections/`, `src/fields/`.
+
+### Still to build
+
+1. **Outlet roles:** `tenants[].outletRoles` (`manager · cashier · kitchen · waiter`) and membership `status` (Module 12 needs them).
+2. **Invitations** (§3.4, §7.2): collection, invite drawer, `/invite/[token]`.
+3. **Switcher:** the sidebar shows it, but switching organization/outlet and the `tok-outlet` cookie (§6.1) are not built; "Create outlet" is not built.
+4. **Public customer routes** (§6.2, §13.2): `/r/{orgSlug}`, `/r/{orgSlug}/t/{table}?k={key}` and the tenant states (expired QR, suspended, closed, 404). Comes with Module 1.
+5. **Slug redirects** (§8 rule 4): `previousSlugs` when a slug changes after QR codes are printed.
+6. **Archive outlet** (§7.4). Today owners/admins can still delete an outlet (`delete: tenantManagers`); §8 rule 6 says archive instead.
+7. **Organization profile fields** not yet stored: `legalName`, `taxId`, `contact`, `languages`, accent colour, cover photo, heading font (§3.1, §13.6).
+8. **Verify code** (6 digits by email / Telegram) between sign-up and the organization step (§13.4).
+9. **Audit log** for membership, role, slug and status changes (§8 rule 10). Only "who changed the status" is stored today.
+10. **Seed data** for local development: sample organizations "Mahob Group" (2 outlets) and "Demo Café", for isolation tests.
 
 ## 11. Acceptance criteria
 

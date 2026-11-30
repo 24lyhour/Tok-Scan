@@ -2,13 +2,14 @@
 
 tok-scan is a multi-tenant SaaS for restaurants: QR menu ordering, kitchen display, cashier POS, billing and KHQR payments.
 
-> **Naming rule:** the product is always **tok-scan**. "Tok-Scans & Bar" in the design guide is only a sample restaurant, so it is tenant data and never the product name.
+> **Naming rule:** the product is always **tok-scan**. "Mahob Group", "Kafe Sabay", "Lotus Bakery" and the other restaurants in the design guide are sample tenants: tenant data, never the product name.
 
 ## Sources of truth
 
 | What                                                                 | Where                                                                                                                                   |
 | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | Visual design, screens, tokens, business rules (**source of truth**) | [`/Tok_UIUX_Design_Guide.pdf`](../Tok_UIUX_Design_Guide.pdf) (28 pages, includes multi-tenant, landing, onboarding, plans, super-admin) |
+| Design guide in text: every page, token, rule + **open questions**   | [`docs/design-guide.md`](./design-guide.md)                                                                                             |
 | Older single-restaurant guide (superseded)                           | [`/Mahob_UIUX_Design_Guide.pdf`](../Mahob_UIUX_Design_Guide.pdf)                                                                        |
 | Code layout & conventions                                            | [`docs/ARCHITECTURE.md`](./ARCHITECTURE.md)                                                                                             |
 | Module specs (this folder)                                           | [`docs/modules/`](./modules/)                                                                                                           |
@@ -28,24 +29,39 @@ Read the full spec in [Module 14](./modules/14-organization-tenant.md) before yo
 
 ## Modules
 
-| #      | Module                    | Scope                    | Guide pages   | Spec                                                             | Status                                |
-| ------ | ------------------------- | ------------------------ | ------------- | ---------------------------------------------------------------- | ------------------------------------- |
-| 1      | Customer QR Ordering      | outlet                   | S01–S04       | —                                                                | not started                           |
-| 2      | Order Tracking            | outlet                   | S05–S06       | —                                                                | not started                           |
-| 3      | Billing / Invoice         | outlet                   | S07, p.11     | —                                                                | not started                           |
-| 4      | Payments                  | outlet                   | S08–S12, p.12 | —                                                                | not started                           |
-| 5      | Receipt                   | outlet                   | S11           | —                                                                | not started                           |
-| 6      | Kitchen Display (KDS)     | outlet                   | p.13          | —                                                                | not started                           |
-| 7      | Cashier POS               | outlet                   | p.14          | —                                                                | not started                           |
-| 8      | Menu / Catalogue          | org (+ outlet overrides) | p.9           | —                                                                | not started                           |
-| 9      | Order Management          | outlet                   | p.10          | —                                                                | not started                           |
-| 10     | Tables & QR Codes         | outlet                   | p.15          | —                                                                | not started                           |
-| 11     | Dashboard & Sales Reports | org / outlet             | p.8, p.16     | —                                                                | not started                           |
-| 12     | Staff & Permissions       | org / outlet             | p.17          | —                                                                | not started                           |
-| 13     | Settings & Audit          | org / outlet             | p.18–19       | —                                                                | not started                           |
-| **14** | **Organization / Tenant** | platform                 | p.20, 23–25   | [14-organization-tenant.md](./modules/14-organization-tenant.md) | **spec ready**                        |
-| 15     | Subscription & Plans      | platform                 | p.26          | —                                                                | not started                           |
-| 16     | Platform Super-admin      | platform                 | p.27          | `src/modules/super-admin`                                        | **in progress** — `/console` Organizations + Approvals |
-| M      | Marketing / Landing       | public                   | p.21–22       | `src/modules/marketing/landing`                                  | **built**                             |
+Status checked against the code on 2026-11-30.
 
-**Build order:** 14 → 12 → 13 → 8 → 10 → 1 → 2 → 6 → 3 → 4 → 5 → 7 → 9 → 11 → 15 → 16
+| #      | Module                    | Scope                    | Guide pages   | Code / spec                                                         | Status                                                                                     |
+| ------ | ------------------------- | ------------------------ | ------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| 1      | Customer QR Ordering      | outlet                   | S01–S04       | `src/modules/ordering` (empty)                                      | not started                                                                                |
+| 2      | Order Tracking            | outlet                   | S05–S06       | —                                                                   | not started                                                                                |
+| 3      | Billing / Invoice         | outlet                   | S07, p.11     | `src/modules/billing` (empty)                                       | not started                                                                                |
+| 4      | Payments                  | outlet                   | S08–S12, p.12 | `src/modules/payments` (empty)                                      | not started                                                                                |
+| 5      | Receipt                   | outlet                   | S11           | —                                                                   | not started                                                                                |
+| 6      | Kitchen Display (KDS)     | outlet                   | p.13          | —                                                                   | not started                                                                                |
+| 7      | Cashier POS               | outlet                   | p.14          | —                                                                   | not started                                                                                |
+| 8      | Menu / Catalogue          | org (+ outlet overrides) | p.9           | `src/modules/catalog` (empty)                                       | not started                                                                                |
+| 9      | Order Management          | outlet                   | p.10          | —                                                                   | not started                                                                                |
+| 10     | Tables & QR Codes         | outlet                   | p.15          | `src/modules/tables`                                                | **partly built**: tables + QR keys + printable QR sheet; no floor plan, no sessions yet    |
+| 11     | Dashboard & Sales Reports | org / outlet             | p.8, p.16     | `src/modules/workspace`                                             | **started**: app shell + dashboard layout + "Get X live" checklist; KPIs have no data yet  |
+| 12     | Staff & Permissions       | org / outlet             | p.17          | —                                                                   | not started (only org roles `owner · admin · member` exist)                                |
+| 13     | Settings & Audit          | org / outlet             | p.18–19       | —                                                                   | not started (tax/currency are set once in onboarding)                                      |
+| **14** | **Organization / Tenant** | platform                 | p.20, 23–25   | `src/modules/tenancy` · [spec](./modules/14-organization-tenant.md) | **mostly built**: what's left is listed in spec §10                                        |
+| 15     | Subscription & Plans      | platform                 | p.26          | `src/modules/core/plans.ts` (limits only)                           | not started (everyone is on the free trial; trial limits enforced)                         |
+| 16     | Platform Super-admin      | platform                 | p.27          | `src/modules/super-admin`                                           | **in progress**: `/console` Organizations, Approvals, Edit organization; staff in `admins` |
+| M      | Marketing / Landing       | public                   | p.21–22       | `src/modules/marketing`                                             | **built** (landing + cookie consent)                                                       |
+| A      | TOKSCAN assistant         | public + app             | —             | `src/modules/agents/assistant`                                      | **built** with ready-made answers (real AI later)                                          |
+
+## What to build next (decided 2026-11-30)
+
+**First make one complete flow work: a guest orders and the restaurant gets paid.** A basic version of
+each step, then improve:
+
+1. **8 · Menu**: the owner adds categories and dishes (the dashboard checklist's next item)
+2. **1 · Customer QR ordering**: scan → menu → cart → order (`/r/{orgSlug}/t/{table}?k={key}`)
+3. **6 · Kitchen display**: accept → preparing → ready
+4. **3 · Bill + cash payment**: one bill per table session (KHQR / ABA come after approval, Module 4)
+
+Then: 12 Staff & roles → 4 Payments (KHQR / ABA) → 2 Tracking → 5 Receipt → 7 POS → 9 Orders → 13 Settings & audit → 11 Reports → 15 Plans → 16 Console.
+
+Before building a module, read its pages in [`design-guide.md`](./design-guide.md) and settle its **open questions** there.
