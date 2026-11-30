@@ -73,6 +73,8 @@ export interface Config {
     organizations: Organization;
     outlets: Outlet;
     tables: Table;
+    categories: Category;
+    products: Product;
     media: Media;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
@@ -86,6 +88,8 @@ export interface Config {
     organizations: OrganizationsSelect<false> | OrganizationsSelect<true>;
     outlets: OutletsSelect<false> | OutletsSelect<true>;
     tables: TablesSelect<false> | TablesSelect<true>;
+    categories: CategoriesSelect<false> | CategoriesSelect<true>;
+    products: ProductsSelect<false> | ProductsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -334,6 +338,82 @@ export interface Table {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "categories".
+ */
+export interface Category {
+  id: number;
+  tenant?: (number | null) | Organization;
+  name: {
+    en: string;
+    km?: string | null;
+    zh?: string | null;
+  };
+  /**
+   * English name (filled automatically)
+   */
+  title?: string | null;
+  sortOrder?: number | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "products".
+ */
+export interface Product {
+  id: number;
+  tenant?: (number | null) | Organization;
+  name: {
+    en: string;
+    km?: string | null;
+    zh?: string | null;
+  };
+  /**
+   * English name (filled automatically)
+   */
+  title?: string | null;
+  description?: {
+    en?: string | null;
+    km?: string | null;
+    zh?: string | null;
+  };
+  category: number | Category;
+  /**
+   * USD
+   */
+  price: number;
+  photo?: (number | null) | Media;
+  status: 'active' | 'draft';
+  available?: boolean | null;
+  badge?: ('none' | 'signature' | 'bestseller') | null;
+  prepMinutes?: number | null;
+  optionGroups?:
+    | {
+        name: {
+          en: string;
+          km?: string | null;
+          zh?: string | null;
+        };
+        type: 'single' | 'multiple';
+        required?: boolean | null;
+        choices: {
+          name: {
+            en: string;
+            km?: string | null;
+            zh?: string | null;
+          };
+          priceDelta?: number | null;
+          id?: string | null;
+        }[];
+        id?: string | null;
+      }[]
+    | null;
+  sortOrder?: number | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -375,6 +455,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'tables';
         value: number | Table;
+      } | null)
+    | ({
+        relationTo: 'categories';
+        value: number | Category;
+      } | null)
+    | ({
+        relationTo: 'products';
+        value: number | Product;
       } | null)
     | ({
         relationTo: 'media';
@@ -571,6 +659,83 @@ export interface TablesSelect<T extends boolean = true> {
   seats?: T;
   qrKey?: T;
   active?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "categories_select".
+ */
+export interface CategoriesSelect<T extends boolean = true> {
+  tenant?: T;
+  name?:
+    | T
+    | {
+        en?: T;
+        km?: T;
+        zh?: T;
+      };
+  title?: T;
+  sortOrder?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "products_select".
+ */
+export interface ProductsSelect<T extends boolean = true> {
+  tenant?: T;
+  name?:
+    | T
+    | {
+        en?: T;
+        km?: T;
+        zh?: T;
+      };
+  title?: T;
+  description?:
+    | T
+    | {
+        en?: T;
+        km?: T;
+        zh?: T;
+      };
+  category?: T;
+  price?: T;
+  photo?: T;
+  status?: T;
+  available?: T;
+  badge?: T;
+  prepMinutes?: T;
+  optionGroups?:
+    | T
+    | {
+        name?:
+          | T
+          | {
+              en?: T;
+              km?: T;
+              zh?: T;
+            };
+        type?: T;
+        required?: T;
+        choices?:
+          | T
+          | {
+              name?:
+                | T
+                | {
+                    en?: T;
+                    km?: T;
+                    zh?: T;
+                  };
+              priceDelta?: T;
+              id?: T;
+            };
+        id?: T;
+      };
+  sortOrder?: T;
   updatedAt?: T;
   createdAt?: T;
 }

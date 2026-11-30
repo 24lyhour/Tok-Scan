@@ -3,6 +3,7 @@ import * as migration_20261126_022652_google_sub from './20261126_022652_google_
 import * as migration_20261126_065240_restaurant_onboarding from './20261126_065240_restaurant_onboarding';
 import * as migration_20261126_084611_super_admin_console from './20261126_084611_super_admin_console';
 import * as migration_20261127_101613_separate_admins_table from './20261127_101613_separate_admins_table';
+import * as migration_20261130_032321_catalog_menu from './20261130_032321_catalog_menu';
 
 export const migrations = [
   {
@@ -28,6 +29,11 @@ export const migrations = [
   {
     up: migration_20261127_101613_separate_admins_table.up,
     down: migration_20261127_101613_separate_admins_table.down,
-    name: '20261127_101613_separate_admins_table'
+    name: '20261127_101613_separate_admins_table',
+  },
+  {
+    up: migration_20261130_032321_catalog_menu.up,
+    down: migration_20261130_032321_catalog_menu.down,
+    name: '20261130_032321_catalog_menu'
   },
 ];

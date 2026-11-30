@@ -93,3 +93,11 @@ export function formatTime(value: string, locale: Locale): string {
           locale,
      )
 }
+
+/**
+ * USD → Riel at the outlet's rate, rounded to the nearest `step` (decision 2026-11-30: USD exact,
+ * KHR to the nearest 100). `usdToKhr(6.5, 4100)` → 26,700.
+ */
+export function usdToKhr(usd: number, rate: number, step = 100): number {
+     return Math.round((usd * rate) / step) * step
+}

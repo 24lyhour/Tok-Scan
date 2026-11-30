@@ -36,7 +36,14 @@ export async function resetTestOwner(): Promise<void> {
                overrideAccess: true,
           })
           if (orgIds.length) {
-               for (const collection of ['tables', 'outlets', 'media'] as const) {
+               // Dishes before categories (a category with dishes can't be deleted)
+               for (const collection of [
+                    'products',
+                    'categories',
+                    'tables',
+                    'outlets',
+                    'media',
+               ] as const) {
                     await payload.delete({
                          collection,
                          where: { tenant: { in: orgIds } },
@@ -117,4 +124,50 @@ export async function createTestPendingOrg(): Promise<void> {
           data: { ...testPendingOrg, owner: owner.id, status: 'pending_approval' },
           overrideAccess: true,
      })
+}
+
+export const testRestaurant = { name: 'E2E Bistro', slug: 'e2e-bistro', code: 'E2EBST' }
+
+/**
+ * The test owner with a FINISHED onboarding: organization + one outlet + one table, so the app
+ * pages (dashboard, menu…) open. Call after resetTestOwner(). Returns the organization id.
+ */
+export async function createTestRestaurant(): Promise<number> {
+     const payload = await getPayload({ config: await config })
+     const { docs } = await payload.find({
+          collection: 'users',
+          where: { email: { equals: testOwner.email } },
+          limit: 1,
+          depth: 0,
+          overrideAccess: true,
+     })
+     const owner = docs[0]
+     if (!owner) throw new Error('Run resetTestOwner() first')
+     const org = await payload.create({
+          collection: 'organizations',
+          data: {
+               ...testRestaurant,
+               owner: owner.id,
+               status: 'trial',
+               onboarding: { step: 'done' },
+          },
+          overrideAccess: true,
+     })
+     await payload.update({
+          collection: 'users',
+          id: owner.id,
+          data: { tenants: [{ tenant: org.id, orgRole: 'owner' }] },
+          overrideAccess: true,
+     })
+     const outlet = await payload.create({
+          collection: 'outlets',
+          data: { name: 'Main', tenant: org.id },
+          overrideAccess: true,
+     })
+     await payload.create({
+          collection: 'tables',
+          data: { tenant: org.id, outlet: outlet.id, number: 1, label: 'T01', qrKey: 'e2ekey01' },
+          overrideAccess: true,
+     })
+     return org.id
 }

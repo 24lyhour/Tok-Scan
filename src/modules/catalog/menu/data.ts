@@ -1,0 +1,136 @@
+import 'server-only'
+
+import type { Payload, Where } from 'payload'
+
+import { relationId } from '@/shared/lib/payload'
+
+import type { Category, MenuCategory, MenuDish, MenuQuery, MenuTab, Product } from '../types'
+import { MENU_TABS } from './query'
+
+export type MenuData = {
+     categories: MenuCategory[]
+     dishes: MenuDish[]
+     /** Dishes per status tab (within the chosen category and search) */
+     tabCounts: Record<MenuTab, number>
+     /** All dishes of the restaurant (empty state) */
+     totalDishes: number
+}
+
+const TAB_WHERE: Record<MenuTab, Where> = {
+     all: {},
+     active: { status: { equals: 'active' }, available: { equals: true } },
+     soldOut: { status: { equals: 'active' }, available: { equals: false } },
+     draft: { status: { equals: 'draft' } },
+}
+
+const toCategory = (c: Category, dishes: number): MenuCategory => ({
+     id: c.id,
+     name: c.name,
+     dishes,
+})
+
+function toDish(p: Product): MenuDish {
+     const photo =
+          typeof p.photo === 'object' && p.photo?.url ? { id: p.photo.id, url: p.photo.url } : null
+     return {
+          id: p.id,
+          name: p.name,
+          description: p.description ?? null,
+          category: relationId(p.category) ?? 0,
+          price: p.price,
+          status: p.status,
+          available: p.available ?? true,
+          badge: p.badge ?? 'none',
+          prepMinutes: p.prepMinutes ?? null,
+          photo,
+          optionGroups: (p.optionGroups ?? []).map((g) => ({
+               name: g.name,
+               type: g.type,
+               required: g.required ?? false,
+               choices: g.choices.map((c) => ({ name: c.name, priceDelta: c.priceDelta ?? 0 })),
+          })),
+     }
+}
+
+/**
+ * Everything the Menu page shows for one restaurant. Call after getMenuContext() has checked the
+ * owner: reads with overrideAccess, always filtered by `tenant`.
+ */
+export async function loadMenu(
+     payload: Payload,
+     organizationId: number,
+     query: MenuQuery,
+): Promise<MenuData> {
+     const tenant: Where = { tenant: { equals: organizationId } }
+     const search: Where | undefined = query.q
+          ? {
+                 or: [
+                      { title: { like: query.q } },
+                      { 'name.km': { like: query.q } },
+                      { 'name.zh': { like: query.q } },
+                 ],
+            }
+          : undefined
+     const inCategory: Where | undefined = query.category
+          ? { category: { equals: query.category } }
+          : undefined
+     const base = [tenant, inCategory, search].filter((w): w is Where => Boolean(w))
+
+     const [categoryDocs, allDishes, dishDocs, counts] = await Promise.all([
+          payload.find({
+               collection: 'categories',
+               where: tenant,
+               sort: 'sortOrder',
+               pagination: false,
+               depth: 0,
+               overrideAccess: true,
+          }),
+          // Only the category of every dish, to count dishes per category
+          payload.find({
+               collection: 'products',
+               where: tenant,
+               select: { category: true },
+               pagination: false,
+               depth: 0,
+               overrideAccess: true,
+          }),
+          payload.find({
+               collection: 'products',
+               where: { and: [...base, TAB_WHERE[query.tab]] },
+               sort: 'sortOrder',
+               pagination: false,
+               depth: 1,
+               overrideAccess: true,
+          }),
+          Promise.all(
+               MENU_TABS.map(
+                    async (tab) =>
+                         (
+                              await payload.count({
+                                   collection: 'products',
+                                   where: { and: [...base, TAB_WHERE[tab]] },
+                                   overrideAccess: true,
+                              })
+                         ).totalDocs,
+               ),
+          ),
+     ])
+
+     const perCategory = new Map<number, number>()
+     for (const d of allDishes.docs) {
+          const id = relationId(d.category)
+          if (id !== undefined) perCategory.set(id, (perCategory.get(id) ?? 0) + 1)
+     }
+
+     return {
+          categories: categoryDocs.docs.map((c) => toCategory(c, perCategory.get(c.id) ?? 0)),
+          dishes: dishDocs.docs.map(toDish),
+          tabCounts: {
+               all: counts[0] ?? 0,
+               active: counts[1] ?? 0,
+               soldOut: counts[2] ?? 0,
+               draft: counts[3] ?? 0,
+          },
+          totalDishes: allDishes.totalDocs,
+     }
+}

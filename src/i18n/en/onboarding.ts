@@ -150,6 +150,7 @@ export const onboarding = {
           },
           actions: {
                importCsv: 'Import CSV',
+               addMenu: 'Add menu',
                connect: 'Connect',
                invite: 'Invite',
           },

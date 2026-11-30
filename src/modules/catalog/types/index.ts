@@ -1,0 +1,50 @@
+/**
+ * Menu types in one place — DERIVED only, never hand-written copies (docs/ARCHITECTURE.md,
+ * "Type safety"). Database shapes come from payload-types.ts (generated), values from the
+ * collections' constants.ts, form types from validation/.
+ */
+import type { Category, Product } from '@/payload-types'
+
+import type { ProductBadge } from '../collections/products/constants'
+
+/** Database: one menu category / one dish */
+export type { Category, Product }
+
+/** Database: one option group on a dish, and one choice in it */
+export type OptionGroup = NonNullable<Product['optionGroups']>[number]
+export type OptionChoice = NonNullable<OptionGroup['choices']>[number]
+
+/** Allowed values */
+export type { OptionType, ProductBadge, ProductStatus } from '../collections/products/constants'
+
+/** Errors and form results */
+export type { MenuErrorCode, MenuFormState } from '../validation/errors'
+
+/** Forms: field names (input) and clean data (after Zod) */
+export type { CategoryField, CategoryInput } from '../validation/category.schema'
+export type { DishField, DishInput } from '../validation/dish.schema'
+
+/* ───────── Screens: what the Menu page shows (derived from the database types) ───────── */
+
+/** A category in the side panel, with how many dishes it has */
+export type MenuCategory = Pick<Category, 'id' | 'name'> & { dishes: number }
+
+/** One choice / option group as the page and forms use them (no database ids) */
+export type MenuChoice = Pick<OptionChoice, 'name'> & { priceDelta: number }
+export type MenuOptionGroup = Pick<OptionGroup, 'name' | 'type'> & {
+     required: boolean
+     choices: MenuChoice[]
+}
+
+/** A dish row in the table — also everything the edit drawer needs */
+export type MenuDish = Pick<Product, 'id' | 'name' | 'price' | 'status'> & {
+     description: Product['description'] | null
+     category: number
+     available: boolean
+     badge: ProductBadge
+     prepMinutes: number | null
+     photo: { id: number; url: string } | null
+     optionGroups: MenuOptionGroup[]
+}
+
+export type { MenuQuery, MenuTab } from '../menu/query'

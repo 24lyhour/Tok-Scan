@@ -2,23 +2,18 @@
 
 import { redirect } from 'next/navigation'
 
-import { CONSOLE_ROUTES } from '@/shared/config/app-routes'
+import { formValues } from '@/shared/lib/validation'
 
-import { authRoutes } from '../routes'
 import { getCurrentUser } from '../server/current-user'
 import { clearAuthCookie, endSession } from '../server/session'
-
-/** Only one of our login pages: owners' /login or the staff login — never another site. */
-const LOGIN_PAGES: readonly string[] = [authRoutes.login, CONSOLE_ROUTES.login]
-function loginTarget(raw: FormDataEntryValue | null): string {
-     return typeof raw === 'string' && LOGIN_PAGES.includes(raw) ? raw : authRoutes.login
-}
+import { logoutSchema } from './schema'
 
 /**
  * Log out on the server: end this session, then ALWAYS delete the cookie, so nothing (an expired
  * token, a refused request) can leave the browser signed in.
  */
 export async function logoutAction(formData: FormData): Promise<never> {
+     const { next } = logoutSchema.parse(formValues(formData))
      const { payload, user, staff } = await getCurrentUser()
      const account = user ?? staff
      const sid = (account as { _sid?: string } | null)?._sid
@@ -29,5 +24,5 @@ export async function logoutAction(formData: FormData): Promise<never> {
           )
      }
      await clearAuthCookie(payload)
-     redirect(loginTarget(formData.get('next')))
+     redirect(next)
 }

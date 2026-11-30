@@ -1,0 +1,144 @@
+'use client'
+
+import { Plus, UtensilsCrossed } from 'lucide-react'
+import { useState } from 'react'
+
+import { useTranslations } from '@/i18n/client'
+import { TableCard, TableSearch, TableTabs } from '@/shared/components/tok-scan-table'
+import { localizeDigits } from '@/shared/i18n/format'
+
+import type { MenuCategory, MenuDish, MenuQuery } from '../../types'
+import { CategoryFormModal } from '../category/form'
+import type { MenuData } from '../data'
+import { DishFormModal } from '../dish/form'
+import { MENU_TABS, menuHref } from '../query'
+import { CategoriesPanel } from './categories-panel'
+import { DishesTable } from './dishes-table'
+
+type Editing<T> = { open: boolean; item?: T }
+
+/**
+ * The Menu page's interactive part (guide p.9): categories panel + dishes table, and the one
+ * modal / drawer that is open. Filters live in the URL; saving refreshes the page data.
+ */
+export function MenuWorkspace({
+     data,
+     query,
+     base,
+     canEdit,
+     exchangeRate,
+}: {
+     data: MenuData
+     query: MenuQuery
+     base: string
+     canEdit: boolean
+     exchangeRate: number
+}) {
+     const { m, locale } = useTranslations('catalog')
+     const copy = m.dishes
+     const [category, setCategory] = useState<Editing<MenuCategory>>({ open: false })
+     const [dish, setDish] = useState<Editing<MenuDish>>({ open: false })
+     const hasCategories = data.categories.length > 0
+     const addDish = () => setDish({ open: true })
+
+     const addDishButton = canEdit && (
+          <button
+               type="button"
+               onClick={addDish}
+               disabled={!hasCategories}
+               title={hasCategories ? undefined : copy.needCategory}
+               className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-45"
+          >
+               <Plus aria-hidden className="size-4" />
+               {copy.add}
+          </button>
+     )
+
+     return (
+          <div className="grid items-start gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]">
+               <CategoriesPanel
+                    categories={data.categories}
+                    query={query}
+                    base={base}
+                    total={data.totalDishes}
+                    canEdit={canEdit}
+                    onAdd={() => setCategory({ open: true })}
+                    onEdit={(item) => setCategory({ open: true, item })}
+               />
+
+               {data.totalDishes === 0 ? (
+                    <section className="flex flex-col items-center rounded-2xl border border-dashed border-line bg-white px-6 py-14 text-center">
+                         <span className="flex size-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-700">
+                              <UtensilsCrossed aria-hidden className="size-6" />
+                         </span>
+                         <h2 className="mt-4 text-lg font-bold text-ink">{copy.firstTitle}</h2>
+                         <p className="mt-1 max-w-sm text-sm text-ink-3">{copy.firstBody}</p>
+                         {canEdit && (
+                              <div className="mt-5 flex flex-wrap justify-center gap-2">
+                                   {!hasCategories && (
+                                        <button
+                                             type="button"
+                                             onClick={() => setCategory({ open: true })}
+                                             className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-line bg-white px-4 text-sm font-semibold text-ink hover:bg-paper"
+                                        >
+                                             <Plus aria-hidden className="size-4" />
+                                             {m.categories.add}
+                                        </button>
+                                   )}
+                                   {addDishButton}
+                              </div>
+                         )}
+                    </section>
+               ) : (
+                    <TableCard>
+                         <TableTabs
+                              label={copy.columns.status}
+                              active={query.tab}
+                              tabs={MENU_TABS.map((tab) => ({
+                                   id: tab,
+                                   label: copy.tabs[tab],
+                                   count: localizeDigits(data.tabCounts[tab], locale),
+                                   href: menuHref(base, query, { tab }),
+                              }))}
+                         />
+                         <TableSearch
+                              action={base}
+                              placeholder={copy.search}
+                              defaultValue={query.q}
+                              keep={{
+                                   category: query.category ? String(query.category) : undefined,
+                                   tab: query.tab === 'all' ? undefined : query.tab,
+                              }}
+                         >
+                              {addDishButton}
+                         </TableSearch>
+                         <DishesTable
+                              dishes={data.dishes}
+                              categories={data.categories}
+                              canEdit={canEdit}
+                              onEdit={(item) => setDish({ open: true, item })}
+                         />
+                    </TableCard>
+               )}
+
+               {canEdit && (
+                    <>
+                         <CategoryFormModal
+                              isOpen={category.open}
+                              onOpenChange={(open) => setCategory((c) => ({ ...c, open }))}
+                              category={category.item}
+                         />
+                         <DishFormModal
+                              key={dish.item?.id ?? 'new'}
+                              isOpen={dish.open}
+                              onOpenChange={(open) => setDish((d) => ({ ...d, open }))}
+                              dish={dish.item}
+                              categories={data.categories}
+                              defaultCategory={query.category}
+                              exchangeRate={exchangeRate}
+                         />
+                    </>
+               )}
+          </div>
+     )
+}

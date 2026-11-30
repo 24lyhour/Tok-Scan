@@ -85,7 +85,15 @@ export function ChecklistCard({
                                         {m.editSetup}
                                    </Link>
                               )}
-                              {!compact && !row.done && row.action && (
+                              {!compact && !row.done && row.action && row.href && (
+                                   <Link
+                                        href={row.href}
+                                        className="rounded-lg border border-brand-300 bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-100"
+                                   >
+                                        {m.actions[row.action]}
+                                   </Link>
+                              )}
+                              {!compact && !row.done && row.action && !row.href && (
                                    <span
                                         title={soonLabel}
                                         className="rounded-lg border border-line px-2.5 py-1 text-xs font-medium text-ink-3"

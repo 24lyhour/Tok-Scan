@@ -15,6 +15,7 @@ import {
      coreTenantScoped,
      mediaStorage,
 } from './core/payload'
+import { catalogCollections, catalogTenantScoped } from './catalog/payload'
 import {
      superAdminCollections,
      superAdminComponents,
@@ -27,11 +28,17 @@ export const collections: CollectionConfig[] = [
      ...superAdminCollections,
      ...tenancyCollections,
      ...tablesCollections,
+     ...catalogCollections,
      ...coreCollections,
 ]
 
 /** Every collection whose rows belong to one organization (Module 14 §5.1). */
-const tenantScoped = { ...tenancyTenantScoped, ...tablesTenantScoped, ...coreTenantScoped }
+const tenantScoped = {
+     ...tenancyTenantScoped,
+     ...tablesTenantScoped,
+     ...catalogTenantScoped,
+     ...coreTenantScoped,
+}
 
 export const plugins: Plugin[] = [tenancyPlugin(tenantScoped), mediaStorage()]
 

@@ -58,9 +58,10 @@ export const NAV: { group: NavGroupId; items: NavItem[] }[] = [
      {
           group: 'catalogue',
           items: [
-               { id: 'menu', icon: BookOpen },
-               { id: 'categories', icon: Tag },
-               { id: 'products', icon: Package },
+               // One Menu page holds categories and dishes (guide p.9)
+               { id: 'menu', icon: BookOpen, href: APP_ROUTES.menu },
+               { id: 'categories', icon: Tag, href: APP_ROUTES.menu },
+               { id: 'products', icon: Package, href: APP_ROUTES.menu },
           ],
      },
      {

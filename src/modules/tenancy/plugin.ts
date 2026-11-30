@@ -44,6 +44,16 @@ export function tenancyPlugin(scoped: TenantScoped): Plugin {
           userHasAccessToAllTenants: (user) => isSuperAdmin(user as { collection?: string }),
           // users.tenants[] comes from membershipsField (on `users`, not the admin login table)
           tenantsArrayField: { includeDefaultField: false },
+          // The plugin lets only its admin login table (`admins`) write a document's `tenant`, which
+          // would stop owners (`users`) from creating anything in their own restaurant. Any
+          // signed-in account may write it; the plugin's validation still accepts only the owner's
+          // own organizations (staff: any), and `requireTenantManager` checks the role.
+          tenantField: {
+               access: {
+                    create: ({ req }) => Boolean(req.user),
+                    update: ({ req }) => Boolean(req.user),
+               },
+          },
           collections: scoped,
      })
 }

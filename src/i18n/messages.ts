@@ -41,6 +41,7 @@ export function getMessages<N extends Namespace>(
 export type {
      AssistantContent,
      AuthContent,
+     CatalogContent,
      CommonMessages,
      ConsentContent,
      ConsoleContent,

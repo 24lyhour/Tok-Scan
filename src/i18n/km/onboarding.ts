@@ -146,6 +146,7 @@ export const onboarding: OnboardingContent = {
           },
           actions: {
                importCsv: 'នាំចូល CSV',
+               addMenu: 'បន្ថែមម៉ឺនុយ',
                connect: 'ភ្ជាប់',
                invite: 'អញ្ជើញ',
           },

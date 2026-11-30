@@ -4,6 +4,8 @@
  */
 export const APP_ROUTES = {
      dashboard: '/dashboard',
+     /** Menu: categories + dishes (Module 8) */
+     menu: '/menu',
      tables: '/tables',
 } as const
 

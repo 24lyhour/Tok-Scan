@@ -146,6 +146,7 @@ export const onboarding: OnboardingContent = {
           },
           actions: {
                importCsv: '导入 CSV',
+               addMenu: '添加菜单',
                connect: '连接',
                invite: '邀请',
           },

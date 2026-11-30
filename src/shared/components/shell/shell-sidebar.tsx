@@ -122,6 +122,16 @@ function SidebarBody({
 }: Props & { onNavigate?: () => void }) {
      const pathname = usePathname()
      const { bg, activeIcon } = TONES[tone]
+     // Only ONE item is active: the first whose page matches (several items may share a page,
+     // e.g. Menu / Categories / Products all open /menu)
+     const activeId = groups
+          .flatMap((g) => g.items)
+          .find(
+               (i) =>
+                    i.href &&
+                    !i.locked &&
+                    (pathname === i.href || pathname.startsWith(`${i.href}/`)),
+          )?.id
 
      return (
           <aside className={cn('flex h-full flex-col overflow-y-auto px-3 py-4 text-white', bg)}>
@@ -143,11 +153,7 @@ function SidebarBody({
                                                   item={item}
                                                   labels={labels}
                                                   activeIcon={activeIcon}
-                                                  active={Boolean(
-                                                       item.href &&
-                                                       (pathname === item.href ||
-                                                            pathname.startsWith(`${item.href}/`)),
-                                                  )}
+                                                  active={item.id === activeId}
                                                   onNavigate={onNavigate}
                                              />
                                         </li>

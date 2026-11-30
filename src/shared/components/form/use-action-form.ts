@@ -21,8 +21,10 @@ type Options<F extends string, C extends string> = {
      fields: readonly F[]
      /** Last check before sending, e.g. the captcha. Return false to stop. */
      beforeSubmit?: () => boolean
-     /** Runs after every server response (e.g. reset the captcha) */
+     /** Runs after a server response with errors (e.g. reset the captcha) */
      onResponse?: (state: FormState<F, C>) => void
+     /** Runs after a successful server response (e.g. close the modal) */
+     onSuccess?: (state: FormState<F, C>) => void
 }
 
 /**
@@ -73,6 +75,7 @@ export function useActionForm<F extends string, C extends string>({
      fields,
      beforeSubmit,
      onResponse,
+     onSuccess,
 }: Options<F, C>) {
      const uid = useId()
      const id = (field: F) => `${uid}-${field}`
@@ -91,6 +94,8 @@ export function useActionForm<F extends string, C extends string>({
                if (next.status === 'error') {
                     onResponse?.(next)
                     if (next.fieldErrors) show(next.fieldErrors)
+               } else {
+                    onSuccess?.(next)
                }
                return next
           },

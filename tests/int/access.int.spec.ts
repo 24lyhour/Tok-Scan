@@ -173,6 +173,37 @@ describe('restaurants are isolated', () => {
      })
 })
 
+describe('creating restaurant data with access rules on', () => {
+     it('an owner creates in their own restaurant, never in another', async () => {
+          const mine = await payload.create({
+               collection: 'tables',
+               data: {
+                    tenant: orgA.id,
+                    outlet: outletA.id,
+                    number: 2,
+                    label: 'T02',
+                    qrKey: `own-${run}`,
+               },
+               ...as(ownerA),
+               depth: 0,
+          })
+          expect(mine.tenant).toBe(orgA.id)
+          await expect(
+               payload.create({
+                    collection: 'tables',
+                    data: {
+                         tenant: orgB.id,
+                         outlet: outletB.id,
+                         number: 9,
+                         label: 'T09',
+                         qrKey: `x-${run}`,
+                    },
+                    ...as(ownerA),
+               }),
+          ).rejects.toThrow()
+     })
+})
+
 describe('roles inside a restaurant', () => {
      it('staff can read setup', async () => {
           const { docs } = await payload.find({ collection: 'tables', ...as(staffA), depth: 0 })

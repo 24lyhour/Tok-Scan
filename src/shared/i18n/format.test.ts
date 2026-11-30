@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatMoney, formatMonth, formatTime, interpolate, localizeDigits, plural } from './format'
+import {
+     formatMoney,
+     formatMonth,
+     formatTime,
+     interpolate,
+     localizeDigits,
+     plural,
+     usdToKhr,
+} from './format'
 
 describe('formatTime', () => {
      it('uses each language’s clock', () => {
@@ -37,5 +45,14 @@ describe('other formatters', () => {
 describe('formatMonth', () => {
      it('shows month and year', () => {
           expect(formatMonth('2026-08-14T10:00:00Z', 'en')).toBe('Aug 2026')
+     })
+})
+
+describe('usdToKhr', () => {
+     it('converts at the rate and rounds to the nearest 100 Riel', () => {
+          expect(usdToKhr(6.5, 4100)).toBe(26_700)
+          expect(usdToKhr(30.67, 4100)).toBe(125_700)
+          expect(usdToKhr(4.56, 4100)).toBe(18_700)
+          expect(usdToKhr(0, 4100)).toBe(0)
      })
 })

@@ -5,7 +5,7 @@ import { useFormStatus } from 'react-dom'
 import { Button } from 'react-aria-components'
 
 import type { CommonMessages } from '@/i18n/messages'
-import { ConfirmDialog } from '@/shared/components/ui/confirm-dialog'
+import { TokScanConfirmModal } from '@/shared/components/tok-scan-modal'
 import { cn } from '@/shared/lib/utils'
 
 import { logoutAction } from './actions'
@@ -26,7 +26,7 @@ export function LogoutButton({
      className?: string
 }) {
      return (
-          <ConfirmDialog
+          <TokScanConfirmModal
                title={texts.title}
                description={texts.body}
                trigger={

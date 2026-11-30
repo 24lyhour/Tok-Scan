@@ -70,7 +70,18 @@ export const getOnboardingContext = cache(async () => {
           ? (organization.onboarding?.step ?? 'outlet')
           : 'organization'
 
-     return { payload, user, organization, outlet, tables, step }
+     // The checklist's "Add menu items": at least one dish on the guest menu (Module 8)
+     const hasMenu = organization
+          ? (
+                 await payload.count({
+                      collection: 'products',
+                      where: { tenant: { equals: organization.id }, status: { equals: 'active' } },
+                      overrideAccess: true,
+                 })
+            ).totalDocs > 0
+          : false
+
+     return { payload, user, organization, outlet, tables, step, hasMenu }
 })
 
 export type OnboardingContext = Awaited<ReturnType<typeof getOnboardingContext>>
