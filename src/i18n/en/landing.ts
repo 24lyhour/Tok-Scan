@@ -109,7 +109,7 @@ export type LandingContent = {
           payments: string
           columns: Record<FooterColumnId, string>
           links: Record<FooterLinkId, string>
-          /** `{year}` = current year */
+          /** `{year}` = current year · `{owner}` = the copyright holder (COPYRIGHT_HOLDER) */
           rights: string
           tagline: string
      }
@@ -119,9 +119,9 @@ export type LandingContent = {
 
 export const landing: LandingContent = {
      meta: {
-          title: 'tok·scan — QR ordering & billing for Cambodian restaurants',
+          title: 'tok·scan: QR Ordering & Billing for Cambodian Restaurants',
           description:
-               'Guests order from their phone, the kitchen sees it instantly, and bills are paid by KHQR. One restaurant or twenty outlets.',
+               'Guests scan the table QR, order from their phone and pay by KHQR. Manage tables, orders and the kitchen in real time. Free 14-day trial.',
      },
      header: {
           nav: {
@@ -345,7 +345,7 @@ export const landing: LandingContent = {
                terms: 'Terms',
                privacy: 'Privacy',
           },
-          rights: '© {year} tok-scan. All rights reserved.',
+          rights: '© {year} tok-scan · {owner}. All rights reserved.',
           tagline: 'Scan · Order · Pay',
      },
 }

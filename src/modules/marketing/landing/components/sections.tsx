@@ -22,6 +22,7 @@ import type { Locale } from '@/shared/i18n/locales'
 import { cn } from '@/shared/lib/utils'
 
 import type { LandingContent } from '@/i18n/messages'
+import { COPYRIGHT_HOLDER } from '@/shared/config/contact'
 import { customerNames, featureIds, footerColumns, links, sampleOutlets, stepIds } from '../data'
 import { FakeQr } from './fake-qr'
 import { Container, CtaLink, Eyebrow, SectionHeading } from './primitives'
@@ -386,7 +387,12 @@ export function SiteFooter({ m }: { m: LandingContent['footer'] }) {
                </Container>
                <div className="border-t border-white/10">
                     <Container className="flex flex-col gap-2 py-6 text-xs text-white/50 sm:flex-row sm:justify-between">
-                         <p>{interpolate(m.rights, { year: new Date().getFullYear() })}</p>
+                         <p>
+                              {interpolate(m.rights, {
+                                   year: new Date().getFullYear(),
+                                   owner: COPYRIGHT_HOLDER,
+                              })}
+                         </p>
                          <p>{m.tagline}</p>
                     </Container>
                </div>

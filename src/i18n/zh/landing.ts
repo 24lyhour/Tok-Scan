@@ -3,9 +3,9 @@ import type { LandingContent } from '../en/landing'
 
 export const landing: LandingContent = {
      meta: {
-          title: 'tok·scan — 柬埔寨餐厅的扫码点餐与结账系统',
+          title: 'tok·scan：柬埔寨餐厅扫码点餐与结账系统',
           description:
-               '顾客用手机点餐，厨房即时看到，账单通过 KHQR 支付。一家餐厅或二十家门店皆适用。',
+               '顾客扫描桌上二维码，用手机点餐并通过 KHQR 付款。实时管理餐桌、订单和厨房。免费试用 14 天。',
      },
      header: {
           nav: {
@@ -220,7 +220,7 @@ export const landing: LandingContent = {
                terms: '服务条款',
                privacy: '隐私政策',
           },
-          rights: '© {year} tok-scan。保留所有权利。',
+          rights: '© {year} tok-scan · {owner}。保留所有权利。',
           tagline: '扫码 · 点餐 · 支付',
      },
 }

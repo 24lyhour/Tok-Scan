@@ -3,9 +3,9 @@ import type { LandingContent } from '../en/landing'
 
 export const landing: LandingContent = {
      meta: {
-          title: 'tok·scan — ការកុម្ម៉ង់ និងទូទាត់តាម QR សម្រាប់ភោជនីយដ្ឋានកម្ពុជា',
+          title: 'tok·scan៖ ការកុម្ម៉ង់ និងទូទាត់តាម QR សម្រាប់ភោជនីយដ្ឋានកម្ពុជា',
           description:
-               'ភ្ញៀវកុម្ម៉ង់ពីទូរស័ព្ទ ផ្ទះបាយឃើញភ្លាមៗ ហើយវិក្កយបត្រទូទាត់តាម KHQR។ ភោជនីយដ្ឋានមួយ ឬម្ភៃសាខា។',
+               'ភ្ញៀវស្កេន QR លើតុ កុម្ម៉ង់ពីទូរស័ព្ទ និងទូទាត់តាម KHQR។ គ្រប់គ្រងតុ ការកុម្ម៉ង់ និងផ្ទះបាយតាមពេលវេលាជាក់ស្តែង។ សាកល្បងឥតគិតថ្លៃ 14 ថ្ងៃ។',
      },
      header: {
           nav: {
@@ -228,7 +228,7 @@ export const landing: LandingContent = {
                terms: 'លក្ខខណ្ឌប្រើប្រាស់',
                privacy: 'ឯកជនភាព',
           },
-          rights: '© {year} tok-scan។ រក្សាសិទ្ធិគ្រប់យ៉ាង។',
+          rights: '© {year} tok-scan · {owner}។ រក្សាសិទ្ធិគ្រប់យ៉ាង។',
           tagline: 'ស្កេន · កុម្ម៉ង់ · ទូទាត់',
      },
 }
