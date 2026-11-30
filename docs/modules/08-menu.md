@@ -36,17 +36,41 @@ translations — and every outlet's guests order from it. It is the next item of
 
 ## 2. Data model
 
-Both collections are **org-level**: the multi-tenant plugin adds `tenant` (Module 14 §5.1).
+All three collections are **org-level**: the multi-tenant plugin adds `tenant` (Module 14 §5.1).
 
 **Translated text** (`{ en, km, zh }` group) is used for every name and description: `en` is
 required, `km` and `zh` are optional. Guests see their language and fall back to English.
 
+### 2.0 `menus` (decided 2026-11-30)
+
+Menus like Breakfast, Lunch and Dinner, each with a schedule.
+
+| Field       | Type            | Rules                                                                                                                     |
+| ----------- | --------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `name`      | translated text | `en` required, max 40                                                                                                     |
+| `schedule`  | group           | `type`: `allDay` (always on) or `timed`: `days` (≥ 1), `opens`, `closes` (HH:MM, differ; closes ≤ opens = after midnight) |
+| `isDefault` | checkbox        | exactly one per restaurant: the first menu; making another the default clears the old one; deleting it passes it on       |
+| `sortOrder` | number          | default: after the last one                                                                                               |
+
+- **Assigning (menu drawer):** "Categories in this menu" (ticking / unticking updates each
+  category's `menus`; an "every menu" category unticked = every other menu; a category is never
+  left in no menu — `categoryNoMenu`) and "Tables" (this branch's dining tables; sets
+  `tables.menu`). Rules: `menu/menus/plan.ts`.
+- **Table menus:** `tables.menu` (optional) — guests at that table always see that menu, whatever
+  the time (`menuForTable`); no menu = the menu on now.
+- **Plan limit:** free trial and Starter **3 menus**, Growth and up unlimited (`MENU_LIMITS`, `core/plans.ts`), enforced by a collection hook (error `menuLimit`).
+- **Which menu guests see** (`menu/schedule.ts`): a timed menu that is on now beats an all-day one;
+  when no schedule matches, the **default** menu, with "Dinner from 17:00" for the next timed menu
+  today. No menus at all: every category (one menu all day). Restaurant time: Asia/Phnom_Penh.
+
 ### 2.1 `categories`
 
-| Field       | Type            | Rules                                                             |
-| ----------- | --------------- | ----------------------------------------------------------------- |
-| `name`      | translated text | `en` required, max 60                                             |
-| `sortOrder` | number          | default: after the last one. Order here = order on the guest menu |
+| Field       | Type            | Rules                                                                                   |
+| ----------- | --------------- | --------------------------------------------------------------------------------------- |
+| `name`      | translated text | `en` required, max 60                                                                   |
+| `status`    | select          | `active` (default) or `hidden`: guests don't see a hidden category or its products      |
+| `menus`     | → menus (many)  | the menus it is in; **none = every menu**; only this restaurant's menus (`menuInvalid`) |
+| `sortOrder` | number          | default: after the last one. Order here = order on the guest menu                       |
 
 ### 2.2 `products`
 
@@ -103,6 +127,13 @@ Rules come from `@/modules/core` (`tenantMembers`, `tenantManagers`, `tenantMana
 ## 5. Screen: Menu (`/menu`, guide p.9)
 
 Desktop-first, inside the app shell (sidebar → Catalogue → Menu Management).
+
+- **Page actions** (top, always visible): Menu design · + Add category · + Add product.
+- **All menus** (with menus): the menus table (when, categories, tables, showing now, default). Also its own page, sidebar → Menus (`/menu/menus`, tabs All / Showing now / Not now, search).
+- **Menus bar**: All menus · each menu (★ default, schedule) · + Add menu (n / limit). Choosing a
+  menu shows only its categories (`?menu=`); a new category starts ticked in that menu.
+- **Own pages:** sidebar → Categories (`/menu/categories`: status tabs All / Active / Hidden, search in any language, menus, products count, status) and
+  Products (`/menu/products`: every product, status tabs, search, category filter).
 
 - **Categories panel** (left): "All dishes" + each category with its dish count; "+" adds a
   category; each row can be renamed or deleted (rule 1). Selecting one filters the table.

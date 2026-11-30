@@ -1,10 +1,9 @@
 'use client'
 
-import { ImagePlus } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 
 import { useTranslations } from '@/i18n/client'
-import { Field, inputClass, Toggle } from '@/shared/components/form'
+import { Field, ImageInput, inputClass, Select, SwitchRow } from '@/shared/components/form'
 import { TokScanFormModal } from '@/shared/components/tok-scan-modal'
 import { formatMoney, interpolate, usdToKhr } from '@/shared/i18n/format'
 import { pickText } from '@/shared/i18n/translated-text'
@@ -41,8 +40,7 @@ export function DishFormModal({
 
      return (
           <TokScanFormModal
-               layout="drawer"
-               size="lg"
+               persistent
                title={dish ? copy.editTitle : copy.addTitle}
                isOpen={isOpen}
                onOpenChange={onOpenChange}
@@ -57,13 +55,22 @@ export function DishFormModal({
                     <div className="space-y-5 pb-4">
                          {dish && <input type="hidden" name="id" value={dish.id} />}
 
-                         <PhotoField
+                         <ImageInput
                               id={form.id('photo')}
                               inputProps={form.fieldProps('photo', { hint: true })}
+                              label={copy.photo}
+                              hint={copy.photoHint}
                               currentUrl={dish?.photo?.url ?? null}
+                              removeName="removePhoto"
+                              accept={PHOTO_TYPES.join(',')}
                               error={form.error('photo')}
                               onPick={() => form.clearError('photo')}
-                              copy={copy}
+                              labels={{
+                                   choose: copy.choosePhoto,
+                                   replace: copy.replacePhoto,
+                                   remove: copy.removePhoto,
+                              }}
+                              libraryName="photoId"
                          />
 
                          <Field
@@ -90,7 +97,7 @@ export function DishFormModal({
                                    error={form.error('category')}
                                    required
                               >
-                                   <select
+                                   <Select
                                         {...form.fieldProps('category')}
                                         required
                                         defaultValue={dish?.category ?? defaultCategory ?? ''}
@@ -105,7 +112,7 @@ export function DishFormModal({
                                                   {pickText(c.name, locale)}
                                              </option>
                                         ))}
-                                   </select>
+                                   </Select>
                               </Field>
                               <PriceField
                                    id={form.id('price')}
@@ -208,17 +215,16 @@ export function DishFormModal({
                                    label={copy.badge}
                                    error={form.error('badge')}
                               >
-                                   <select
+                                   <Select
                                         {...form.fieldProps('badge')}
                                         defaultValue={dish?.badge ?? 'none'}
-                                        className={inputClass}
                                    >
                                         {PRODUCT_BADGES.map((b) => (
                                              <option key={b} value={b}>
                                                   {copy.badges[b]}
                                              </option>
                                         ))}
-                                   </select>
+                                   </Select>
                               </Field>
                               <Field
                                    id={form.id('prepMinutes')}
@@ -264,29 +270,6 @@ export function DishFormModal({
 }
 
 /** Toggle with a label and a hint line; posts "on" / "off" under `name`. */
-function SwitchRow({
-     name,
-     label,
-     hint,
-     initial,
-}: {
-     name: string
-     label: string
-     hint: string
-     initial: boolean
-}) {
-     const [on, setOn] = useState(initial)
-     return (
-          <div className="flex items-start justify-between gap-4">
-               <div className="min-w-0">
-                    <p className="text-sm font-medium text-ink">{label}</p>
-                    <p className="text-xs text-ink-3">{hint}</p>
-               </div>
-               <Toggle name={name} checked={on} onChange={setOn} label={label} />
-          </div>
-     )
-}
-
 /** Price in USD with a live "≈ KHR 26,700" hint at the outlet's rate. */
 function PriceField({
      id,
@@ -330,91 +313,6 @@ function PriceField({
                          }}
                          className={cn(inputClass, 'tabular pl-7')}
                     />
-               </div>
-          </Field>
-     )
-}
-
-/** Photo with preview: choose / replace, or remove the current one. */
-function PhotoField({
-     id,
-     inputProps,
-     currentUrl,
-     error,
-     onPick,
-     copy,
-}: {
-     id: string
-     inputProps: object
-     currentUrl: string | null
-     error?: string
-     onPick: () => void
-     copy: {
-          photo: string
-          photoHint: string
-          choosePhoto: string
-          replacePhoto: string
-          removePhoto: string
-     }
-}) {
-     const fileRef = useRef<HTMLInputElement>(null)
-     const [preview, setPreview] = useState<string | null>(currentUrl)
-     const [removed, setRemoved] = useState(false)
-     // Free the browser's copy of a picked file
-     useEffect(
-          () => () => {
-               if (preview?.startsWith('blob:')) URL.revokeObjectURL(preview)
-          },
-          [preview],
-     )
-
-     return (
-          <Field id={id} label={copy.photo} hint={copy.photoHint} error={error}>
-               <div className="flex items-center gap-4">
-                    <span className="flex aspect-[4/3] w-28 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-line bg-paper text-ink-3">
-                         {preview ? (
-                              // eslint-disable-next-line @next/next/no-img-element -- local preview or stored photo
-                              <img src={preview} alt="" className="size-full object-cover" />
-                         ) : (
-                              <ImagePlus aria-hidden className="size-6" />
-                         )}
-                    </span>
-                    <div className="flex flex-col items-start gap-1.5">
-                         <input
-                              {...inputProps}
-                              ref={fileRef}
-                              type="file"
-                              accept={PHOTO_TYPES.join(',')}
-                              className="sr-only"
-                              onChange={(e) => {
-                                   const file = e.target.files?.[0]
-                                   setPreview(file ? URL.createObjectURL(file) : currentUrl)
-                                   setRemoved(false)
-                                   onPick()
-                              }}
-                         />
-                         <button
-                              type="button"
-                              onClick={() => fileRef.current?.click()}
-                              className="rounded-xl border border-line bg-white px-3 py-2 text-sm font-semibold text-ink hover:bg-paper"
-                         >
-                              {preview ? copy.replacePhoto : copy.choosePhoto}
-                         </button>
-                         {preview && (
-                              <button
-                                   type="button"
-                                   onClick={() => {
-                                        if (fileRef.current) fileRef.current.value = ''
-                                        setPreview(null)
-                                        setRemoved(Boolean(currentUrl))
-                                   }}
-                                   className="text-xs font-semibold text-error hover:underline"
-                              >
-                                   {copy.removePhoto}
-                              </button>
-                         )}
-                         {removed && <input type="hidden" name="removePhoto" value="on" />}
-                    </div>
                </div>
           </Field>
      )

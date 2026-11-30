@@ -4,11 +4,31 @@ import type { Payload, Where } from 'payload'
 
 import { relationId } from '@/shared/lib/payload'
 
-import type { Category, MenuCategory, MenuDish, MenuQuery, MenuTab, Product } from '../types'
+import { menuLimitFor } from '@/modules/core/payload'
+import { WEEKDAYS } from '@/modules/tenancy/rules'
+
+import type {
+     Category,
+     Menu,
+     MenuCategory,
+     MenuDish,
+     MenuQuery,
+     MenuSummary,
+     MenuTab,
+     MenuTable,
+     Product,
+} from '../types'
 import { MENU_TABS } from './query'
 
 export type MenuData = {
+     /** The restaurant's menus (Lunch, Dinner…), in order */
+     menus: MenuSummary[]
+     /** How many menus the plan allows (null = no limit) */
+     menuLimit: number | null
+     /** Categories — only the chosen menu's when ?menu= is set */
      categories: MenuCategory[]
+     /** Every category (the menu drawer's "Categories in this menu") */
+     allCategories: MenuCategory[]
      dishes: MenuDish[]
      /** Dishes per status tab (within the chosen category and search) */
      tabCounts: Record<MenuTab, number>
@@ -27,9 +47,63 @@ const toCategory = (c: Category, dishes: number): MenuCategory => ({
      id: c.id,
      name: c.name,
      dishes,
+     menus: (c.menus ?? []).map(relationId).filter((id): id is number => id !== undefined),
+     status: c.status ?? 'active',
 })
 
-function toDish(p: Product): MenuDish {
+/** A database menu → what pages and the guest menu use */
+export function toMenu(m: Menu): MenuSummary {
+     return {
+          id: m.id,
+          name: m.name,
+          isDefault: m.isDefault ?? false,
+          schedule: {
+               type: m.schedule?.type ?? 'allDay',
+               days: (m.schedule?.days ?? []).filter((d) => WEEKDAYS.includes(d)),
+               opens: m.schedule?.opens ?? '',
+               closes: m.schedule?.closes ?? '',
+          },
+     }
+}
+
+/** Is this category in the menu? (no menus ticked = every menu) */
+export const inMenu = (category: MenuCategory, menuId: number | null) =>
+     menuId === null || category.menus.length === 0 || category.menus.includes(menuId)
+
+/** This branch's dining tables, in order, with the menu each always shows */
+export async function loadMenuTables(
+     payload: Payload,
+     organizationId: number,
+     outletId: number,
+): Promise<MenuTable[]> {
+     const { docs } = await payload.find({
+          collection: 'tables',
+          where: {
+               and: [{ tenant: { equals: organizationId } }, { outlet: { equals: outletId } }],
+          },
+          sort: 'number',
+          pagination: false,
+          depth: 0,
+          overrideAccess: true,
+     })
+     return docs.map((t) => ({ id: t.id, label: t.label, menu: relationId(t.menu) ?? null }))
+}
+
+/** The restaurant's menus in order */
+export async function loadMenus(payload: Payload, organizationId: number): Promise<MenuSummary[]> {
+     const { docs } = await payload.find({
+          collection: 'menus',
+          where: { tenant: { equals: organizationId } },
+          sort: 'sortOrder',
+          pagination: false,
+          depth: 0,
+          overrideAccess: true,
+     })
+     return docs.map(toMenu)
+}
+
+/** A database dish → what the pages show (shared with the guest menu loader) */
+export function toDish(p: Product): MenuDish {
      const photo =
           typeof p.photo === 'object' && p.photo?.url ? { id: p.photo.id, url: p.photo.url } : null
      return {
@@ -58,10 +132,28 @@ function toDish(p: Product): MenuDish {
  */
 export async function loadMenu(
      payload: Payload,
-     organizationId: number,
+     organization: { id: number; plan?: string | null },
      query: MenuQuery,
 ): Promise<MenuData> {
+     const organizationId = organization.id
      const tenant: Where = { tenant: { equals: organizationId } }
+     const menus = await loadMenus(payload, organizationId)
+     // An unknown / deleted menu id = all menus
+     const menuId = menus.some((m) => m.id === query.menu) ? query.menu : null
+     const allCategories = await payload.find({
+          collection: 'categories',
+          where: tenant,
+          sort: 'sortOrder',
+          pagination: false,
+          depth: 0,
+          overrideAccess: true,
+     })
+     const shown = allCategories.docs
+          .map((c) => toCategory(c, 0))
+          .filter((c) => inMenu(c, menuId))
+          .map((c) => c.id)
+     const inShownCategories: Where | undefined =
+          menuId === null ? undefined : { category: { in: shown.length ? shown : [0] } }
      const search: Where | undefined = query.q
           ? {
                  or: [
@@ -74,17 +166,11 @@ export async function loadMenu(
      const inCategory: Where | undefined = query.category
           ? { category: { equals: query.category } }
           : undefined
-     const base = [tenant, inCategory, search].filter((w): w is Where => Boolean(w))
+     const base = [tenant, inShownCategories, inCategory, search].filter((w): w is Where =>
+          Boolean(w),
+     )
 
-     const [categoryDocs, allDishes, dishDocs, counts] = await Promise.all([
-          payload.find({
-               collection: 'categories',
-               where: tenant,
-               sort: 'sortOrder',
-               pagination: false,
-               depth: 0,
-               overrideAccess: true,
-          }),
+     const [allDishes, dishDocs, counts] = await Promise.all([
           // Only the category of every dish, to count dishes per category
           payload.find({
                collection: 'products',
@@ -123,7 +209,12 @@ export async function loadMenu(
      }
 
      return {
-          categories: categoryDocs.docs.map((c) => toCategory(c, perCategory.get(c.id) ?? 0)),
+          menus,
+          menuLimit: menuLimitFor(organization),
+          categories: allCategories.docs
+               .filter((c) => shown.includes(c.id))
+               .map((c) => toCategory(c, perCategory.get(c.id) ?? 0)),
+          allCategories: allCategories.docs.map((c) => toCategory(c, perCategory.get(c.id) ?? 0)),
           dishes: dishDocs.docs.map(toDish),
           tabCounts: {
                all: counts[0] ?? 0,

@@ -17,8 +17,10 @@ export const workspace = {
           items: {
                dashboard: 'Dashboard',
                menu: 'Menu Management',
+               menus: 'Menus',
                categories: 'Categories',
                products: 'Products',
+               design: 'Menu design',
                orders: 'Orders',
                billing: 'Billing',
                payments: 'Payments',

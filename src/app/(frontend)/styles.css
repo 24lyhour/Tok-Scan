@@ -65,6 +65,23 @@
      --default-transition-duration: 200ms;
      /* 👋 in the TOKSCAN greeting: waves twice, then rests */
      --animate-wave: wave 1.6s ease-in-out 0.4s 2;
+     /* Modal backdrop: only its colour fades — fading its opacity would fade the panel inside it
+        too (a see-through drawer while it closes). Dialog 200 ms, drawer / sheet 280 ms. */
+     --animate-backdrop-in: backdrop-in 200ms ease-out;
+     --animate-backdrop-out: backdrop-out 200ms ease-in;
+     --animate-backdrop-in-slow: backdrop-in 280ms ease-out;
+     --animate-backdrop-out-slow: backdrop-out 280ms ease-in;
+
+     @keyframes backdrop-in {
+          from {
+               background-color: transparent;
+          }
+     }
+     @keyframes backdrop-out {
+          to {
+               background-color: transparent;
+          }
+     }
 
      @keyframes wave {
           0%,
@@ -184,6 +201,14 @@
      body {
           @apply bg-background text-foreground;
           font-feature-settings: 'cv11', 'ss01';
+     }
+     /* Everything clickable shows the hand cursor (Tailwind 4 leaves buttons on the arrow) */
+     button:not(:disabled),
+     [role='button']:not([aria-disabled='true']),
+     select:not(:disabled),
+     summary,
+     label[for] {
+          cursor: pointer;
      }
      /* Prices and totals always use tabular figures (p.03) */
      .tabular {

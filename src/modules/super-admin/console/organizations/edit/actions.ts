@@ -68,6 +68,7 @@ export async function updateOrganization(
                     businessType: data.businessType,
                     businessTypeOther: data.businessTypeOther,
                     trialEndsAt: trialEndsAtToISO(data.trialEndsAt),
+                    plan: data.plan,
                },
                user: staff,
                overrideAccess: false,

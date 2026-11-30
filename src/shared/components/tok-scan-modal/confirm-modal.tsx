@@ -2,7 +2,7 @@
 
 import type { ReactElement, ReactNode } from 'react'
 
-import { ModalFooter, TokScanModal } from './modal'
+import { type ModalLayoutProps, ModalFooter, TokScanModal } from './modal'
 
 /**
  * "Are you sure?" — the shared `TokScanModal` as a small centred alert (phones: bottom sheet).
@@ -13,7 +13,13 @@ export function TokScanConfirmModal({
      title,
      description,
      actions,
-}: {
+     placement = 'center',
+     size = 'sm',
+     width,
+     height,
+     className,
+     persistent,
+}: ModalLayoutProps & {
      trigger: ReactElement
      title: string
      description: string
@@ -25,7 +31,12 @@ export function TokScanConfirmModal({
                title={title}
                description={description}
                role="alertdialog"
-               size="sm"
+               placement={placement}
+               size={size}
+               width={width}
+               height={height}
+               className={className}
+               persistent={persistent}
                hideClose
           >
                {(close) => (

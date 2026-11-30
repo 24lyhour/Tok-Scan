@@ -70,6 +70,13 @@ export const console: ConsoleContent = {
           suspended: 'បានផ្អាក',
           closed: 'បានបិទ',
      },
+     plans: {
+          trial: 'សាកល្បងឥតគិតថ្លៃ',
+          starter: 'Starter',
+          growth: 'Growth',
+          premium: 'Premium',
+          chain: 'Chain',
+     },
      detail: {
           select: 'ជ្រើសរើសអង្គភាពមួយ ដើម្បីមើលព័ត៌មានលម្អិត។',
           verification: 'ការផ្ទៀងផ្ទាត់',
@@ -106,6 +113,9 @@ export const console: ConsoleContent = {
           slugHint: 'ការប្ដូរវា នឹងធ្វើឱ្យកូដ QR ដែលបានបោះពុម្ពរួចសម្រាប់ភោជនីយដ្ឋាននេះលែងដំណើរការ។',
           trialEnds: 'ការសាកល្បងបញ្ចប់',
           trialHint: 'ពន្យារវាដើម្បីផ្ដល់ពេលបន្ថែមដល់ភោជនីយដ្ឋាន។ ទុកទទេប្រសិនបើគ្មានថ្ងៃបញ្ចប់។',
+          plan: 'គម្រោង',
+          planHint:
+               'កំណត់ដែនកំណត់ និងដោះសោការរចនាម៉ឺនុយ (Growth ឡើងទៅ៖ ទាំង 6)។ រហូតដល់មានការទូទាត់អនឡាញ tok-scan កំណត់វានៅទីនេះ។',
           owner: 'ម្ចាស់',
           ownerName: 'ឈ្មោះពេញ',
           ownerEmail: 'អ៊ីមែលចូលប្រើ',

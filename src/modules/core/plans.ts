@@ -30,13 +30,54 @@ export const PLAN_LIMITS: Record<PlanId, PlanLimits | null> = {
  */
 export const TRIAL_LIMITS: PlanLimits = { outlets: 1, tables: 5, staff: 3 }
 
+/** The plan an organization is on: a paid plan, or the free trial */
+export const PLAN_TIERS = ['trial', ...PLAN_IDS] as const
+export type PlanTier = (typeof PLAN_TIERS)[number]
+
+const isPlanTier = (value: unknown): value is PlanTier => PLAN_TIERS.some((t) => t === value)
+
+/**
+ * The organization's plan (`organizations.plan`, set by tok-scan staff in the console until
+ * billing exists — Module 15). Missing or unknown = the free trial.
+ */
+export function planOf(organization?: { plan?: string | null }): PlanTier {
+     return isPlanTier(organization?.plan) ? organization.plan : 'trial'
+}
+
+/**
+ * Guest menu templates (decided 2026-11-30): the free trial and Starter get the one free template;
+ * Growth and up get all of them.
+ */
+export const MENU_TEMPLATE_ACCESS: Record<PlanTier, 'free' | 'all'> = {
+     trial: 'free',
+     starter: 'free',
+     growth: 'all',
+     premium: 'all',
+     chain: 'all',
+}
+
+/**
+ * Menus a restaurant can have, e.g. Breakfast / Lunch / Dinner (decided 2026-11-30): free trial and
+ * Starter 3, Growth and up unlimited (null).
+ */
+export const MENU_LIMITS: Record<PlanTier, number | null> = {
+     trial: 3,
+     starter: 3,
+     growth: null,
+     premium: null,
+     chain: null,
+}
+
+/** How many menus this organization may have (null = no limit) */
+export function menuLimitFor(organization?: { plan?: string | null }): number | null {
+     return MENU_LIMITS[planOf(organization)]
+}
+
 /** Limits a plan-limited resource can be checked against */
 export type LimitedResource = keyof PlanLimits
 
-/**
- * Limits for an organization, or null for no fixed limit. Organizations don't store a plan yet
- * (Module 15), so everyone is on the free trial for now.
- */
-export function limitsFor(_organization?: { status?: string | null }): PlanLimits | null {
-     return TRIAL_LIMITS
+/** Limits for an organization's plan, or null for no fixed limit (Chain: custom contract). */
+export function limitsFor(organization?: { plan?: string | null }): PlanLimits | null {
+     const plan = planOf(organization)
+     return plan === 'trial' ? TRIAL_LIMITS : PLAN_LIMITS[plan]
 }

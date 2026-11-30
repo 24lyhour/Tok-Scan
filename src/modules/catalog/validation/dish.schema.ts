@@ -3,6 +3,7 @@ import { z } from 'zod'
 
 import { toTranslatedText } from '@/shared/i18n/translated-text'
 import {
+     imageFileField,
      numberField,
      optionalText,
      requiredText,
@@ -17,6 +18,7 @@ import {
      PRODUCT_LIMITS,
      toCents,
 } from '../collections/products/constants'
+import { optionalIdSchema } from './id.schema'
 
 /** `{ en, km, zh }` typed in the options editor (sent as JSON) */
 const translatedInput = (max: number) =>
@@ -65,15 +67,13 @@ const optionGroupsField = z
      })
      .pipe(z.array(optionGroupSchema).max(PRODUCT_LIMITS.optionGroups, 'optionsInvalid'))
 
-/** Optional photo. An empty file input posts an empty File → "no new photo". */
-const photoField = z.preprocess(
-     (v) => (v instanceof File && v.size > 0 ? v : undefined),
-     z
-          .file()
-          .max(PRODUCT_LIMITS.photoBytes, 'photoSize')
-          .mime([...PHOTO_TYPES], 'photoType')
-          .optional(),
-)
+/** Optional photo (an empty file input = no new photo) */
+const photoField = imageFileField({
+     maxBytes: PRODUCT_LIMITS.photoBytes,
+     types: PHOTO_TYPES,
+     sizeCode: 'photoSize',
+     typeCode: 'photoType',
+})
 
 export const dishSchema = z
      .object({
@@ -95,6 +95,8 @@ export const dishSchema = z
           /** On = hidden from guests (status "draft") */
           draft: switchField(),
           photo: photoField,
+          /** A photo picked from the media library (instead of a new file) */
+          photoId: optionalIdSchema,
           removePhoto: switchField(),
           optionGroups: optionGroupsField,
      })
@@ -108,6 +110,7 @@ export const dishSchema = z
           available: v.available,
           status: v.draft ? ('draft' as const) : ('active' as const),
           photo: v.photo,
+          photoId: v.photoId ?? null,
           removePhoto: v.removePhoto,
           optionGroups: v.optionGroups,
      }))

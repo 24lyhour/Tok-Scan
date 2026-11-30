@@ -3,7 +3,7 @@ import 'server-only'
 import { redirect } from 'next/navigation'
 import { cache } from 'react'
 
-import { limitsFor } from '@/modules/core'
+import { limitsFor, planOf } from '@/modules/core'
 import { orgIdsWithRole, type OrgRole } from '@/modules/core/payload'
 import {
      canPrintQr,
@@ -13,6 +13,7 @@ import {
      onboardingRoutes,
 } from '@/modules/tenancy'
 import { relationId } from '@/shared/lib/payload'
+import { organizationProfileOf } from '@/modules/tenancy/rules'
 
 /**
  * Everything the signed-in app shell needs: the owner, the current organization and outlet,
@@ -37,7 +38,8 @@ export const getWorkspaceContext = cache(async () => {
                collection: 'organizations',
                where: { id: { in: orgIdsWithRole(user) } },
                sort: 'name',
-               depth: 0,
+               // depth 1: the logo's URL for the switcher
+               depth: 1,
                pagination: false,
                overrideAccess: true,
           }),
@@ -56,6 +58,7 @@ export const getWorkspaceContext = cache(async () => {
                     id: org.id,
                     name: org.name,
                     color: org.brand?.primaryColor ?? DEFAULT_BRAND_COLOR,
+                    logoUrl: organizationProfileOf(org).logoUrl,
                     role: roleIn(org.id),
                     // The current organization's outlets are already loaded
                     outlets:
@@ -87,7 +90,7 @@ export const getWorkspaceContext = cache(async () => {
           role: roleIn(organization.id),
           organizations,
           outlets,
-          plan: { limits: limitsFor(organization) },
+          plan: { tier: planOf(organization), limits: limitsFor(organization) },
           rows,
           qrUnlocked: canPrintQr(rows),
      }

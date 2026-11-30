@@ -11,6 +11,7 @@ import {
 import { relationId } from '@/shared/lib/payload'
 
 import { TABLE_DEFAULTS, TABLE_LIMITS } from './constants'
+import { requireSameTenantMenu } from './hooks/require-same-tenant-menu'
 
 /**
  * Tables — one physical table with its own QR code (Module 10, guide p.15).
@@ -32,7 +33,9 @@ export const Tables: CollectionConfig = {
           delete: tenantManagers,
      },
      // Plan limit (free trial: 1 outlet, 5 tables) — also for the API and the Payload admin
-     hooks: { beforeChange: [requireTenantManager, enforcePlanLimit('tables')] },
+     hooks: {
+          beforeChange: [requireTenantManager, enforcePlanLimit('tables'), requireSameTenantMenu],
+     },
      fields: [
           {
                name: 'outlet',
@@ -70,5 +73,13 @@ export const Tables: CollectionConfig = {
                },
           },
           { name: 'active', type: 'checkbox', defaultValue: true },
+          {
+               // Guests at this table always see this menu, whatever the time (none = the menu on
+               // now). Set in Menu Management → menu drawer → Tables.
+               name: 'menu',
+               type: 'relationship',
+               relationTo: 'menus',
+               index: true,
+          },
      ],
 }

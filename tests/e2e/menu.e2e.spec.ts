@@ -19,7 +19,7 @@ test('an owner builds the menu: category, dish with options, sold out', async ({
      await page.goto('/menu')
      await expect(page.getByRole('heading', { name: 'Add your first dish' })).toBeVisible()
 
-     // 1. A category (small modal)
+     // 1. A category (form drawer on the right, the default)
      await page.getByRole('button', { name: 'Add category' }).first().click()
      const categoryModal = page.getByRole('dialog', { name: 'Add category' })
      await categoryModal.getByLabel(/^Name \(English\)/).fill('Khmer Classics')
@@ -29,10 +29,13 @@ test('an owner builds the menu: category, dish with options, sold out', async ({
      await expect(page.getByRole('link', { name: /Khmer Classics/ })).toBeVisible()
 
      // 2. A dish with a "pick one" option group (drawer)
-     await page.getByRole('button', { name: 'Add dish' }).first().click()
-     const drawer = page.getByRole('dialog', { name: 'Add dish' })
+     await page.getByRole('button', { name: 'Add Products' }).first().click()
+     const drawer = page.getByRole('dialog', { name: 'Add Products' })
      await drawer.getByLabel(/^Dish name \(English\)/).fill('Fish Amok')
-     await drawer.getByLabel(/^Category/).selectOption({ label: 'Khmer Classics' })
+     // The only category is already chosen — no empty "Choose a category"
+     await expect(drawer.getByLabel(/^Category/).locator('option:checked')).toHaveText(
+          'Khmer Classics',
+     )
      await drawer.getByLabel(/^Price \(USD\)/).fill('6.5')
      await expect(drawer.getByText('≈ KHR 26,700')).toBeVisible()
      await drawer.getByRole('button', { name: 'Add option group' }).click()
@@ -57,7 +60,11 @@ test('an owner builds the menu: category, dish with options, sold out', async ({
      const edit = page.getByRole('dialog', { name: 'Edit dish' })
      await expect(edit.getByLabel('Group name 1')).toHaveValue('Portion')
      await expect(edit.getByLabel('Extra (USD) 2')).toHaveValue('1.5')
+     // A long form is "persistent": Esc doesn't close it (no lost typing); Cancel does
+     await page.keyboard.press('Escape')
+     await expect(edit).toBeVisible()
      await edit.getByRole('button', { name: 'Cancel' }).click()
+     await expect(edit).toBeHidden()
 })
 
 test('a category with dishes can’t be deleted', async ({ page }) => {
@@ -74,4 +81,260 @@ test('the dashboard checklist ticks "Add menu items"', async ({ page }) => {
      await page.goto('/dashboard')
      const item = page.getByRole('listitem').filter({ hasText: /menu/i }).first()
      await expect(item.getByRole('link', { name: 'Add menu' })).toHaveCount(0)
+})
+
+test('the sidebar opens the Categories and Products pages', async ({ page }) => {
+     await apiLogin(page, testOwner)
+     await page.goto('/menu')
+     const sidebar = page.getByRole('navigation').first()
+
+     await sidebar.getByRole('link', { name: 'Categories' }).click()
+     await expect(page).toHaveURL(/\/menu\/categories$/)
+     await expect(sidebar.getByRole('link', { name: 'Categories' })).toHaveAttribute(
+          'aria-current',
+          'page',
+     )
+     const row = page.getByRole('row', { name: /Khmer Classics/ })
+     await expect(row).toContainText('ម្ហូបខ្មែរ')
+     // "1 dish" opens the Products page filtered to that category
+     await row.getByRole('link', { name: /1 dish/ }).click()
+     await expect(page).toHaveURL(/\/menu\/products\?category=\d+$/)
+     await expect(sidebar.getByRole('link', { name: 'Products' })).toHaveAttribute(
+          'aria-current',
+          'page',
+     )
+     await expect(page.getByRole('row', { name: /Fish Amok/ })).toBeVisible()
+     await expect(page.getByLabel('Category')).toHaveValue(/\d+/)
+})
+
+test('menus: add Lunch with a schedule; a category only in Lunch', async ({ page }) => {
+     await apiLogin(page, testOwner)
+     await page.goto('/menu')
+     await page.waitForLoadState('networkidle')
+     const bar = page.getByRole('region', { name: 'Menus' })
+     await expect(bar.getByRole('button', { name: /Add menu/ })).toContainText('0/3')
+
+     await bar.getByRole('button', { name: /Add menu/ }).click()
+     const form = page.getByRole('dialog', { name: 'Add menu' })
+     await form.getByLabel(/^Name \(English\)/).fill('Lunch')
+     await form.getByRole('button', { name: 'Save menu' }).click()
+     await expect(form).toBeHidden()
+     // The first menu is the default (★); its schedule shows on the chip
+     const lunch = bar.getByRole('link', { name: /Lunch/ })
+     await expect(lunch).toContainText('11:00–14:30')
+     await expect(bar.getByRole('button', { name: /Add menu/ })).toContainText('1/3')
+
+     // In the Lunch menu, a new category starts ticked in Lunch
+     await lunch.click()
+     await expect(page).toHaveURL(/\?menu=\d+$/)
+     await page.getByRole('button', { name: 'Add category' }).first().click()
+     const category = page.getByRole('dialog', { name: 'Add category' })
+     await expect(category.getByRole('button', { name: 'Lunch' })).toHaveAttribute(
+          'aria-pressed',
+          'true',
+     )
+     await category.getByLabel(/^Name \(English\)/).fill('Noodles')
+     await category.getByRole('button', { name: 'Save' }).click()
+     await expect(category).toBeHidden()
+
+     // Categories page: Noodles is only in Lunch; the older category is in every menu
+     await page.goto('/menu/categories')
+     await expect(page.getByRole('row', { name: /Noodles/ })).toContainText('Lunch')
+     await expect(page.getByRole('row', { name: /Khmer Classics/ })).toContainText('All menus')
+})
+
+/** A tiny real PNG (1×1, green) */
+const PNG = Buffer.from(
+     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+     'base64',
+)
+
+test('media library: upload a photo once, pick it for a product', async ({ page }) => {
+     await apiLogin(page, testOwner)
+     await page.goto('/menu/products')
+     await page.waitForLoadState('networkidle')
+     await page
+          .getByRole('row', { name: /Fish Amok/ })
+          .getByRole('button', { name: 'Edit Fish Amok' })
+          .click()
+     const drawer = page.getByRole('dialog', { name: 'Edit dish' })
+     await drawer.getByRole('button', { name: 'Choose photo' }).click()
+
+     const library = page.getByRole('dialog', { name: 'Media library' })
+     await expect(library.getByText('No photos yet. Upload your first one.')).toBeVisible()
+     await library.getByLabel('Upload photo').setInputFiles({
+          name: 'fish-amok.png',
+          mimeType: 'image/png',
+          buffer: PNG,
+     })
+     // The new photo is added first and already selected
+     const photo = library.getByRole('button', { name: 'fish amok' })
+     await expect(photo).toHaveAttribute('aria-pressed', 'true')
+     // A non-image is refused
+     await library.getByLabel('Upload photo').setInputFiles({
+          name: 'menu.txt',
+          mimeType: 'text/plain',
+          buffer: Buffer.from('x'),
+     })
+     await expect(library.getByRole('alert')).toContainText('Use a JPG, PNG or WebP image.')
+
+     await library.getByRole('button', { name: 'Use this photo' }).click()
+     await expect(library).toBeHidden()
+     await drawer.getByRole('button', { name: 'Save dish' }).click()
+     await expect(drawer).toBeHidden()
+     const row = page.getByRole('row', { name: /Fish Amok/ })
+     await expect(row.locator('img')).toHaveAttribute('src', /fish-amok/)
+
+     // Searching the library finds it again
+     await page.getByRole('button', { name: 'Add Products' }).click()
+     const add = page.getByRole('dialog', { name: 'Add Products' })
+     await add.getByRole('button', { name: 'Choose photo' }).click()
+     await library.getByPlaceholder('Search photos').fill('amok')
+     await expect(library.getByRole('button', { name: 'fish amok' })).toBeVisible()
+     await library.getByPlaceholder('Search photos').fill('noodle')
+     await expect(library.getByText('No photos match.')).toBeVisible()
+})
+
+test('categories page: hide a category, status tabs and search', async ({ page }) => {
+     await apiLogin(page, testOwner)
+     await page.goto('/menu/categories')
+     await page.waitForLoadState('networkidle')
+     const tabs = page.getByRole('navigation', { name: 'Status' })
+
+     // Hide "Noodles" (edit drawer → Hide from guests)
+     await page
+          .getByRole('row', { name: /Noodles/ })
+          .getByRole('button', { name: /Rename/ })
+          .click()
+     const form = page.getByRole('dialog', { name: 'Rename category' })
+     await form.getByRole('switch', { name: 'Hide from guests' }).click()
+     await form.getByRole('button', { name: 'Save' }).click()
+     await expect(form).toBeHidden()
+     // Every form drawer confirms with a toast
+     await expect(
+          page.getByRole('region', { name: 'Notifications' }).getByText('Changes saved'),
+     ).toBeVisible()
+     await expect(page.getByRole('row', { name: /Noodles/ })).toContainText('Hidden')
+     await expect(page.getByRole('row', { name: /Khmer Classics/ })).toContainText('Active')
+
+     // Hidden tab: only Noodles
+     await tabs.getByRole('link', { name: /Hidden/ }).click()
+     await expect(page).toHaveURL(/tab=hidden/)
+     await expect(page.getByRole('row', { name: /Noodles/ })).toBeVisible()
+     await expect(page.getByRole('row', { name: /Khmer Classics/ })).toHaveCount(0)
+
+     // Search (any language) on All
+     await tabs.getByRole('link', { name: /All/ }).click()
+     await expect(page).toHaveURL(/\/menu\/categories$/)
+     await page.getByPlaceholder('Search categories').fill('ម្ហូប')
+     await page.getByPlaceholder('Search categories').press('Enter')
+     await expect(page.getByRole('row', { name: /Khmer Classics/ })).toBeVisible()
+     await expect(page.getByRole('row', { name: /Noodles/ })).toHaveCount(0)
+     await page.getByPlaceholder('Search categories').fill('pizza')
+     await page.getByPlaceholder('Search categories').press('Enter')
+     await expect(page.getByText('No categories match.')).toBeVisible()
+
+     // Menu Management (in the Lunch menu) marks it Hidden too
+     await page.goto('/menu')
+     await page.getByRole('region', { name: 'Menus' }).getByRole('link', { name: /Lunch/ }).click()
+     await expect(page.getByRole('link', { name: /Noodles/ })).toContainText('Hidden')
+})
+
+test('menus page: every menu in a table; add, make default, filter, search', async ({ page }) => {
+     await apiLogin(page, testOwner)
+     await page.goto('/menu')
+     // From the Menus bar → the table of all menus
+     await page.getByRole('link', { name: 'View all menus' }).click()
+     await expect(page).toHaveURL(/\/menu\/menus$/)
+     const sidebar = page.getByRole('navigation').first()
+     await expect(sidebar.getByRole('link', { name: 'Menus', exact: true })).toHaveAttribute(
+          'aria-current',
+          'page',
+     )
+     const lunch = page.getByRole('row', { name: /Lunch/ })
+     await expect(lunch).toContainText('11:00–14:30')
+     await expect(lunch).toContainText('Default menu')
+
+     // Add "Dinner" from the table
+     await page.getByRole('button', { name: /Add menu/ }).click()
+     const form = page.getByRole('dialog', { name: 'Add menu' })
+     await form.getByLabel(/^Name \(English\)/).fill('Dinner')
+     await form.getByRole('radio', { name: 'All day, every day' }).click()
+     await form.getByRole('button', { name: 'Save menu' }).click()
+     await expect(form).toBeHidden()
+     const dinner = page.getByRole('row', { name: /Dinner/ })
+     await expect(dinner).toContainText('All day')
+
+     // Make Dinner the default: Lunch loses it
+     await dinner.getByRole('button', { name: 'Make default' }).click()
+     await expect(dinner).toContainText('Default menu')
+     await expect(lunch.getByRole('button', { name: 'Make default' })).toBeVisible()
+
+     // Tabs add up; search finds one
+     const tabs = page.getByRole('navigation', { name: 'Status' })
+     await expect(tabs.getByRole('link', { name: /All/ })).toContainText('2')
+     await page.getByPlaceholder('Search menus').fill('din')
+     await page.getByPlaceholder('Search menus').press('Enter')
+     await expect(page.getByRole('row', { name: /Dinner/ })).toBeVisible()
+     await expect(page.getByRole('row', { name: /Lunch/ })).toHaveCount(0)
+})
+
+test('Menu Management: "All menus" lists the menus as a table; a menu shows its categories', async ({
+     page,
+}) => {
+     await apiLogin(page, testOwner)
+     await page.goto('/menu')
+     await page.waitForLoadState('networkidle')
+     // The table of menus
+     await expect(page.getByRole('row', { name: /Lunch/ })).toContainText('11:00–14:30')
+     await expect(page.getByRole('row', { name: /Dinner/ })).toBeVisible()
+     // Opening a menu from the table shows its categories
+     await page.getByRole('row', { name: /Lunch/ }).getByRole('link', { name: 'Lunch' }).click()
+     await expect(page).toHaveURL(/\/menu\?menu=\d+$/)
+     await expect(page.getByRole('link', { name: /Noodles/ })).toBeVisible()
+     // The category form shows "Show in menus" (ticked: the menu being viewed)
+     await page.getByRole('button', { name: 'Add category' }).first().click()
+     const form = page.getByRole('dialog', { name: 'Add category' })
+     await expect(form.getByText('Show in menus')).toBeVisible()
+     await expect(form.getByRole('button', { name: 'Lunch' })).toHaveAttribute(
+          'aria-pressed',
+          'true',
+     )
+})
+
+test("menu drawer: pick the menu's categories and the tables that always show it", async ({
+     page,
+}) => {
+     await apiLogin(page, testOwner)
+     await page.goto('/menu/menus')
+     await page.waitForLoadState('networkidle')
+     await page
+          .getByRole('row', { name: /Lunch/ })
+          .getByRole('button', { name: /Edit menu/ })
+          .click()
+     const form = page.getByRole('dialog', { name: 'Edit menu' })
+
+     // Categories in this menu: Noodles is ticked (it's in Lunch); tick Drinks too
+     const categories = form.getByRole('group', { name: 'Categories in this menu' })
+     await expect(categories.getByRole('button', { name: 'Noodles' })).toHaveAttribute(
+          'aria-pressed',
+          'true',
+     )
+     // Tables: T01 always shows Lunch
+     const tables = form.getByRole('group', { name: 'Tables' })
+     await tables.getByRole('button', { name: /^T0?1\b/ }).click()
+     await form.getByRole('button', { name: 'Save menu' }).click()
+     await expect(form).toBeHidden()
+     await expect(page.getByRole('row', { name: /Lunch/ })).toContainText(/T0?1/)
+
+     // Unticking the only menu of a category is refused (it would be in no menu)
+     await page
+          .getByRole('row', { name: /Lunch/ })
+          .getByRole('button', { name: /Edit menu/ })
+          .click()
+     await categories.getByRole('button', { name: 'Noodles' }).click()
+     await form.getByRole('button', { name: 'Save menu' }).click()
+     await expect(
+          form.getByText('A category must stay in at least one menu.', { exact: false }),
+     ).toBeVisible()
 })

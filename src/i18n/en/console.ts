@@ -1,4 +1,5 @@
 /** English — the source of truth: every other language must have exactly the same keys. */
+import type { PlanTier } from '@/modules/core'
 import type { OrgStatus } from '@/modules/tenancy'
 import type { PluralForms } from '@/shared/i18n/format'
 
@@ -83,6 +84,13 @@ export const console = {
           suspended: 'Suspended',
           closed: 'Closed',
      } satisfies Record<OrgStatus, string>,
+     plans: {
+          trial: 'Free trial',
+          starter: 'Starter',
+          growth: 'Growth',
+          premium: 'Premium',
+          chain: 'Chain',
+     } satisfies Record<PlanTier, string>,
      detail: {
           select: 'Select an organization to see its details.',
           verification: 'Verification',
@@ -120,6 +128,9 @@ export const console = {
           slugHint: 'Changing it breaks the QR codes already printed for this restaurant.',
           trialEnds: 'Trial ends',
           trialHint: 'Extend it to give the restaurant more time. Leave empty for no end date.',
+          plan: 'Plan',
+          planHint:
+               'Sets the limits and unlocks menu designs (Growth and up: all 6). Until online billing exists, tok-scan sets it here.',
           owner: 'Owner',
           ownerName: 'Full name',
           ownerEmail: 'Login email',

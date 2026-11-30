@@ -9,6 +9,7 @@ import { getMenuContext } from '../../server/context'
 import { menuErrorFrom } from '../../server/errors'
 import {
      CATEGORY_FIELDS,
+     CATEGORY_LIST_FIELDS,
      type CategoryField,
      categorySchema,
 } from '../../validation/category.schema'
@@ -23,7 +24,7 @@ export async function saveCategory(
      const { payload, user, organization, canEdit } = await getMenuContext()
      if (!canEdit) return { status: 'error', formError: 'generic' }
 
-     const result = validate(categorySchema, formValues(formData))
+     const result = validate(categorySchema, formValues(formData, CATEGORY_LIST_FIELDS))
      if (!result.ok) return { status: 'error', fieldErrors: result.fieldErrors }
      const id = optionalIdSchema.safeParse(formData.get('id'))
      if (!id.success) return { status: 'error', formError: 'generic' }
@@ -50,7 +51,7 @@ export async function saveCategory(
           return { status: 'error', ...menuErrorFrom(error, CATEGORY_FIELDS) }
      }
 
-     revalidatePath(APP_ROUTES.menu)
+     revalidatePath(APP_ROUTES.menu, 'layout')
      return { status: 'idle' }
 }
 
@@ -71,6 +72,6 @@ export async function deleteCategory(rawId: number): Promise<DeleteResult> {
      } catch (error) {
           return { ok: false, error: menuErrorFrom(error).formError ?? 'generic' }
      }
-     revalidatePath(APP_ROUTES.menu)
+     revalidatePath(APP_ROUTES.menu, 'layout')
      return { ok: true }
 }

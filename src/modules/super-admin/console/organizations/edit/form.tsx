@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { type ReactNode, useState } from 'react'
 
 import { useTranslations } from '@/i18n/client'
+import { PLAN_TIERS, type PlanTier } from '@/modules/core'
 import {
      BUSINESS_TYPES,
      type BusinessType,
@@ -15,6 +16,7 @@ import {
      Field,
      FormAlert,
      inputClass,
+     Select,
      SubmitButton,
      useActionForm,
 } from '@/shared/components/form'
@@ -29,6 +31,7 @@ const FIELDS: OrgEditField[] = [
      'businessType',
      'businessTypeOther',
      'trialEndsAt',
+     'plan',
      'ownerName',
      'ownerEmail',
 ]
@@ -41,6 +44,7 @@ export type OrgEditValues = {
      businessTypeOther: string
      /** yyyy-mm-dd or '' */
      trialEndsAt: string
+     plan: PlanTier
      ownerName: string
      ownerEmail: string
 }
@@ -56,7 +60,8 @@ export function OrgEditForm({
      menuBase: string
      cancelHref: string
 }) {
-     const copy = useTranslations('console').m.edit
+     const consoleText = useTranslations('console').m
+     const copy = consoleText.edit
      const onboarding = useTranslations('onboarding').m
      const labels = onboarding.organization
      const common = useTranslations('common').m
@@ -176,6 +181,21 @@ export function OrgEditForm({
                               type="date"
                               defaultValue={initial.trialEndsAt}
                          />
+                    </Field>
+
+                    <Field
+                         id={form.id('plan')}
+                         label={copy.plan}
+                         hint={copy.planHint}
+                         error={msg('plan')}
+                    >
+                         <Select {...form.fieldProps('plan')} defaultValue={initial.plan}>
+                              {PLAN_TIERS.map((plan) => (
+                                   <option key={plan} value={plan}>
+                                        {consoleText.plans[plan]}
+                                   </option>
+                              ))}
+                         </Select>
                     </Field>
                </Section>
 

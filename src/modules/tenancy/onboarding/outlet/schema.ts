@@ -14,6 +14,13 @@ import { OUTLET_LIMITS, WEEKDAYS } from '../../collections/outlets/constants'
 const percent = numberField('percent', 0, 100).transform((n) => Math.round(n * 100) / 100)
 const time = z.string('time').regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'time')
 
+/** Opening days + hours — the same rules here and in the menu profile (templates module) */
+export const openingHoursFields = {
+     days: z.array(z.enum(WEEKDAYS, 'days')).min(1, 'days'),
+     opens: time,
+     closes: time,
+}
+
 export const outletSchema = z.object({
      name: requiredText(OUTLET_LIMITS.name),
      address: optionalText(OUTLET_LIMITS.address),
@@ -25,9 +32,7 @@ export const outletSchema = z.object({
      lightingTaxEnabled: switchField(),
      lightingTaxPercent: percent,
      vatTin: optionalText(OUTLET_LIMITS.vatTin),
-     days: z.array(z.enum(WEEKDAYS, 'days')).min(1, 'days'),
-     opens: time,
-     closes: time,
+     ...openingHoursFields,
 })
 
 /** Multi-value fields (read with formData.getAll) */

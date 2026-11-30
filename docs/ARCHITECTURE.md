@@ -89,15 +89,15 @@ message). The route is one thin file: `src/app/(frontend)/(app)/<page>/page.tsx`
 
 ### What goes where (CRUD)
 
-| Job                                                   | Folder                          | Tool                                                    | Shared building blocks                                                      |
-| ----------------------------------------------------- | ------------------------------- | ------------------------------------------------------- | --------------------------------------------------------------------------- |
-| Store data, protect every write (API, admin, scripts) | `collections/`                  | Payload fields, access, hooks                           | `@/modules/core` (access rules, `translatedTextField`)                      |
-| Check form input (browser + server)                   | `validation/`                   | Zod                                                     | `@/shared/lib/validation` (`requiredText`, `emailField`, `createValidator`) |
-| Types                                                 | `types/`                        | `z.output`, `SchemaField`, generated `payload-types.ts` | `@/shared/lib/validation` (`FormState`)                                     |
-| Create / edit / delete                                | `<feature>/<entity>/actions.ts` | server actions                                          | `getCurrentUser()`                                                          |
-| Form UI                                               | `<feature>/<entity>/form.tsx`   | `TokScanFormModal` + `useActionForm`                    | `@/shared/components/tok-scan-modal`, `@/shared/components/form`            |
-| List UI                                               | `<feature>/components/`         | `TokScanTable`                                          | `@/shared/components/tok-scan-table`                                        |
-| Confirm (delete…)                                     | inside the list                 | `TokScanConfirmModal`                                   | `@/shared/components/tok-scan-modal`                                        |
+| Job                                                   | Folder                          | Tool                                                                                             | Shared building blocks                                                      |
+| ----------------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| Store data, protect every write (API, admin, scripts) | `collections/`                  | Payload fields, access, hooks                                                                    | `@/modules/core` (access rules, `translatedTextField`)                      |
+| Check form input (browser + server)                   | `validation/`                   | Zod                                                                                              | `@/shared/lib/validation` (`requiredText`, `emailField`, `createValidator`) |
+| Types                                                 | `types/`                        | `z.output`, `SchemaField`, generated `payload-types.ts`                                          | `@/shared/lib/validation` (`FormState`)                                     |
+| Create / edit / delete                                | `<feature>/<entity>/actions.ts` | server actions                                                                                   | `getCurrentUser()`                                                          |
+| Form UI                                               | `<feature>/<entity>/form.tsx`   | `TokScanFormModal` + `useActionForm`                                                             | `@/shared/components/tok-scan-modal`, `@/shared/components/form`            |
+| List UI                                               | `<feature>/components/`         | `TokScanList` (status tabs + search + filters + pages) around `TokScanTable`; filters in the URL | `@/shared/components/tok-scan-table`, `@/shared/lib/list-query`             |
+| Confirm (delete…)                                     | inside the list                 | `TokScanConfirmModal`                                                                            | `@/shared/components/tok-scan-modal`                                        |
 
 ### Type safety: one chain, each type defined once
 

@@ -1,38 +1,52 @@
 'use client'
 
+import { useState } from 'react'
+
 import { useTranslations } from '@/i18n/client'
-import { Field, inputClass } from '@/shared/components/form'
+import { ChoiceChips, Field, inputClass, SwitchRow } from '@/shared/components/form'
 import { TokScanFormModal } from '@/shared/components/tok-scan-modal'
+import { pickText } from '@/shared/i18n/translated-text'
 import { formValues } from '@/shared/lib/validation'
 
 import { CATEGORY_LIMITS } from '../../collections/categories/constants'
-import type { MenuCategory } from '../../types'
-import { CATEGORY_FIELDS, categorySchema } from '../../validation/category.schema'
+import type { MenuCategory, MenuSummary } from '../../types'
+import {
+     CATEGORY_FIELDS,
+     CATEGORY_LIST_FIELDS,
+     categorySchema,
+} from '../../validation/category.schema'
 import { validate } from '../../validation/errors'
 import { saveCategory } from './actions'
 
-/** Add a category (no `category`) or rename one — a small modal. */
+/** Add a category (no `category`) or rename one — the default form drawer (right). */
 export function CategoryFormModal({
      isOpen,
      onOpenChange,
      category,
+     menus = [],
+     defaultMenu = null,
 }: {
      isOpen: boolean
      onOpenChange: (open: boolean) => void
      category?: MenuCategory
+     /** The restaurant's menus — a category is in the ticked ones (none = every menu) */
+     menus?: MenuSummary[]
+     /** A new category starts in the menu being viewed */
+     defaultMenu?: number | null
 }) {
-     const { m } = useTranslations('catalog')
+     const { m, locale } = useTranslations('catalog')
      const copy = m.categoryForm
+     const [chosen, setChosen] = useState<string[]>(
+          (category?.menus ?? (defaultMenu ? [defaultMenu] : [])).map(String),
+     )
 
      return (
           <TokScanFormModal
-               layout="modal"
-               size="sm"
                title={category ? copy.editTitle : copy.addTitle}
                isOpen={isOpen}
                onOpenChange={onOpenChange}
                action={saveCategory}
-               validate={(data) => validate(categorySchema, formValues(data))}
+               validate={(data) => validate(categorySchema, formValues(data, CATEGORY_LIST_FIELDS))}
                fields={CATEGORY_FIELDS}
                submitLabel={copy.save}
                pendingLabel={copy.saving}
@@ -87,6 +101,37 @@ export function CategoryFormModal({
                               </Field>
                          </div>
                          <p className="text-xs text-ink-3">{copy.translationsHint}</p>
+                         {menus.length > 0 && (
+                              <Field
+                                   id={form.id('menus')}
+                                   label={copy.menus}
+                                   error={form.error('menus')}
+                              >
+                                   <ChoiceChips
+                                        multiple
+                                        id={form.id('menus')}
+                                        name="menus"
+                                        label={copy.menus}
+                                        options={menus.map((menu) => ({
+                                             value: String(menu.id),
+                                             label: pickText(menu.name, locale),
+                                        }))}
+                                        value={chosen}
+                                        onChange={setChosen}
+                                   />
+                                   <p className="mt-1.5 text-xs text-ink-3">
+                                        {chosen.length === 0 ? copy.menusAll : copy.menusHint}
+                                   </p>
+                              </Field>
+                         )}
+                         <div className="rounded-xl border border-line p-4">
+                              <SwitchRow
+                                   name="hidden"
+                                   label={copy.hidden}
+                                   hint={copy.hiddenHint}
+                                   initial={category?.status === 'hidden'}
+                              />
+                         </div>
                     </div>
                )}
           </TokScanFormModal>

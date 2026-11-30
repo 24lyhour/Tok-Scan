@@ -98,3 +98,27 @@ export const switchField = () =>
           .stringbool()
           .optional()
           .transform((b) => b ?? false)
+
+/**
+ * Optional image upload. An empty file input posts an empty File → "no new file" (undefined).
+ * Too big → `sizeCode`, wrong type → `typeCode`.
+ */
+export const imageFileField = ({
+     maxBytes,
+     types,
+     sizeCode,
+     typeCode,
+}: {
+     maxBytes: number
+     types: readonly string[]
+     sizeCode: string
+     typeCode: string
+}) =>
+     z.preprocess(
+          (v) => (v instanceof File && v.size > 0 ? v : undefined),
+          z
+               .file()
+               .max(maxBytes, sizeCode)
+               .mime([...types], typeCode)
+               .optional(),
+     )

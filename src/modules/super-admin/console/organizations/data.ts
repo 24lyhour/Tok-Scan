@@ -2,9 +2,11 @@ import 'server-only'
 
 import type { Payload, Where } from 'payload'
 
+import { planOf } from '@/modules/core'
 import { ORG_STATUSES, type OrgStatus } from '@/modules/tenancy'
 import type { Organization, User } from '@/payload-types'
 import { relationId } from '@/shared/lib/payload'
+import { organizationProfileOf } from '@/modules/tenancy/rules'
 
 import { ORG_TABS, PAGE_SIZE, type OrgQuery, type OrgTab } from './query'
 
@@ -103,7 +105,9 @@ export async function loadOrganizations(payload: Payload, query: OrgQuery) {
                name: o.name,
                slug: o.slug,
                color: o.brand?.primaryColor ?? null,
+               logoUrl: organizationProfileOf(o).logoUrl,
                ownerEmail: userOf(o.owner)?.email ?? '—',
+               plan: planOf(o),
                status: (ORG_STATUSES as readonly string[]).includes(o.status ?? '')
                     ? (o.status as OrgStatus)
                     : null,
@@ -142,7 +146,9 @@ async function loadDetail(payload: Payload, id: number) {
           name: org.name,
           slug: org.slug,
           color: org.brand?.primaryColor ?? null,
+          logoUrl: organizationProfileOf(org).logoUrl,
           status: (org.status ?? 'trial') as OrgStatus,
+          plan: planOf(org),
           ownerName: owner?.name || owner?.email || '—',
           outlets: outlets.totalDocs,
           tables: tables.totalDocs,

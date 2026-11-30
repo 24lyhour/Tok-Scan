@@ -16,3 +16,26 @@ export function timeSlots(step = 30, range: { min?: string; max?: string } = {})
 export function isOvernight(opens: string, closes: string): boolean {
      return closes <= opens
 }
+
+/** "HH:MM", 00:00–23:59 */
+export const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
+
+/** Restaurants are in Cambodia (Module 14: timezone Asia/Phnom_Penh) */
+export const RESTAURANT_TIME_ZONE = 'Asia/Phnom_Penh'
+
+/**
+ * The clock where the restaurant is (not where the server runs): weekday ("mon"…"sun") and time
+ * ("HH:MM") — for "Open today" and which menu is on now.
+ */
+export function clockAtRestaurant(now = new Date()): { weekday: string; time: string } {
+     const parts = new Intl.DateTimeFormat('en-US', {
+          weekday: 'short',
+          hour: '2-digit',
+          minute: '2-digit',
+          hourCycle: 'h23',
+          timeZone: RESTAURANT_TIME_ZONE,
+     }).formatToParts(now)
+     const part = (type: Intl.DateTimeFormatPartTypes) =>
+          parts.find((p) => p.type === type)?.value ?? ''
+     return { weekday: part('weekday').toLowerCase(), time: `${part('hour')}:${part('minute')}` }
+}

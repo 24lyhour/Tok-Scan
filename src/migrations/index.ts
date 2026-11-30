@@ -4,6 +4,12 @@ import * as migration_20261126_065240_restaurant_onboarding from './20261126_065
 import * as migration_20261126_084611_super_admin_console from './20261126_084611_super_admin_console';
 import * as migration_20261127_101613_separate_admins_table from './20261127_101613_separate_admins_table';
 import * as migration_20261130_032321_catalog_menu from './20261130_032321_catalog_menu';
+import * as migration_20261130_044029_org_plan_menu_template from './20261130_044029_org_plan_menu_template';
+import * as migration_20261130_053832_menu_profile from './20261130_053832_menu_profile';
+import * as migration_20261130_070016_menu_defaults from './20261130_070016_menu_defaults';
+import * as migration_20261130_073804_menus_with_schedules from './20261130_073804_menus_with_schedules';
+import * as migration_20261130_082523_category_status from './20261130_082523_category_status';
+import * as migration_20261130_091747_table_menu from './20261130_091747_table_menu';
 
 export const migrations = [
   {
@@ -34,6 +40,36 @@ export const migrations = [
   {
     up: migration_20261130_032321_catalog_menu.up,
     down: migration_20261130_032321_catalog_menu.down,
-    name: '20261130_032321_catalog_menu'
+    name: '20261130_032321_catalog_menu',
+  },
+  {
+    up: migration_20261130_044029_org_plan_menu_template.up,
+    down: migration_20261130_044029_org_plan_menu_template.down,
+    name: '20261130_044029_org_plan_menu_template',
+  },
+  {
+    up: migration_20261130_053832_menu_profile.up,
+    down: migration_20261130_053832_menu_profile.down,
+    name: '20261130_053832_menu_profile',
+  },
+  {
+    up: migration_20261130_070016_menu_defaults.up,
+    down: migration_20261130_070016_menu_defaults.down,
+    name: '20261130_070016_menu_defaults',
+  },
+  {
+    up: migration_20261130_073804_menus_with_schedules.up,
+    down: migration_20261130_073804_menus_with_schedules.down,
+    name: '20261130_073804_menus_with_schedules',
+  },
+  {
+    up: migration_20261130_082523_category_status.up,
+    down: migration_20261130_082523_category_status.down,
+    name: '20261130_082523_category_status',
+  },
+  {
+    up: migration_20261130_091747_table_menu.up,
+    down: migration_20261130_091747_table_menu.down,
+    name: '20261130_091747_table_menu'
   },
 ];

@@ -54,7 +54,7 @@ export function OrgTable({
                          scroll={false}
                          className="flex items-center gap-3 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-brand-300"
                     >
-                         <OrgAvatar name={row.name} color={row.color} />
+                         <OrgAvatar name={row.name} color={row.color} logoUrl={row.logoUrl} />
                          <span className="min-w-0">
                               <span className="block truncate font-semibold text-ink">
                                    {row.name}
@@ -69,9 +69,9 @@ export function OrgTable({
           {
                id: 'plan',
                header: m.table.plan,
-               cell: () => (
+               cell: (row) => (
                     <span className="rounded-full bg-paper px-2 py-0.5 text-xs font-semibold text-ink-2">
-                         {m.table.trialPlan}
+                         {m.plans[row.plan]}
                     </span>
                ),
           },

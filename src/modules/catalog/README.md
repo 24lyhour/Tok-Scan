@@ -8,6 +8,7 @@ Layout: the CRUD module standard ([docs/ARCHITECTURE.md](../../../docs/ARCHITECT
 
 | Folder / file             | What                                                                                                                                                                                       |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `collections/menus/`      | `menus` (Lunch, Dinner…): name, schedule (all day / days + times), default · hooks: plan limit (3 on free / Starter), one default                                                          |
 | `collections/categories/` | `categories`: name (en · km · zh), order · `constants.ts` · `hooks/block-delete-with-products.ts`                                                                                          |
 | `collections/products/`   | `products`: name, description, category, price (USD, to the cent), photo, status, sold out, badge, prep time, **option groups** · `constants.ts` · `hooks/require-same-tenant-category.ts` |
 | `validation/errors.ts`    | `MenuErrorCode`: every error code (forms and hooks), translated in `src/i18n/*/catalog.ts`                                                                                                 |
@@ -24,4 +25,6 @@ English required) and `appendSortOrder` (new rows go to the end). Read names wit
 | Read categories, dishes | ✅            | ✅     | ❌               |
 | Create, change, delete  | ✅            | ❌     | ❌               |
 
-Tests: `tests/int/catalog.int.spec.ts`. Entry points: `index.ts` (constants) · `payload.ts` (collections, registry only).
+Pages: `menu/` (Menu Management, with the Menus bar; `menu/schedule.ts` = which menu is on now) · `categories/` (`/menu/categories`) · `products/` (`/menu/products`).
+
+Tests: `tests/int/catalog.int.spec.ts`, `tests/int/menus.int.spec.ts`. Entry points: `index.ts` (constants) · `payload.ts` (collections, registry only).

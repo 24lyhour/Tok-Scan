@@ -1,0 +1,16 @@
+/**
+ * Settings (Module 13, guide p.18–19) — started with Restaurant profile.
+ * Layout: the CRUD module standard (docs/ARCHITECTURE.md).
+ *
+ *   validation/           error codes + Zod schemas
+ *   components/           Settings header (section tabs) + section card
+ *   restaurant-profile/   /settings/profile: logo, cover, description, social links (organization)
+ *   guest-menu/           /settings/menu: default design, first language, Riel prices
+ */
+export {
+     isSettingsErrorCode,
+     SETTINGS_ERROR_CODES,
+     type SettingsErrorCode,
+} from './validation/errors'
+export { GuestMenuSettingsPage, guestMenuSettingsMetadata } from './guest-menu/page'
+export { RestaurantProfilePage, restaurantProfileMetadata } from './restaurant-profile/page'

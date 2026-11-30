@@ -14,8 +14,10 @@ export const workspace: WorkspaceContent = {
           items: {
                dashboard: '控制台',
                menu: '菜单管理',
+               menus: '菜单列表',
                categories: '分类',
                products: '商品',
+               design: '菜单设计',
                orders: '订单',
                billing: '账单',
                payments: '付款',

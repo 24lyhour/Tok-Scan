@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { TranslationsProvider } from '@/i18n/provider'
 import { getTranslations } from '@/i18n/server'
 import { AssistantWidget } from '@/modules/agents'
+import { PLAN_NAMES } from '@/modules/core'
 import { authRoutes, LogoutButton } from '@/modules/tenancy'
 import { initials, ShellLayout } from '@/shared/components/shell'
 import { SUPPORT } from '@/shared/config/contact'
@@ -28,6 +29,8 @@ export async function AppShell({ children }: { children: ReactNode }) {
      const { organization, user, plan } = ctx
      const name = user.name || user.email
 
+     // "Free trial" on the trial; the plan's product name once tok-scan sets a paid plan
+     const planLabel = plan.tier === 'trial' ? m.plan.trial : PLAN_NAMES[plan.tier]
      const footer = (
           <>
                {/* Plan card */}
@@ -35,7 +38,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
                     <p className="flex items-center justify-between gap-2">
                          <span className="flex items-center gap-1 font-semibold text-saffron-300">
                               <Sparkles aria-hidden className="size-3.5" />
-                              {m.plan.trial}
+                              {planLabel}
                          </span>
                          {plan.limits && (
                               <span className="text-white/60">
@@ -46,7 +49,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
                               </span>
                          )}
                     </p>
-                    {organization.trialEndsAt && (
+                    {plan.tier === 'trial' && organization.trialEndsAt && (
                          <p className="mt-1 text-white/60">
                               {interpolate(m.plan.ends, {
                                    date: formatDate(organization.trialEndsAt, locale),
@@ -111,7 +114,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
                               today={interpolate(m.topbar.today, {
                                    date: formatDate(new Date(), locale),
                               })}
-                              planBadge={m.plan.trial}
+                              planBadge={planLabel}
                          />
                     }
                >

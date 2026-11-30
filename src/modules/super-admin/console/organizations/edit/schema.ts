@@ -5,6 +5,8 @@
  */
 import { z } from 'zod'
 
+import { PLAN_TIERS } from '@/modules/core'
+
 import {
      dropStaleOtherType,
      NAME_MAX,
@@ -25,6 +27,8 @@ export const orgEditSchema = z
           ...organizationCoreFields,
           /** yyyy-mm-dd from <input type="date">; '' = no trial end */
           trialEndsAt: z.union([z.literal(''), z.iso.date('required')]),
+          /** tok-scan staff set the plan until billing exists: limits + unlocked menu designs */
+          plan: z.enum(PLAN_TIERS).catch('trial'),
           ownerName: requiredText(NAME_MAX),
           ownerEmail: emailField(),
      })

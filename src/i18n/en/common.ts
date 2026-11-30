@@ -40,6 +40,33 @@ export const common = {
           verified: 'Verified · protected by Cloudflare',
           failed: 'Security check couldn’t load. Refresh the page and try again.',
      },
+     /** The media library (pick an uploaded photo, or upload one) */
+     mediaLibrary: {
+          tile: 'Click or drop a photo here.',
+          tileLibrary: 'Click to pick one of your photos or upload a new one.',
+          title: 'Media library',
+          subtitle: 'Photos you have uploaded. Pick one, or upload a new one.',
+          search: 'Search photos',
+          upload: 'Upload photo',
+          uploading: 'Uploading…',
+          drop: 'Drag a photo here to upload it.',
+          empty: 'No photos yet. Upload your first one.',
+          noResults: 'No photos match.',
+          loadMore: 'Load more',
+          use: 'Use this photo',
+          hint: 'JPG, PNG or WebP · max 2 MB · double-click a photo to use it',
+          errors: {
+               photoType: 'Use a JPG, PNG or WebP image.',
+               photoSize: 'The image must be 2 MB or smaller.',
+               generic: 'Something went wrong. Please try again.',
+          },
+     },
+     /** Toasts (short messages in the corner) */
+     toast: {
+          region: 'Notifications',
+          saved: 'Changes saved',
+          deleted: 'Deleted',
+     },
      states: {
           loading: 'Loading…',
           saving: 'Saving…',

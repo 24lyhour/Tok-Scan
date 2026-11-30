@@ -3,10 +3,11 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
+import { ownMediaId, uploadMedia } from '@/modules/core/payload'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formValues } from '@/shared/lib/validation'
 
-import { getMenuContext, type MenuContext } from '../../server/context'
+import { getMenuContext } from '../../server/context'
 import { menuErrorFrom } from '../../server/errors'
 import {
      DISH_FIELDS,
@@ -17,23 +18,6 @@ import {
 import { type MenuFormState, validate } from '../../validation/errors'
 import { idSchema, optionalIdSchema } from '../../validation/id.schema'
 import type { DeleteResult } from '../category/actions'
-
-/** Store a new photo in `media` (it belongs to the restaurant, like the logo). */
-async function uploadPhoto(ctx: MenuContext, photo: File, alt: string): Promise<number> {
-     const media = await ctx.payload.create({
-          collection: 'media',
-          data: { alt, tenant: ctx.organization.id },
-          file: {
-               data: Buffer.from(await photo.arrayBuffer()),
-               mimetype: photo.type,
-               name: photo.name,
-               size: photo.size,
-          },
-          user: ctx.user,
-          overrideAccess: false,
-     })
-     return media.id
-}
 
 /** Dish data for Payload (the photo is handled separately) */
 function toProductData(d: DishInput) {
@@ -65,12 +49,23 @@ export async function saveDish(
      const dish = result.data
      const { payload, user, organization } = ctx
 
+     // A photo from the media library must be this restaurant's own image
+     const libraryPhoto = dish.photoId
+          ? await ownMediaId(payload, dish.photoId, organization.id)
+          : null
+     if (dish.photoId && libraryPhoto === null) {
+          return { status: 'error', fieldErrors: { photo: 'photoType' } }
+     }
+
      try {
           const photo = dish.photo
-               ? await uploadPhoto(ctx, dish.photo, dish.name.en)
-               : dish.removePhoto
-                 ? null
-                 : undefined
+               ? await uploadMedia(payload, {
+                      file: dish.photo,
+                      alt: dish.name.en,
+                      tenant: organization.id,
+                      user,
+                 })
+               : (libraryPhoto ?? (dish.removePhoto ? null : undefined))
           const data = { ...toProductData(dish), ...(photo !== undefined ? { photo } : {}) }
           if (id.data) {
                await payload.update({
@@ -93,7 +88,7 @@ export async function saveDish(
           return { status: 'error', ...menuErrorFrom(error, DISH_FIELDS) }
      }
 
-     revalidatePath(APP_ROUTES.menu)
+     revalidatePath(APP_ROUTES.menu, 'layout')
      return { status: 'idle' }
 }
 
@@ -118,7 +113,7 @@ export async function setDishAvailable(raw: {
      } catch {
           return { ok: false, error: 'generic' }
      }
-     revalidatePath(APP_ROUTES.menu)
+     revalidatePath(APP_ROUTES.menu, 'layout')
      return { ok: true }
 }
 
@@ -132,6 +127,6 @@ export async function deleteDish(rawId: number): Promise<DeleteResult> {
      } catch {
           return { ok: false, error: 'generic' }
      }
-     revalidatePath(APP_ROUTES.menu)
+     revalidatePath(APP_ROUTES.menu, 'layout')
      return { ok: true }
 }

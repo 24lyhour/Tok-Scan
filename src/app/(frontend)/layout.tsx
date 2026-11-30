@@ -4,6 +4,7 @@ import React from 'react'
 
 import { TranslationsProvider } from '@/i18n/provider'
 import { getTranslations } from '@/i18n/server'
+import { Toaster } from '@/shared/components/toast'
 import { COLORS } from '@/shared/config/colors'
 import { getLocaleConfig } from '@/shared/i18n/locales'
 
@@ -68,7 +69,10 @@ export default async function FrontendLayout({ children }: { children: React.Rea
                {/* Browser extensions (e.g. WOT) inject attributes on <body> before React hydrates */}
                <body suppressHydrationWarning>
                     {/* Only `common` here — each page adds its own namespaces */}
-                    <TranslationsProvider namespaces={['common']}>{children}</TranslationsProvider>
+                    <TranslationsProvider namespaces={['common']}>
+                         {children}
+                         <Toaster />
+                    </TranslationsProvider>
                </body>
           </html>
      )

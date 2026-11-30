@@ -1,20 +1,12 @@
 import 'server-only'
 
-import { redirect } from 'next/navigation'
-import { cache } from 'react'
-
-import { MANAGER_ROLES, orgIdsWithRole } from '@/modules/core/payload'
-import { getOnboardingContext, onboardingRoutes } from '@/modules/tenancy'
+import { getOrgContext, type OrgContext } from '@/modules/tenancy'
 
 /**
- * Every menu page and action starts here: the signed-in owner's organization (the menu is
- * shared by its outlets) and whether they may change it (owner / admin). Cached per request.
+ * Every menu page and action starts here: the owner's organization (the menu is shared by its
+ * outlets) and whether they may change it (owner / admin). Shared with other app pages
+ * (tenancy `getOrgContext`).
  */
-export const getMenuContext = cache(async () => {
-     const { payload, user, organization, outlet } = await getOnboardingContext()
-     if (!organization || !outlet) redirect(onboardingRoutes.resume)
-     const canEdit = orgIdsWithRole(user, MANAGER_ROLES).includes(organization.id)
-     return { payload, user, organization, outlet, canEdit }
-})
+export const getMenuContext = getOrgContext
 
-export type MenuContext = Awaited<ReturnType<typeof getMenuContext>>
+export type MenuContext = OrgContext
