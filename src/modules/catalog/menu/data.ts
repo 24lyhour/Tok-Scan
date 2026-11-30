@@ -66,9 +66,12 @@ export function toMenu(m: Menu): MenuSummary {
      }
 }
 
-/** Is this category in the menu? (no menus ticked = every menu) */
-export const inMenu = (category: MenuCategory, menuId: number | null) =>
-     menuId === null || category.menus.length === 0 || category.menus.includes(menuId)
+/**
+ * Is this category in the menu? Only the menus ticked on the category (null = no menu filter).
+ * A restaurant without menus shows every category; with menus, a category in none is hidden.
+ */
+export const inMenu = (category: Pick<MenuCategory, 'menus'>, menuId: number | null) =>
+     menuId === null || category.menus.includes(menuId)
 
 /** This branch's dining tables, in order, with the menu each always shows */
 export async function loadMenuTables(

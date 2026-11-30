@@ -43,14 +43,14 @@ describe('isMenuOn', () => {
 })
 
 describe('menuNow', () => {
-     it('a timed menu that is on beats the all-day one', () => {
+     it('every menu that is on, together (Lunch + the all-day one)', () => {
           expect(menuNow(menus, { weekday: 'tue', time: '12:00' })).toMatchObject({
-               current: lunch,
+               current: [lunch, allDay],
                scheduled: true,
           })
      })
-     it('between menus: the all-day default is on', () => {
-          expect(menuNow(menus, { weekday: 'tue', time: '15:00' }).current).toBe(allDay)
+     it('between menus: only the all-day one is on', () => {
+          expect(menuNow(menus, { weekday: 'tue', time: '15:00' }).current).toEqual([allDay])
      })
      it('no schedule matches: the default menu, with the next menu today', () => {
           const result = menuNow([lunch, { ...dinner, isDefault: true }], {
@@ -58,12 +58,12 @@ describe('menuNow', () => {
                time: '15:00',
           })
           expect(result.scheduled).toBe(false)
-          expect(result.current?.id).toBe(2)
+          expect(result.current.map((m) => m.id)).toEqual([2])
           expect(result.next).toEqual({ menu: { ...dinner, isDefault: true }, opens: '17:00' })
      })
      it('no menus at all: nothing (the guest page shows every category)', () => {
           expect(menuNow([], { weekday: 'mon', time: '12:00' })).toEqual({
-               current: null,
+               current: [],
                scheduled: false,
                next: null,
           })
@@ -82,12 +82,16 @@ describe('restaurantClock', () => {
 
 describe('menuForTable', () => {
      it('a table with its own menu always gets it, whatever the time', () => {
-          expect(menuForTable(menus, dinner.id, { weekday: 'tue', time: '09:00' }).current).toBe(
-               dinner,
+          expect(menuForTable(menus, dinner.id, { weekday: 'tue', time: '09:00' }).current).toEqual(
+               [dinner],
           )
      })
      it('no menu of its own (or a deleted one): the menu on now', () => {
-          expect(menuForTable(menus, null, { weekday: 'tue', time: '12:00' }).current).toBe(lunch)
-          expect(menuForTable(menus, 999, { weekday: 'tue', time: '12:00' }).current).toBe(lunch)
+          expect(menuForTable(menus, null, { weekday: 'tue', time: '12:00' }).current).toContain(
+               lunch,
+          )
+          expect(menuForTable(menus, 999, { weekday: 'tue', time: '12:00' }).current).toContain(
+               lunch,
+          )
      })
 })

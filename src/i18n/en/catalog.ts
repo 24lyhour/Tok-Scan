@@ -27,12 +27,14 @@ export const catalog = {
           allDay: 'All day',
           everyDay: 'Every day',
           deleteTitle: 'Delete “{name}”?',
-          deleteBody: 'Its categories and products stay. Guests won’t see this menu any more.',
+          deleteBody:
+               'Categories only in this menu won’t be in any menu (guests won’t see them) until you add them to another. Products stay.',
           hint: 'Guests see the menu that is on now; ★ = the default, shown when no schedule matches.',
           emptyHint:
                'One menu all day. Add menus like Breakfast, Lunch or Dinner, each with its own times.',
           limitReached: 'Your plan includes 3 menus. Upgrade to Growth for more.',
           viewAll: 'View all menus',
+          notInMenu: 'Not in any menu',
      },
      menusPage: {
           intro: 'All your menus and when guests see them. ★ = the default, shown when no schedule matches.',
@@ -140,7 +142,7 @@ export const catalog = {
           hiddenHint: 'Guests don’t see this category or its products. Keep it for later.',
           menus: 'Show in menus',
           menusHint: 'Shown only in the ticked menus.',
-          menusAll: 'None ticked: shown in every menu.',
+          menusPick: 'Pick at least one menu — guests only see categories that are in a menu.',
           save: 'Save',
           saving: 'Saving…',
      },
@@ -211,8 +213,7 @@ export const catalog = {
           menuInvalid: 'Choose menus of this restaurant.',
           days: 'Choose at least one day.',
           time: 'Choose a valid time (From and Until must differ).',
-          categoryNoMenu:
-               'A category must stay in at least one menu. To take it off the menu, hide it (Categories → Hide from guests).',
+          menusRequired: 'Pick at least one menu.',
           generic: 'Something went wrong. Please try again.',
      } satisfies Record<MenuErrorCode, string>,
 }

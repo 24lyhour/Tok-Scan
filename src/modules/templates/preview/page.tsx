@@ -77,13 +77,18 @@ export async function MenuPreviewPage({ searchParams }: { searchParams: SearchPa
           isMenuTemplateId(requested) ? requested : organization.menuTemplate,
      )
 
-     // The menu on now (or ?menu=<id> to preview another one); off-hours: the default + the next one
+     // Every menu on now (or ?menu=<id> to preview one); off-hours: the default + the next one
      const menus = await loadMenus(payload, organization.id)
      const chosen = menus.find((x) => String(x.id) === String(menuParam))
      const now = menuNow(menus, restaurantClock())
-     const shownMenu = chosen ?? now.current
-     const menu = await loadGuestMenu(payload, organization.id, shownMenu?.id ?? null)
+     const shown = chosen ? [chosen] : now.current
+     const menu = await loadGuestMenu(
+          payload,
+          organization.id,
+          menus.length > 0 ? shown.map((x) => x.id) : null,
+     )
      const next = !chosen && now.next ? now.next : null
+     const only = shown.length === 1 ? shown[0] : undefined
 
      return (
           <>
@@ -115,12 +120,13 @@ export async function MenuPreviewPage({ searchParams }: { searchParams: SearchPa
                     locale={locale}
                     copy={menuText.guest}
                     menu={
-                         shownMenu && menus.length > 1
+                         shown.length > 0 && menus.length > 1
                               ? {
-                                     name: pickText(shownMenu.name, locale),
+                                     // "Lunch · 11:00–14:30", or "Lunch · Drinks" when several are on
+                                     name: shown.map((x) => pickText(x.name, locale)).join(' · '),
                                      hours:
-                                          shownMenu.schedule.type === 'timed'
-                                               ? `${shownMenu.schedule.opens}–${shownMenu.schedule.closes}`
+                                          only?.schedule.type === 'timed'
+                                               ? `${only.schedule.opens}–${only.schedule.closes}`
                                                : null,
                                      next: next
                                           ? interpolate(menuText.guest.nextMenu, {

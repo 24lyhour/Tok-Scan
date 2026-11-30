@@ -137,10 +137,11 @@ test('menus: add Lunch with a schedule; a category only in Lunch', async ({ page
      await category.getByRole('button', { name: 'Save' }).click()
      await expect(category).toBeHidden()
 
-     // Categories page: Noodles is only in Lunch; the older category is in every menu
+     // Categories page: Noodles is only in Lunch
      await page.goto('/menu/categories')
      await expect(page.getByRole('row', { name: /Noodles/ })).toContainText('Lunch')
-     await expect(page.getByRole('row', { name: /Khmer Classics/ })).toContainText('All menus')
+     // The first menu takes every existing category (membership is explicit from then on)
+     await expect(page.getByRole('row', { name: /Khmer Classics/ })).toContainText('Lunch')
 })
 
 /** A tiny real PNG (1×1, green) */
@@ -327,14 +328,14 @@ test("menu drawer: pick the menu's categories and the tables that always show it
      await expect(form).toBeHidden()
      await expect(page.getByRole('row', { name: /Lunch/ })).toContainText(/T0?1/)
 
-     // Unticking the only menu of a category is refused (it would be in no menu)
+     // Unticking Noodles from its only menu: saved; it is then in no menu (not spread elsewhere)
      await page
           .getByRole('row', { name: /Lunch/ })
           .getByRole('button', { name: /Edit menu/ })
           .click()
      await categories.getByRole('button', { name: 'Noodles' }).click()
      await form.getByRole('button', { name: 'Save menu' }).click()
-     await expect(
-          form.getByText('A category must stay in at least one menu.', { exact: false }),
-     ).toBeVisible()
+     await expect(form).toBeHidden()
+     await page.goto('/menu/categories')
+     await expect(page.getByRole('row', { name: /Noodles/ })).toContainText('Not in any menu')
 })

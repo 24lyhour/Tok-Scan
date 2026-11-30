@@ -15,7 +15,12 @@ import { TIME_PATTERN } from '@/shared/lib/time'
 
 import { MENU_FIELD_LIMITS, MENU_SCHEDULES } from './constants'
 import { enforceMenuLimit } from './hooks/enforce-menu-limit'
-import { firstMenuIsDefault, keepOneDefault, reassignDefault } from './hooks/one-default-menu'
+import {
+     firstMenuIsDefault,
+     firstMenuTakesCategories,
+     keepOneDefault,
+     reassignDefault,
+} from './hooks/one-default-menu'
 
 const timeField = (name: 'opens' | 'closes') => ({
      name,
@@ -28,8 +33,8 @@ const timeField = (name: 'opens' | 'closes') => ({
 
 /**
  * Menus (decided 2026-11-30) — e.g. Breakfast, Lunch, Dinner, each with a schedule. Categories
- * pick the menus they belong to (none = every menu). Guests see the menu that is on now; when no
- * schedule matches, the default one. Free trial / Starter: 3 menus; Growth and up: no limit.
+ * are in exactly the menus ticked on them (the first menu gets every category). Guests see every
+ * menu on now; when none is, the default one. Free trial / Starter: 3 menus; Growth and up: no limit.
  */
 export const Menus: CollectionConfig = {
      slug: 'menus',
@@ -52,7 +57,7 @@ export const Menus: CollectionConfig = {
                firstMenuIsDefault,
                appendSortOrder('menus'),
           ],
-          afterChange: [keepOneDefault],
+          afterChange: [keepOneDefault, firstMenuTakesCategories],
           afterDelete: [reassignDefault],
      },
      fields: [

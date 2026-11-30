@@ -10,13 +10,14 @@ import type { GuestMenuCategory } from '../types'
 /**
  * The menu as guests see it: categories in their order, each with its ACTIVE dishes (drafts are
  * never shown; sold-out dishes are shown, flagged). Used by the guest QR page and the owner's
- * template preview. Only the active categories of `menuId` (null = every menu). Reads with
+ * template preview. Only the active categories of the menus on now (null = no menus: all). Reads with
  * overrideAccess, always filtered by `tenant` (Module 14 §5.2).
  */
 export async function loadGuestMenu(
      payload: Payload,
      organizationId: number,
-     menuId: number | null = null,
+     /** The menus on now (null = the restaurant has no menus: every category) */
+     menuIds: number[] | null = null,
 ): Promise<GuestMenuCategory[]> {
      const tenant = { tenant: { equals: organizationId } }
      const [categories, dishes] = await Promise.all([
@@ -41,20 +42,14 @@ export async function loadGuestMenu(
           categories.docs
                // A hidden category (and its products) isn't on the guest menu
                .filter((c) => c.status !== 'hidden')
-               .filter((c) =>
-                    inMenu(
-                         {
-                              id: c.id,
-                              name: c.name,
-                              dishes: 0,
-                              status: c.status ?? 'active',
-                              menus: (c.menus ?? [])
-                                   .map(relationId)
-                                   .filter((id): id is number => id !== undefined),
-                         },
-                         menuId,
-                    ),
-               )
+               // Only the categories of the menus on now (ticked on the category)
+               .filter((c) => {
+                    if (menuIds === null) return true
+                    const menus = (c.menus ?? []).map((m) => relationId(m))
+                    return menuIds.some((id) =>
+                         inMenu({ menus: menus.filter((m): m is number => m !== undefined) }, id),
+                    )
+               })
                .map((c) => ({
                     id: c.id,
                     name: c.name,

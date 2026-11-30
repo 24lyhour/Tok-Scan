@@ -67,3 +67,43 @@ export const reassignDefault: CollectionAfterDeleteHook = async ({ doc, req }) =
      }
      return doc
 }
+
+/**
+ * The FIRST menu of a restaurant gets every category that is in no menu yet: before menus, guests
+ * saw every category; after the first menu they still do (membership is explicit from then on).
+ */
+export const firstMenuTakesCategories: CollectionAfterChangeHook = async ({
+     doc,
+     operation,
+     req,
+}) => {
+     if (operation !== 'create') return doc
+     const tenant = relationId(doc.tenant)
+     if (!tenant) return doc
+     const { totalDocs } = await req.payload.count({
+          collection: 'menus',
+          where: { tenant: { equals: tenant } },
+          overrideAccess: true,
+          req,
+     })
+     if (totalDocs !== 1) return doc
+     const { docs } = await req.payload.find({
+          collection: 'categories',
+          where: { tenant: { equals: tenant } },
+          pagination: false,
+          depth: 0,
+          overrideAccess: true,
+          req,
+     })
+     for (const category of docs) {
+          if ((category.menus ?? []).length > 0) continue
+          await req.payload.update({
+               collection: 'categories',
+               id: category.id,
+               data: { menus: [doc.id] },
+               overrideAccess: true,
+               req,
+          })
+     }
+     return doc
+}

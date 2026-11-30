@@ -36,8 +36,12 @@ export function CategoryFormModal({
 }) {
      const { m, locale } = useTranslations('catalog')
      const copy = m.categoryForm
+     // A new category starts in the menu being viewed, or the only menu there is
      const [chosen, setChosen] = useState<string[]>(
-          (category?.menus ?? (defaultMenu ? [defaultMenu] : [])).map(String),
+          (
+               category?.menus ??
+               (defaultMenu ? [defaultMenu] : menus.length === 1 && menus[0] ? [menus[0].id] : [])
+          ).map(String),
      )
 
      return (
@@ -106,6 +110,7 @@ export function CategoryFormModal({
                                    id={form.id('menus')}
                                    label={copy.menus}
                                    error={form.error('menus')}
+                                   required
                               >
                                    <ChoiceChips
                                         multiple
@@ -117,10 +122,16 @@ export function CategoryFormModal({
                                              label: pickText(menu.name, locale),
                                         }))}
                                         value={chosen}
-                                        onChange={setChosen}
+                                        onChange={(next) => {
+                                             setChosen(next)
+                                             form.clearError('menus')
+                                        }}
+                                        // With menus, a category must be in at least one
+                                        required
+                                        invalid={Boolean(form.errors.menus)}
                                    />
                                    <p className="mt-1.5 text-xs text-ink-3">
-                                        {chosen.length === 0 ? copy.menusAll : copy.menusHint}
+                                        {chosen.length === 0 ? copy.menusPick : copy.menusHint}
                                    </p>
                               </Field>
                          )}

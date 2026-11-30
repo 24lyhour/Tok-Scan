@@ -28,6 +28,15 @@ export async function saveCategory(
      if (!result.ok) return { status: 'error', fieldErrors: result.fieldErrors }
      const id = optionalIdSchema.safeParse(formData.get('id'))
      if (!id.success) return { status: 'error', formError: 'generic' }
+     // With menus, a category must be in at least one (else guests would never see it)
+     if (result.data.menus.length === 0) {
+          const { totalDocs } = await payload.count({
+               collection: 'menus',
+               where: { tenant: { equals: organization.id } },
+               overrideAccess: true,
+          })
+          if (totalDocs > 0) return { status: 'error', fieldErrors: { menus: 'menusRequired' } }
+     }
 
      try {
           if (id.data) {

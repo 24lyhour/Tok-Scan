@@ -10,6 +10,7 @@ import * as migration_20261130_070016_menu_defaults from './20261130_070016_menu
 import * as migration_20261130_073804_menus_with_schedules from './20261130_073804_menus_with_schedules';
 import * as migration_20261130_082523_category_status from './20261130_082523_category_status';
 import * as migration_20261130_091747_table_menu from './20261130_091747_table_menu';
+import * as migration_20261130_120000_explicit_category_menus from './20261130_120000_explicit_category_menus';
 
 export const migrations = [
   {
@@ -70,6 +71,11 @@ export const migrations = [
   {
     up: migration_20261130_091747_table_menu.up,
     down: migration_20261130_091747_table_menu.down,
-    name: '20261130_091747_table_menu'
+    name: '20261130_091747_table_menu',
+  },
+  {
+    up: migration_20261130_120000_explicit_category_menus.up,
+    down: migration_20261130_120000_explicit_category_menus.down,
+    name: '20261130_120000_explicit_category_menus',
   },
 ];

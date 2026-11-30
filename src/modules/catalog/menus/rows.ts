@@ -1,4 +1,4 @@
-/** The menus table's rows: each menu + its categories count + whether guests see it now. Pure. */
+/** The menus table's rows: each menu + its categories + whether guests see it now. Pure. */
 import { inMenu } from '../menu/data'
 import { type Clock, menuNow } from '../menu/schedule'
 import type { MenuCategory, MenuSummary, MenuTable } from '../types'
@@ -10,15 +10,12 @@ export function menuRows(
      clock: Clock,
      tables: MenuTable[] = [],
 ) {
-     const live = menuNow(menus, clock).current?.id ?? null
-     // Categories with no menu ticked are in every menu
-     const everyMenu = categories.filter((c) => c.menus.length === 0).length
+     const live = new Set(menuNow(menus, clock).current.map((m) => m.id))
      const rows: MenuRow[] = menus.map((menu) => ({
           ...menu,
-          categories:
-               everyMenu +
-               categories.filter((c) => c.menus.length > 0 && inMenu(c, menu.id)).length,
-          live: menu.id === live,
+          // Categories guests see in this menu (hidden ones don't count)
+          categories: categories.filter((c) => c.status !== 'hidden' && inMenu(c, menu.id)).length,
+          live: live.has(menu.id),
           tables: tables.filter((t) => t.menu === menu.id).map((t) => t.label),
      }))
      return rows

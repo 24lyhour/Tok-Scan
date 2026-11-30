@@ -34,20 +34,22 @@ export function isMenuOn(schedule: MenuSchedule, { weekday, time }: Clock): bool
 }
 
 export type MenuNow<T> = {
-     /** The menu guests see now (null: the restaurant has no menus — show every category) */
-     current: T | null
-     /** True when `current` is on by its schedule; false = the default, shown off-hours */
+     /** The menus guests see now — every menu that is on (empty: the restaurant has no menus) */
+     current: T[]
+     /** True when they are on by their schedules; false = the default, shown off-hours */
      scheduled: boolean
      /** Off-hours only: the next timed menu that starts later today */
      next: { menu: T; opens: string } | null
 }
 
+/**
+ * Which menus guests see now (decided 2026-11-30): EVERY menu whose schedule is on (e.g. Lunch
+ * 11:00–14:30 and Drinks all day, together). None on: the default menu, with the next timed menu
+ * today ("Dinner from 17:00").
+ */
 export function menuNow<T extends ScheduledMenu>(menus: readonly T[], clock: Clock): MenuNow<T> {
      const on = menus.filter((m) => isMenuOn(m.schedule, clock))
-     const timed = on.find((m) => m.schedule.type === 'timed')
-     const allDay = on.find((m) => m.isDefault) ?? on[0]
-     const current = timed ?? allDay ?? null
-     if (current) return { current, scheduled: true, next: null }
+     if (on.length > 0) return { current: on, scheduled: true, next: null }
 
      const next =
           menus
@@ -58,8 +60,9 @@ export function menuNow<T extends ScheduledMenu>(menus: readonly T[], clock: Clo
                          m.schedule.opens > clock.time,
                )
                .sort((a, b) => a.schedule.opens.localeCompare(b.schedule.opens))[0] ?? null
+     const fallback = menus.find((m) => m.isDefault) ?? menus[0]
      return {
-          current: menus.find((m) => m.isDefault) ?? menus[0] ?? null,
+          current: fallback ? [fallback] : [],
           scheduled: false,
           next: next ? { menu: next, opens: next.schedule.opens } : null,
      }
@@ -75,7 +78,7 @@ export function menuForTable<T extends ScheduledMenu>(
      clock: Clock,
 ): MenuNow<T> {
      const fixed = tableMenuId === null ? undefined : menus.find((m) => m.id === tableMenuId)
-     return fixed ? { current: fixed, scheduled: true, next: null } : menuNow(menus, clock)
+     return fixed ? { current: [fixed], scheduled: true, next: null } : menuNow(menus, clock)
 }
 
 /** The restaurant's clock (Asia/Phnom_Penh) as weekday + "HH:MM" */

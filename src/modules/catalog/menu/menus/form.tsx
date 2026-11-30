@@ -49,10 +49,10 @@ export function MenuFormModal({
      const [opens, setOpens] = useState(menu?.schedule.opens || '11:00')
      const [closes, setCloses] = useState(menu?.schedule.closes || '14:30')
      const [isDefault, setIsDefault] = useState(menu?.isDefault ?? false)
-     // In this menu: ticked to it, or in every menu (no menus ticked)
+     // Editing: the categories ticked into this menu. The first menu starts with every category.
      const [chosenCategories, setChosenCategories] = useState<string[]>(
           categories
-               .filter((c) => c.menus.length === 0 || (menu && c.menus.includes(menu.id)))
+               .filter((c) => (menu ? c.menus.includes(menu.id) : menus.length === 0))
                .map((c) => String(c.id)),
      )
      const [chosenTables, setChosenTables] = useState<string[]>(

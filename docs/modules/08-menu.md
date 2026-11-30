@@ -53,24 +53,27 @@ Menus like Breakfast, Lunch and Dinner, each with a schedule.
 | `sortOrder` | number          | default: after the last one                                                                                               |
 
 - **Assigning (menu drawer):** "Categories in this menu" (ticking / unticking updates each
-  category's `menus`; an "every menu" category unticked = every other menu; a category is never
-  left in no menu — `categoryNoMenu`) and "Tables" (this branch's dining tables; sets
+  category's `menus`) and "Tables" (this branch's dining tables; sets
   `tables.menu`). Rules: `menu/menus/plan.ts`.
 - **Table menus:** `tables.menu` (optional) — guests at that table always see that menu, whatever
   the time (`menuForTable`); no menu = the menu on now.
 - **Plan limit:** free trial and Starter **3 menus**, Growth and up unlimited (`MENU_LIMITS`, `core/plans.ts`), enforced by a collection hook (error `menuLimit`).
-- **Which menu guests see** (`menu/schedule.ts`): a timed menu that is on now beats an all-day one;
-  when no schedule matches, the **default** menu, with "Dinner from 17:00" for the next timed menu
-  today. No menus at all: every category (one menu all day). Restaurant time: Asia/Phnom_Penh.
+- **Which menus guests see** (`menu/schedule.ts`): **every** menu that is on now (e.g. Lunch +
+  Drinks together); when none is, the **default** menu, with "Dinner from 17:00" for the next timed
+  menu today. No menus at all: every category. Restaurant time: Asia/Phnom_Penh.
+- **Membership is explicit:** a category is in exactly the menus ticked on it. The **first** menu
+  gets every existing category (collection hook). Deleting a menu leaves categories that were only
+  in it "Not in any menu" (never spread to other menus). Saving a menu (with its categories and
+  tables) is one database transaction.
 
 ### 2.1 `categories`
 
-| Field       | Type            | Rules                                                                                   |
-| ----------- | --------------- | --------------------------------------------------------------------------------------- |
-| `name`      | translated text | `en` required, max 60                                                                   |
-| `status`    | select          | `active` (default) or `hidden`: guests don't see a hidden category or its products      |
-| `menus`     | → menus (many)  | the menus it is in; **none = every menu**; only this restaurant's menus (`menuInvalid`) |
-| `sortOrder` | number          | default: after the last one. Order here = order on the guest menu                       |
+| Field       | Type            | Rules                                                                                                                                                                          |
+| ----------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`      | translated text | `en` required, max 60                                                                                                                                                          |
+| `status`    | select          | `active` (default) or `hidden`: guests don't see a hidden category or its products                                                                                             |
+| `menus`     | → menus (many)  | exactly the menus it is in (explicit). With menus, at least one (`menusRequired`); none = "Not in any menu" (hidden from guests). Only this restaurant's menus (`menuInvalid`) |
+| `sortOrder` | number          | default: after the last one. Order here = order on the guest menu                                                                                                              |
 
 ### 2.2 `products`
 

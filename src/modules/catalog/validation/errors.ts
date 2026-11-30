@@ -20,8 +20,8 @@ export const MENU_ERROR_CODES = [
      'menuLimit',
      /** A chosen menu isn't this restaurant's (collection hook) */
      'menuInvalid',
-     /** Unticking would leave a category in no menu at all */
-     'categoryNoMenu',
+     /** With menus, a category must be ticked in at least one */
+     'menusRequired',
      /** Menu schedule: choose at least one day / a valid time */
      'days',
      'time',

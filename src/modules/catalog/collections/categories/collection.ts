@@ -53,7 +53,7 @@ export const Categories: CollectionConfig = {
                index: true,
           },
           {
-               // The menus this category is in (Lunch, Dinner…); none = every menu
+               // The menus this category is in (Lunch, Dinner…). With menus, none = not on the guest menu
                name: 'menus',
                type: 'relationship',
                relationTo: 'menus',

@@ -1,6 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { commitTransaction, createLocalReq, initTransaction, killTransaction } from 'payload'
 
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { relationId } from '@/shared/lib/payload'
@@ -41,14 +42,7 @@ export async function saveMenu(
      const syncTables = formData.get('assignTables') === 'on'
 
      const tenant = { tenant: { equals: organization.id } }
-     const [menuDocs, categoryDocs, tableDocs] = await Promise.all([
-          payload.find({
-               collection: 'menus',
-               where: tenant,
-               pagination: false,
-               depth: 0,
-               overrideAccess: true,
-          }),
+     const [categoryDocs, tableDocs] = await Promise.all([
           syncCategories
                ? payload.find({
                       collection: 'categories',
@@ -70,15 +64,11 @@ export async function saveMenu(
      ])
      const ids = (list: readonly (number | { id: number })[] | null | undefined) =>
           (list ?? []).map((x) => relationId(x)).filter((x): x is number => x !== undefined)
-     const plan = planCategoryMenus(
+     const categoryUpdates = planCategoryMenus(
           (categoryDocs?.docs ?? []).map((c) => ({ id: c.id, menus: ids(c.menus) })),
           id.data ?? NEW_MENU,
-          menuDocs.docs.map((m) => m.id).filter((m) => m !== id.data),
           wantedCategories,
      )
-     if (plan.orphans.length > 0) {
-          return { status: 'error', fieldErrors: { categories: 'categoryNoMenu' } }
-     }
      const tables = (tableDocs?.docs ?? []).map((t) => ({
           id: t.id,
           menu: relationId(t.menu) ?? null,
@@ -88,6 +78,9 @@ export async function saveMenu(
           return { status: 'error', formError: 'generic' }
      }
 
+     // All or nothing: the menu, its categories and its tables are saved in one transaction
+     const req = await createLocalReq({ user }, payload)
+     const inTransaction = await initTransaction(req)
      try {
           let menuId: number
           if (id.data) {
@@ -95,7 +88,7 @@ export async function saveMenu(
                     collection: 'menus',
                     id: id.data,
                     depth: 0,
-                    user,
+                    req,
                     overrideAccess: false,
                })
                // The default stays the default until another menu is made the default
@@ -104,7 +97,7 @@ export async function saveMenu(
                     collection: 'menus',
                     id: id.data,
                     data: { ...menu, isDefault },
-                    user,
+                    req,
                     overrideAccess: false,
                })
                menuId = id.data
@@ -112,17 +105,17 @@ export async function saveMenu(
                const created = await payload.create({
                     collection: 'menus',
                     data: { ...menu, tenant: organization.id },
-                    user,
+                    req,
                     overrideAccess: false,
                })
                menuId = created.id
           }
-          for (const update of plan.updates) {
+          for (const update of categoryUpdates) {
                await payload.update({
                     collection: 'categories',
                     id: update.id,
                     data: { menus: update.menus.map((m) => (m === NEW_MENU ? menuId : m)) },
-                    user,
+                    req,
                     overrideAccess: false,
                })
           }
@@ -132,12 +125,14 @@ export async function saveMenu(
                          collection: 'tables',
                          id: table.id,
                          data: { menu: table.menu },
-                         user,
+                         req,
                          overrideAccess: false,
                     })
                }
           }
+          if (inTransaction) await commitTransaction(req)
      } catch (error) {
+          if (inTransaction) await killTransaction(req)
           payload.logger.error({ err: error, msg: 'Menu: saving a menu failed' })
           return { status: 'error', ...menuErrorFrom(error, MENU_FIELDS) }
      }

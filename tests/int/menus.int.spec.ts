@@ -165,3 +165,73 @@ describe('menus', () => {
           })
      })
 })
+
+describe('explicit membership (decided 2026-11-30)', () => {
+     it('the first menu takes every category; deleting a menu does not spread its categories', async () => {
+          const shop = await payload.create({
+               collection: 'organizations',
+               data: {
+                    name: `Menus c ${run}`,
+                    slug: `menus-c-${run}`,
+                    code: `C${run}`.slice(0, 6).toUpperCase(),
+                    owner: owner.id,
+                    plan: 'growth',
+               },
+               overrideAccess: true,
+          })
+          const categoryIn = async (id: number) =>
+               (
+                    await payload.findByID({
+                         collection: 'categories',
+                         id,
+                         depth: 0,
+                         overrideAccess: true,
+                    })
+               ).menus
+          try {
+               const noodles = await payload.create({
+                    collection: 'categories',
+                    data: { name: { en: 'Noodles' }, tenant: shop.id },
+                    overrideAccess: true,
+               })
+               // Before any menu: in no menu (the restaurant shows every category)
+               expect(await categoryIn(noodles.id)).toEqual([])
+
+               const lunch = await payload.create({
+                    collection: 'menus',
+                    data: { name: { en: 'Lunch' }, tenant: shop.id },
+                    overrideAccess: true,
+               })
+               // The first menu takes it
+               expect(await categoryIn(noodles.id)).toEqual([lunch.id])
+
+               await payload.create({
+                    collection: 'menus',
+                    data: { name: { en: 'Dinner' }, tenant: shop.id },
+                    overrideAccess: true,
+               })
+               // A later menu does NOT silently fill itself
+               expect(await categoryIn(noodles.id)).toEqual([lunch.id])
+
+               // Deleting Lunch leaves Noodles in no menu — not spread into Dinner
+               await payload.delete({ collection: 'menus', id: lunch.id, overrideAccess: true })
+               expect(await categoryIn(noodles.id)).toEqual([])
+          } finally {
+               await payload.delete({
+                    collection: 'categories',
+                    where: { tenant: { equals: shop.id } },
+                    overrideAccess: true,
+               })
+               await payload.delete({
+                    collection: 'menus',
+                    where: { tenant: { equals: shop.id } },
+                    overrideAccess: true,
+               })
+               await payload.delete({
+                    collection: 'organizations',
+                    id: shop.id,
+                    overrideAccess: true,
+               })
+          }
+     })
+})

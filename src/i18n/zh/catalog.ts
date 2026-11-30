@@ -25,11 +25,13 @@ export const catalog: CatalogContent = {
           allDay: '全天',
           everyDay: '每天',
           deleteTitle: '删除“{name}”？',
-          deleteBody: '其分类和产品会保留。顾客将不再看到此菜单。',
+          deleteBody:
+               '仅属于此菜单的分类将不属于任何菜单（顾客看不到），直到您将其加入其他菜单。产品会保留。',
           hint: '顾客看到当前时段的菜单；★ = 默认菜单，在没有匹配时段时显示。',
           emptyHint: '全天一个菜单。可添加早餐、午餐或晚餐等菜单，各有自己的时间。',
           limitReached: '您的套餐包含 3 个菜单。升级到 Growth 可添加更多。',
           viewAll: '查看全部菜单',
+          notInMenu: '不属于任何菜单',
      },
      menusPage: {
           intro: '您的所有菜单及顾客看到它们的时间。★ = 默认菜单，在没有匹配时段时显示。',
@@ -133,7 +135,7 @@ export const catalog: CatalogContent = {
           hiddenHint: '顾客看不到此分类及其产品。可留待以后使用。',
           menus: '显示在哪些菜单',
           menusHint: '仅在勾选的菜单中显示。',
-          menusAll: '未勾选：在所有菜单中显示。',
+          menusPick: '请至少选择一个菜单——顾客只能看到属于某个菜单的分类。',
           save: '保存',
           saving: '保存中…',
      },
@@ -199,8 +201,7 @@ export const catalog: CatalogContent = {
           menuInvalid: '请选择本餐厅的菜单。',
           days: '请至少选择一天。',
           time: '请选择有效时间（开始和结束不能相同）。',
-          categoryNoMenu:
-               '分类必须至少属于一个菜单。如需从菜单中移除，请将其隐藏（分类 → 对顾客隐藏）。',
+          menusRequired: '请至少选择一个菜单。',
           generic: '出了点问题，请重试。',
      },
 }

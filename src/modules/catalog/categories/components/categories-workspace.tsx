@@ -69,7 +69,9 @@ export function CategoriesWorkspace({
                            header: copy.columns.menus,
                            cell: (c: MenuCategory) =>
                                 c.menus.length === 0 ? (
-                                     <span className="text-sm text-ink-3">{m.menus.all}</span>
+                                     <span className="text-sm font-semibold text-saffron-600">
+                                          {m.menus.notInMenu}
+                                     </span>
                                 ) : (
                                      <span className="text-sm text-ink-2">
                                           {menus
