@@ -165,7 +165,9 @@ export function MenuWorkspace({
                                    onOpenChange={(open) => setDish((d) => ({ ...d, open }))}
                                    dish={dish.item}
                                    categories={data.categories}
-                                   defaultCategory={query.category}
+                                   // The category being viewed, else the first one — never an empty
+                                   // "Choose a category" (Save would stay disabled with one category)
+                                   defaultCategory={query.category ?? data.categories[0]?.id}
                                    exchangeRate={exchangeRate}
                               />
                          </>

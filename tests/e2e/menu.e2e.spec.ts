@@ -32,7 +32,10 @@ test('an owner builds the menu: category, dish with options, sold out', async ({
      await page.getByRole('button', { name: 'Add dish' }).first().click()
      const drawer = page.getByRole('dialog', { name: 'Add dish' })
      await drawer.getByLabel(/^Dish name \(English\)/).fill('Fish Amok')
-     await drawer.getByLabel(/^Category/).selectOption({ label: 'Khmer Classics' })
+     // The only category is already chosen — no empty "Choose a category"
+     await expect(drawer.getByLabel(/^Category/).locator('option:checked')).toHaveText(
+          'Khmer Classics',
+     )
      await drawer.getByLabel(/^Price \(USD\)/).fill('6.5')
      await expect(drawer.getByText('≈ KHR 26,700')).toBeVisible()
      await drawer.getByRole('button', { name: 'Add option group' }).click()
