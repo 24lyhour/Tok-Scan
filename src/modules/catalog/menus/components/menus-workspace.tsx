@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { useTranslations } from '@/i18n/client'
 import { localizeDigits } from '@/shared/i18n/format'
 
-import type { MenuSummary } from '../../types'
+import type { MenuCategory, MenuSummary, MenuTable } from '../../types'
 import { MenuFormModal } from '../../menu/menus/form'
 import {
      MENU_LIST_TABS,
@@ -31,6 +31,10 @@ export function MenusWorkspace({
      base,
      menuBase,
      canEdit,
+     menus,
+     categories,
+     tables,
+     outletName,
 }: {
      rows: MenuRow[]
      counts: Record<MenuListTab, number>
@@ -42,6 +46,11 @@ export function MenusWorkspace({
      /** Menu Management URL (`?menu=<id>` shows one menu) */
      menuBase: string
      canEdit: boolean
+     /** For the menu drawer: every menu, every category, this branch's tables */
+     menus: MenuSummary[]
+     categories: MenuCategory[]
+     tables: MenuTable[]
+     outletName: string
 }) {
      const { m, locale } = useTranslations('catalog')
      const copy = m.menusPage
@@ -103,6 +112,10 @@ export function MenusWorkspace({
                          isOpen={editing.open}
                          onOpenChange={(open) => setEditing((e) => ({ ...e, open }))}
                          menu={editing.item}
+                         categories={categories}
+                         tables={tables}
+                         menus={menus}
+                         outletName={outletName}
                     />
                )}
           </div>

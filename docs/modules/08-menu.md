@@ -52,6 +52,12 @@ Menus like Breakfast, Lunch and Dinner, each with a schedule.
 | `isDefault` | checkbox        | exactly one per restaurant: the first menu; making another the default clears the old one; deleting it passes it on       |
 | `sortOrder` | number          | default: after the last one                                                                                               |
 
+- **Assigning (menu drawer):** "Categories in this menu" (ticking / unticking updates each
+  category's `menus`; an "every menu" category unticked = every other menu; a category is never
+  left in no menu — `categoryNoMenu`) and "Tables" (this branch's dining tables; sets
+  `tables.menu`). Rules: `menu/menus/plan.ts`.
+- **Table menus:** `tables.menu` (optional) — guests at that table always see that menu, whatever
+  the time (`menuForTable`); no menu = the menu on now.
 - **Plan limit:** free trial and Starter **3 menus**, Growth and up unlimited (`MENU_LIMITS`, `core/plans.ts`), enforced by a collection hook (error `menuLimit`).
 - **Which menu guests see** (`menu/schedule.ts`): a timed menu that is on now beats an all-day one;
   when no schedule matches, the **default** menu, with "Dinner from 17:00" for the next timed menu
@@ -123,6 +129,7 @@ Rules come from `@/modules/core` (`tenantMembers`, `tenantManagers`, `tenantMana
 Desktop-first, inside the app shell (sidebar → Catalogue → Menu Management).
 
 - **Page actions** (top, always visible): Menu design · + Add category · + Add product.
+- **All menus** (with menus): the menus table (when, categories, tables, showing now, default). Also its own page, sidebar → Menus (`/menu/menus`, tabs All / Showing now / Not now, search).
 - **Menus bar**: All menus · each menu (★ default, schedule) · + Add menu (n / limit). Choosing a
   menu shows only its categories (`?menu=`); a new category starts ticked in that menu.
 - **Own pages:** sidebar → Categories (`/menu/categories`: status tabs All / Active / Hidden, search in any language, menus, products count, status) and

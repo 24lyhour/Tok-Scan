@@ -358,6 +358,7 @@ export interface Table {
    */
   qrKey: string;
   active?: boolean | null;
+  menu?: (number | null) | Menu;
   updatedAt: string;
   createdAt: string;
 }
@@ -744,6 +745,7 @@ export interface TablesSelect<T extends boolean = true> {
   seats?: T;
   qrKey?: T;
   active?: T;
+  menu?: T;
   updatedAt?: T;
   createdAt?: T;
 }

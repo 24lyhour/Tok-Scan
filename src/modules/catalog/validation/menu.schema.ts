@@ -7,6 +7,7 @@ import { TIME_PATTERN } from '@/shared/lib/time'
 import { optionalText, requiredText, switchField, type SchemaField } from '@/shared/lib/validation'
 
 import { MENU_FIELD_LIMITS, MENU_SCHEDULES } from '../collections/menus/constants'
+import { idSchema } from './id.schema'
 
 export const menuSchema = z
      .object({
@@ -19,6 +20,10 @@ export const menuSchema = z
           closes: optionalText(5),
           /** On = shown when no schedule matches */
           isDefault: switchField(),
+          /** "Categories in this menu" (ticked) */
+          categories: z.array(idSchema).default([]),
+          /** Dining tables that always show this menu */
+          tables: z.array(idSchema).default([]),
      })
      .superRefine((v, ctx) => {
           if (v.schedule !== 'timed') return
@@ -31,14 +36,19 @@ export const menuSchema = z
      .transform((v) => {
           const timed = v.schedule === 'timed'
           return {
-               name: toTranslatedText(v.nameEn, v.nameKm, v.nameZh),
-               schedule: {
-                    type: v.schedule,
-                    days: timed ? v.days : [],
-                    opens: timed ? v.opens : null,
-                    closes: timed ? v.closes : null,
+               /** The menu record */
+               menu: {
+                    name: toTranslatedText(v.nameEn, v.nameKm, v.nameZh),
+                    schedule: {
+                         type: v.schedule,
+                         days: timed ? v.days : [],
+                         opens: timed ? v.opens : null,
+                         closes: timed ? v.closes : null,
+                    },
+                    isDefault: v.isDefault,
                },
-               isDefault: v.isDefault,
+               categories: v.categories,
+               tables: v.tables,
           }
      })
 
@@ -54,7 +64,9 @@ export const MENU_FIELDS: readonly MenuField[] = [
      'days',
      'opens',
      'closes',
+     'categories',
+     'tables',
 ]
 
 /** Multi-value fields (read with formData.getAll) */
-export const MENU_LIST_FIELDS = ['days'] as const
+export const MENU_LIST_FIELDS = ['days', 'categories', 'tables'] as const

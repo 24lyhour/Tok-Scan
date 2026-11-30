@@ -16,14 +16,18 @@ describe('menuSchema', () => {
           expect(result).toEqual({
                ok: true,
                data: {
-                    name: { en: 'Lunch', km: 'អាហារថ្ងៃត្រង់', zh: null },
-                    schedule: {
-                         type: 'timed',
-                         days: ['mon', 'tue'],
-                         opens: '11:00',
-                         closes: '14:30',
+                    menu: {
+                         name: { en: 'Lunch', km: 'អាហារថ្ងៃត្រង់', zh: null },
+                         schedule: {
+                              type: 'timed',
+                              days: ['mon', 'tue'],
+                              opens: '11:00',
+                              closes: '14:30',
+                         },
+                         isDefault: false,
                     },
-                    isDefault: false,
+                    categories: [],
+                    tables: [],
                },
           })
      })
@@ -36,13 +40,13 @@ describe('menuSchema', () => {
                opens: '11:00',
                isDefault: 'on',
           })
-          expect(result.ok && result.data.schedule).toEqual({
+          expect(result.ok && result.data.menu.schedule).toEqual({
                type: 'allDay',
                days: [],
                opens: null,
                closes: null,
           })
-          expect(result.ok && result.data.isDefault).toBe(true)
+          expect(result.ok && result.data.menu.isDefault).toBe(true)
      })
 
      it('timed needs a day and two different valid times', () => {
@@ -65,5 +69,15 @@ describe('menuSchema', () => {
                ok: false,
                fieldErrors: { nameEn: 'required' },
           })
+     })
+
+     it('categories and tables: the ticked ids', () => {
+          const result = validate(menuSchema, {
+               nameEn: 'Bar',
+               schedule: 'allDay',
+               categories: ['3', '4'],
+               tables: ['7'],
+          })
+          expect(result.ok && [result.data.categories, result.data.tables]).toEqual([[3, 4], [7]])
      })
 })

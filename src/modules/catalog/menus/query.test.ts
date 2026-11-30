@@ -9,6 +9,7 @@ const row = (id: number, en: string, live: boolean, km?: string): MenuRow => ({
      schedule: { type: 'allDay', days: [], opens: '', closes: '' },
      categories: 0,
      live,
+     tables: [],
 })
 const rows = [
      row(1, 'Lunch', true, 'អាហារថ្ងៃត្រង់'),

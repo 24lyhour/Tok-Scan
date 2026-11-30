@@ -6,11 +6,13 @@ import { useTranslations } from '@/i18n/client'
 import { type Weekday, WEEKDAYS } from '@/modules/tenancy/rules'
 import { ChoiceChips, Field, inputClass, TimeSelect, Toggle } from '@/shared/components/form'
 import { TokScanFormModal } from '@/shared/components/tok-scan-modal'
+import { interpolate } from '@/shared/i18n/format'
+import { pickText } from '@/shared/i18n/translated-text'
 import { formValues } from '@/shared/lib/validation'
 
 import type { MenuScheduleType } from '../../collections/menus/constants'
 import { MENU_FIELD_LIMITS } from '../../collections/menus/constants'
-import type { MenuSummary } from '../../types'
+import type { MenuCategory, MenuSummary, MenuTable } from '../../types'
 import { validate } from '../../validation/errors'
 import { MENU_FIELDS, MENU_LIST_FIELDS, menuSchema } from '../../validation/menu.schema'
 import { saveMenu } from './actions'
@@ -20,10 +22,22 @@ export function MenuFormModal({
      isOpen,
      onOpenChange,
      menu,
+     categories = [],
+     tables = [],
+     menus = [],
+     outletName,
 }: {
      isOpen: boolean
      onOpenChange: (open: boolean) => void
      menu?: MenuSummary
+     /** Every category — "Categories in this menu" */
+     categories?: MenuCategory[]
+     /** This branch's tables — "Tables" that always show this menu */
+     tables?: MenuTable[]
+     /** The restaurant's menus (to name a table's current menu) */
+     menus?: MenuSummary[]
+     /** This branch's name, for the tables hint */
+     outletName?: string
 }) {
      const { m, locale } = useTranslations('catalog')
      const copy = m.menuForm
@@ -35,6 +49,19 @@ export function MenuFormModal({
      const [opens, setOpens] = useState(menu?.schedule.opens || '11:00')
      const [closes, setCloses] = useState(menu?.schedule.closes || '14:30')
      const [isDefault, setIsDefault] = useState(menu?.isDefault ?? false)
+     // In this menu: ticked to it, or in every menu (no menus ticked)
+     const [chosenCategories, setChosenCategories] = useState<string[]>(
+          categories
+               .filter((c) => c.menus.length === 0 || (menu && c.menus.includes(menu.id)))
+               .map((c) => String(c.id)),
+     )
+     const [chosenTables, setChosenTables] = useState<string[]>(
+          tables.filter((t) => menu && t.menu === menu.id).map((t) => String(t.id)),
+     )
+     const menuName = (id: number) => {
+          const other = menus.find((x) => x.id === id)
+          return other ? pickText(other.name, locale) : ''
+     }
 
      return (
           <TokScanFormModal
@@ -181,6 +208,69 @@ export function MenuFormModal({
                          ) : (
                               <p className="text-sm text-ink-3">{copy.allDayHint}</p>
                          )}
+
+                         {categories.length > 0 && (
+                              <Field
+                                   id={form.id('categories')}
+                                   label={copy.categories}
+                                   error={form.error('categories')}
+                              >
+                                   <input type="hidden" name="assignCategories" value="on" />
+                                   <ChoiceChips
+                                        multiple
+                                        id={form.id('categories')}
+                                        name="categories"
+                                        label={copy.categories}
+                                        options={categories.map((c) => ({
+                                             value: String(c.id),
+                                             label: pickText(c.name, locale),
+                                        }))}
+                                        value={chosenCategories}
+                                        onChange={(next) => {
+                                             setChosenCategories(next)
+                                             form.clearError('categories')
+                                        }}
+                                        invalid={Boolean(form.errors.categories)}
+                                   />
+                                   <p className="mt-1.5 text-xs text-ink-3">
+                                        {copy.categoriesHint}
+                                   </p>
+                              </Field>
+                         )}
+
+                         <Field
+                              id={form.id('tables')}
+                              label={copy.tables}
+                              error={form.error('tables')}
+                         >
+                              {tables.length > 0 ? (
+                                   <>
+                                        <input type="hidden" name="assignTables" value="on" />
+                                        <ChoiceChips
+                                             multiple
+                                             id={form.id('tables')}
+                                             name="tables"
+                                             label={copy.tables}
+                                             options={tables.map((t) => ({
+                                                  value: String(t.id),
+                                                  label:
+                                                       t.menu && t.menu !== menu?.id
+                                                            ? `${t.label} · ${menuName(t.menu)}`
+                                                            : t.label,
+                                             }))}
+                                             value={chosenTables}
+                                             onChange={setChosenTables}
+                                        />
+                                        <p className="mt-1.5 text-xs text-ink-3">
+                                             {interpolate(copy.tablesHint, {
+                                                  outlet: outletName ?? '',
+                                             })}
+                                        </p>
+                                   </>
+                              ) : (
+                                   <p className="text-sm text-ink-3">{copy.noTables}</p>
+                              )}
+                         </Field>
 
                          <div className="flex items-start justify-between gap-4 rounded-xl border border-line p-4">
                               <div>

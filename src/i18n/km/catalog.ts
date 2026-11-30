@@ -39,6 +39,7 @@ export const catalog: CatalogContent = {
           columns: {
                name: 'ម៉ឺនុយ',
                when: 'ពេលណា',
+               tables: 'តុ',
                categories: 'ប្រភេទ',
                status: 'ស្ថានភាព',
                default: 'លំនាំដើម',
@@ -46,6 +47,7 @@ export const catalog: CatalogContent = {
           },
           categories: { other: '{count} ប្រភេទ' },
           makeDefault: 'កំណត់ជាលំនាំដើម',
+          anyTable: 'គ្រប់តុ',
           noMatch: 'គ្មានម៉ឺនុយត្រូវគ្នា។',
      },
      menuForm: {
@@ -64,6 +66,11 @@ export const catalog: CatalogContent = {
           opens: 'ចាប់ពី',
           closes: 'រហូតដល់',
           overnightHint: 'ម៉ោងបិទមុនម៉ោងបើក = ក្រោយពាក់កណ្ដាលអធ្រាត្រ (ឧ. 22:00 → 02:00)។',
+          categories: 'ប្រភេទក្នុងម៉ឺនុយនេះ',
+          categoriesHint: 'ប្រភេទដែលបានគូសធីក បង្ហាញក្នុងម៉ឺនុយនេះ។ ប្រភេទមួយអាចនៅក្នុងម៉ឺនុយច្រើន។',
+          tables: 'តុ',
+          tablesHint: 'ភ្ញៀវនៅតុដែលបានគូសធីក ឃើញម៉ឺនុយនេះជានិច្ច គ្រប់ពេល។ តុរបស់ {outlet}។',
+          noTables: 'សាខានេះមិនទាន់មានតុនៅឡើយ។',
           isDefault: 'ម៉ឺនុយលំនាំដើម',
           isDefaultHint: 'បង្ហាញពេលគ្មានកាលវិភាគម៉ឺនុយណាត្រូវគ្នា។',
           isDefaultLocked: 'នេះជាលំនាំដើម។ កំណត់ម៉ឺនុយផ្សេងជាលំនាំដើម ដើម្បីប្ដូរ។',
@@ -192,6 +199,7 @@ export const catalog: CatalogContent = {
           menuInvalid: 'សូមជ្រើសម៉ឺនុយរបស់ភោជនីយដ្ឋាននេះ។',
           days: 'សូមជ្រើសរើសយ៉ាងហោចណាស់មួយថ្ងៃ។',
           time: 'សូមជ្រើសម៉ោងត្រឹមត្រូវ (ចាប់ពី និងរហូតដល់ ត្រូវខុសគ្នា)។',
+          categoryNoMenu: 'ប្រភេទត្រូវនៅក្នុងម៉ឺនុយយ៉ាងហោចណាស់មួយ។ ដើម្បីដកចេញពីម៉ឺនុយ សូមលាក់វា (ប្រភេទ → លាក់ពីភ្ញៀវ)។',
           generic: 'មានបញ្ហាអ្វីមួយ។ សូមព្យាយាមម្ដងទៀត។',
      },
 }

@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 
 import { APP_ROUTES } from '@/shared/config/app-routes'
+import { relationId } from '@/shared/lib/payload'
 import { formValues } from '@/shared/lib/validation'
 
 import { getMenuContext } from '../../server/context'
@@ -16,24 +17,79 @@ import {
      menuSchema,
 } from '../../validation/menu.schema'
 import type { DeleteResult } from '../category/actions'
+import { NEW_MENU, planCategoryMenus, planTableMenus } from './plan'
 
 /**
- * Add a menu (no id) or edit one (hidden `id`): name + schedule + default. Owner / admin only.
+ * Add a menu (no id) or edit one (hidden `id`): name, schedule, default — and, when the form shows
+ * them, the categories in it and the dining tables that always show it. Owner / admin only.
  * The plan's menu limit is enforced by the collection (free trial / Starter: 3).
  */
 export async function saveMenu(
      _prev: MenuFormState<MenuField>,
      formData: FormData,
 ): Promise<MenuFormState<MenuField>> {
-     const { payload, user, organization, canEdit } = await getMenuContext()
+     const { payload, user, organization, outlet, canEdit } = await getMenuContext()
      if (!canEdit) return { status: 'error', formError: 'generic' }
 
      const result = validate(menuSchema, formValues(formData, MENU_LIST_FIELDS))
      if (!result.ok) return { status: 'error', fieldErrors: result.fieldErrors }
      const id = optionalIdSchema.safeParse(formData.get('id'))
      if (!id.success) return { status: 'error', formError: 'generic' }
+     const { menu, categories: wantedCategories, tables: wantedTables } = result.data
+     // Only sync what the form showed (an empty list from a hidden section must not untick all)
+     const syncCategories = formData.get('assignCategories') === 'on'
+     const syncTables = formData.get('assignTables') === 'on'
+
+     const tenant = { tenant: { equals: organization.id } }
+     const [menuDocs, categoryDocs, tableDocs] = await Promise.all([
+          payload.find({
+               collection: 'menus',
+               where: tenant,
+               pagination: false,
+               depth: 0,
+               overrideAccess: true,
+          }),
+          syncCategories
+               ? payload.find({
+                      collection: 'categories',
+                      where: tenant,
+                      pagination: false,
+                      depth: 0,
+                      overrideAccess: true,
+                 })
+               : null,
+          syncTables
+               ? payload.find({
+                      collection: 'tables',
+                      where: { and: [tenant, { outlet: { equals: outlet.id } }] },
+                      pagination: false,
+                      depth: 0,
+                      overrideAccess: true,
+                 })
+               : null,
+     ])
+     const ids = (list: readonly (number | { id: number })[] | null | undefined) =>
+          (list ?? []).map((x) => relationId(x)).filter((x): x is number => x !== undefined)
+     const plan = planCategoryMenus(
+          (categoryDocs?.docs ?? []).map((c) => ({ id: c.id, menus: ids(c.menus) })),
+          id.data ?? NEW_MENU,
+          menuDocs.docs.map((m) => m.id).filter((m) => m !== id.data),
+          wantedCategories,
+     )
+     if (plan.orphans.length > 0) {
+          return { status: 'error', fieldErrors: { categories: 'categoryNoMenu' } }
+     }
+     const tables = (tableDocs?.docs ?? []).map((t) => ({
+          id: t.id,
+          menu: relationId(t.menu) ?? null,
+     }))
+     // Only this branch's tables
+     if (wantedTables.some((t) => !tables.some((x) => x.id === t))) {
+          return { status: 'error', formError: 'generic' }
+     }
 
      try {
+          let menuId: number
           if (id.data) {
                const current = await payload.findByID({
                     collection: 'menus',
@@ -43,21 +99,43 @@ export async function saveMenu(
                     overrideAccess: false,
                })
                // The default stays the default until another menu is made the default
-               const isDefault = Boolean(current.isDefault) || result.data.isDefault
+               const isDefault = Boolean(current.isDefault) || menu.isDefault
                await payload.update({
                     collection: 'menus',
                     id: id.data,
-                    data: { ...result.data, isDefault },
+                    data: { ...menu, isDefault },
                     user,
                     overrideAccess: false,
                })
+               menuId = id.data
           } else {
-               await payload.create({
+               const created = await payload.create({
                     collection: 'menus',
-                    data: { ...result.data, tenant: organization.id },
+                    data: { ...menu, tenant: organization.id },
                     user,
                     overrideAccess: false,
                })
+               menuId = created.id
+          }
+          for (const update of plan.updates) {
+               await payload.update({
+                    collection: 'categories',
+                    id: update.id,
+                    data: { menus: update.menus.map((m) => (m === NEW_MENU ? menuId : m)) },
+                    user,
+                    overrideAccess: false,
+               })
+          }
+          if (syncTables) {
+               for (const table of planTableMenus(tables, menuId, wantedTables)) {
+                    await payload.update({
+                         collection: 'tables',
+                         id: table.id,
+                         data: { menu: table.menu },
+                         user,
+                         overrideAccess: false,
+                    })
+               }
           }
      } catch (error) {
           payload.logger.error({ err: error, msg: 'Menu: saving a menu failed' })
@@ -65,6 +143,7 @@ export async function saveMenu(
      }
 
      revalidatePath(APP_ROUTES.menu, 'layout')
+     revalidatePath(APP_ROUTES.tables)
      return { status: 'idle' }
 }
 

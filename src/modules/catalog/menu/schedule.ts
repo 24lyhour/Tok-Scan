@@ -65,6 +65,19 @@ export function menuNow<T extends ScheduledMenu>(menus: readonly T[], clock: Clo
      }
 }
 
+/**
+ * The menu for a guest at one table: the table's own menu (Menu drawer → Tables) at any time;
+ * otherwise the menu on now. For the guest QR page.
+ */
+export function menuForTable<T extends ScheduledMenu>(
+     menus: readonly T[],
+     tableMenuId: number | null,
+     clock: Clock,
+): MenuNow<T> {
+     const fixed = tableMenuId === null ? undefined : menus.find((m) => m.id === tableMenuId)
+     return fixed ? { current: fixed, scheduled: true, next: null } : menuNow(menus, clock)
+}
+
 /** The restaurant's clock (Asia/Phnom_Penh) as weekday + "HH:MM" */
 export function restaurantClock(now = new Date()): Clock {
      const { weekday, time } = clockAtRestaurant(now)

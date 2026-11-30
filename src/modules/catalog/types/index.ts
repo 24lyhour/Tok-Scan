@@ -35,6 +35,9 @@ export type MenuSummary = Pick<Menu, 'id' | 'name'> & {
      schedule: MenuSchedule
 }
 
+/** A dining table of this branch, and the menu it always shows (null = the menu on now) */
+export type MenuTable = { id: number; label: string; menu: number | null }
+
 /** A category in the side panel, with how many dishes it has and its menus (none = every menu) */
 export type MenuCategory = Pick<Category, 'id' | 'name'> & {
      dishes: number

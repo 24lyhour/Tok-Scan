@@ -7,7 +7,7 @@ import { MediaLibrary } from '@/modules/media'
 
 import { getMenuContext } from '../server/context'
 import { MenuWorkspace } from './components/menu-workspace'
-import { loadMenu } from './data'
+import { loadMenu, loadMenuTables } from './data'
 import { menuRows } from '../menus/rows'
 import { parseMenuQuery } from './query'
 import { restaurantClock } from './schedule'
@@ -23,12 +23,10 @@ export async function menuMetadata(): Promise<Metadata> {
 export async function MenuPage({ searchParams }: { searchParams: SearchParams }) {
      const { payload, organization, outlet, canEdit } = await getMenuContext()
      const query = parseMenuQuery(await searchParams)
-     const data = await loadMenu(payload, organization, query)
-     // "All menus" shows every menu as a table (categories per menu, on now)
-     const all =
-          query.menu === null
-               ? data
-               : await loadMenu(payload, organization, { ...query, menu: null })
+     const [data, tables] = await Promise.all([
+          loadMenu(payload, organization, query),
+          loadMenuTables(payload, organization.id, outlet.id),
+     ])
      const design = (await getTranslations('templates')).m
 
      return (
@@ -41,10 +39,17 @@ export async function MenuPage({ searchParams }: { searchParams: SearchParams })
                          canEdit={canEdit}
                          exchangeRate={outlet.currency?.exchangeRate ?? 4100}
                          design={{ href: APP_ROUTES.menuDesign, label: design.open }}
+                         tables={tables}
+                         outletName={outlet.name}
                          // "All menus" shows every menu as a table (categories per menu, on now)
                          menuRows={
                               query.menu === null
-                                   ? menuRows(data.menus, data.categories, restaurantClock())
+                                   ? menuRows(
+                                          data.menus,
+                                          data.categories,
+                                          restaurantClock(),
+                                          tables,
+                                     )
                                    : []
                          }
                     />

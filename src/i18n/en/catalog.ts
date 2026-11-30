@@ -42,6 +42,7 @@ export const catalog = {
           columns: {
                name: 'Menu',
                when: 'When',
+               tables: 'Tables',
                categories: 'Categories',
                status: 'Status',
                default: 'Default',
@@ -49,6 +50,7 @@ export const catalog = {
           },
           categories: { one: '{count} category', other: '{count} categories' } as PluralForms,
           makeDefault: 'Make default',
+          anyTable: 'Any table',
           noMatch: 'No menus match.',
      },
      menuForm: {
@@ -67,6 +69,13 @@ export const catalog = {
           opens: 'From',
           closes: 'Until',
           overnightHint: 'Until earlier than From = after midnight (e.g. 22:00 → 02:00).',
+          categories: 'Categories in this menu',
+          categoriesHint:
+               'Ticked categories show in this menu. A category can be in several menus.',
+          tables: 'Tables',
+          tablesHint:
+               'Guests at the ticked tables always see this menu, at any time. Tables of {outlet}.',
+          noTables: 'This branch has no tables yet.',
           isDefault: 'Default menu',
           isDefaultHint: 'Shown when no menu’s schedule matches.',
           isDefaultLocked: 'This is the default. Make another menu the default to change it.',
@@ -202,6 +211,8 @@ export const catalog = {
           menuInvalid: 'Choose menus of this restaurant.',
           days: 'Choose at least one day.',
           time: 'Choose a valid time (From and Until must differ).',
+          categoryNoMenu:
+               'A category must stay in at least one menu. To take it off the menu, hide it (Categories → Hide from guests).',
           generic: 'Something went wrong. Please try again.',
      } satisfies Record<MenuErrorCode, string>,
 }

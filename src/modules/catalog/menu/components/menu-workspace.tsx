@@ -8,7 +8,7 @@ import { useTranslations } from '@/i18n/client'
 import { TableCard, TableSearch, TableTabs } from '@/shared/components/tok-scan-table'
 import { localizeDigits } from '@/shared/i18n/format'
 
-import type { MenuCategory, MenuDish, MenuQuery, MenuSummary } from '../../types'
+import type { MenuCategory, MenuDish, MenuQuery, MenuSummary, MenuTable } from '../../types'
 import { CategoryFormModal } from '../category/form'
 import type { MenuData } from '../data'
 import { DishFormModal } from '../dish/form'
@@ -34,6 +34,8 @@ export function MenuWorkspace({
      exchangeRate,
      design,
      menuRows,
+     tables,
+     outletName,
 }: {
      data: MenuData
      query: MenuQuery
@@ -44,6 +46,9 @@ export function MenuWorkspace({
      design: { href: string; label: string }
      /** The menus table ("All menus"): each menu with its categories and whether it's on now */
      menuRows: MenuRow[]
+     /** This branch's dining tables (the menu drawer's "Tables") */
+     tables: MenuTable[]
+     outletName: string
 }) {
      const { m, locale } = useTranslations('catalog')
      const copy = m.dishes
@@ -200,6 +205,10 @@ export function MenuWorkspace({
                               isOpen={menu.open}
                               onOpenChange={(open) => setMenu((x) => ({ ...x, open }))}
                               menu={menu.item}
+                              categories={data.allCategories}
+                              tables={tables}
+                              menus={data.menus}
+                              outletName={outletName}
                          />
                          <DishFormModal
                               key={`dish-${dish.item?.id ?? 'new'}`}

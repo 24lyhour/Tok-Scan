@@ -99,6 +99,15 @@ export function MenusTable({
                ),
           },
           {
+               id: 'tables',
+               header: copy.columns.tables,
+               cell: (r) => (
+                    <span className="text-sm text-ink-2">
+                         {r.tables.length ? r.tables.join(', ') : copy.anyTable}
+                    </span>
+               ),
+          },
+          {
                id: 'status',
                header: copy.columns.status,
                cell: (r) =>

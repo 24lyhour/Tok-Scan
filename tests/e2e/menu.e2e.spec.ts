@@ -301,3 +301,40 @@ test('Menu Management: "All menus" lists the menus as a table; a menu shows its 
           'true',
      )
 })
+
+test("menu drawer: pick the menu's categories and the tables that always show it", async ({
+     page,
+}) => {
+     await apiLogin(page, testOwner)
+     await page.goto('/menu/menus')
+     await page.waitForLoadState('networkidle')
+     await page
+          .getByRole('row', { name: /Lunch/ })
+          .getByRole('button', { name: /Edit menu/ })
+          .click()
+     const form = page.getByRole('dialog', { name: 'Edit menu' })
+
+     // Categories in this menu: Noodles is ticked (it's in Lunch); tick Drinks too
+     const categories = form.getByRole('group', { name: 'Categories in this menu' })
+     await expect(categories.getByRole('button', { name: 'Noodles' })).toHaveAttribute(
+          'aria-pressed',
+          'true',
+     )
+     // Tables: T01 always shows Lunch
+     const tables = form.getByRole('group', { name: 'Tables' })
+     await tables.getByRole('button', { name: /^T0?1\b/ }).click()
+     await form.getByRole('button', { name: 'Save menu' }).click()
+     await expect(form).toBeHidden()
+     await expect(page.getByRole('row', { name: /Lunch/ })).toContainText(/T0?1/)
+
+     // Unticking the only menu of a category is refused (it would be in no menu)
+     await page
+          .getByRole('row', { name: /Lunch/ })
+          .getByRole('button', { name: /Edit menu/ })
+          .click()
+     await categories.getByRole('button', { name: 'Noodles' }).click()
+     await form.getByRole('button', { name: 'Save menu' }).click()
+     await expect(
+          form.getByText('A category must stay in at least one menu.', { exact: false }),
+     ).toBeVisible()
+})

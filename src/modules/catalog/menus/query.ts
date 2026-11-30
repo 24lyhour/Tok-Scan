@@ -9,7 +9,12 @@ export type MenuListTab = (typeof MENU_LIST_TABS)[number]
 export type MenusQuery = ListQuery<MenuListTab>
 
 /** One row: the menu + how many categories it has + whether guests see it now */
-export type MenuRow = MenuSummary & { categories: number; live: boolean }
+export type MenuRow = MenuSummary & {
+     categories: number
+     live: boolean
+     /** Labels of this branch's tables that always show this menu */
+     tables: string[]
+}
 
 export const parseMenusQuery = (params: Record<string, string | string[] | undefined>) =>
      parseListQuery(params, MENU_LIST_TABS)

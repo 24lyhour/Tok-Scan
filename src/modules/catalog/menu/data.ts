@@ -15,6 +15,7 @@ import type {
      MenuQuery,
      MenuSummary,
      MenuTab,
+     MenuTable,
      Product,
 } from '../types'
 import { MENU_TABS } from './query'
@@ -26,6 +27,8 @@ export type MenuData = {
      menuLimit: number | null
      /** Categories — only the chosen menu's when ?menu= is set */
      categories: MenuCategory[]
+     /** Every category (the menu drawer's "Categories in this menu") */
+     allCategories: MenuCategory[]
      dishes: MenuDish[]
      /** Dishes per status tab (within the chosen category and search) */
      tabCounts: Record<MenuTab, number>
@@ -66,6 +69,25 @@ export function toMenu(m: Menu): MenuSummary {
 /** Is this category in the menu? (no menus ticked = every menu) */
 export const inMenu = (category: MenuCategory, menuId: number | null) =>
      menuId === null || category.menus.length === 0 || category.menus.includes(menuId)
+
+/** This branch's dining tables, in order, with the menu each always shows */
+export async function loadMenuTables(
+     payload: Payload,
+     organizationId: number,
+     outletId: number,
+): Promise<MenuTable[]> {
+     const { docs } = await payload.find({
+          collection: 'tables',
+          where: {
+               and: [{ tenant: { equals: organizationId } }, { outlet: { equals: outletId } }],
+          },
+          sort: 'number',
+          pagination: false,
+          depth: 0,
+          overrideAccess: true,
+     })
+     return docs.map((t) => ({ id: t.id, label: t.label, menu: relationId(t.menu) ?? null }))
+}
 
 /** The restaurant's menus in order */
 export async function loadMenus(payload: Payload, organizationId: number): Promise<MenuSummary[]> {
@@ -192,6 +214,7 @@ export async function loadMenu(
           categories: allCategories.docs
                .filter((c) => shown.includes(c.id))
                .map((c) => toCategory(c, perCategory.get(c.id) ?? 0)),
+          allCategories: allCategories.docs.map((c) => toCategory(c, perCategory.get(c.id) ?? 0)),
           dishes: dishDocs.docs.map(toDish),
           tabCounts: {
                all: counts[0] ?? 0,

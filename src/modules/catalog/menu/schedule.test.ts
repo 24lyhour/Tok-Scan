@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { isMenuOn, type MenuSchedule, menuNow, restaurantClock } from './schedule'
+import { isMenuOn, menuForTable, type MenuSchedule, menuNow, restaurantClock } from './schedule'
 
 const weekdays: MenuSchedule['days'] = ['mon', 'tue', 'wed', 'thu', 'fri']
 const lunch = {
@@ -77,5 +77,17 @@ describe('restaurantClock', () => {
                weekday: 'mon',
                time: '12:30',
           })
+     })
+})
+
+describe('menuForTable', () => {
+     it('a table with its own menu always gets it, whatever the time', () => {
+          expect(menuForTable(menus, dinner.id, { weekday: 'tue', time: '09:00' }).current).toBe(
+               dinner,
+          )
+     })
+     it('no menu of its own (or a deleted one): the menu on now', () => {
+          expect(menuForTable(menus, null, { weekday: 'tue', time: '12:00' }).current).toBe(lunch)
+          expect(menuForTable(menus, 999, { weekday: 'tue', time: '12:00' }).current).toBe(lunch)
      })
 })

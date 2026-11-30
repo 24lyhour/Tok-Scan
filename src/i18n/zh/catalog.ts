@@ -39,6 +39,7 @@ export const catalog: CatalogContent = {
           columns: {
                name: '菜单',
                when: '时间',
+               tables: '餐桌',
                categories: '分类',
                status: '状态',
                default: '默认',
@@ -46,6 +47,7 @@ export const catalog: CatalogContent = {
           },
           categories: { other: '{count} 个分类' },
           makeDefault: '设为默认',
+          anyTable: '所有餐桌',
           noMatch: '没有匹配的菜单。',
      },
      menuForm: {
@@ -64,6 +66,11 @@ export const catalog: CatalogContent = {
           opens: '从',
           closes: '到',
           overnightHint: '结束早于开始 = 跨过午夜（例如 22:00 → 02:00）。',
+          categories: '此菜单中的分类',
+          categoriesHint: '勾选的分类会显示在此菜单中。一个分类可以属于多个菜单。',
+          tables: '餐桌',
+          tablesHint: '勾选餐桌的顾客始终看到此菜单（任何时间）。{outlet} 的餐桌。',
+          noTables: '此门店还没有餐桌。',
           isDefault: '默认菜单',
           isDefaultHint: '没有菜单时段匹配时显示。',
           isDefaultLocked: '这是默认菜单。将其他菜单设为默认即可更改。',
@@ -192,6 +199,8 @@ export const catalog: CatalogContent = {
           menuInvalid: '请选择本餐厅的菜单。',
           days: '请至少选择一天。',
           time: '请选择有效时间（开始和结束不能相同）。',
+          categoryNoMenu:
+               '分类必须至少属于一个菜单。如需从菜单中移除，请将其隐藏（分类 → 对顾客隐藏）。',
           generic: '出了点问题，请重试。',
      },
 }
