@@ -17,9 +17,9 @@ import { OUTLET_DEFAULTS } from '@/modules/tenancy/rules'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { interpolate } from '@/shared/i18n/format'
 import { defaultLocale, isLocale } from '@/shared/i18n/locales'
-import { pickText } from '@/shared/i18n/translated-text'
 
 import { GuestMenu } from '../menu-templates/components/guest-menu'
+import { menuBannerOf } from '../menu-templates/menu-banner'
 import { isMenuTemplateId, menuTemplateOf } from '../menu-templates/registry'
 import { profileOf, todayAtRestaurant } from '../server/profile'
 
@@ -88,7 +88,6 @@ export async function MenuPreviewPage({ searchParams }: { searchParams: SearchPa
           menus.length > 0 ? shown.map((x) => x.id) : null,
      )
      const next = !chosen && now.next ? now.next : null
-     const only = shown.length === 1 ? shown[0] : undefined
 
      return (
           <>
@@ -119,24 +118,13 @@ export async function MenuPreviewPage({ searchParams }: { searchParams: SearchPa
                     categories={menu.length > 0 ? menu : sampleMenu(menuText.sample)}
                     locale={locale}
                     copy={menuText.guest}
-                    menu={
-                         shown.length > 0 && menus.length > 1
-                              ? {
-                                     // "Lunch · 11:00–14:30", or "Lunch · Drinks" when several are on
-                                     name: shown.map((x) => pickText(x.name, locale)).join(' · '),
-                                     hours:
-                                          only?.schedule.type === 'timed'
-                                               ? `${only.schedule.opens}–${only.schedule.closes}`
-                                               : null,
-                                     next: next
-                                          ? interpolate(menuText.guest.nextMenu, {
-                                                 name: pickText(next.menu.name, locale),
-                                                 time: next.opens,
-                                            })
-                                          : null,
-                                }
-                              : null
-                    }
+                    menu={menuBannerOf({
+                         shown,
+                         next,
+                         menuCount: menus.length,
+                         locale,
+                         copy: menuText.guest,
+                    })}
                     khrRate={
                          organization.menuShowKhr === false
                               ? null
