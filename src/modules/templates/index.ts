@@ -22,3 +22,7 @@ export { isTemplateErrorCode, TEMPLATE_ERROR_CODES } from './validation/errors'
 export type * from './types'
 export { MenuDesignPage, menuDesignMetadata } from './design/page'
 export { MenuPreviewPage, menuPreviewMetadata } from './preview/page'
+/** The guest menu itself — for the guest QR page (Module 1) */
+export { GuestMenu } from './menu-templates/components/guest-menu'
+export { type MenuBanner, menuBannerOf } from './menu-templates/menu-banner'
+export { profileOf, type RestaurantProfile, todayAtRestaurant } from './server/profile'

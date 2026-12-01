@@ -48,6 +48,7 @@ export type {
      GuidesContent,
      LandingContent,
      LegalContent,
+     OrderingContent,
      SettingsContent,
      TablesContent,
      OnboardingContent,
