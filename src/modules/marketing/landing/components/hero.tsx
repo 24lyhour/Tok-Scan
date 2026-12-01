@@ -20,18 +20,17 @@ export function Hero({ m }: { m: LandingContent['hero'] }) {
                />
                <Container className="grid items-center gap-12 py-14 sm:py-20 lg:grid-cols-[1.05fr_1fr] lg:gap-8 lg:py-24">
                     <Reveal>
-                         <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-saffron-300">
-                              <QrCode aria-hidden className="size-3.5" />
-                              {m.eyebrow}
-                         </p>
-
-                         <h1
-                              id="hero-title"
-                              className="mt-6 text-[2.625rem] leading-[1.02] font-bold tracking-[-0.04em] sm:text-6xl lg:text-[4.25rem]"
-                         >
-                              {m.titleLine1}
-                              <br />
-                              <span className="text-saffron-500">{m.titleLine2}</span>
+                         {/* The pill is part of the <h1>: its "QR menu … Cambodian restaurants" words
+                             are what people search for, so the main heading carries them (SEO). */}
+                         <h1 id="hero-title">
+                              <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-saffron-300">
+                                   <QrCode aria-hidden className="size-3.5" />
+                                   {m.eyebrow}
+                              </span>{' '}
+                              <span className="mt-6 block text-[2.625rem] leading-[1.02] font-bold tracking-[-0.04em] sm:text-6xl lg:text-[4.25rem]">
+                                   {m.titleLine1} <br />
+                                   <span className="text-saffron-500">{m.titleLine2}</span>
+                              </span>
                          </h1>
 
                          <p className="mt-6 max-w-xl text-base text-pretty text-white/75 sm:text-lg">

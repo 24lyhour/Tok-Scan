@@ -1,8 +1,12 @@
 import type { MetadataRoute } from 'next'
 
 import { APP_ROUTES, CONSOLE_ROUTES } from '@/shared/config/app-routes'
+import { LOCALE_HOME_PATH } from '@/shared/i18n/locales'
 
+import { LEGAL_PATHS } from '../landing/data'
+import { LEGAL_UPDATED } from '../legal/data'
 import { siteUrl } from './brand'
+import { HOME_LANGUAGES } from './home-metadata'
 
 /** Private areas search engines must not crawl: the restaurant app, the console, guest QR pages */
 const PRIVATE_PATHS = [
@@ -20,11 +24,28 @@ const PRIVATE_PATHS = [
      '/r/',
 ]
 
-/** The public pages, for the sitemap */
-const PUBLIC_PAGES: { path: string; priority: number }[] = [
-     { path: '/', priority: 1 },
-     { path: '/signup', priority: 0.8 },
-     { path: '/login', priority: 0.5 },
+/**
+ * When the public pages' content last changed — the sitemap's <lastmod>. Update it when you change
+ * the landing or sign-up text: a date that never moves (or moves on every request) is ignored.
+ */
+const SITE_UPDATED = '2026-12-01'
+
+type PublicPage = {
+     path: string
+     priority: number
+     updated: string
+     languages?: Record<string, string>
+}
+
+/** The public pages, for the sitemap (the home page in each language, linked by hreflang) */
+const PUBLIC_PAGES: PublicPage[] = [
+     { path: LOCALE_HOME_PATH.en, priority: 1, updated: SITE_UPDATED, languages: HOME_LANGUAGES },
+     { path: LOCALE_HOME_PATH.km, priority: 0.9, updated: SITE_UPDATED, languages: HOME_LANGUAGES },
+     { path: LOCALE_HOME_PATH.zh, priority: 0.9, updated: SITE_UPDATED, languages: HOME_LANGUAGES },
+     { path: '/signup', priority: 0.8, updated: SITE_UPDATED },
+     { path: '/login', priority: 0.5, updated: SITE_UPDATED },
+     { path: LEGAL_PATHS.privacy, priority: 0.3, updated: LEGAL_UPDATED },
+     { path: LEGAL_PATHS.terms, priority: 0.3, updated: LEGAL_UPDATED },
 ]
 
 export function siteRobots(serverUrl: string): MetadataRoute.Robots {
@@ -38,10 +59,23 @@ export function siteRobots(serverUrl: string): MetadataRoute.Robots {
 
 export function siteSitemap(serverUrl: string): MetadataRoute.Sitemap {
      const url = siteUrl(serverUrl)
+     const absolute = (path: string) => `${url}${path === '/' ? '' : path}`
      return PUBLIC_PAGES.map((page) => ({
-          url: `${url}${page.path === '/' ? '' : page.path}`,
-          lastModified: new Date(),
-          changeFrequency: 'weekly',
+          url: absolute(page.path),
+          lastModified: page.updated,
+          changeFrequency: page.priority >= 0.5 ? 'weekly' : 'yearly',
           priority: page.priority,
+          ...(page.languages
+               ? {
+                      alternates: {
+                           languages: Object.fromEntries(
+                                Object.entries(page.languages).map(([lang, path]) => [
+                                     lang,
+                                     absolute(path),
+                                ]),
+                           ),
+                      },
+                 }
+               : {}),
      }))
 }

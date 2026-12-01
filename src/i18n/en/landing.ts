@@ -102,6 +102,16 @@ export type LandingContent = {
           note: string
           plans: Record<PlanId, PlanCopy>
      }
+     /** The SEO section: what a QR menu is, for restaurants in Cambodia's cities */
+     qrMenu: {
+          eyebrow: string
+          title: string
+          body: string
+          points: string[]
+          citiesLabel: string
+          cities: string[]
+     }
+     /** Answers may use `{price}` = the cheapest plan per month */
      faq: { eyebrow: string; title: string; curious: string; items: { q: string; a: string }[] }
      finalCta: { title: string; body: string; primary: string; secondary: string }
      footer: {
@@ -119,9 +129,9 @@ export type LandingContent = {
 
 export const landing: LandingContent = {
      meta: {
-          title: 'tok·scan: QR Ordering & Billing for Cambodian Restaurants',
+          title: 'tok-scan: QR Menu & Ordering for Cambodian Restaurants',
           description:
-               'Guests scan the table QR, order from their phone and pay by KHQR. Manage tables, orders and the kitchen in real time. Free 14-day trial.',
+               'Turn your menu into a QR menu: guests scan, order from their phone and pay by KHQR. Manage tables, orders and the kitchen in real time. Free 14-day trial.',
      },
      header: {
           nav: {
@@ -143,7 +153,7 @@ export const landing: LandingContent = {
           questions: 'Questions? Telegram',
      },
      hero: {
-          eyebrow: 'QR ordering & billing for Cambodian restaurants',
+          eyebrow: 'QR menu, ordering & billing for Cambodian restaurants',
           titleLine1: 'Scan. Order. Pay.',
           titleLine2: 'Every table.',
           body: 'Guests order from their phone, the kitchen sees it instantly, and bills are paid by KHQR before they ask for the check — across one restaurant or twenty outlets.',
@@ -299,11 +309,36 @@ export const landing: LandingContent = {
                },
           },
      },
+     qrMenu: {
+          eyebrow: 'QR menu for restaurants in Cambodia',
+          title: 'A digital menu your guests open by scanning a QR code',
+          body: 'tok-scan turns your paper menu into a digital QR menu. Guests scan the QR code on the table with their phone camera, read the menu in Khmer, English or Chinese, order, and pay by KHQR — no app to download.',
+          points: [
+               'Change prices or mark dishes sold out instantly — no reprinting menus',
+               'Breakfast, lunch and dinner menus that switch by the clock',
+               'Orders reach the kitchen instantly, and the bill adds itself up',
+               'Guests pay by KHQR, ABA or cash',
+          ],
+          citiesLabel: 'For restaurants, cafés and bars in',
+          cities: ['Phnom Penh', 'Siem Reap', 'Battambang', 'Sihanoukville', 'Kampot', 'Kep'],
+     },
      faq: {
           eyebrow: 'FAQ',
           title: 'Questions owners ask',
           curious: 'Still curious? Message us on',
           items: [
+               {
+                    q: 'What is a QR menu?',
+                    a: 'A QR menu is a digital menu that guests open by scanning a QR code on the table with their phone camera — no app needed. With tok-scan they can also order and pay by KHQR from the same page, and you change prices or sold-out dishes in seconds.',
+               },
+               {
+                    q: 'How much does a QR menu cost in Cambodia?',
+                    a: 'tok-scan plans start at {price} a month, with the QR menu, ordering, kitchen display and billing included. Every plan starts with a 14-day free trial, no card needed.',
+               },
+               {
+                    q: 'Can my QR menu be in Khmer, English and Chinese?',
+                    a: 'Yes. Each dish can have a Khmer, English and Chinese name and description. Guests switch language on the menu, and you choose the language they see first.',
+               },
                {
                     q: 'Do guests need to download an app?',
                     a: 'No. Guests scan the QR code on the table and the menu opens in their phone’s browser. It works on any smartphone, in Khmer or English.',

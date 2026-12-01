@@ -3,10 +3,10 @@ import type { CommonMessages } from '../en/common'
 
 export const common: CommonMessages = {
      meta: {
-          title: 'tok·scan — 柬埔寨餐厅的扫码点餐与结账系统',
-          titleTemplate: '%s · tok·scan',
+          title: 'tok-scan：柬埔寨餐厅二维码菜单与点餐系统',
+          titleTemplate: '%s · tok-scan',
           description:
-               '顾客用手机点餐，厨房即时看到，账单通过 KHQR 支付。一家餐厅或二十家门店皆适用。',
+               '把菜单变成二维码菜单：顾客扫码，用手机点餐并通过 KHQR 付款。实时管理餐桌、订单和厨房。免费试用 14 天。',
      },
      language: '语言',
      home: 'tok-scan 首页',

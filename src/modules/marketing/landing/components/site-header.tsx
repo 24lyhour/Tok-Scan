@@ -7,34 +7,44 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { Logo } from '@/shared/components/brand/logo'
 import { LanguageToggle } from '@/shared/components/i18n/language-toggle'
 import { useTranslations } from '@/i18n/client'
+import { LOCALE_HOME_PATH } from '@/shared/i18n/locales'
 import { cn } from '@/shared/lib/utils'
 
 import { formatMoney } from '@/shared/i18n/format'
 
-import { links, navItems, plans } from '../data'
+import { links, navItems, plans, sectionHref } from '../data'
 import { Container, CtaLink } from './primitives'
 
 const premium = plans.find((p) => p.id === 'premium')
 
-export function SiteHeader() {
+/**
+ * The public site's top bar. `home` is set on pages other than the home page (e.g. Privacy): the
+ * section links (#pricing …) then go through the home page in the reader's language.
+ */
+export function SiteHeader({ home }: { home?: string } = {}) {
      const m = useTranslations('landing').m.header
-     const common = useTranslations('common').m
+     const { m: common, locale } = useTranslations('common')
+     const homePath = LOCALE_HOME_PATH[locale]
      const [open, setOpen] = useState(false)
      const [scrolled, setScrolled] = useState(false)
      const closeRef = useRef<HTMLButtonElement>(null)
      const openRef = useRef<HTMLButtonElement>(null)
 
-     const nav = navItems.map(({ id, href }) => ({ href, label: m.nav[id] }))
+     const nav = navItems.map(({ id, href }) => ({
+          href: sectionHref(href, home),
+          label: m.nav[id],
+     }))
 
      // Already on the home page (maybe at #pricing): Next.js won't navigate to the same URL,
      // so scroll back to the top ourselves and drop the #hash.
      const goHome = (e: MouseEvent<HTMLAnchorElement>) => {
-          if (window.location.pathname !== '/') return
+          const { pathname, hash } = window.location
+          if (pathname !== homePath) return
           e.preventDefault()
           setOpen(false)
           const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
           window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' })
-          if (window.location.hash) window.history.replaceState(null, '', '/')
+          if (hash) window.history.replaceState(null, '', pathname)
      }
 
      useEffect(() => {
@@ -69,7 +79,7 @@ export function SiteHeader() {
           >
                <Container className="flex h-16 items-center justify-between gap-4">
                     <Link
-                         href="/"
+                         href={homePath}
                          onClick={goHome}
                          aria-label={common.home}
                          className="rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-brand-300 focus-visible:ring-offset-4 focus-visible:ring-offset-paper"
@@ -171,7 +181,7 @@ export function SiteHeader() {
 
                          {premium && (
                               <a
-                                   href="#pricing"
+                                   href={sectionHref('#pricing', home)}
                                    onClick={() => setOpen(false)}
                                    className="mt-6 block rounded-[14px] border border-brand-100 bg-brand-50 p-4"
                               >

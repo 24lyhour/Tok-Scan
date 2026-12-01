@@ -75,8 +75,9 @@ test('TOKSCAN full screen on a phone', async ({ browser }) => {
      await page.goto('/')
      await page.getByRole('button', { name: 'Chat with TOKSCAN' }).click()
      await page.getByRole('button', { name: 'Full screen' }).click()
-     const box = (await page.getByRole('dialog', { name: 'TOKSCAN' }).boundingBox())!
-     expect(box.width).toBe(390)
+     // Wait for the grow animation to finish before measuring
+     const dialog = page.getByRole('dialog', { name: 'TOKSCAN' })
+     await expect.poll(async () => (await dialog.boundingBox())?.width).toBe(390)
      if (shots) await page.screenshot({ path: `${shots}/tokscan-fullscreen-phone.png` })
      await context.close()
 })
@@ -104,4 +105,64 @@ test('phone, first open: greeting sits above the cookie banner', async ({ browse
      const box = (await launcher.boundingBox())!
      expect(844 - (box.y + box.height)).toBeLessThan(40)
      await context.close()
+})
+
+test('SEO: Khmer and Chinese home pages have their own URLs, linked by hreflang', async ({
+     page,
+     context,
+}) => {
+     await context.clearCookies()
+     await page.goto('/')
+     // The language switch moves to the language's own URL
+     await page
+          .getByRole('group', { name: /language/i })
+          .first()
+          .getByRole('button', { name: 'ខ្មែរ' })
+          .click()
+     await expect(page).toHaveURL(/\/km$/)
+     await expect(page.locator('html')).toHaveAttribute('lang', 'km')
+     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/km$/)
+     await expect(page.locator('link[rel="alternate"][hreflang="zh"]')).toHaveAttribute(
+          'href',
+          /\/zh$/,
+     )
+     // The QR menu section and the FAQ answer with the price
+     await expect(page.locator('#qr-menu')).toBeVisible()
+     await page.goto('/zh')
+     await expect(page.locator('html')).toHaveAttribute('lang', 'zh-Hans')
+})
+
+test('SEO: the hero heading holds the keywords; footer links reach every language and the legal pages', async ({
+     page,
+     context,
+}) => {
+     await context.clearCookies()
+     await page.goto('/')
+     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+          /QR menu, ordering & billing for Cambodian restaurants\s+Scan\. Order\. Pay\. Every table\./,
+     )
+
+     const footer = page.locator('footer')
+     await expect(footer.getByRole('link', { name: 'ខ្មែរ' })).toHaveAttribute('href', '/km')
+     await expect(footer.getByRole('link', { name: '中文' })).toHaveAttribute('href', '/zh')
+
+     // Privacy: own title + canonical; the menu's section links go back through the home page
+     await footer.getByRole('link', { name: 'Privacy' }).click()
+     await expect(page).toHaveURL(/\/privacy$/)
+     await expect(page.getByRole('heading', { level: 1, name: 'Privacy Policy' })).toBeVisible()
+     await expect(page).toHaveTitle('Privacy Policy · tok-scan')
+     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/privacy$/)
+     await expect(page.locator('footer').getByRole('link', { name: 'Pricing' })).toHaveAttribute(
+          'href',
+          '/#pricing',
+     )
+
+     // Terms, in Khmer after choosing ខ្មែរ in the footer
+     await page.goto('/terms')
+     await expect(page.getByRole('heading', { level: 1, name: 'Terms of Service' })).toBeVisible()
+     await page.locator('footer').getByRole('link', { name: 'ខ្មែរ' }).click()
+     await expect(page).toHaveURL(/\/km$/)
+     await page.goto('/terms')
+     await expect(page.getByRole('heading', { level: 1, name: 'លក្ខខណ្ឌប្រើប្រាស់' })).toBeVisible()
+     await context.clearCookies()
 })

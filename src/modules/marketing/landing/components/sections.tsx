@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 
 import { Logo } from '@/shared/components/brand/logo'
+import { LanguageLinks } from '@/shared/components/i18n/language-links'
 import { Reveal } from '@/shared/components/motion/reveal'
 import { interpolate, localizeDigits, plural } from '@/shared/i18n/format'
 import type { Locale } from '@/shared/i18n/locales'
@@ -23,7 +24,16 @@ import { cn } from '@/shared/lib/utils'
 
 import type { LandingContent } from '@/i18n/messages'
 import { COPYRIGHT_HOLDER } from '@/shared/config/contact'
-import { customerNames, featureIds, footerColumns, links, sampleOutlets, stepIds } from '../data'
+import {
+     customerNames,
+     faqAnswer,
+     featureIds,
+     footerColumns,
+     links,
+     sampleOutlets,
+     sectionHref,
+     stepIds,
+} from '../data'
 import { FakeQr } from './fake-qr'
 import { Container, CtaLink, Eyebrow, SectionHeading } from './primitives'
 
@@ -262,6 +272,58 @@ export function Chains({ m, locale }: { m: LandingContent['chains']; locale: Loc
 
 /* ───────────────────────────── FAQ ───────────────────────────── */
 
+/* ───────────────────────────── QR menu (SEO) ───────────────────────────── */
+
+/**
+ * What a QR menu is, for restaurants in Cambodia — the words people search ("QR menu Cambodia",
+ * "digital menu Phnom Penh", "ម៉ឺនុយ QR"), written for people first.
+ */
+export function QrMenuSection({ m }: { m: LandingContent['qrMenu'] }) {
+     return (
+          <section id="qr-menu" aria-labelledby="qr-menu-title" className="py-20 sm:py-24">
+               <Container className="grid items-start gap-10 lg:grid-cols-[1.1fr_1fr]">
+                    <Reveal>
+                         <Eyebrow>{m.eyebrow}</Eyebrow>
+                         <h2
+                              id="qr-menu-title"
+                              className="mt-3 text-3xl font-bold tracking-tight text-ink sm:text-4xl"
+                         >
+                              {m.title}
+                         </h2>
+                         <p className="mt-4 text-lg leading-relaxed text-ink-2">{m.body}</p>
+                         <p className="mt-6 flex flex-wrap items-center gap-2 text-sm text-ink-2">
+                              <MapPin aria-hidden className="size-4 text-brand-700" />
+                              <span className="font-semibold text-ink">{m.citiesLabel}</span>
+                              {m.cities.map((city) => (
+                                   <span
+                                        key={city}
+                                        className="rounded-full border border-line bg-white px-3 py-1"
+                                   >
+                                        {city}
+                                   </span>
+                              ))}
+                         </p>
+                    </Reveal>
+                    <Reveal delay={120}>
+                         <ul className="space-y-3">
+                              {m.points.map((point) => (
+                                   <li
+                                        key={point}
+                                        className="flex items-start gap-3 rounded-[14px] border border-line bg-white p-4"
+                                   >
+                                        <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-700">
+                                             <Check aria-hidden className="size-4" />
+                                        </span>
+                                        <span className="text-ink">{point}</span>
+                                   </li>
+                              ))}
+                         </ul>
+                    </Reveal>
+               </Container>
+          </section>
+     )
+}
+
 export function Faq({ m }: { m: LandingContent['faq'] }) {
      return (
           <section
@@ -301,7 +363,7 @@ export function Faq({ m }: { m: LandingContent['faq'] }) {
                                         />
                                    </summary>
                                    <p className="-mt-1 pb-5 text-sm leading-relaxed text-ink-2">
-                                        {item.a}
+                                        {faqAnswer(item.a)}
                                    </p>
                               </details>
                          ))}
@@ -349,7 +411,8 @@ export function FinalCta({ m }: { m: LandingContent['finalCta'] }) {
 
 /* ───────────────────────────── Footer ───────────────────────────── */
 
-export function SiteFooter({ m }: { m: LandingContent['footer'] }) {
+/** The public site's footer. `home`: as on SiteHeader, set on pages other than the home page. */
+export function SiteFooter({ m, home }: { m: LandingContent['footer']; home?: string }) {
      return (
           <footer className="bg-brand-900 text-white">
                <Container className="grid gap-10 py-14 md:grid-cols-[1.4fr_repeat(3,1fr)]">
@@ -368,7 +431,7 @@ export function SiteFooter({ m }: { m: LandingContent['footer'] }) {
                                    {col.links.map((l) => (
                                         <li key={l.id}>
                                              <a
-                                                  href={l.href}
+                                                  href={sectionHref(l.href, home)}
                                                   {...(l.href.startsWith('http')
                                                        ? {
                                                               target: '_blank',
@@ -393,6 +456,7 @@ export function SiteFooter({ m }: { m: LandingContent['footer'] }) {
                                    owner: COPYRIGHT_HOLDER,
                               })}
                          </p>
+                         <LanguageLinks />
                          <p>{m.tagline}</p>
                     </Container>
                </div>

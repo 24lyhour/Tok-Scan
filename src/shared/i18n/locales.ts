@@ -50,6 +50,15 @@ export const defaultLocale: Locale = 'en'
 /** Cookie holding the visitor's chosen language (set by the language switch). */
 export const LOCALE_COOKIE = 'tok-locale'
 
+/**
+ * Request header set by `src/proxy.ts` on the language URLs (/km, /zh): the URL's language wins
+ * over the cookie, so search engines (no cookies) see the Khmer and Chinese pages.
+ */
+export const LOCALE_HEADER = 'x-tok-locale'
+
+/** The home page in each language — real URLs Google can index (hreflang) */
+export const LOCALE_HOME_PATH: Record<Locale, string> = { en: '/', km: '/km', zh: '/zh' }
+
 export function isLocale(value: unknown): value is Locale {
      return typeof value === 'string' && (localeCodes as readonly string[]).includes(value)
 }

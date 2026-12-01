@@ -96,5 +96,6 @@ export async function LoginPage({ searchParams }: { searchParams: SearchParams }
 
 export async function loginMetadata() {
      const { t } = await getTranslations('auth')
-     return { title: t('login.metaTitle') }
+     // One clean URL for search engines (no ?next=… variants)
+     return { title: t('login.metaTitle'), alternates: { canonical: '/login' } }
 }

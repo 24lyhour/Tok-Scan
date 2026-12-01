@@ -5,6 +5,10 @@
 
 import { PLAN_NAMES } from '@/modules/core'
 import { SUPPORT } from '@/shared/config/contact'
+import { formatMoney, interpolate } from '@/shared/i18n/format'
+
+/** The legal pages (footer, sitemap) */
+export const LEGAL_PATHS = { privacy: '/privacy', terms: '/terms' } as const
 
 export const links = {
      /** Every primary CTA leads into onboarding step 1 (guide p.21 "One goal per page") */
@@ -23,6 +27,13 @@ export const navItems = [
      { id: 'chains', href: '#chains' },
      { id: 'faq', href: '#faq' },
 ] as const
+
+/**
+ * A link to a home-page section (`#pricing`): in-page on the home page, and through the home page
+ * in the reader's language elsewhere (`/km#pricing` on the Privacy page). Other links pass through.
+ */
+export const sectionHref = (href: string, home?: string) =>
+     home && href.startsWith('#') ? `${home}${href}` : href
 
 export const stepIds = ['scan', 'cook', 'pay'] as const
 export const featureIds = ['menu', 'kitchen', 'split', 'khqr', 'outlets', 'reports'] as const
@@ -67,6 +78,10 @@ export const startingPrice = Math.min(
      ...plans.flatMap((p) => (p.monthly === null ? [] : [p.monthly])),
 )
 
+/** An FAQ answer with its `{price}` filled in (the price is data, not copy) */
+export const faqAnswer = (answer: string) =>
+     interpolate(answer, { price: formatMoney(startingPrice) })
+
 // TODO(before launch): replace with real customers who agreed to be listed.
 export const customerNames = [
      'Mahob Group',
@@ -102,8 +117,8 @@ export const footerColumns = [
      {
           id: 'legal',
           links: [
-               { id: 'terms', href: '/terms' },
-               { id: 'privacy', href: '/privacy' },
+               { id: 'terms', href: LEGAL_PATHS.terms },
+               { id: 'privacy', href: LEGAL_PATHS.privacy },
           ],
      },
 ] as const

@@ -46,6 +46,7 @@ export type {
      ConsentContent,
      ConsoleContent,
      LandingContent,
+     LegalContent,
      SettingsContent,
      OnboardingContent,
      TemplatesContent,

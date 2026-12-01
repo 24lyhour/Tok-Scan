@@ -4,11 +4,11 @@
  */
 export const common = {
      meta: {
-          title: 'tok·scan — QR ordering & billing for Cambodian restaurants',
+          title: 'tok-scan: QR Menu & Ordering for Cambodian Restaurants',
           /** `%s` = page title */
-          titleTemplate: '%s · tok·scan',
+          titleTemplate: '%s · tok-scan',
           description:
-               'Guests order from their phone, the kitchen sees it instantly, and bills are paid by KHQR. One restaurant or twenty outlets.',
+               'Turn your menu into a QR menu: guests scan, order from their phone and pay by KHQR. Manage tables, orders and the kitchen in real time. Free 14-day trial.',
      },
      language: 'Language',
      home: 'tok-scan home',

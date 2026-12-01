@@ -30,4 +30,4 @@ export async function SignupPage({ searchParams }: { searchParams: SearchParams 
      )
 }
 
-export const signupMetadata = stepMetadata('signup')
+export const signupMetadata = stepMetadata('signup', '/signup')

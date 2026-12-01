@@ -6,9 +6,11 @@ export { LandingPage } from './landing-page'
 export {
      featureIds,
      footerColumns,
+     LEGAL_PATHS,
      links as landingLinks,
      navItems,
      sampleOutlets,
+     sectionHref,
      stepIds,
      type PlanId,
 } from './data'

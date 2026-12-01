@@ -53,6 +53,19 @@ export function landingStructuredData({ url, description }: { url: string; descr
      }
 }
 
+/** The FAQ as structured data (FAQPage): questions people search, with their answers */
+export function faqStructuredData(items: { q: string; a: string }[]) {
+     return {
+          '@context': 'https://schema.org',
+          '@type': 'FAQPage',
+          mainEntity: items.map((item) => ({
+               '@type': 'Question',
+               name: item.q,
+               acceptedAnswer: { '@type': 'Answer', text: item.a },
+          })),
+     }
+}
+
 /** Renders structured data safely (no "</script>" can break out of the tag) */
 export function StructuredData({ data }: { data: object }) {
      return (

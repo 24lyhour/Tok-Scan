@@ -3,10 +3,10 @@ import type { CommonMessages } from '../en/common'
 
 export const common: CommonMessages = {
      meta: {
-          title: 'tok·scan — ការកុម្ម៉ង់ និងទូទាត់តាម QR សម្រាប់ភោជនីយដ្ឋានកម្ពុជា',
-          titleTemplate: '%s · tok·scan',
+          title: 'tok-scan៖ ម៉ឺនុយ QR និងការកុម្ម៉ង់ សម្រាប់ភោជនីយដ្ឋានកម្ពុជា',
+          titleTemplate: '%s · tok-scan',
           description:
-               'ភ្ញៀវកុម្ម៉ង់ពីទូរស័ព្ទ ផ្ទះបាយឃើញភ្លាមៗ ហើយវិក្កយបត្រទូទាត់តាម KHQR។ ភោជនីយដ្ឋានមួយ ឬម្ភៃសាខា។',
+               'ប្តូរម៉ឺនុយរបស់អ្នកទៅជាម៉ឺនុយ QR៖ ភ្ញៀវស្កេន កុម្ម៉ង់ពីទូរស័ព្ទ និងទូទាត់តាម KHQR។ គ្រប់គ្រងតុ ការកុម្ម៉ង់ និងផ្ទះបាយតាមពេលវេលាជាក់ស្តែង។ សាកល្បងឥតគិតថ្លៃ 14 ថ្ងៃ។',
      },
      language: 'ភាសា',
      home: 'ទំព័រដើម tok-scan',

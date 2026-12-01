@@ -4,7 +4,7 @@ import { AssistantWidget } from '@/modules/agents'
 import { getServerURL } from '@/shared/config/server-url'
 
 import { CookieBanner, getConsent } from '../consent'
-import { links, startingPrice } from './data'
+import { faqAnswer, links, startingPrice } from './data'
 
 import { Hero } from './components/hero'
 import { Pricing } from './components/pricing'
@@ -14,12 +14,13 @@ import {
      Features,
      FinalCta,
      HowItWorks,
+     QrMenuSection,
      SiteFooter,
      SocialProof,
 } from './components/sections'
 import { SiteHeader } from './components/site-header'
 import { siteUrl } from '../seo/brand'
-import { landingStructuredData, StructuredData } from '../seo/structured-data'
+import { faqStructuredData, landingStructuredData, StructuredData } from '../seo/structured-data'
 
 /** tok-scan public landing page — guide p.21 (desktop) & p.22 (mobile). Sells to restaurant owners. */
 export async function LandingPage() {
@@ -43,6 +44,11 @@ export async function LandingPage() {
                          description: m.meta.description,
                     })}
                />
+               <StructuredData
+                    data={faqStructuredData(
+                         m.faq.items.map((item) => ({ q: item.q, a: faqAnswer(item.a) })),
+                    )}
+               />
                <main id="main">
                     <Hero m={m.hero} />
                     <SocialProof m={m.socialProof} />
@@ -50,6 +56,7 @@ export async function LandingPage() {
                     <Features m={m.features} />
                     <Chains m={m.chains} locale={locale} />
                     <Pricing />
+                    <QrMenuSection m={m.qrMenu} />
                     <Faq m={m.faq} />
                     <FinalCta m={m.finalCta} />
                </main>

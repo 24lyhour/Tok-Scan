@@ -49,10 +49,16 @@ export async function StepPage({
      )
 }
 
-/** `generateMetadata` for any onboarding page: <title> from the section's metaTitle. */
-export function stepMetadata(section: PageSection) {
+/**
+ * `generateMetadata` for any onboarding page: <title> from the section's metaTitle. A public page
+ * (signup) passes its `canonical` path so search engines index one clean URL (no ?query).
+ */
+export function stepMetadata(section: PageSection, canonical?: string) {
      return async (): Promise<Metadata> => {
           const { m } = await getTranslations('onboarding')
-          return { title: m[section].metaTitle }
+          return {
+               title: m[section].metaTitle,
+               ...(canonical ? { alternates: { canonical } } : {}),
+          }
      }
 }
