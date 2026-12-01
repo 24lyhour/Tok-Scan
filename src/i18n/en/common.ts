@@ -79,6 +79,11 @@ export const common = {
           saved: 'Changes saved',
           deleted: 'Deleted',
      },
+     /** App sidebar (restaurant app + console) */
+     shell: {
+          collapse: 'Collapse menu',
+          expand: 'Expand menu',
+     },
      states: {
           loading: 'Loading…',
           saving: 'Saving…',

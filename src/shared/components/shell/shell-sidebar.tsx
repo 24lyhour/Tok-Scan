@@ -1,12 +1,15 @@
 'use client'
 
-import { Lock, Menu, X, type LucideIcon } from 'lucide-react'
+import { Lock, Menu, PanelLeftClose, PanelLeftOpen, X, type LucideIcon } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useState, type ReactNode } from 'react'
 
-import { Logo } from '@/shared/components/brand/logo'
+import { useTranslations } from '@/i18n/client'
+import { Logo, LogoMark } from '@/shared/components/brand/logo'
 import { cn } from '@/shared/lib/utils'
+
+import { useShell } from './shell-frame'
 
 export type ShellNavItem = {
      id: string
@@ -50,7 +53,8 @@ const TONES = {
 
 /**
  * Dark app sidebar (guide p.8 / p.24 / p.27): logo, header slot, grouped menu, footer slot.
- * Desktop: sticky column. Phones: a top bar with a menu button that opens the same sidebar.
+ * Desktop: sticky column, collapsible to icons (button at the bottom, or Ctrl/⌘ + B). Phones: a
+ * top bar with a menu button that opens the same sidebar (always full).
  * Used by the restaurant app (green) and the super-admin console (charcoal).
  */
 export function ShellSidebar(props: Props) {
@@ -106,7 +110,7 @@ export function ShellSidebar(props: Props) {
 
                {/* Desktop */}
                <div className="sticky top-0 hidden h-dvh lg:block">
-                    <SidebarBody {...props} />
+                    <SidebarBody {...props} desktop />
                </div>
           </>
      )
@@ -119,9 +123,14 @@ function SidebarBody({
      header,
      footer,
      onNavigate,
-}: Props & { onNavigate?: () => void }) {
+     desktop = false,
+}: Props & { onNavigate?: () => void; desktop?: boolean }) {
      const pathname = usePathname()
      const { bg, activeIcon } = TONES[tone]
+     const shell = useShell()
+     const text = useTranslations('common').m.shell
+     // Only the desktop column collapses; the phone drawer is always full
+     const collapsed = desktop && shell.collapsed
      // Only ONE item is active: the most specific link that matches (several items may share a
      // page, e.g. Menu / Categories / Products → /menu; /menu/design beats /menu)
      const activeId = groups
@@ -135,18 +144,28 @@ function SidebarBody({
           .sort((a, b) => (b.href?.length ?? 0) - (a.href?.length ?? 0))[0]?.id
 
      return (
-          <aside className={cn('flex h-full flex-col overflow-y-auto px-3 py-4 text-white', bg)}>
-               <div className="px-2">
-                    <Logo size="sm" inverted />
+          <aside
+               className={cn(
+                    'flex h-full flex-col overflow-x-hidden overflow-y-auto py-4 text-white',
+                    collapsed ? 'px-2' : 'px-3',
+                    bg,
+               )}
+          >
+               <div className={cn(collapsed ? 'flex justify-center' : 'px-2')}>
+                    {collapsed ? <LogoMark tile className="size-9" /> : <Logo size="sm" inverted />}
                </div>
-               {header && <div className="mt-4">{header}</div>}
+               {header && !collapsed && <div className="mt-4">{header}</div>}
 
                <nav aria-label={labels.main} className="mt-4 flex-1 space-y-4">
                     {groups.map((group) => (
                          <div key={group.id}>
-                              <p className="px-3 pb-1 text-[0.6875rem] font-semibold tracking-[0.12em] text-white/45 uppercase">
-                                   {group.label}
-                              </p>
+                              {collapsed ? (
+                                   <hr aria-hidden className="mx-2 mb-2 border-white/10" />
+                              ) : (
+                                   <p className="px-3 pb-1 text-[0.6875rem] font-semibold tracking-[0.12em] text-white/45 uppercase">
+                                        {group.label}
+                                   </p>
+                              )}
                               <ul>
                                    {group.items.map((item) => (
                                         <li key={item.id}>
@@ -156,6 +175,7 @@ function SidebarBody({
                                                   activeIcon={activeIcon}
                                                   active={item.id === activeId}
                                                   onNavigate={onNavigate}
+                                                  collapsed={collapsed}
                                              />
                                         </li>
                                    ))}
@@ -164,7 +184,30 @@ function SidebarBody({
                     ))}
                </nav>
 
-               {footer && <div className="mt-4 space-y-3">{footer}</div>}
+               {footer && !collapsed && <div className="mt-4 space-y-3">{footer}</div>}
+
+               {desktop && (
+                    <button
+                         type="button"
+                         onClick={shell.toggle}
+                         aria-label={collapsed ? text.expand : text.collapse}
+                         aria-expanded={!collapsed}
+                         title={`${collapsed ? text.expand : text.collapse} · Ctrl/⌘ B`}
+                         className={cn(
+                              'mt-3 flex h-10 shrink-0 cursor-pointer items-center gap-3 rounded-lg text-sm text-white/70 outline-none hover:bg-white/8 hover:text-white focus-visible:ring-3 focus-visible:ring-white/30',
+                              collapsed ? 'justify-center' : 'px-3',
+                         )}
+                    >
+                         {collapsed ? (
+                              <PanelLeftOpen aria-hidden className="size-[18px]" />
+                         ) : (
+                              <>
+                                   <PanelLeftClose aria-hidden className="size-[18px]" />
+                                   {text.collapse}
+                              </>
+                         )}
+                    </button>
+               )}
           </aside>
      )
 }
@@ -175,26 +218,34 @@ function NavLink({
      active,
      activeIcon,
      onNavigate,
+     collapsed = false,
 }: {
      item: ShellNavItem
      labels: ShellSidebarLabels
      active: boolean
      activeIcon: string
      onNavigate?: () => void
+     /** Icons only (the name shows on hover and is read by screen readers) */
+     collapsed?: boolean
 }) {
      const Icon = item.icon
-     const row = 'flex h-10 items-center gap-3 rounded-lg px-3 text-sm'
+     const row = cn(
+          'relative flex h-10 items-center gap-3 rounded-lg text-sm',
+          collapsed ? 'justify-center' : 'px-3',
+     )
+     const name = collapsed ? <span className="sr-only">{item.label}</span> : null
 
      if (!item.href || item.locked) {
           return (
                <span
                     aria-disabled="true"
-                    title={item.locked ? labels.locked : labels.soon}
+                    title={`${item.label} · ${item.locked ? labels.locked : labels.soon}`}
                     className={cn(row, 'cursor-not-allowed text-white/40')}
                >
                     <Icon aria-hidden className="size-[18px]" />
-                    <span className="flex-1 truncate">{item.label}</span>
-                    {item.locked ? (
+                    {name}
+                    {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
+                    {collapsed ? null : item.locked ? (
                          <Lock aria-label={labels.locked} className="size-3.5" />
                     ) : (
                          <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-[0.625rem] font-semibold text-white/60">
@@ -210,6 +261,7 @@ function NavLink({
                href={item.href}
                onClick={onNavigate}
                aria-current={active ? 'page' : undefined}
+               title={collapsed ? item.label : undefined}
                className={cn(
                     row,
                     'outline-none focus-visible:ring-3 focus-visible:ring-white/30',
@@ -219,12 +271,19 @@ function NavLink({
                )}
           >
                <Icon aria-hidden className={cn('size-[18px]', active && activeIcon)} />
-               <span className="flex-1 truncate">{item.label}</span>
-               {Boolean(item.badge) && (
-                    <span className="tabular rounded-full bg-saffron-500 px-1.5 py-0.5 text-[0.6875rem] font-bold text-ink">
-                         {item.badge}
-                    </span>
-               )}
+               {name}
+               {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
+               {Boolean(item.badge) &&
+                    (collapsed ? (
+                         <span
+                              aria-hidden
+                              className="absolute top-1.5 right-1.5 size-2 rounded-full bg-saffron-500"
+                         />
+                    ) : (
+                         <span className="tabular rounded-full bg-saffron-500 px-1.5 py-0.5 text-[0.6875rem] font-bold text-ink">
+                              {item.badge}
+                         </span>
+                    ))}
           </Link>
      )
 }

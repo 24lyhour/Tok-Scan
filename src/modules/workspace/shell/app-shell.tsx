@@ -7,6 +7,7 @@ import { AssistantWidget } from '@/modules/agents'
 import { PLAN_NAMES } from '@/modules/core'
 import { authRoutes, LogoutButton } from '@/modules/tenancy'
 import { initials, ShellLayout } from '@/shared/components/shell'
+import { sidebarCollapsed } from '@/shared/components/shell/server'
 import { SUPPORT } from '@/shared/config/contact'
 import { formatDate, interpolate, localizeDigits } from '@/shared/i18n/format'
 
@@ -96,6 +97,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
      return (
           <TranslationsProvider namespaces={['workspace', 'assistant']}>
                <ShellLayout
+                    collapsed={await sidebarCollapsed()}
                     sidebar={
                          <Sidebar
                               qrUnlocked={ctx.qrUnlocked}

@@ -71,6 +71,10 @@ export const common: CommonMessages = {
           saved: '更改已保存',
           deleted: '已删除',
      },
+     shell: {
+          collapse: '收起菜单',
+          expand: '展开菜单',
+     },
      states: {
           loading: '加载中…',
           saving: '保存中…',
