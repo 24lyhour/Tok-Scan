@@ -4,6 +4,9 @@
  */
 
 import { PLAN_NAMES } from '@/modules/core'
+import { localizedPath, type Locale } from '@/shared/i18n/locales'
+
+import { GUIDES } from '../guides/data'
 import { SUPPORT } from '@/shared/config/contact'
 import { formatMoney, interpolate } from '@/shared/i18n/format'
 
@@ -34,6 +37,12 @@ export const navItems = [
  */
 export const sectionHref = (href: string, home?: string) =>
      home && href.startsWith('#') ? `${home}${href}` : href
+
+/** A footer link's URL for the reader: section links as above, guides in the reader's language */
+export const footerHref = (href: string, home: string | undefined, locale: Locale) =>
+     Object.values(GUIDES).some((path) => path === href)
+          ? localizedPath(href, locale)
+          : sectionHref(href, home)
 
 export const stepIds = ['scan', 'cook', 'pay'] as const
 export const featureIds = ['menu', 'kitchen', 'split', 'khqr', 'outlets', 'reports'] as const
@@ -105,6 +114,7 @@ export const footerColumns = [
                { id: 'features', href: '#features' },
                { id: 'pricing', href: '#pricing' },
                { id: 'chains', href: '#chains' },
+               { id: 'digitalMenu', href: GUIDES.digitalMenu },
           ],
      },
      {

@@ -5,7 +5,7 @@ export const landing: LandingContent = {
      meta: {
           title: 'tok-scan：柬埔寨餐厅二维码菜单与点餐系统',
           description:
-               '把菜单变成二维码菜单：顾客扫码，用手机点餐并通过 KHQR 付款。实时管理餐桌、订单和厨房。免费试用 14 天。',
+               '把菜单变成二维码电子菜单：顾客扫码，用手机点餐并通过 KHQR 付款。实时管理餐桌、订单和厨房。免费试用 14 天。',
      },
      header: {
           nav: {
@@ -184,6 +184,7 @@ export const landing: LandingContent = {
                '订单即时送达厨房，账单自动计算',
                '顾客可用 KHQR、ABA 或现金付款',
           ],
+          guideLink: '什么是电子菜单？阅读指南',
           citiesLabel: '适用于以下城市的餐厅、咖啡馆和酒吧：',
           cities: ['金边', '暹粒', '马德望', '西哈努克港', '贡布', '白马'],
      },
@@ -244,6 +245,7 @@ export const landing: LandingContent = {
                telegram: 'Telegram',
                terms: '服务条款',
                privacy: '隐私政策',
+               digitalMenu: '电子菜单',
           },
           rights: '© {year} tok-scan · {owner}。保留所有权利。',
           tagline: '扫码 · 点餐 · 支付',

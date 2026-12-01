@@ -66,6 +66,20 @@ export function faqStructuredData(items: { q: string; a: string }[]) {
      }
 }
 
+/** The path to a page as structured data (BreadcrumbList): Home › Digital menu — `url`s absolute */
+export function breadcrumbStructuredData(items: { name: string; url: string }[]) {
+     return {
+          '@context': 'https://schema.org',
+          '@type': 'BreadcrumbList',
+          itemListElement: items.map((item, i) => ({
+               '@type': 'ListItem',
+               position: i + 1,
+               name: item.name,
+               item: item.url,
+          })),
+     }
+}
+
 /** Renders structured data safely (no "</script>" can break out of the tag) */
 export function StructuredData({ data }: { data: object }) {
      return (

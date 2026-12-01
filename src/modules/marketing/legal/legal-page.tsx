@@ -129,7 +129,7 @@ export async function LegalPage({ doc }: { doc: LegalDoc }) {
                          </p>
                     </Container>
                </main>
-               <SiteFooter m={landing.footer} home={home} />
+               <SiteFooter m={landing.footer} home={home} locale={locale} />
                <CookieBanner initial={consent} />
           </TranslationsProvider>
      )

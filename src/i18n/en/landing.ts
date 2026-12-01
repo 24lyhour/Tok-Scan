@@ -110,6 +110,8 @@ export type LandingContent = {
           points: string[]
           citiesLabel: string
           cities: string[]
+          /** Link to the digital menu guide */
+          guideLink: string
      }
      /** Answers may use `{price}` = the cheapest plan per month */
      faq: { eyebrow: string; title: string; curious: string; items: { q: string; a: string }[] }
@@ -131,7 +133,7 @@ export const landing: LandingContent = {
      meta: {
           title: 'tok-scan: QR Menu & Ordering for Cambodian Restaurants',
           description:
-               'Turn your menu into a QR menu: guests scan, order from their phone and pay by KHQR. Manage tables, orders and the kitchen in real time. Free 14-day trial.',
+               'Turn your menu into a digital QR menu: guests scan, order from their phone and pay by KHQR. Manage tables, orders and the kitchen in real time. Free 14-day trial.',
      },
      header: {
           nav: {
@@ -319,6 +321,7 @@ export const landing: LandingContent = {
                'Orders reach the kitchen instantly, and the bill adds itself up',
                'Guests pay by KHQR, ABA or cash',
           ],
+          guideLink: 'What is a digital menu? Read the guide',
           citiesLabel: 'For restaurants, cafés and bars in',
           cities: ['Phnom Penh', 'Siem Reap', 'Battambang', 'Sihanoukville', 'Kampot', 'Kep'],
      },
@@ -379,6 +382,7 @@ export const landing: LandingContent = {
                telegram: 'Telegram',
                terms: 'Terms',
                privacy: 'Privacy',
+               digitalMenu: 'Digital menu',
           },
           rights: '© {year} tok-scan · {owner}. All rights reserved.',
           tagline: 'Scan · Order · Pay',

@@ -30,8 +30,8 @@ import {
      featureIds,
      footerColumns,
      links,
+     footerHref,
      sampleOutlets,
-     sectionHref,
      stepIds,
 } from '../data'
 import { FakeQr } from './fake-qr'
@@ -278,7 +278,14 @@ export function Chains({ m, locale }: { m: LandingContent['chains']; locale: Loc
  * What a QR menu is, for restaurants in Cambodia — the words people search ("QR menu Cambodia",
  * "digital menu Phnom Penh", "ម៉ឺនុយ QR"), written for people first.
  */
-export function QrMenuSection({ m }: { m: LandingContent['qrMenu'] }) {
+export function QrMenuSection({
+     m,
+     guideHref,
+}: {
+     m: LandingContent['qrMenu']
+     /** The digital menu guide, in the reader's language */
+     guideHref: string
+}) {
      return (
           <section id="qr-menu" aria-labelledby="qr-menu-title" className="py-20 sm:py-24">
                <Container className="grid items-start gap-10 lg:grid-cols-[1.1fr_1fr]">
@@ -291,6 +298,13 @@ export function QrMenuSection({ m }: { m: LandingContent['qrMenu'] }) {
                               {m.title}
                          </h2>
                          <p className="mt-4 text-lg leading-relaxed text-ink-2">{m.body}</p>
+                         <a
+                              href={guideHref}
+                              className="mt-4 inline-flex items-center gap-1 font-semibold text-brand-700 underline-offset-4 hover:underline"
+                         >
+                              {m.guideLink}
+                              <ArrowRight aria-hidden className="size-4" />
+                         </a>
                          <p className="mt-6 flex flex-wrap items-center gap-2 text-sm text-ink-2">
                               <MapPin aria-hidden className="size-4 text-brand-700" />
                               <span className="font-semibold text-ink">{m.citiesLabel}</span>
@@ -412,7 +426,16 @@ export function FinalCta({ m }: { m: LandingContent['finalCta'] }) {
 /* ───────────────────────────── Footer ───────────────────────────── */
 
 /** The public site's footer. `home`: as on SiteHeader, set on pages other than the home page. */
-export function SiteFooter({ m, home }: { m: LandingContent['footer']; home?: string }) {
+export function SiteFooter({
+     m,
+     home,
+     locale,
+}: {
+     m: LandingContent['footer']
+     home?: string
+     /** The reader's language: guide links go to that language's page */
+     locale: Locale
+}) {
      return (
           <footer className="bg-brand-900 text-white">
                <Container className="grid gap-10 py-14 md:grid-cols-[1.4fr_repeat(3,1fr)]">
@@ -431,7 +454,7 @@ export function SiteFooter({ m, home }: { m: LandingContent['footer']; home?: st
                                    {col.links.map((l) => (
                                         <li key={l.id}>
                                              <a
-                                                  href={sectionHref(l.href, home)}
+                                                  href={footerHref(l.href, home, locale)}
                                                   {...(l.href.startsWith('http')
                                                        ? {
                                                               target: '_blank',
