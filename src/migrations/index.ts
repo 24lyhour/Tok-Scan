@@ -12,6 +12,7 @@ import * as migration_20261130_082523_category_status from './20261130_082523_ca
 import * as migration_20261130_091747_table_menu from './20261130_091747_table_menu';
 import * as migration_20261130_120000_explicit_category_menus from './20261130_120000_explicit_category_menus';
 import * as migration_20261201_100000_table_floor_plan from './20261201_100000_table_floor_plan';
+import * as migration_20261201_140000_table_floor_plan_repair from './20261201_140000_table_floor_plan_repair';
 
 export const migrations = [
   {
@@ -83,5 +84,10 @@ export const migrations = [
     up: migration_20261201_100000_table_floor_plan.up,
     down: migration_20261201_100000_table_floor_plan.down,
     name: '20261201_100000_table_floor_plan',
+  },
+  {
+    up: migration_20261201_140000_table_floor_plan_repair.up,
+    down: migration_20261201_140000_table_floor_plan_repair.down,
+    name: '20261201_140000_table_floor_plan_repair',
   },
 ];
