@@ -13,7 +13,7 @@ import { interpolate, localizeDigits, plural } from '@/shared/i18n/format'
 import { cn } from '@/shared/lib/utils'
 
 import { TABLE_STATUS_STYLES, TABLE_STATUSES } from '../../status'
-import type { FloorTable, FloorZone } from '../../types'
+import type { FloorTable, FloorZone, MenuOption } from '../../types'
 import { moveTable } from '../actions'
 import { layoutTables, type Point } from '../geometry'
 import { TableFormModal } from './table-form'
@@ -33,6 +33,7 @@ export function FloorWorkspace({
      zones,
      zone,
      tables,
+     menus,
      canEdit,
      base,
      printHref,
@@ -40,6 +41,8 @@ export function FloorWorkspace({
      zones: FloorZone[]
      zone: string
      tables: FloorTable[]
+     /** The restaurant's menus, for the table drawer's "Menu" */
+     menus: MenuOption[]
      canEdit: boolean
      /** This page's URL (zone tabs add ?zone=) */
      base: string
@@ -166,6 +169,7 @@ export function FloorWorkspace({
                     <TableFormModal
                          key={editing.id}
                          table={editing}
+                         menus={menus}
                          isOpen
                          onOpenChange={(open) => !open && setEditing(null)}
                     />

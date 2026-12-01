@@ -16,12 +16,13 @@ export async function TablesSettingsPage() {
 
      return (
           <TranslationsProvider namespaces={['onboarding']}>
-               <Card className="mx-auto max-w-xl gap-0 rounded-3xl px-5 py-6 ring-line sm:px-8">
+               <Card className="gap-0 rounded-3xl px-5 py-6 ring-line sm:px-8">
                     <p className="mb-6 text-sm text-ink-3">{m.tables.subtitle}</p>
                     <TablesForm
                          {...await tablesFormProps(ctx)}
                          submitLabel={m.tables.save}
                          returnTo="tables"
+                         preview={false}
                     />
                </Card>
           </TranslationsProvider>

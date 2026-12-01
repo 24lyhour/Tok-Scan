@@ -83,5 +83,5 @@ export async function saveTables(
           return { status: 'error', formError: 'generic' }
      }
 
-     redirect(returnTo === 'tables' ? APP_ROUTES.tables : STEP_PATHS.done)
+     redirect(returnTo === 'tables' ? APP_ROUTES.tablesQr : STEP_PATHS.done)
 }

@@ -21,6 +21,8 @@ export const APP_ROUTES = {
                ? `/menu/design/preview?template=${encodeURIComponent(template)}`
                : '/menu/design/preview',
      tables: '/tables',
+     /** Tables page, "QR codes" tab: how many tables + their QR codes */
+     tablesQr: '/tables?view=qr',
      /** Settings (Module 13) — opens on Restaurant profile */
      settings: '/settings',
      /** The organization's logo, cover, description and social links */

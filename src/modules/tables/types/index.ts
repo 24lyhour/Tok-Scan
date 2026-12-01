@@ -21,6 +21,7 @@ export type { TablesErrorCode, TablesFormState } from '../validation/errors'
 /** Forms: field names (input) and clean data (after Zod) */
 export type { TableField, TableInput } from '../validation/table.schema'
 export type { PositionInput } from '../validation/position.schema'
+export type { AssignMenuInput } from '../validation/menu.schema'
 
 /* ───────── Screens: what the floor plan shows ───────── */
 
@@ -34,7 +35,12 @@ export type FloorTable = Pick<Table, 'id' | 'label' | 'number'> & {
      status: TableStatus
      /** The link its QR code opens */
      qrUrl: string
+     /** The menu its guests always see; null = Auto (the menu on now) */
+     menu: number | null
 }
+
+/** A menu in the "Menu" dropdowns, its name already in the reader's language */
+export type MenuOption = { id: number; name: string }
 
 /** A zone tab (Indoor · 16) */
 export type FloorZone = { name: string; tables: number }

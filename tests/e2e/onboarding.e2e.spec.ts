@@ -112,9 +112,12 @@ test('a new owner sets up a restaurant', async ({ page, context }) => {
           await expect(page).toHaveURL(/\/tables$/)
           await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tables') // from the menu
           await expect(page.getByText(/^Operations ·/)).toBeVisible()
+          // How many tables: the "QR codes" tab (the first tab is the floor plan)
+          await page.getByRole('link', { name: /^QR codes/ }).click()
+          await expect(page).toHaveURL(/\/tables\?view=qr$/)
           await page.getByRole('button', { name: 'More tables' }).click() // 4 → 5
           await page.getByRole('button', { name: 'Save tables' }).click()
-          await expect(page).toHaveURL(/\/tables$/)
+          await expect(page).toHaveURL(/\/tables\?view=qr$/)
           await expect(page.getByRole('spinbutton', { name: 'Tables' })).toHaveValue('5')
           await expect(page.getByRole('button', { name: 'More tables' })).toBeDisabled() // trial max
      })

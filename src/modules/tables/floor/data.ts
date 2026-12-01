@@ -2,9 +2,13 @@ import 'server-only'
 
 import type { Payload } from 'payload'
 
+import { pickText } from '@/shared/i18n/translated-text'
+import type { Locale } from '@/shared/i18n/locales'
+import { relationId } from '@/shared/lib/payload'
+
 import { TABLE_DEFAULTS } from '../collections/tables/constants'
 import { buildTableQrUrl } from '../qr'
-import type { FloorTable, FloorZone, Table } from '../types'
+import type { FloorTable, FloorZone, MenuOption, Table } from '../types'
 
 export type FloorData = {
      /** Every zone of this outlet, in table-number order (Indoor · 16, Terrace · 6 …) */
@@ -15,10 +19,12 @@ export type FloorData = {
      tables: FloorTable[]
 }
 
+type QrLink = { origin: string; orgSlug: string }
+
 const zoneOf = (t: Pick<Table, 'zone'>) => t.zone?.trim() || TABLE_DEFAULTS.zone
 
-/** A database table → what the floor plan and its drawer use */
-function toFloorTable(t: Table, qr: { origin: string; orgSlug: string }): FloorTable {
+/** A database table → what the floor plan, the QR codes tab and the drawer use */
+function toFloorTable(t: Table, qr: QrLink): FloorTable {
      const { x, y } = t.floor ?? {}
      return {
           id: t.id,
@@ -31,16 +37,16 @@ function toFloorTable(t: Table, qr: { origin: string; orgSlug: string }): FloorT
           // The Orders module will set the live status; until then every table is free
           status: 'available',
           qrUrl: buildTableQrUrl(qr.origin, qr.orgSlug, t.label, t.qrKey),
+          menu: relationId(t.menu) ?? null,
      }
 }
 
-/** The outlet's floor plan: its zones, and the tables of the chosen zone (default: the first). */
-export async function loadFloor(
+/** Every active table of the outlet, in number order */
+export async function loadOutletTables(
      payload: Payload,
      outletId: number,
-     qr: { origin: string; orgSlug: string },
-     wantedZone: string | undefined,
-): Promise<FloorData> {
+     qr: QrLink,
+): Promise<FloorTable[]> {
      const { docs } = await payload.find({
           collection: 'tables',
           where: { outlet: { equals: outletId }, active: { not_equals: false } },
@@ -49,16 +55,32 @@ export async function loadFloor(
           depth: 0,
           overrideAccess: true,
      })
+     return docs.map((t) => toFloorTable(t, qr))
+}
 
+/** The outlet's zones (in table-number order), the chosen one (default: the first) and its tables */
+export function floorOf(tables: FloorTable[], wantedZone: string | undefined): FloorData {
      const counts = new Map<string, number>()
-     for (const t of docs) counts.set(zoneOf(t), (counts.get(zoneOf(t)) ?? 0) + 1)
-     const zones = [...counts].map(([name, tables]) => ({ name, tables }))
+     for (const t of tables) counts.set(t.zone, (counts.get(t.zone) ?? 0) + 1)
+     const zones = [...counts].map(([name, count]) => ({ name, tables: count }))
      const zone =
           zones.find((z) => z.name === wantedZone)?.name ?? zones[0]?.name ?? TABLE_DEFAULTS.zone
+     return { zones, zone, tables: tables.filter((t) => t.zone === zone) }
+}
 
-     return {
-          zones,
-          zone,
-          tables: docs.filter((t) => zoneOf(t) === zone).map((t) => toFloorTable(t, qr)),
-     }
+/** The restaurant's menus for the "Menu" dropdowns, in their order, named in the reader's language */
+export async function loadMenuOptions(
+     payload: Payload,
+     organizationId: number,
+     locale: Locale,
+): Promise<MenuOption[]> {
+     const { docs } = await payload.find({
+          collection: 'menus',
+          where: { tenant: { equals: organizationId } },
+          sort: 'sortOrder',
+          pagination: false,
+          depth: 0,
+          overrideAccess: true,
+     })
+     return docs.map((m) => ({ id: m.id, name: pickText(m.name, locale) }))
 }

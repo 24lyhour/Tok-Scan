@@ -3,6 +3,7 @@ import type { TablesContent } from '../en/tables'
 
 export const tables: TablesContent = {
      meta: { title: 'តុ' },
+     views: { label: 'ទំព័រតុ', floor: 'តុ', qr: 'កូដ QR' },
      floor: {
           zones: 'តំបន់',
           hint: 'អូសតុដើម្បីរៀបចំប្លង់ · ចុចពីរដងដើម្បីកែ',
@@ -24,11 +25,31 @@ export const tables: TablesContent = {
           more: 'បន្ថែមកៅអី',
           shape: 'រាង',
           shapes: { square: 'ការ៉េ', round: 'មូល', long: 'វែង' },
+          menu: 'ម៉ឺនុយ',
+          menuAuto: 'ស្វ័យប្រវត្តិ៖ ម៉ឺនុយដែលកំពុងប្រើ',
+          menuHint: 'អាចប្តូរបានគ្រប់ពេល។ កូដ QR ដែលបានបោះពុម្ពនៅតែដំណើរការ។',
           qr: 'កូដ QR របស់តុ',
           qrHint: 'ភ្ញៀវស្កេនកូដនេះ ដើម្បីបើកម៉ឺនុយនៅតុនេះ។',
           save: 'រក្សាទុកតុ',
           saving: 'កំពុងរក្សាទុក…',
           saved: 'បានរក្សាទុកតុ',
+     },
+     codes: {
+          title: 'កូដ QR និងម៉ឺនុយ',
+          hint: 'កូដ QR នៃតុនីមួយៗបើកម៉ឺនុយរបស់វា (ស្វ័យប្រវត្តិ = ម៉ឺនុយដែលកំពុងប្រើ)។ ប្តូរម៉ឺនុយបានគ្រប់ពេល៖ កូដដែលបានបោះពុម្ពនៅតែដំណើរការ។',
+          menu: 'ម៉ឺនុយ',
+          auto: 'ស្វ័យប្រវត្តិ',
+          select: 'ជ្រើស {label}',
+          selectAll: 'ជ្រើសទាំងអស់',
+          zone: 'ទាំងអស់ក្នុង {zone}',
+          selected: { other: 'បានជ្រើស {count} តុ' },
+          assignTo: 'ម៉ឺនុយសម្រាប់តុដែលបានជ្រើស',
+          assign: 'កំណត់ម៉ឺនុយ',
+          clear: 'សម្អាត',
+          saved: 'បានរក្សាទុកម៉ឺនុយ',
+          savedMany: { other: 'បានកែ {count} តុ' },
+          noMenus: 'មិនទាន់មានម៉ឺនុយ៖ តុទាំងអស់បង្ហាញម្ហូបទាំងអស់។',
+          addMenus: 'បង្កើតម៉ឺនុយ',
      },
      status: {
           available: 'ទំនេរ',
@@ -40,6 +61,7 @@ export const tables: TablesContent = {
           required: 'សូមជ្រើសរើសមួយ។',
           tooLong: 'វែងពេក។',
           seatsInvalid: 'ចំនួនកៅអីត្រូវជាលេខគត់ពី ១ ដល់ ៤០។',
+          menuInvalid: 'សូមជ្រើសម៉ឺនុយមួយរបស់អ្នក។',
           generic: 'មានបញ្ហាមួយ។ សូមព្យាយាមម្តងទៀត។',
      },
 }

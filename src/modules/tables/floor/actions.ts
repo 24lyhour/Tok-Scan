@@ -6,6 +6,7 @@ import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formValues } from '@/shared/lib/validation'
 
 import { getTablesContext } from '../server/context'
+import { isOwnMenu } from '../server/menus'
 import { type TablesErrorCode, type TablesFormState, validate } from '../validation/errors'
 import { idSchema, positionSchema } from '../validation/position.schema'
 import { type TableField, tableSchema } from '../validation/table.schema'
@@ -39,17 +40,20 @@ export async function moveTable(input: unknown): Promise<MoveResult> {
      return { ok: true }
 }
 
-/** The floor plan drawer: change a table's zone, seats and shape. Owner / admin only. */
+/** The floor plan drawer: change a table's zone, seats, shape and menu. Owner / admin only. */
 export async function saveTable(
      _prev: TablesFormState<TableField>,
      formData: FormData,
 ): Promise<TablesFormState<TableField>> {
-     const { payload, user, outlet, canEdit } = await getTablesContext()
+     const { payload, user, organization, outlet, canEdit } = await getTablesContext()
      const id = idSchema.safeParse(formData.get('id'))
      if (!canEdit || !id.success) return { status: 'error', formError: 'generic' }
 
      const result = validate(tableSchema, formValues(formData))
      if (!result.ok) return { status: 'error', fieldErrors: result.fieldErrors }
+     if (!(await isOwnMenu(payload, organization.id, result.data.menu))) {
+          return { status: 'error', fieldErrors: { menu: 'menuInvalid' } }
+     }
 
      try {
           const { docs } = await payload.update({
@@ -65,5 +69,7 @@ export async function saveTable(
           return { status: 'error', formError: 'generic' }
      }
      revalidatePath(APP_ROUTES.tables)
+     // The menu drawer (Menu Management) lists which tables show each menu
+     revalidatePath(APP_ROUTES.menu, 'layout')
      return { status: 'idle' }
 }

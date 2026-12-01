@@ -32,6 +32,7 @@ export function TablesForm({
      checklist,
      submitLabel,
      returnTo = 'dashboard',
+     preview = true,
 }: {
      /** Plan limit for this outlet (free trial = Growth) */
      maxTables: number
@@ -44,6 +45,8 @@ export function TablesForm({
      submitLabel?: string
      /** Where saving goes: onboarding → dashboard, app → back to Tables */
      returnTo?: 'dashboard' | 'tables'
+     /** QR previews under the fields (off on /tables: its QR codes tab shows every code) */
+     preview?: boolean
 }) {
      const { m, locale } = useTranslations('onboarding')
      const common = useTranslations('common').m
@@ -102,39 +105,43 @@ export function TablesForm({
                     </Field>
                </div>
 
-               <div className="mt-5 grid grid-cols-3 gap-2.5">
-                    {Array.from({ length: shown }, (_, i) => {
-                         const label = tableLabel(i + 1)
-                         return (
-                              <figure
-                                   key={label}
-                                   className="rounded-xl border border-line bg-white p-2 text-center"
-                              >
-                                   <QrCode
-                                        value={buildTableQrUrl(
-                                             qr.origin,
-                                             qr.orgSlug,
-                                             label,
-                                             qr.keys[i + 1],
-                                        )}
-                                        label={label}
-                                   />
-                                   <figcaption className="tabular mt-1 text-xs font-semibold text-ink">
-                                        {label}
-                                   </figcaption>
-                              </figure>
-                         )
-                    })}
-               </div>
-               <p className="mt-2 text-xs text-ink-3">
-                    {copy.previewNote}{' '}
-                    {count > shown &&
-                         interpolate(copy.showing, {
-                              shown: localizeDigits(shown, locale),
-                              total: localizeDigits(count, locale),
-                         })}
-               </p>
-               <p className="mt-1 text-xs text-ink-3">{copy.printLater}</p>
+               {preview && (
+                    <>
+                         <div className="mt-5 grid grid-cols-3 gap-2.5">
+                              {Array.from({ length: shown }, (_, i) => {
+                                   const label = tableLabel(i + 1)
+                                   return (
+                                        <figure
+                                             key={label}
+                                             className="rounded-xl border border-line bg-white p-2 text-center"
+                                        >
+                                             <QrCode
+                                                  value={buildTableQrUrl(
+                                                       qr.origin,
+                                                       qr.orgSlug,
+                                                       label,
+                                                       qr.keys[i + 1],
+                                                  )}
+                                                  label={label}
+                                             />
+                                             <figcaption className="tabular mt-1 text-xs font-semibold text-ink">
+                                                  {label}
+                                             </figcaption>
+                                        </figure>
+                                   )
+                              })}
+                         </div>
+                         <p className="mt-2 text-xs text-ink-3">
+                              {copy.previewNote}{' '}
+                              {count > shown &&
+                                   interpolate(copy.showing, {
+                                        shown: localizeDigits(shown, locale),
+                                        total: localizeDigits(count, locale),
+                                   })}
+                         </p>
+                         <p className="mt-1 text-xs text-ink-3">{copy.printLater}</p>
+                    </>
+               )}
 
                {checklist && <div className="mt-5">{checklist}</div>}
 

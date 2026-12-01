@@ -3,25 +3,28 @@
 import { useState } from 'react'
 
 import { useTranslations } from '@/i18n/client'
-import { ChoiceChips, Field, inputClass, Stepper } from '@/shared/components/form'
+import { ChoiceChips, Field, inputClass, Select, Stepper } from '@/shared/components/form'
 import { TokScanFormModal } from '@/shared/components/tok-scan-modal'
 import { interpolate } from '@/shared/i18n/format'
 import { formValues } from '@/shared/lib/validation'
 
 import { TABLE_LIMITS, TABLE_SHAPES, type TableShape } from '../../collections/tables/constants'
 import { QrCode } from '../../components/qr-code'
-import type { FloorTable } from '../../types'
+import type { FloorTable, MenuOption } from '../../types'
 import { validate } from '../../validation/errors'
 import { TABLE_FIELDS, tableSchema } from '../../validation/table.schema'
 import { saveTable } from '../actions'
 
-/** Edit one table from the floor plan (double-click): zone, seats, shape, and its QR code. */
+/** Edit one table from the floor plan (double-click): zone, seats, shape, menu, and its QR code. */
 export function TableFormModal({
      table,
+     menus,
      isOpen,
      onOpenChange,
 }: {
      table: FloorTable
+     /** The restaurant's menus; none = no "Menu" field (every table shows all dishes) */
+     menus: MenuOption[]
      isOpen: boolean
      onOpenChange: (open: boolean) => void
 }) {
@@ -100,6 +103,29 @@ export function TableFormModal({
                                    invalid={Boolean(form.errors.shape)}
                               />
                          </Field>
+                         {menus.length > 0 && (
+                              <Field
+                                   id={form.id('menu')}
+                                   label={copy.menu}
+                                   error={form.error('menu')}
+                              >
+                                   <Select
+                                        {...form.fieldProps('menu')}
+                                        defaultValue={table.menu === null ? '' : String(table.menu)}
+                                        onChange={() => form.clearError('menu')}
+                                   >
+                                        <option value="">{copy.menuAuto}</option>
+                                        {menus.map((menu) => (
+                                             <option key={menu.id} value={menu.id}>
+                                                  {menu.name}
+                                             </option>
+                                        ))}
+                                   </Select>
+                                   <p className="mt-1.5 text-xs text-ink-3">{copy.menuHint}</p>
+                              </Field>
+                         )}
+                         {/* No menus: keep the table on Auto */}
+                         {menus.length === 0 && <input type="hidden" name="menu" value="" />}
                          <figure className="rounded-xl border border-line p-4">
                               <figcaption className="text-sm font-semibold text-ink">
                                    {copy.qr}

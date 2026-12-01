@@ -1,8 +1,11 @@
 /**
- * Floor plan (/tables, Module 10, guide p.15): drag a table and it stays there after a reload;
- * double-click or the table's button opens its drawer, where seats and shape are saved.
+ * Tables page (/tables, Module 10, guide p.15). Floor plan: drag a table and it stays there after a
+ * reload; the table's drawer saves seats, shape and menu. QR codes tab: each QR code's menu, one at
+ * a time or many at once (a whole zone).
  */
+import config from '@payload-config'
 import { expect, type Page, test } from '@playwright/test'
+import { getPayload } from 'payload'
 
 import { apiLogin } from '../helpers/api-login'
 import { createTestRestaurant, resetTestOwner, testOwner } from '../helpers/test-owner'
@@ -11,7 +14,37 @@ test.describe.configure({ mode: 'serial' })
 
 test.beforeAll(async () => {
      await resetTestOwner()
-     await createTestRestaurant()
+     const orgId = await createTestRestaurant()
+     // Two menus, and a second table on the terrace (another zone)
+     const payload = await getPayload({ config: await config })
+     const allDay = { type: 'allDay' as const, days: [], opens: '', closes: '' }
+     for (const name of ['Lunch', 'Dinner']) {
+          await payload.create({
+               collection: 'menus',
+               data: { name: { en: name }, schedule: allDay, tenant: orgId },
+               overrideAccess: true,
+          })
+     }
+     const t01 = (
+          await payload.find({
+               collection: 'tables',
+               where: { tenant: { equals: orgId } },
+               depth: 0,
+               overrideAccess: true,
+          })
+     ).docs[0]!
+     await payload.create({
+          collection: 'tables',
+          data: {
+               tenant: orgId,
+               outlet: Number(t01.outlet),
+               number: 2,
+               label: 'T02',
+               zone: 'Terrace',
+               qrKey: 'e2ekey02',
+          },
+          overrideAccess: true,
+     })
 })
 
 type KonvaWindow = {
@@ -76,4 +109,75 @@ test('edit a table: seats and shape are saved', async ({ page }) => {
      await openTables(page)
      await expect(list.getByRole('button', { name: /T01\s*5 seats/ })).toBeVisible()
      expect(await tablePosition(page)).toEqual({ x: 340, y: 240 })
+})
+
+const card = (page: Page, label: string) => page.getByRole('listitem', { name: label, exact: true })
+
+test('QR codes tab: each QR code shows its menu; change one, then a whole zone', async ({
+     page,
+}) => {
+     await apiLogin(page, testOwner)
+     await page.goto('/tables?view=qr')
+     await page.waitForLoadState('networkidle')
+     await expect(page.getByRole('heading', { name: 'QR codes & menus' })).toBeVisible()
+
+     // One card: T02 → Dinner, still there after a reload
+     const t02Menu = card(page, 'T02').getByRole('combobox', { name: 'Menu · T02' })
+     await expect(t02Menu).toHaveValue('')
+     await t02Menu.selectOption({ label: 'Dinner' })
+     await expect(page.getByText('Menu saved')).toBeVisible()
+     await page.reload()
+     await expect(t02Menu.locator('option:checked')).toHaveText('Dinner')
+
+     // Many: select all → Lunch
+     await page.getByRole('checkbox', { name: 'Select all' }).check()
+     await expect(page.getByText('2 tables selected')).toBeVisible()
+     await page
+          .getByRole('combobox', { name: 'Menu for the selected tables' })
+          .selectOption({ label: 'Lunch' })
+     await page.getByRole('button', { name: 'Assign menu' }).click()
+     await expect(page.getByText('2 tables updated')).toBeVisible()
+     for (const label of ['T01', 'T02']) {
+          await expect(
+               card(page, label)
+                    .getByRole('combobox', { name: `Menu · ${label}` })
+                    .locator('option:checked'),
+          ).toHaveText('Lunch')
+     }
+
+     // A whole zone: only the terrace's table → Auto
+     await page.getByRole('button', { name: 'All in Terrace' }).click()
+     await expect(page.getByText('1 table selected')).toBeVisible()
+     await expect(card(page, 'T02').getByRole('checkbox')).toBeChecked()
+     await expect(card(page, 'T01').getByRole('checkbox')).not.toBeChecked()
+     await page
+          .getByRole('combobox', { name: 'Menu for the selected tables' })
+          .selectOption({ label: 'Auto' })
+     await page.getByRole('button', { name: 'Assign menu' }).click()
+     await expect(page.getByText('1 table updated')).toBeVisible()
+     await page.reload()
+     await expect(t02Menu).toHaveValue('')
+     await expect(
+          card(page, 'T01').getByRole('combobox', { name: 'Menu · T01' }).locator('option:checked'),
+     ).toHaveText('Lunch')
+})
+
+test('the table drawer changes the menu too (same data as the QR codes tab)', async ({ page }) => {
+     await apiLogin(page, testOwner)
+     await openTables(page)
+     await page
+          .getByRole('list', { name: 'Tables in Indoor' })
+          .getByRole('button', { name: /T01/ })
+          .click()
+     const drawer = page.getByRole('dialog', { name: 'Table T01' })
+     const menu = drawer.getByRole('combobox', { name: 'Menu' })
+     await expect(menu.locator('option:checked')).toHaveText('Lunch')
+     await menu.selectOption({ label: 'Dinner' })
+     await drawer.getByRole('button', { name: 'Save table' }).click()
+     await expect(page.getByText('Table saved')).toBeVisible()
+
+     await page.getByRole('link', { name: /^QR codes/ }).click()
+     await expect(
+          card(page, 'T01').getByRole('combobox', { name: 'Menu · T01' }).locator('option:checked'),
+     ).toHaveText('Dinner')
 })

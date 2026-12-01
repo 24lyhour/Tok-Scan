@@ -3,6 +3,7 @@ import type { TablesContent } from '../en/tables'
 
 export const tables: TablesContent = {
      meta: { title: '餐桌' },
+     views: { label: '餐桌页面', floor: '餐桌', qr: '二维码' },
      floor: {
           zones: '区域',
           hint: '拖动餐桌来调整平面图 · 双击编辑',
@@ -24,11 +25,31 @@ export const tables: TablesContent = {
           more: '增加座位',
           shape: '形状',
           shapes: { square: '方形', round: '圆形', long: '长形' },
+          menu: '菜单',
+          menuAuto: '自动：当前时段的菜单',
+          menuHint: '可随时更改，已打印的二维码仍然有效。',
           qr: '餐桌二维码',
           qrHint: '顾客扫描此码即可打开这张餐桌的菜单。',
           save: '保存餐桌',
           saving: '保存中…',
           saved: '餐桌已保存',
+     },
+     codes: {
+          title: '二维码与菜单',
+          hint: '每张餐桌的二维码会打开它的菜单（自动 = 当前时段的菜单）。菜单可随时更改，已打印的二维码仍然有效。',
+          menu: '菜单',
+          auto: '自动',
+          select: '选择 {label}',
+          selectAll: '全选',
+          zone: '{zone}全部',
+          selected: { other: '已选 {count} 张餐桌' },
+          assignTo: '所选餐桌的菜单',
+          assign: '设置菜单',
+          clear: '清除',
+          saved: '菜单已保存',
+          savedMany: { other: '已更新 {count} 张餐桌' },
+          noMenus: '还没有菜单：所有餐桌都显示全部菜品。',
+          addMenus: '创建菜单',
      },
      status: {
           available: '空闲',
@@ -40,6 +61,7 @@ export const tables: TablesContent = {
           required: '请选择一项。',
           tooLong: '内容太长。',
           seatsInvalid: '座位数必须是 1 到 40 的整数。',
+          menuInvalid: '请选择您的一个菜单。',
           generic: '出了点问题，请重试。',
      },
 }

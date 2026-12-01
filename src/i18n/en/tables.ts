@@ -4,6 +4,8 @@ import type { PluralForms } from '@/shared/i18n/format'
 
 export type TablesContent = {
      meta: { title: string }
+     /** The page's tabs: floor plan · number of tables + QR codes */
+     views: { label: string; floor: string; qr: string }
      floor: {
           /** Accessible name of the zone tabs */
           zones: string
@@ -32,11 +34,35 @@ export type TablesContent = {
           more: string
           shape: string
           shapes: Record<TableShape, string>
+          menu: string
+          menuAuto: string
+          menuHint: string
           qr: string
           qrHint: string
           save: string
           saving: string
           saved: string
+     }
+     /** QR codes tab: each table's QR code and the menu it opens */
+     codes: {
+          title: string
+          hint: string
+          menu: string
+          /** "Auto": no menu of its own → the menu on now */
+          auto: string
+          /** Checkbox on a card. `{label}` */
+          select: string
+          selectAll: string
+          /** Select a whole zone. `{zone}` */
+          zone: string
+          selected: PluralForms
+          assignTo: string
+          assign: string
+          clear: string
+          saved: string
+          savedMany: PluralForms
+          noMenus: string
+          addMenus: string
      }
      status: Record<TableStatus, string>
      errors: Record<TablesErrorCode, string>
@@ -44,6 +70,7 @@ export type TablesContent = {
 
 export const tables: TablesContent = {
      meta: { title: 'Tables' },
+     views: { label: 'Tables page', floor: 'Tables', qr: 'QR codes' },
      floor: {
           zones: 'Zones',
           hint: 'Drag tables to rearrange the floor plan · double-click to edit',
@@ -65,11 +92,31 @@ export const tables: TablesContent = {
           more: 'More seats',
           shape: 'Shape',
           shapes: { square: 'Square', round: 'Round', long: 'Long' },
+          menu: 'Menu',
+          menuAuto: 'Auto: the menu on now',
+          menuHint: 'Change it any time. The printed QR code keeps working.',
           qr: 'Table QR code',
           qrHint: 'Guests scan this to open the menu at this table.',
           save: 'Save table',
           saving: 'Saving…',
           saved: 'Table saved',
+     },
+     codes: {
+          title: 'QR codes & menus',
+          hint: 'Each table’s QR code opens its menu (Auto = the menu on now). Change a menu any time: printed codes keep working.',
+          menu: 'Menu',
+          auto: 'Auto',
+          select: 'Select {label}',
+          selectAll: 'Select all',
+          zone: 'All in {zone}',
+          selected: { one: '{count} table selected', other: '{count} tables selected' },
+          assignTo: 'Menu for the selected tables',
+          assign: 'Assign menu',
+          clear: 'Clear',
+          saved: 'Menu saved',
+          savedMany: { one: '{count} table updated', other: '{count} tables updated' },
+          noMenus: 'No menus yet: every table shows all your dishes.',
+          addMenus: 'Create menus',
      },
      status: {
           available: 'Available',
@@ -81,6 +128,7 @@ export const tables: TablesContent = {
           required: 'Please choose one.',
           tooLong: 'That’s too long.',
           seatsInvalid: 'Seats must be a whole number from 1 to 40.',
+          menuInvalid: 'Choose one of your menus.',
           generic: 'Something went wrong. Please try again.',
      },
 }

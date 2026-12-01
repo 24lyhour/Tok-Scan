@@ -4,7 +4,14 @@
  */
 import { createValidator, type FormState } from '@/shared/lib/validation'
 
-export const TABLES_ERROR_CODES = ['required', 'tooLong', 'seatsInvalid', 'generic'] as const
+export const TABLES_ERROR_CODES = [
+     'required',
+     'tooLong',
+     'seatsInvalid',
+     /** The chosen menu isn't this restaurant's (collection hook) */
+     'menuInvalid',
+     'generic',
+] as const
 export type TablesErrorCode = (typeof TABLES_ERROR_CODES)[number]
 
 /** Validate any tables schema → `{ ok, data }` or `{ ok: false, fieldErrors }`. */
