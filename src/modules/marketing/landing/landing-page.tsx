@@ -1,6 +1,7 @@
 import { TranslationsProvider } from '@/i18n/provider'
 import { getTranslations } from '@/i18n/server'
 import { AssistantWidget } from '@/modules/agents'
+import { getServerURL } from '@/shared/config/server-url'
 
 import { CookieBanner, getConsent } from '../consent'
 import { links, startingPrice } from './data'
@@ -17,6 +18,8 @@ import {
      SocialProof,
 } from './components/sections'
 import { SiteHeader } from './components/site-header'
+import { siteUrl } from '../seo/brand'
+import { landingStructuredData, StructuredData } from '../seo/structured-data'
 
 /** tok-scan public landing page — guide p.21 (desktop) & p.22 (mobile). Sells to restaurant owners. */
 export async function LandingPage() {
@@ -34,6 +37,12 @@ export async function LandingPage() {
                     {common.skipToContent}
                </a>
                <SiteHeader />
+               <StructuredData
+                    data={landingStructuredData({
+                         url: siteUrl(getServerURL()),
+                         description: m.meta.description,
+                    })}
+               />
                <main id="main">
                     <Hero m={m.hero} />
                     <SocialProof m={m.socialProof} />

@@ -10,6 +10,8 @@ export async function generateMetadata(): Promise<Metadata> {
      return {
           title: { absolute: title },
           description,
+          // One official address for the home page (no duplicates with ?query variants)
+          alternates: { canonical: '/' },
           ...shareMetadata({ title, description }),
      }
 }
