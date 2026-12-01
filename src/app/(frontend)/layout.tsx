@@ -5,7 +5,9 @@ import React from 'react'
 import { TranslationsProvider } from '@/i18n/provider'
 import { getTranslations } from '@/i18n/server'
 import { Toaster } from '@/shared/components/toast'
+import { shareMetadata } from '@/modules/marketing'
 import { COLORS } from '@/shared/config/colors'
+import { getServerURL } from '@/shared/config/server-url'
 import { getLocaleConfig } from '@/shared/i18n/locales'
 
 import './styles.css'
@@ -29,8 +31,11 @@ export async function generateMetadata(): Promise<Metadata> {
      const { m } = await getTranslations('common')
      return {
           ...staticMetadata,
+          // Absolute URLs for link previews (og:image, og:url)
+          metadataBase: new URL(getServerURL() || 'http://localhost:3000'),
           title: { default: m.meta.title, template: m.meta.titleTemplate },
           description: m.meta.description,
+          ...shareMetadata({ title: m.meta.title, description: m.meta.description }),
      }
 }
 

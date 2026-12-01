@@ -1,11 +1,17 @@
 import type { Metadata } from 'next'
 
 import { getTranslations } from '@/i18n/server'
-import { LandingPage } from '@/modules/marketing'
+import { LandingPage, shareMetadata } from '@/modules/marketing'
 
 export async function generateMetadata(): Promise<Metadata> {
      const { t } = await getTranslations('landing')
-     return { title: { absolute: t('meta.title') }, description: t('meta.description') }
+     const title = t('meta.title')
+     const description = t('meta.description')
+     return {
+          title: { absolute: title },
+          description,
+          ...shareMetadata({ title, description }),
+     }
 }
 
 export default function HomePage() {
