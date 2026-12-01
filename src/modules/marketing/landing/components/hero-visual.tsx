@@ -49,7 +49,7 @@ function MenuScreen({ m }: { m: VisualCopy }) {
                     <Dish className="w-[64%]" />
                </div>
                <div className="flex flex-1 flex-col gap-1.5 p-3 sm:p-4">
-                    <span className="inline-flex w-fit items-center gap-1 rounded-full bg-saffron-50 px-2 py-0.5 text-[0.625rem] font-semibold text-saffron-600 ring-1 ring-saffron-300">
+                    <span className="inline-flex w-fit items-center gap-1 rounded-full bg-saffron-50 px-2 py-0.5 text-[0.625rem] font-semibold text-ink ring-1 ring-saffron-300">
                          <Star aria-hidden className="size-2.5" /> {m.signature}
                     </span>
                     <p className="text-sm font-bold text-ink sm:text-lg">{m.dish}</p>
@@ -77,7 +77,7 @@ function KhqrScreen({ m }: { m: VisualCopy }) {
                          KHQR
                     </div>
                     <div className="p-2.5 sm:p-3">
-                         <p className="text-[0.5rem] font-medium tracking-wider text-ink-3 uppercase sm:text-[0.5625rem]">
+                         <p className="text-[0.5rem] font-medium tracking-wider text-ink-2 uppercase sm:text-[0.5625rem]">
                               Tok-Scans
                          </p>
                          <p className="tabular text-sm font-bold text-ink sm:text-lg">
@@ -88,7 +88,7 @@ function KhqrScreen({ m }: { m: VisualCopy }) {
                          </div>
                     </div>
                </div>
-               <span className="inline-flex items-center gap-1.5 rounded-full bg-success/10 px-2.5 py-1 text-[0.625rem] font-semibold text-success sm:text-xs">
+               <span className="inline-flex items-center gap-1.5 rounded-full bg-success/10 px-2.5 py-1 text-[0.625rem] font-semibold text-brand-700 sm:text-xs">
                     <span className="size-1.5 rounded-full bg-success" /> {m.paid}
                </span>
           </div>

@@ -1,7 +1,5 @@
 import { CalendarDays, Check, ChevronRight, QrCode } from 'lucide-react'
 
-import { Reveal } from '@/shared/components/motion/reveal'
-
 import type { LandingContent } from '@/i18n/messages'
 import { links } from '../data'
 import { HeroVisual } from './hero-visual'
@@ -19,7 +17,9 @@ export function Hero({ m }: { m: LandingContent['hero'] }) {
                     className="absolute inset-0 -z-10 bg-[radial-gradient(60%_70%_at_80%_40%,var(--color-glow-brand),transparent_70%)]"
                />
                <Container className="grid items-center gap-12 py-14 sm:py-20 lg:grid-cols-[1.05fr_1fr] lg:gap-8 lg:py-24">
-                    <Reveal>
+                    {/* No scroll-reveal here: the hero is the first thing on screen, so it must paint
+                        at once (a fade-in waiting for JavaScript made phones' LCP ~4 s). */}
+                    <div>
                          {/* The pill is part of the <h1>: its "QR menu … Cambodian restaurants" words
                              are what people search for, so the main heading carries them (SEO). */}
                          <h1 id="hero-title">
@@ -79,11 +79,9 @@ export function Hero({ m }: { m: LandingContent['hero'] }) {
                                    </li>
                               ))}
                          </ul>
-                    </Reveal>
+                    </div>
 
-                    <Reveal delay={150}>
-                         <HeroVisual label={m.visualLabel} m={m.visual} />
-                    </Reveal>
+                    <HeroVisual label={m.visualLabel} m={m.visual} />
                </Container>
           </section>
      )

@@ -24,6 +24,9 @@ const khmer = Kantumruy_Pro({
      subsets: ['khmer'],
      variable: '--font-kantumruy',
      display: 'swap',
+     // Not preloaded: English and Chinese pages only need it for the "ខ្មែរ" button. It still
+     // loads as soon as Khmer text is on screen (swap: text shows at once in a fallback font).
+     preload: false,
 })
 
 // Site-wide defaults in the visitor's language; pages override `title` / `description`.

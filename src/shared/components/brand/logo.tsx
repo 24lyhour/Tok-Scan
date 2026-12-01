@@ -102,7 +102,8 @@ export function Logo({
                          <span
                               className={cn(
                                    'mt-1 text-[0.5625rem] font-semibold tracking-[0.2em]',
-                                   inverted ? 'text-white/60' : 'text-ink-3',
+                                   // ink-2: readable at this tiny size (ink-3 was 3:1 on paper)
+                                   inverted ? 'text-white/60' : 'text-ink-2',
                               )}
                          >
                               SCAN · ORDER · PAY
