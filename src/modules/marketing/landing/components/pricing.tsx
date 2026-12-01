@@ -193,7 +193,7 @@ export function Pricing() {
                          ))}
                     </ul>
 
-                    <p className="mx-auto mt-8 max-w-2xl text-center text-xs text-ink-3">
+                    <p className="mx-auto mt-8 max-w-2xl text-center text-xs text-ink-2">
                          {m.note}
                     </p>
                </Container>
