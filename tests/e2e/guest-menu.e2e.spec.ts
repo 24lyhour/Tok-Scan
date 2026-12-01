@@ -133,7 +133,7 @@ test('the restaurant works the order: marker on the floor plan, Accept → Ready
 
      // The detail: dishes, the whole-order note, the total
      await card.click()
-     const detail = page.getByRole('region', { name: /^ORD-/ })
+     const detail = page.getByRole('dialog', { name: /^ORD-/ })
      await expect(detail.getByText('Fish Amok')).toBeVisible()
      await expect(detail.getByText('We are in a hurry')).toBeVisible()
      await expect(detail.getByText('$22.53')).toBeVisible()

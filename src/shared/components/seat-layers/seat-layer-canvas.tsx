@@ -43,11 +43,11 @@ export type PlacedItem = SeatLayerItem & { at: Point }
 
 /** Floor dots every 2 grid steps */
 const DOT_STEP = FLOOR.grid * 2
-/** Zoom: 1 = the whole room fits the box */
-const ZOOM = { min: 1, max: 3, step: 1.25 } as const
+/** Zoom: 1 = the whole room fits the box; `fit` = the most the automatic fit zooms in */
+const ZOOM = { min: 1, max: 3, fit: 2, step: 1.25 } as const
 /** Room above an item for its seats (the action buttons sit above that) */
 const SEAT_ROOM = CHAIR.gap + BENCH.thickness
-/** Room a marker needs above an item; nearer the top wall it hangs below instead */
+/** Room a marker needs above an item (the plan leaves this much above the top row) */
 const MARKER_ROOM = SEAT_ROOM + 60
 
 type View = { zoom: number; x: number; y: number }
@@ -102,25 +102,12 @@ function PulseRing({ width, height, color }: { width: number; height: number; co
 }
 
 /** The flag above an item with a glowing line down to it ("T07 · New · 2 min") */
-function Marker({
-     marker,
-     width,
-     height,
-     below,
-     font,
-}: {
-     marker: SeatMarker
-     width: number
-     height: number
-     /** No room above the item (top of the room): the flag hangs below it, pointing up */
-     below: boolean
-     font: string
-}) {
-     const tip = below ? height + SEAT_ROOM + 10 : -SEAT_ROOM - 10
+function Marker({ marker, width, font }: { marker: SeatMarker; width: number; font: string }) {
+     const tip = -SEAT_ROOM - 10
      return (
           <>
                <Line
-                    points={[width / 2, tip, width / 2, below ? height + 4 : -4]}
+                    points={[width / 2, tip, width / 2, -4]}
                     stroke={marker.color}
                     strokeWidth={3}
                     lineCap="round"
@@ -134,7 +121,7 @@ function Marker({
                     <Tag
                          fill={marker.color}
                          cornerRadius={14}
-                         pointerDirection={below ? 'up' : 'down'}
+                         pointerDirection="down"
                          pointerWidth={14}
                          pointerHeight={9}
                          shadowColor={COLORS.ink}
@@ -241,35 +228,62 @@ export default function SeatLayerCanvas({
      }, [])
 
      const base = width / FLOOR.width
-     const height = FLOOR.height * base
 
-     /** Keep the zoomed room covering the box (no empty space past its walls) */
+     // With markers, the plan may show a strip above the room so top-row markers aren't cut off
+     const headroom = items.some((t) => t.marker) ? MARKER_ROOM : 0
+
+     /** fit="items": the area the tables take (floor units), with room for seats and markers */
+     const frame = (() => {
+          if (fit === 'room' || items.length === 0) return null
+          const pad = SEAT_ROOM + 30
+          const boxes = items.map((t) => ({ ...t.at, ...footprint(t.shape, t.rotation ?? 0) }))
+          const minY = Math.min(...boxes.map((b) => b.y))
+          return {
+               left: Math.max(0, Math.min(...boxes.map((b) => b.x)) - pad),
+               // Above the top row there is always room for markers (even above the room's wall)
+               top: Math.max(-headroom, minY - Math.max(pad, headroom + 10)),
+               right: Math.min(FLOOR.width, Math.max(...boxes.map((b) => b.x + b.width)) + pad),
+               bottom: Math.min(FLOOR.height, Math.max(...boxes.map((b) => b.y + b.height)) + pad),
+          }
+     })()
+     // The box takes the tables' shape (one row of tables: wide and short), never taller than the
+     // room's own shape — so the tables come out as big as they can
+     const aspect = frame
+          ? Math.min(
+                 FLOOR.height / FLOOR.width,
+                 Math.max(0.4, (frame.bottom - frame.top) / (frame.right - frame.left)),
+            )
+          : FLOOR.height / FLOOR.width
+     const height = width * aspect
+
+     /** Keep the zoomed room covering the box (no empty space past its walls, but the headroom) */
      const clampView = (v: View): View => ({
           zoom: v.zoom,
           x: Math.min(0, Math.max(width - FLOOR.width * base * v.zoom, v.x)),
-          y: Math.min(0, Math.max(height - FLOOR.height * base * v.zoom, v.y)),
+          y: Math.min(
+               headroom * base * v.zoom,
+               Math.max(height - FLOOR.height * base * v.zoom, v.y),
+          ),
      })
-     /** The fitted view: the whole room, or zoomed to the tables (with room for seats and markers) */
+     /** The fitted view: the whole room, or the tables' area filling the box */
      function fitView(): View {
-          if (fit === 'room' || items.length === 0 || width === 0) return FIT
-          const pad = MARKER_ROOM + 20
-          const boxes = items.map((t) => ({ ...t.at, ...footprint(t.shape, t.rotation ?? 0) }))
-          const left = Math.max(0, Math.min(...boxes.map((b) => b.x)) - pad)
-          const top = Math.max(0, Math.min(...boxes.map((b) => b.y)) - pad)
-          const right = Math.min(FLOOR.width, Math.max(...boxes.map((b) => b.x + b.width)) + pad)
-          const bottom = Math.min(FLOOR.height, Math.max(...boxes.map((b) => b.y + b.height)) + pad)
+          if (!frame || width === 0) return FIT
+          // A few tables would come out huge: the fit stops at ZOOM.fit (zoom further by hand)
           const zoom = Math.min(
-               ZOOM.max,
+               ZOOM.fit,
                Math.max(
                     ZOOM.min,
-                    Math.min(FLOOR.width / (right - left), FLOOR.height / (bottom - top)),
+                    Math.min(
+                         FLOOR.width / (frame.right - frame.left),
+                         height / ((frame.bottom - frame.top) * base),
+                    ),
                ),
           )
           const s = base * zoom
           return clampView({
                zoom,
-               x: width / 2 - ((left + right) / 2) * s,
-               y: height / 2 - ((top + bottom) / 2) * s,
+               x: width / 2 - ((frame.left + frame.right) / 2) * s,
+               y: height / 2 - ((frame.top + frame.bottom) / 2) * s,
           })
      }
 
@@ -360,7 +374,7 @@ export default function SeatLayerCanvas({
                tabIndex={0}
                onKeyDown={onKeyDown}
                className="relative w-full overflow-hidden rounded-2xl bg-paper outline-none focus-visible:ring-3 focus-visible:ring-brand-300"
-               style={{ aspectRatio: `${FLOOR.width} / ${FLOOR.height}` }}
+               style={{ aspectRatio: `1 / ${aspect}` }}
           >
                <p id="floor-keys" className="sr-only">
                     {labels.keys}
@@ -562,8 +576,6 @@ export default function SeatLayerCanvas({
                                                   <Marker
                                                        marker={t.marker}
                                                        width={fp.width}
-                                                       height={fp.height}
-                                                       below={t.at.y < MARKER_ROOM}
                                                        font={font}
                                                   />
                                              )}
@@ -607,8 +619,8 @@ export default function SeatLayerCanvas({
                     </div>
                )}
 
-               {/* Zoom — top corner (the assistant's button sits at the bottom of the screen) */}
-               <div className="absolute top-3 right-3 z-10 flex overflow-hidden rounded-xl border border-line bg-white shadow-sm">
+               {/* Zoom — bottom-left: clear of the markers (top) and the assistant's button (right) */}
+               <div className="absolute bottom-3 left-3 z-10 flex overflow-hidden rounded-xl border border-line bg-white shadow-sm">
                     {[
                          {
                               label: labels.zoomOut,
