@@ -34,6 +34,9 @@ export type TablesContent = {
           more: string
           shape: string
           shapes: Record<TableShape, string>
+          /** Which way the table faces (0° / 90° / 180° / 270°) */
+          turn: string
+          turnHint: string
           menu: string
           menuAuto: string
           menuHint: string
@@ -90,7 +93,16 @@ export const tables: TablesContent = {
           fewer: 'Fewer seats',
           more: 'More seats',
           shape: 'Shape',
-          shapes: { square: 'Square', round: 'Round', long: 'Long' },
+          shapes: {
+               square: 'Square',
+               round: 'Round',
+               long: 'Long',
+               oval: 'Oval',
+               booth: 'Booth (sofa)',
+               bar: 'Bar counter',
+          },
+          turn: 'Facing',
+          turnHint: 'Turn it on the plan too: select the table, then press R or the turn button.',
           menu: 'Menu',
           menuAuto: 'Auto: the menu on now',
           menuHint: 'Change it any time. The printed QR code keeps working.',

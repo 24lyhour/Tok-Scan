@@ -4,7 +4,7 @@
  */
 import type { Table } from '@/payload-types'
 
-import type { TableShape } from '../collections/tables/constants'
+import type { TableRotation, TableShape } from '../collections/tables/constants'
 import type { Point } from '@/shared/components/seat-layers/geometry'
 import type { TableStatus } from '../status'
 
@@ -12,7 +12,7 @@ import type { TableStatus } from '../status'
 export type { Table }
 
 /** Allowed values */
-export type { TableShape } from '../collections/tables/constants'
+export type { TableRotation, TableShape } from '../collections/tables/constants'
 export type { TableStatus } from '../status'
 
 /** Errors and form results */
@@ -34,6 +34,8 @@ export type FloorPlanTable = Pick<Table, 'id' | 'label'> & {
      shape: TableShape
      /** Saved spot on the plan; null = never moved (placed automatically) */
      position: Point | null
+     /** Which way it faces (degrees clockwise) */
+     rotation: TableRotation
      status: TableStatus
      /** Second line under the label — default "4 seats"; Orders can show the open bill ("$27.50") */
      caption?: string

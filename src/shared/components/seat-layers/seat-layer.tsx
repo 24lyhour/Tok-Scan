@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react'
 import { useTranslations } from '@/i18n/client'
 import { plural } from '@/shared/i18n/format'
 
-import { layoutSeats, type Point } from './geometry'
+import { layoutSeats, type Placement } from './geometry'
 import type { SeatLayerAction, SeatLayerItem, SeatLayerMode } from './types'
 
 // Konva draws on a <canvas>: browser only, and its code loads only where a seat layer is shown
@@ -48,8 +48,8 @@ export function SeatLayer({
      selected?: number | null
      onSelect?: (id: number | null) => void
      action?: SeatLayerAction
-     /** edit mode: an item was dragged or moved with the keyboard (floor units, on the grid) */
-     onMove?: (id: number, to: Point) => void
+     /** edit mode: an item was dragged, moved with the keyboard or turned (floor units, on the grid) */
+     onMove?: (id: number, to: Placement) => void
      /** Shown instead of the plan when there are no items */
      empty?: string
 }) {
@@ -82,6 +82,7 @@ export function SeatLayer({
                     zoomIn: copy.zoomIn,
                     zoomOut: copy.zoomOut,
                     fit: copy.fit,
+                    turn: copy.turn,
                     keys: mode === 'edit' && onMove ? copy.keys : copy.keysPick,
                }}
                captionOf={(item) => item.caption ?? plural(locale, item.seats, copy.seats)}

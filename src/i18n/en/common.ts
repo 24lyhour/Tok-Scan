@@ -69,8 +69,9 @@ export const common = {
           zoomIn: 'Zoom in',
           zoomOut: 'Zoom out',
           fit: 'Show the whole room',
+          turn: 'Turn',
           /** Keyboard help (screen readers): edit mode / pick and view modes */
-          keys: 'Arrow keys choose and move a table (Shift: 5 steps). Enter edits it. Esc lets go.',
+          keys: 'Arrow keys choose and move a table (Shift: 5 steps). R turns it. Enter edits it. Esc lets go.',
           keysPick: 'Arrow keys choose a table. Enter opens it. Esc lets go.',
      },
      toast: {

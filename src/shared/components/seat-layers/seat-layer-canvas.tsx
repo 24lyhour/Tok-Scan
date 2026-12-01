@@ -3,14 +3,27 @@
 import type { Context } from 'konva/lib/Context'
 import type { KonvaEventObject } from 'konva/lib/Node'
 import type { Shape as KonvaShape } from 'konva/lib/Shape'
-import { Maximize2, Minus, Plus } from 'lucide-react'
+import { Maximize2, Minus, Plus, RotateCw } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
-import { Circle, Group, Layer, Rect, Shape, Stage, Text } from 'react-konva'
+import { Circle, Ellipse, Group, Layer, Rect, Shape, Stage, Text } from 'react-konva'
 
 import { COLORS } from '@/shared/config/colors'
 import { cn } from '@/shared/lib/utils'
 
-import { CHAIR, chairSpots, FLOOR, placeOnFloor, type Point, TILE_SIZE } from './geometry'
+import {
+     BENCH,
+     CHAIR,
+     FLOOR,
+     footprint,
+     placeOnFloor,
+     type Placement,
+     type Point,
+     type SeatMark,
+     seatMarks,
+     STOOL,
+     TILE_SIZE,
+     turn,
+} from './geometry'
 import type { SeatLayerAction, SeatLayerItem, SeatLayerMode } from './types'
 
 export type PlacedItem = SeatLayerItem & { at: Point }
@@ -19,6 +32,8 @@ export type PlacedItem = SeatLayerItem & { at: Point }
 const DOT_STEP = FLOOR.grid * 2
 /** Zoom: 1 = the whole room fits the box */
 const ZOOM = { min: 1, max: 3, step: 1.25 } as const
+/** Room above an item for its seats (the action buttons sit above that) */
+const SEAT_ROOM = CHAIR.gap + BENCH.thickness
 
 type View = { zoom: number; x: number; y: number }
 const FIT: View = { zoom: 1, x: 0, y: 0 }
@@ -35,16 +50,42 @@ function drawDots(ctx: Context, shape: KonvaShape) {
      ctx.fillShape(shape)
 }
 
+/** Chairs, stools and sofa benches share one look */
+const SEAT_STYLE = { fill: COLORS.line, stroke: COLORS['ink-3'], strokeWidth: 1, opacity: 0.9 }
+
+function Seat({ mark }: { mark: SeatMark }) {
+     if (mark.kind === 'stool') {
+          return <Circle x={mark.x} y={mark.y} radius={STOOL.radius} {...SEAT_STYLE} />
+     }
+     const size =
+          mark.kind === 'bench'
+               ? { width: mark.length, height: BENCH.thickness }
+               : { width: CHAIR.width, height: CHAIR.height }
+     return (
+          <Rect
+               x={mark.x}
+               y={mark.y}
+               {...size}
+               offsetX={size.width / 2}
+               offsetY={size.height / 2}
+               rotation={mark.rotation}
+               cornerRadius={mark.kind === 'bench' ? 10 : CHAIR.height / 2}
+               {...SEAT_STYLE}
+          />
+     )
+}
+
 /**
  * The drawing behind <SeatLayer> — a Konva canvas (browser only) in floor units (1200 × 800),
- * scaled to the box. Use <SeatLayer>, not this. Items have chairs and their colour.
+ * scaled to the box. Use <SeatLayer>, not this. Items have their seats and their colour, and can
+ * face four ways (the text stays upright).
  *
- * Every mode: click chooses a table, Esc lets go, zoom with the buttons or Ctrl/⌘ + scroll (pinch
- * on a trackpad), and drag the floor to look around when zoomed in. The chosen table's `action`
+ * Every mode: click chooses an item, Esc lets go, zoom with the buttons or Ctrl/⌘ + scroll (pinch
+ * on a trackpad), and drag the floor to look around when zoomed in. The chosen item's `action`
  * button sits above it (also Enter, and double-click).
- *   edit — drag a table (snaps to the grid as it moves, stays in the room); arrows move the chosen
- *          table (Shift = 5 steps)
- *   pick / view — arrows choose the next / previous table
+ *   edit — drag an item (snaps to the grid as it moves, stays in the room); arrows move the chosen
+ *          one (Shift = 5 steps); R or the turn button turns it a quarter
+ *   pick / view — arrows choose the next / previous item
  */
 export default function SeatLayerCanvas({
      items,
@@ -62,11 +103,11 @@ export default function SeatLayerCanvas({
      selected: number | null
      /** Accessible name of the plan */
      label: string
-     labels: { zoomIn: string; zoomOut: string; fit: string; keys: string }
+     labels: { zoomIn: string; zoomOut: string; fit: string; keys: string; turn: string }
      captionOf: (item: SeatLayerItem) => string
      action?: SeatLayerAction
      onSelect: (id: number | null) => void
-     onMove?: (id: number, to: Point) => void
+     onMove?: (id: number, to: Placement) => void
 }) {
      const box = useRef<HTMLDivElement>(null)
      const [width, setWidth] = useState(0)
@@ -126,19 +167,26 @@ export default function SeatLayerCanvas({
           if (stage) stage.container().style.cursor = value
      }
 
+     const turnItem = (item: PlacedItem) =>
+          onMove?.(item.id, turn(item.at, item.shape, item.rotation ?? 0))
+
      const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
           const index = items.findIndex((t) => t.id === selected)
-          const table = items[index]
+          const item = items[index]
           if (e.key === 'Escape') return onSelect(null)
-          if (e.key === 'Enter' && table && action) {
+          if (e.key === 'Enter' && item && action) {
                e.preventDefault()
-               return action.onAction(table.id)
+               return action.onAction(item.id)
+          }
+          if ((e.key === 'r' || e.key === 'R') && item && canMove) {
+               e.preventDefault()
+               return turnItem(item)
           }
           if (!e.key.startsWith('Arrow') || items.length === 0) return
           e.preventDefault()
 
-          // Edit: arrows move the chosen table one grid step (Shift: 5)
-          if (canMove && table && onMove) {
+          // Edit: arrows move the chosen item one grid step (Shift: 5)
+          if (canMove && item && onMove) {
                const step = FLOOR.grid * (e.shiftKey ? 5 : 1)
                const by: Record<string, Point> = {
                     ArrowLeft: { x: -step, y: 0 },
@@ -147,19 +195,24 @@ export default function SeatLayerCanvas({
                     ArrowDown: { x: 0, y: step },
                }
                const d = by[e.key] ?? { x: 0, y: 0 }
-               return onMove(
-                    table.id,
-                    placeOnFloor({ x: table.at.x + d.x, y: table.at.y + d.y }, table.shape),
-               )
+               const rotation = item.rotation ?? 0
+               return onMove(item.id, {
+                    ...placeOnFloor(
+                         { x: item.at.x + d.x, y: item.at.y + d.y },
+                         item.shape,
+                         rotation,
+                    ),
+                    rotation,
+               })
           }
-          // Otherwise arrows choose the next / previous table (the first one to start)
+          // Otherwise arrows choose the next / previous item (the first one to start)
           const forward = e.key === 'ArrowRight' || e.key === 'ArrowDown'
           const next = index === -1 ? 0 : (index + (forward ? 1 : -1) + items.length) % items.length
           onSelect(items[next]?.id ?? null)
      }
 
      const chosen = items.find((t) => t.id === selected)
-     const chosenSize = chosen ? TILE_SIZE[chosen.shape] : null
+     const chosenBox = chosen ? footprint(chosen.shape, chosen.rotation ?? 0) : null
      const ActionIcon = action?.icon
 
      return (
@@ -193,7 +246,7 @@ export default function SeatLayerCanvas({
                               setView(clampView({ ...view, ...e.target.position() }))
                          }}
                          onWheel={onWheel}
-                         // Click on the empty floor lets go of the table
+                         // Click on the empty floor lets go of the item
                          onMouseDown={(e) => e.target === e.target.getStage() && onSelect(null)}
                          onTouchStart={(e) => e.target === e.target.getStage() && onSelect(null)}
                     >
@@ -210,7 +263,9 @@ export default function SeatLayerCanvas({
                          </Layer>
                          <Layer>
                               {items.map((t) => {
+                                   const rotation = t.rotation ?? 0
                                    const { width: w, height: h } = TILE_SIZE[t.shape]
+                                   const fp = footprint(t.shape, rotation)
                                    const color = t.color
                                    const isSelected = t.id === selected
                                    const lifted = isSelected || t.id === hovered
@@ -225,6 +280,8 @@ export default function SeatLayerCanvas({
                                         shadowOffsetY: t.id === dragging ? 8 : 2,
                                    }
                                    const tint = { fill: color, opacity: 0.12, listening: false }
+                                   // A narrow item (a bar, or a turned long table) shows its label only
+                                   const narrow = Math.min(fp.width, fp.height) < 80
                                    return (
                                         <Group
                                              key={t.id}
@@ -240,6 +297,7 @@ export default function SeatLayerCanvas({
                                                             y: (pos.y - view.y) / scale,
                                                        },
                                                        t.shape,
+                                                       rotation,
                                                   )
                                                   return {
                                                        x: floor.x * scale + view.x,
@@ -258,10 +316,14 @@ export default function SeatLayerCanvas({
                                              onDragEnd={(e) => {
                                                   e.cancelBubble = true
                                                   setDragging(null)
-                                                  onMove?.(
-                                                       t.id,
-                                                       placeOnFloor(e.target.position(), t.shape),
-                                                  )
+                                                  onMove?.(t.id, {
+                                                       ...placeOnFloor(
+                                                            e.target.position(),
+                                                            t.shape,
+                                                            rotation,
+                                                       ),
+                                                       rotation,
+                                                  })
                                              }}
                                              onMouseEnter={(e) => {
                                                   setHovered(t.id)
@@ -274,77 +336,86 @@ export default function SeatLayerCanvas({
                                              onMouseDown={(e) => canMove && cursor(e, 'grabbing')}
                                              onMouseUp={(e) => canMove && cursor(e, 'grab')}
                                         >
-                                             {chairSpots(t.shape, t.seats).map((c, i) => (
-                                                  <Rect
-                                                       key={i}
-                                                       x={c.x}
-                                                       y={c.y}
-                                                       width={CHAIR.width}
-                                                       height={CHAIR.height}
-                                                       offsetX={CHAIR.width / 2}
-                                                       offsetY={CHAIR.height / 2}
-                                                       rotation={c.rotation}
-                                                       cornerRadius={CHAIR.height / 2}
-                                                       fill={COLORS.line}
-                                                       stroke={COLORS['ink-3']}
-                                                       strokeWidth={1}
-                                                       opacity={0.9}
-                                                  />
-                                             ))}
-                                             {t.shape === 'round' ? (
-                                                  <>
-                                                       <Circle
-                                                            x={w / 2}
-                                                            y={h / 2}
-                                                            radius={w / 2}
-                                                            {...top}
-                                                       />
-                                                       <Circle
-                                                            x={w / 2}
-                                                            y={h / 2}
-                                                            radius={w / 2 - 3}
-                                                            {...tint}
-                                                       />
-                                                  </>
-                                             ) : (
-                                                  <>
-                                                       <Rect
-                                                            width={w}
-                                                            height={h}
-                                                            cornerRadius={16}
-                                                            {...top}
-                                                       />
-                                                       <Rect
-                                                            x={3}
-                                                            y={3}
-                                                            width={w - 6}
-                                                            height={h - 6}
-                                                            cornerRadius={13}
-                                                            {...tint}
-                                                       />
-                                                  </>
-                                             )}
+                                             {/* The item and its seats, turned around the middle of its box */}
+                                             <Group
+                                                  name="top"
+                                                  x={fp.width / 2}
+                                                  y={fp.height / 2}
+                                                  offsetX={w / 2}
+                                                  offsetY={h / 2}
+                                                  rotation={rotation}
+                                             >
+                                                  {seatMarks(t.shape, t.seats).map((mark, i) => (
+                                                       <Seat key={i} mark={mark} />
+                                                  ))}
+                                                  {t.shape === 'round' || t.shape === 'oval' ? (
+                                                       <>
+                                                            <Ellipse
+                                                                 x={w / 2}
+                                                                 y={h / 2}
+                                                                 radiusX={w / 2}
+                                                                 radiusY={h / 2}
+                                                                 {...top}
+                                                            />
+                                                            <Ellipse
+                                                                 x={w / 2}
+                                                                 y={h / 2}
+                                                                 radiusX={w / 2 - 3}
+                                                                 radiusY={h / 2 - 3}
+                                                                 {...tint}
+                                                            />
+                                                       </>
+                                                  ) : (
+                                                       <>
+                                                            <Rect
+                                                                 width={w}
+                                                                 height={h}
+                                                                 cornerRadius={
+                                                                      t.shape === 'bar' ? 10 : 16
+                                                                 }
+                                                                 {...top}
+                                                            />
+                                                            <Rect
+                                                                 x={3}
+                                                                 y={3}
+                                                                 width={w - 6}
+                                                                 height={h - 6}
+                                                                 cornerRadius={
+                                                                      t.shape === 'bar' ? 8 : 13
+                                                                 }
+                                                                 {...tint}
+                                                            />
+                                                       </>
+                                                  )}
+                                             </Group>
+                                             {/* Text stays upright, in the middle of the box */}
                                              <Text
                                                   text={t.label}
-                                                  width={w}
-                                                  y={h / 2 - 22}
+                                                  width={fp.width}
+                                                  y={
+                                                       narrow
+                                                            ? fp.height / 2 - 9
+                                                            : fp.height / 2 - 22
+                                                  }
                                                   align="center"
                                                   fontFamily={font}
-                                                  fontSize={24}
+                                                  fontSize={narrow ? 18 : 24}
                                                   fontStyle="bold"
                                                   fill={COLORS.ink}
                                                   listening={false}
                                              />
-                                             <Text
-                                                  text={captionOf(t)}
-                                                  width={w}
-                                                  y={h / 2 + 8}
-                                                  align="center"
-                                                  fontFamily={font}
-                                                  fontSize={14}
-                                                  fill={COLORS['ink-2']}
-                                                  listening={false}
-                                             />
+                                             {!narrow && (
+                                                  <Text
+                                                       text={captionOf(t)}
+                                                       width={fp.width}
+                                                       y={fp.height / 2 + 8}
+                                                       align="center"
+                                                       fontFamily={font}
+                                                       fontSize={14}
+                                                       fill={COLORS['ink-2']}
+                                                       listening={false}
+                                                  />
+                                             )}
                                         </Group>
                                    )
                               })}
@@ -352,20 +423,37 @@ export default function SeatLayerCanvas({
                     </Stage>
                )}
 
-               {/* The chosen table's action button (Edit, New order…), just above it */}
-               {chosen && chosenSize && action && dragging === null && (
-                    <button
-                         type="button"
-                         onClick={() => action.onAction(chosen.id)}
-                         className="absolute z-10 inline-flex h-8 -translate-x-1/2 -translate-y-full items-center gap-1.5 rounded-full bg-ink px-3 text-xs font-semibold whitespace-nowrap text-white shadow-popover hover:bg-brand-700"
+               {/* The chosen item's buttons — its action (Edit, New order…) and Turn — just above it */}
+               {chosen && chosenBox && (action || canMove) && dragging === null && (
+                    <div
+                         className="absolute z-10 flex -translate-x-1/2 -translate-y-full items-center gap-1 rounded-full bg-ink p-1 shadow-popover"
                          style={{
-                              left: (chosen.at.x + chosenSize.width / 2) * scale + view.x,
-                              top: (chosen.at.y - CHAIR.gap - CHAIR.height - 6) * scale + view.y,
+                              left: (chosen.at.x + chosenBox.width / 2) * scale + view.x,
+                              top: (chosen.at.y - SEAT_ROOM - 4) * scale + view.y,
                          }}
                     >
-                         {ActionIcon && <ActionIcon aria-hidden className="size-3.5" />}
-                         {action.label(chosen)}
-                    </button>
+                         {action && (
+                              <button
+                                   type="button"
+                                   onClick={() => action.onAction(chosen.id)}
+                                   className="inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold whitespace-nowrap text-white hover:bg-brand-700"
+                              >
+                                   {ActionIcon && <ActionIcon aria-hidden className="size-3.5" />}
+                                   {action.label(chosen)}
+                              </button>
+                         )}
+                         {canMove && (
+                              <button
+                                   type="button"
+                                   aria-label={`${labels.turn} ${chosen.label}`}
+                                   title={labels.turn}
+                                   onClick={() => turnItem(chosen)}
+                                   className="inline-flex size-7 items-center justify-center rounded-full text-white hover:bg-brand-700"
+                              >
+                                   <RotateCw aria-hidden className="size-3.5" />
+                              </button>
+                         )}
+                    </div>
                )}
 
                {/* Zoom — top corner (the assistant's button sits at the bottom of the screen) */}

@@ -353,7 +353,8 @@ export interface Table {
   number: number;
   zone?: string | null;
   seats?: number | null;
-  shape?: ('square' | 'round' | 'long') | null;
+  shape?: ('square' | 'round' | 'long' | 'oval' | 'booth' | 'bar') | null;
+  rotation?: number | null;
   /**
    * Position on the floor plan — set by dragging the table
    */
@@ -752,6 +753,7 @@ export interface TablesSelect<T extends boolean = true> {
   zone?: T;
   seats?: T;
   shape?: T;
+  rotation?: T;
   floor?:
     | T
     | {

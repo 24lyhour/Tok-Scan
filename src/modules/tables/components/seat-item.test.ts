@@ -11,6 +11,7 @@ describe('toSeatItem', () => {
           shape: 'round' as const,
           seats: 4,
           position: { x: 100, y: 200 },
+          rotation: 90 as const,
           status: 'awaiting' as const,
      }
      it('keeps the table and colours it by its status', () => {
@@ -20,6 +21,7 @@ describe('toSeatItem', () => {
                shape: 'round',
                seats: 4,
                position: { x: 100, y: 200 },
+               rotation: 90,
                color: COLORS.warning,
           })
      })

@@ -10,7 +10,7 @@ import {
 } from '@/modules/core/payload'
 import { relationId } from '@/shared/lib/payload'
 
-import { FLOOR, TABLE_DEFAULTS, TABLE_LIMITS, TABLE_SHAPES } from './constants'
+import { FLOOR, isSeatRotation, TABLE_DEFAULTS, TABLE_LIMITS, TABLE_SHAPES } from './constants'
 import { requireSameTenantMenu } from './hooks/require-same-tenant-menu'
 
 /**
@@ -74,6 +74,16 @@ export const Tables: CollectionConfig = {
                type: 'select',
                options: [...TABLE_SHAPES],
                defaultValue: TABLE_DEFAULTS.shape,
+          },
+          {
+               // Which way it faces on the floor plan: 0 · 90 · 180 · 270 (degrees, clockwise)
+               name: 'rotation',
+               type: 'number',
+               defaultValue: 0,
+               min: 0,
+               max: 270,
+               validate: (value: number | null | undefined) =>
+                    value == null || isSeatRotation(value) || 'Rotation must be 0, 90, 180 or 270',
           },
           {
                // Where the table stands on the floor plan (/tables). Empty = placed automatically.

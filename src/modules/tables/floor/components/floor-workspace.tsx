@@ -10,7 +10,7 @@ import { TableTabs } from '@/shared/components/tok-scan-table'
 import { interpolate, localizeDigits, plural } from '@/shared/i18n/format'
 import { cn } from '@/shared/lib/utils'
 
-import { type Point, SeatLayer } from '@/shared/components/seat-layers'
+import { type Placement, SeatLayer } from '@/shared/components/seat-layers'
 
 import { toSeatItem } from '../../components/seat-item'
 import { TableStatusLegend } from '../../components/table-status-legend'
@@ -50,28 +50,36 @@ export function FloorWorkspace({
      const common = useTranslations('common').m
      const copy = m.floor
      // Spots moved in this visit (shown before the server confirms)
-     const [moved, setMoved] = useState<Record<number, Point>>({})
+     const [moved, setMoved] = useState<Record<number, Placement>>({})
      const [selected, setSelected] = useState<number | null>(null)
      const [editing, setEditing] = useState<FloorTable | null>(null)
      const [, startTransition] = useTransition()
 
      // The tables where they stand now (moves show before the server confirms)
      const items = useMemo(
-          () => tables.map((t) => toSeatItem({ ...t, position: moved[t.id] ?? t.position })),
+          () =>
+               tables.map((t) => {
+                    const now = moved[t.id]
+                    return toSeatItem(
+                         now
+                              ? { ...t, position: { x: now.x, y: now.y }, rotation: now.rotation }
+                              : t,
+                    )
+               }),
           [tables, moved],
      )
      const seatsText = (n: number) => plural(locale, n, common.seatLayer.seats)
      const edit = (id: number) => setEditing(tables.find((t) => t.id === id) ?? null)
 
      // Last saved spot per table (to go back to if a save fails), and the waiting saves
-     const saved = useRef(new Map<number, Point | undefined>())
+     const saved = useRef(new Map<number, Placement | undefined>())
      const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>())
      useEffect(() => {
           const pending = timers.current
           return () => pending.forEach(clearTimeout)
      }, [])
 
-     const move = (id: number, to: Point) => {
+     const move = (id: number, to: Placement) => {
           if (!saved.current.has(id)) saved.current.set(id, moved[id])
           setMoved((all) => ({ ...all, [id]: to }))
           clearTimeout(timers.current.get(id))

@@ -9,13 +9,20 @@
  */
 export { SeatLayer } from './seat-layer'
 export {
-     chairSpots,
      FLOOR,
+     footprint,
+     isSeatRotation,
      layoutSeats,
+     nextRotation,
      placeOnFloor,
+     SEAT_ROTATIONS,
      SEAT_SHAPES,
+     seatMarks,
      TILE_SIZE,
+     turn,
+     type Placement,
      type Point,
+     type SeatRotation,
      type SeatShape,
 } from './geometry'
 export type { SeatLayerAction, SeatLayerItem, SeatLayerMode } from './types'

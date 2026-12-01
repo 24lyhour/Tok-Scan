@@ -6,7 +6,7 @@ import { pickText } from '@/shared/i18n/translated-text'
 import type { Locale } from '@/shared/i18n/locales'
 import { relationId } from '@/shared/lib/payload'
 
-import { TABLE_DEFAULTS } from '../collections/tables/constants'
+import { isSeatRotation, TABLE_DEFAULTS } from '../collections/tables/constants'
 import { buildTableQrUrl } from '../qr'
 import type { FloorTable, FloorZone, MenuOption, Table } from '../types'
 
@@ -33,6 +33,7 @@ function toFloorTable(t: Table, qr: QrLink): FloorTable {
           zone: zoneOf(t),
           seats: t.seats ?? TABLE_DEFAULTS.seats,
           shape: t.shape ?? TABLE_DEFAULTS.shape,
+          rotation: isSeatRotation(t.rotation) ? t.rotation : TABLE_DEFAULTS.rotation,
           position: typeof x === 'number' && typeof y === 'number' ? { x, y } : null,
           // The Orders module will set the live status; until then every table is free
           status: 'available',

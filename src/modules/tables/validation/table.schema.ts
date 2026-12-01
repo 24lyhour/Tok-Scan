@@ -5,6 +5,7 @@ import { numberField, optionalText, type SchemaField } from '@/shared/lib/valida
 
 import { TABLE_DEFAULTS, TABLE_LIMITS, TABLE_SHAPES } from '../collections/tables/constants'
 import { menuChoice } from './menu.schema'
+import { rotationField } from './position.schema'
 
 export const tableSchema = z.object({
      /** Left empty, the table goes in "Indoor" */
@@ -14,6 +15,8 @@ export const tableSchema = z.object({
           'seatsInvalid',
      ),
      shape: z.enum(TABLE_SHAPES, 'required'),
+     /** Which way it faces on the floor plan */
+     rotation: rotationField,
      /** The menu guests at this table see; '' = Auto (the menu on now) */
      menu: menuChoice,
 })
@@ -22,4 +25,4 @@ export type TableField = SchemaField<typeof tableSchema>
 export type TableInput = z.output<typeof tableSchema>
 
 /** Field order on screen (the first invalid one gets focus) */
-export const TABLE_FIELDS: readonly TableField[] = ['zone', 'seats', 'shape', 'menu']
+export const TABLE_FIELDS: readonly TableField[] = ['zone', 'seats', 'shape', 'rotation', 'menu']

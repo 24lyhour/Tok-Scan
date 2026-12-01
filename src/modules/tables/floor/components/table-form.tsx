@@ -8,7 +8,12 @@ import { TokScanFormModal } from '@/shared/components/tok-scan-modal'
 import { interpolate } from '@/shared/i18n/format'
 import { formValues } from '@/shared/lib/validation'
 
-import { TABLE_LIMITS, TABLE_SHAPES, type TableShape } from '../../collections/tables/constants'
+import {
+     TABLE_LIMITS,
+     TABLE_ROTATIONS,
+     TABLE_SHAPES,
+     type TableShape,
+} from '../../collections/tables/constants'
 import { QrCode } from '../../components/qr-code'
 import type { FloorTable, MenuOption } from '../../types'
 import { validate } from '../../validation/errors'
@@ -32,6 +37,7 @@ export function TableFormModal({
      const copy = m.form
      const [seats, setSeats] = useState(table.seats)
      const [shape, setShape] = useState<TableShape>(table.shape)
+     const [rotation, setRotation] = useState(String(table.rotation))
 
      return (
           <TokScanFormModal
@@ -102,6 +108,30 @@ export function TableFormModal({
                                    required
                                    invalid={Boolean(form.errors.shape)}
                               />
+                         </Field>
+                         <Field
+                              id={form.id('rotation')}
+                              label={copy.turn}
+                              error={form.error('rotation')}
+                              required
+                         >
+                              <ChoiceChips
+                                   id={form.id('rotation')}
+                                   name="rotation"
+                                   label={copy.turn}
+                                   options={TABLE_ROTATIONS.map((r) => ({
+                                        value: String(r),
+                                        label: `${r}°`,
+                                   }))}
+                                   value={rotation}
+                                   onChange={(next) => {
+                                        setRotation(next)
+                                        form.clearError('rotation')
+                                   }}
+                                   required
+                                   invalid={Boolean(form.errors.rotation)}
+                              />
+                              <p className="mt-1.5 text-xs text-ink-3">{copy.turnHint}</p>
                          </Field>
                          {menus.length > 0 && (
                               <Field

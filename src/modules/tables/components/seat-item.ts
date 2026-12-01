@@ -8,13 +8,14 @@ import type { FloorPlanTable } from '../types'
  * its status. Orders / POS map their tables with this, adding the live status and the bill caption.
  */
 export function toSeatItem(table: FloorPlanTable): SeatLayerItem {
-     const { id, label, shape, seats, position, status, caption } = table
+     const { id, label, shape, seats, position, rotation, status, caption } = table
      return {
           id,
           label,
           shape,
           seats,
           position,
+          rotation,
           color: tableStatusColor(status),
           ...(caption ? { caption } : {}),
      }

@@ -13,6 +13,7 @@ const table = (id: number, zone: string): FloorTable => ({
      seats: 4,
      shape: 'square',
      position: null,
+     rotation: 0,
      status: 'available',
      qrUrl: '',
      menu: null,

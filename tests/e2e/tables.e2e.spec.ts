@@ -51,6 +51,15 @@ type KonvaWindow = {
      Konva: { stages: { find: (s: string) => { position: () => { x: number; y: number } }[] }[] }
 }
 
+/** Which way table T01 faces (degrees), read from the Konva canvas */
+const tableRotation = (page: Page) =>
+     page.evaluate(() => {
+          const { Konva } = window as unknown as {
+               Konva: { stages: { find: (s: string) => { rotation: () => number }[] }[] }
+          }
+          return Konva.stages[0]?.find('.top')[0]?.rotation()
+     })
+
 /** Where table T01 stands on the plan, in floor units (read from the Konva canvas) */
 const tablePosition = (page: Page) =>
      page.evaluate(() => {
@@ -100,6 +109,17 @@ test('drag a table: it snaps to the grid and is still there after a reload', asy
      await openTables(page)
      expect(await tablePosition(page)).toEqual({ x: 360, y: 340 })
 
+     // Turn: R, or the turn button — a quarter clockwise each time, saved
+     await page.mouse.click(box.x + 410 * scale, box.y + 390 * scale)
+     const turned = page.waitForResponse((r) => r.request().method() === 'POST' && r.ok())
+     await page.keyboard.press('r')
+     await expect.poll(() => tableRotation(page)).toBe(90)
+     await page.getByRole('button', { name: 'Turn T01' }).click()
+     await expect.poll(() => tableRotation(page)).toBe(180)
+     await turned
+     await openTables(page)
+     await expect.poll(() => tableRotation(page)).toBe(180)
+
      // The Edit button above the selected table opens its drawer
      await page.mouse.click(box.x + 410 * scale, box.y + 390 * scale)
      await page.getByRole('button', { name: 'Edit T01' }).click()
@@ -116,6 +136,7 @@ test('edit a table: seats and shape are saved', async ({ page }) => {
      await expect(drawer).toBeVisible()
      await drawer.getByRole('button', { name: 'More seats' }).click()
      await drawer.getByRole('radio', { name: 'Round' }).click()
+     await drawer.getByRole('radio', { name: '0°', exact: true }).click()
      await drawer.getByRole('button', { name: 'Save table' }).click()
      await expect(page.getByText('Table saved')).toBeVisible()
      await expect(drawer).toBeHidden()
@@ -125,6 +146,23 @@ test('edit a table: seats and shape are saved', async ({ page }) => {
      await openTables(page)
      await expect(list.getByRole('button', { name: /T01\s*5 seats/ })).toBeVisible()
      expect(await tablePosition(page)).toEqual({ x: 360, y: 340 })
+     await expect.poll(() => tableRotation(page)).toBe(0)
+
+     // A bar counter facing 90°: its narrow box is fitted back on the floor
+     await list.getByRole('button', { name: /T01/ }).click()
+     await drawer.getByRole('radio', { name: 'Bar counter' }).click()
+     await drawer.getByRole('radio', { name: '90°', exact: true }).click()
+     await drawer.getByRole('button', { name: 'Save table' }).click()
+     await expect(page.getByText('Table saved').first()).toBeVisible()
+     await openTables(page)
+     await expect.poll(() => tableRotation(page)).toBe(90)
+
+     // Back to a round table for the next tests
+     await list.getByRole('button', { name: /T01/ }).click()
+     await drawer.getByRole('radio', { name: 'Round' }).click()
+     await drawer.getByRole('radio', { name: '0°', exact: true }).click()
+     await drawer.getByRole('button', { name: 'Save table' }).click()
+     await expect(drawer).toBeHidden()
 })
 
 const card = (page: Page, label: string) => page.getByRole('listitem', { name: label, exact: true })
