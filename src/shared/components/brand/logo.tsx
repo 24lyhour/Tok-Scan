@@ -65,7 +65,8 @@ export function LogoMark({
      )
 }
 
-/** Full lockup: mark + "tok·scan" wordmark (+ optional "SCAN · ORDER · PAY" tagline). */
+/** Full lockup: mark + "tok·scan" wordmark (+ optional "SCAN · ORDER · PAY" tagline). The text
+ *  itself reads "tok-scan", so search engines and copy & paste get the real name. */
 export function Logo({
      className,
      tagline = true,
@@ -89,8 +90,14 @@ export function Logo({
                               inverted ? 'text-white' : 'text-brand-700',
                          )}
                     >
-                         tok<span className="text-saffron-500">·</span>scan
+                         {/* The page text reads "tok-scan" (search results, copy & paste): the dot
+                             is drawn by CSS, the hyphen is there but not shown */}
+                         tok
+                         <span className="text-saffron-500 before:content-['·']" />
+                         <span className="sr-only">-</span>
+                         scan
                     </span>
+                    {/* Keeps "tok-scan" and the tagline apart in the page text */}{' '}
                     {tagline && (
                          <span
                               className={cn(

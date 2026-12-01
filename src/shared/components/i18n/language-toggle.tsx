@@ -1,16 +1,25 @@
 'use client'
 
 import { Globe } from 'lucide-react'
-import { usePathname, useRouter } from 'next/navigation'
+import { useRouter } from 'next/navigation'
 import { useTransition } from 'react'
 
 import { useTranslations } from '@/i18n/client'
-import { LOCALE_COOKIE, LOCALE_HOME_PATH, locales, type Locale } from '@/shared/i18n/locales'
+import { LOCALE_COOKIE, locales, type Locale } from '@/shared/i18n/locales'
 import { cn } from '@/shared/lib/utils'
 
 /** Remember the reader's language for a year (read on the server by getLocale). */
 export function saveLocale(locale: Locale) {
      document.cookie = `${LOCALE_COOKIE}=${locale}; path=/; max-age=31536000; samesite=lax`
+}
+
+/** This page's own URL in a language, from its `<link rel="alternate" hreflang>` (null = none) */
+function languageUrl(locale: Locale): string | null {
+     const link = document.querySelector<HTMLLinkElement>(
+          `link[rel="alternate"][hreflang="${locale}"]`,
+     )
+     // Only the path: stay on this site (the links hold the public domain)
+     return link ? new URL(link.href).pathname : null
 }
 
 /**
@@ -20,16 +29,16 @@ export function saveLocale(locale: Locale) {
 export function LanguageToggle({ className }: { className?: string }) {
      const { locale, t } = useTranslations('common')
      const router = useRouter()
-     const pathname = usePathname()
      const [pending, startTransition] = useTransition()
-     const onHome = Object.values(LOCALE_HOME_PATH).includes(pathname)
 
      const choose = (next: Locale) => {
           if (next === locale) return
           saveLocale(next)
-          // Home page: load that language's own URL in full, so the whole page (incl. <html lang>
-          // and the layout's texts) switches. Elsewhere: re-render on the server with the cookie.
-          if (onHome) window.location.assign(LOCALE_HOME_PATH[next])
+          // A page with its own URL per language (home, digital menu… — its hreflang links): load
+          // that URL in full, so the whole page (incl. <html lang>) switches. Elsewhere (sign-up,
+          // the app): re-render on the server with the cookie.
+          const url = languageUrl(next)
+          if (url) window.location.assign(url)
           else startTransition(() => router.refresh())
      }
 

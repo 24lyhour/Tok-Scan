@@ -45,6 +45,7 @@ export type {
      CommonMessages,
      ConsentContent,
      ConsoleContent,
+     GuidesContent,
      LandingContent,
      LegalContent,
      SettingsContent,

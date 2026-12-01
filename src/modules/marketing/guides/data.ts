@@ -1,0 +1,28 @@
+/**
+ * Guide pages DATA — one public page per topic people search for (Google), in English, Khmer and
+ * Chinese. The words are in `src/i18n/<lang>/guides.ts`. Add a guide: a path here, its text
+ * there, and a route in src/app/(frontend) (+ /km, /zh).
+ */
+import { localizedPath, locales, type Locale } from '@/shared/i18n/locales'
+
+export const GUIDE_IDS = ['digitalMenu'] as const
+export type GuideId = (typeof GUIDE_IDS)[number]
+
+export const GUIDES: Record<GuideId, string> = {
+     /** "digital menu", "menu digital", "online menu", "food menu" … Cambodia */
+     digitalMenu: '/digital-menu-cambodia',
+}
+
+/** When the guides' text last changed (sitemap <lastmod>) — update it with the text */
+export const GUIDES_UPDATED = '2026-12-01'
+
+/** A guide's URL in a language */
+export const guidePath = (id: GuideId, locale: Locale) => localizedPath(GUIDES[id], locale)
+
+/** A guide in every language, for hreflang (x-default = English) */
+export function guideLanguages(id: GuideId): Record<string, string> {
+     return {
+          ...Object.fromEntries(locales.map((l) => [l.code, guidePath(id, l.code)])),
+          'x-default': guidePath(id, 'en'),
+     }
+}

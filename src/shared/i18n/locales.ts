@@ -59,6 +59,22 @@ export const LOCALE_HEADER = 'x-tok-locale'
 /** The home page in each language — real URLs Google can index (hreflang) */
 export const LOCALE_HOME_PATH: Record<Locale, string> = { en: '/', km: '/km', zh: '/zh' }
 
+/**
+ * A public page's URL in a language — English has no prefix, Khmer and Chinese do:
+ *   localizedPath('/digital-menu-cambodia', 'km') → '/km/digital-menu-cambodia'
+ *   localizedPath('/', 'zh') → '/zh'
+ */
+export function localizedPath(path: string, locale: Locale): string {
+     if (locale === defaultLocale) return path
+     return path === '/' ? `/${locale}` : `/${locale}${path}`
+}
+
+/** The language a public URL is written in (/km/…, /zh/…); null = no language prefix */
+export function localeOfPath(pathname: string): Locale | null {
+     const first = pathname.split('/')[1]
+     return first && first !== defaultLocale && isLocale(first) ? first : null
+}
+
 export function isLocale(value: unknown): value is Locale {
      return typeof value === 'string' && (localeCodes as readonly string[]).includes(value)
 }

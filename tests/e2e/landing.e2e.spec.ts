@@ -166,3 +166,51 @@ test('SEO: the hero heading holds the keywords; footer links reach every languag
      await expect(page.getByRole('heading', { level: 1, name: 'លក្ខខណ្ឌប្រើប្រាស់' })).toBeVisible()
      await context.clearCookies()
 })
+
+test('SEO: the digital menu guide — its own page in 3 languages, linked from the home page', async ({
+     page,
+     context,
+}) => {
+     await context.clearCookies()
+     await page.goto('/')
+     // The home page links to it (QR menu section and footer)
+     await page.getByRole('link', { name: 'What is a digital menu? Read the guide' }).click()
+     await expect(page).toHaveURL(/\/digital-menu-cambodia$/)
+     await expect(page).toHaveTitle('Digital Menu for Restaurants in Cambodia | tok-scan')
+     await expect(
+          page.getByRole('heading', { level: 1, name: 'Digital menu for restaurants in Cambodia' }),
+     ).toBeVisible()
+     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+          'href',
+          /\/digital-menu-cambodia$/,
+     )
+     await expect(page.locator('link[rel="alternate"][hreflang="km"]')).toHaveAttribute(
+          'href',
+          /\/km\/digital-menu-cambodia$/,
+     )
+     // FAQ + breadcrumb for Google
+     const jsonLd = await page.locator('script[type="application/ld+json"]').allTextContents()
+     expect(jsonLd.join()).toContain('"FAQPage"')
+     expect(jsonLd.join()).toContain('"BreadcrumbList"')
+     // The answers say the real starting price
+     await page.getByText('How much does a digital menu cost in Cambodia?').click()
+     await expect(page.getByText(/tok-scan plans start at \$\d+ per month/)).toBeVisible()
+
+     // The language switch goes to the same guide in Khmer
+     await page
+          .getByRole('group', { name: /language/i })
+          .first()
+          .getByRole('button', { name: 'ខ្មែរ' })
+          .click()
+     await expect(page).toHaveURL(/\/km\/digital-menu-cambodia$/)
+     await expect(page.locator('html')).toHaveAttribute('lang', 'km')
+     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+          'ម៉ឺនុយឌីជីថលសម្រាប់ភោជនីយដ្ឋាននៅកម្ពុជា',
+     )
+     // …and its footer links stay in Khmer
+     await expect(page.locator('footer').getByRole('link', { name: 'ម៉ឺនុយឌីជីថល' })).toHaveAttribute(
+          'href',
+          '/km/digital-menu-cambodia',
+     )
+     await context.clearCookies()
+})

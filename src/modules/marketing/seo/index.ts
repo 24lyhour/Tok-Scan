@@ -2,4 +2,9 @@
 export { BRAND_ALTERNATE_NAMES, BRAND_NAME, siteUrl } from './brand'
 export { siteRobots, siteSitemap } from './crawl'
 export { HOME_LANGUAGES, homeMetadata } from './home-metadata'
-export { faqStructuredData, landingStructuredData, StructuredData } from './structured-data'
+export {
+     breadcrumbStructuredData,
+     faqStructuredData,
+     landingStructuredData,
+     StructuredData,
+} from './structured-data'

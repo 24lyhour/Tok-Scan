@@ -19,6 +19,7 @@ import {
      SocialProof,
 } from './components/sections'
 import { SiteHeader } from './components/site-header'
+import { guidePath } from '../guides/data'
 import { siteUrl } from '../seo/brand'
 import { faqStructuredData, landingStructuredData, StructuredData } from '../seo/structured-data'
 
@@ -56,11 +57,11 @@ export async function LandingPage() {
                     <Features m={m.features} />
                     <Chains m={m.chains} locale={locale} />
                     <Pricing />
-                    <QrMenuSection m={m.qrMenu} />
+                    <QrMenuSection m={m.qrMenu} guideHref={guidePath('digitalMenu', locale)} />
                     <Faq m={m.faq} />
                     <FinalCta m={m.finalCta} />
                </main>
-               <SiteFooter m={m.footer} />
+               <SiteFooter m={m.footer} locale={locale} />
                <CookieBanner initial={consent} />
                <AssistantWidget
                     audience="visitor"
