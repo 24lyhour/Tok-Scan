@@ -17,9 +17,9 @@ export type TablesContent = {
           canvasLabel: string
           /** Keyboard / screen-reader list of the zone's tables. `{zone}` */
           listLabel: string
-          seats: PluralForms
           moveFailed: string
-          empty: string
+          /** Button above the selected table */
+          edit: string
           printAll: string
           /** Heading of the "how many tables" form under the plan */
           manage: string
@@ -73,13 +73,12 @@ export const tables: TablesContent = {
      views: { label: 'Tables page', floor: 'Tables', qr: 'QR codes' },
      floor: {
           zones: 'Zones',
-          hint: 'Drag tables to rearrange the floor plan · double-click to edit',
+          hint: 'Drag tables to arrange your floor · click a table to edit it · arrow keys move the selected table · Ctrl/⌘ + scroll to zoom',
           hintReadOnly: 'Only the owner or an admin can move and edit tables.',
           canvasLabel: 'Floor plan of {zone}',
           listLabel: 'Tables in {zone}',
-          seats: { one: '{count} seat', other: '{count} seats' },
           moveFailed: 'Couldn’t save the new spot. Please try again.',
-          empty: 'No tables yet. Add them below.',
+          edit: 'Edit',
           printAll: 'Print all QR',
           manage: 'Number of tables',
      },

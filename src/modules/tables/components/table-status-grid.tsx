@@ -1,9 +1,9 @@
-import { Legend } from '@/shared/components/ui/legend'
 import { localizeDigits } from '@/shared/i18n/format'
 import type { Locale } from '@/shared/i18n/locales'
 import { cn } from '@/shared/lib/utils'
 
-import { TABLE_STATUS_STYLES, TABLE_STATUSES, type TableStatus } from '../status'
+import { TABLE_STATUS_STYLES, type TableStatus } from '../status'
+import { TableStatusLegend } from './table-status-legend'
 
 export type GridTable = {
      id: number | string
@@ -41,13 +41,7 @@ export function TableStatusGrid({
                          </li>
                     ))}
                </ul>
-               <Legend
-                    className="mt-4"
-                    items={TABLE_STATUSES.map((s) => ({
-                         label: statusLabels[s],
-                         swatch: TABLE_STATUS_STYLES[s],
-                    }))}
-               />
+               <TableStatusLegend className="mt-4" labels={statusLabels} />
           </>
      )
 }

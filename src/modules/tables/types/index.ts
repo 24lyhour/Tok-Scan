@@ -5,7 +5,7 @@
 import type { Table } from '@/payload-types'
 
 import type { TableShape } from '../collections/tables/constants'
-import type { Point } from '../floor/geometry'
+import type { Point } from '@/shared/components/seat-layers/geometry'
 import type { TableStatus } from '../status'
 
 /** Database: one table */
@@ -25,19 +25,29 @@ export type { AssignMenuInput } from '../validation/menu.schema'
 
 /* ───────── Screens: what the floor plan shows ───────── */
 
-/** A table on the floor plan — also everything its edit drawer needs */
-export type FloorTable = Pick<Table, 'id' | 'label' | 'number'> & {
-     zone: string
+/**
+ * A table as the floor plan needs it (Tables page, and later Orders / POS). `toSeatItem` turns it
+ * into an item for the shared <SeatLayer>. Other modules add the live status and the bill.
+ */
+export type FloorPlanTable = Pick<Table, 'id' | 'label'> & {
      seats: number
      shape: TableShape
      /** Saved spot on the plan; null = never moved (placed automatically) */
      position: Point | null
      status: TableStatus
-     /** The link its QR code opens */
-     qrUrl: string
-     /** The menu its guests always see; null = Auto (the menu on now) */
-     menu: number | null
+     /** Second line under the label — default "4 seats"; Orders can show the open bill ("$27.50") */
+     caption?: string
 }
+
+/** A table on the Tables page — also everything its edit drawer needs */
+export type FloorTable = FloorPlanTable &
+     Pick<Table, 'number'> & {
+          zone: string
+          /** The link its QR code opens */
+          qrUrl: string
+          /** The menu its guests always see; null = Auto (the menu on now) */
+          menu: number | null
+     }
 
 /** A menu in the "Menu" dropdowns, its name already in the reader's language */
 export type MenuOption = { id: number; name: string }

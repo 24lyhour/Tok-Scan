@@ -1,33 +1,30 @@
 'use client'
 
-import { Printer } from 'lucide-react'
-import dynamic from 'next/dynamic'
+import { Pencil, Printer } from 'lucide-react'
 import Link from 'next/link'
-import { useMemo, useState, useTransition } from 'react'
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 
 import { useTranslations } from '@/i18n/client'
 import { toast } from '@/shared/components/toast'
 import { TableTabs } from '@/shared/components/tok-scan-table'
-import { Legend } from '@/shared/components/ui/legend'
 import { interpolate, localizeDigits, plural } from '@/shared/i18n/format'
 import { cn } from '@/shared/lib/utils'
 
-import { TABLE_STATUS_STYLES, TABLE_STATUSES } from '../../status'
+import { type Point, SeatLayer } from '@/shared/components/seat-layers'
+
+import { toSeatItem } from '../../components/seat-item'
+import { TableStatusLegend } from '../../components/table-status-legend'
 import type { FloorTable, FloorZone, MenuOption } from '../../types'
 import { moveTable } from '../actions'
-import { layoutTables, type Point } from '../geometry'
 import { TableFormModal } from './table-form'
 
-// Konva draws on a <canvas>: browser only, and its code loads only on this page
-const FloorCanvas = dynamic(() => import('./floor-canvas'), {
-     ssr: false,
-     loading: () => <div className="aspect-[3/2] w-full animate-pulse rounded-2xl bg-paper" />,
-})
+/** Wait this long after the last move before saving (arrow presses come in quick bursts) */
+const MOVE_SAVE_DELAY = 350
 
 /**
  * /tables — the floor plan of one zone (guide p.15): zone tabs, the plan, a status legend, and the
- * same tables as buttons (keyboard and screen readers can't use a canvas). Moves are saved at
- * once and shown straight away; a failed save puts the table back.
+ * same tables as buttons. Moves show straight away and are saved a moment later (so a few arrow
+ * presses make one save); a failed save puts the table back where it was last saved.
  */
 export function FloorWorkspace({
      zones,
@@ -50,6 +47,7 @@ export function FloorWorkspace({
      printHref: string | null
 }) {
      const { m, locale } = useTranslations('tables')
+     const common = useTranslations('common').m
      const copy = m.floor
      // Spots moved in this visit (shown before the server confirms)
      const [moved, setMoved] = useState<Record<number, Point>>({})
@@ -57,25 +55,43 @@ export function FloorWorkspace({
      const [editing, setEditing] = useState<FloorTable | null>(null)
      const [, startTransition] = useTransition()
 
-     const placed = useMemo(
-          () => layoutTables(tables.map((t) => ({ ...t, position: moved[t.id] ?? t.position }))),
+     // The tables where they stand now (moves show before the server confirms)
+     const items = useMemo(
+          () => tables.map((t) => toSeatItem({ ...t, position: moved[t.id] ?? t.position })),
           [tables, moved],
      )
-     const seatsText = (n: number) => plural(locale, n, copy.seats)
+     const seatsText = (n: number) => plural(locale, n, common.seatLayer.seats)
      const edit = (id: number) => setEditing(tables.find((t) => t.id === id) ?? null)
 
+     // Last saved spot per table (to go back to if a save fails), and the waiting saves
+     const saved = useRef(new Map<number, Point | undefined>())
+     const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>())
+     useEffect(() => {
+          const pending = timers.current
+          return () => pending.forEach(clearTimeout)
+     }, [])
+
      const move = (id: number, to: Point) => {
-          const before = moved[id]
+          if (!saved.current.has(id)) saved.current.set(id, moved[id])
           setMoved((all) => ({ ...all, [id]: to }))
-          startTransition(async () => {
-               const result = await moveTable({ id, ...to })
-               if (result.ok) return
-               toast.error(copy.moveFailed)
-               setMoved((all) => {
-                    const { [id]: _, ...rest } = all
-                    return before ? { ...rest, [id]: before } : rest
-               })
-          })
+          clearTimeout(timers.current.get(id))
+          timers.current.set(
+               id,
+               setTimeout(() => {
+                    timers.current.delete(id)
+                    startTransition(async () => {
+                         const result = await moveTable({ id, ...to })
+                         const before = saved.current.get(id)
+                         saved.current.delete(id)
+                         if (result.ok) return
+                         toast.error(copy.moveFailed)
+                         setMoved((all) => {
+                              const { [id]: _, ...rest } = all
+                              return before ? { ...rest, [id]: before } : rest
+                         })
+                    })
+               }, MOVE_SAVE_DELAY),
+          )
      }
 
      return (
@@ -94,30 +110,26 @@ export function FloorWorkspace({
                )}
 
                <div className="p-4 sm:p-5">
-                    {tables.length === 0 ? (
-                         <p className="rounded-2xl bg-paper px-4 py-10 text-center text-sm text-ink-3">
-                              {copy.empty}
-                         </p>
-                    ) : (
-                         <FloorCanvas
-                              tables={placed}
-                              selected={selected}
-                              canEdit={canEdit}
-                              label={interpolate(copy.canvasLabel, { zone })}
-                              seatsText={seatsText}
-                              onSelect={setSelected}
-                              onEdit={edit}
-                              onMove={move}
-                         />
-                    )}
+                    <SeatLayer
+                         mode={canEdit ? 'edit' : 'view'}
+                         items={items}
+                         label={interpolate(copy.canvasLabel, { zone })}
+                         selected={selected}
+                         onSelect={setSelected}
+                         onMove={canEdit ? move : undefined}
+                         action={
+                              canEdit
+                                   ? {
+                                          label: (t) => `${copy.edit} ${t.label}`,
+                                          icon: Pencil,
+                                          onAction: edit,
+                                     }
+                                   : undefined
+                         }
+                    />
 
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                         <Legend
-                              items={TABLE_STATUSES.map((s) => ({
-                                   label: m.status[s],
-                                   swatch: TABLE_STATUS_STYLES[s],
-                              }))}
-                         />
+                         <TableStatusLegend labels={m.status} />
                          {printHref && (
                               <Link
                                    href={printHref}

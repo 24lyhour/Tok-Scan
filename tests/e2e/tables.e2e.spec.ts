@@ -55,13 +55,13 @@ type KonvaWindow = {
 const tablePosition = (page: Page) =>
      page.evaluate(() => {
           const { Konva } = window as unknown as KonvaWindow
-          return Konva.stages[0]?.find('Group')[0]?.position()
+          return Konva.stages[0]?.find('.table')[0]?.position()
      })
 
 async function openTables(page: Page) {
      await page.goto('/tables')
      await page.waitForLoadState('networkidle')
-     await expect(page.getByRole('img', { name: 'Floor plan of Indoor' })).toBeVisible()
+     await expect(page.getByRole('application', { name: 'Floor plan of Indoor' })).toBeVisible()
      await expect.poll(() => tablePosition(page)).toBeTruthy()
 }
 
@@ -72,11 +72,11 @@ test('drag a table: it snaps to the grid and is still there after a reload', asy
      // Never moved: placed automatically at the top-left
      expect(await tablePosition(page)).toEqual({ x: 40, y: 40 })
 
-     const canvas = page.getByRole('img', { name: 'Floor plan of Indoor' })
+     const canvas = page.getByRole('application', { name: 'Floor plan of Indoor' })
      const box = (await canvas.boundingBox())!
      const scale = box.width / 1200
-     // T01 is 80 × 80 at (40, 40): grab its middle, move it 300 right and 200 down
-     const from = { x: box.x + 80 * scale, y: box.y + 80 * scale }
+     // T01 is 100 × 100 at (40, 40): grab its middle, move it 300 right and 200 down
+     const from = { x: box.x + 90 * scale, y: box.y + 90 * scale }
      await page.mouse.move(from.x, from.y)
      await page.mouse.down()
      await page.mouse.move(from.x + 150 * scale, from.y + 100 * scale, { steps: 5 })
@@ -88,6 +88,22 @@ test('drag a table: it snaps to the grid and is still there after a reload', asy
 
      await openTables(page)
      expect(await tablePosition(page)).toEqual({ x: 340, y: 240 })
+
+     // Keyboard: the table is selected by clicking it; arrows move it one grid step (Shift: 5)
+     await page.mouse.click(box.x + 390 * scale, box.y + 290 * scale)
+     await expect(page.getByRole('button', { name: 'Edit T01' })).toBeVisible()
+     const keySaved = page.waitForResponse((r) => r.request().method() === 'POST' && r.ok())
+     await page.keyboard.press('ArrowRight')
+     await page.keyboard.press('Shift+ArrowDown')
+     expect(await tablePosition(page)).toEqual({ x: 360, y: 340 })
+     await keySaved
+     await openTables(page)
+     expect(await tablePosition(page)).toEqual({ x: 360, y: 340 })
+
+     // The Edit button above the selected table opens its drawer
+     await page.mouse.click(box.x + 410 * scale, box.y + 390 * scale)
+     await page.getByRole('button', { name: 'Edit T01' }).click()
+     await expect(page.getByRole('dialog', { name: 'Table T01' })).toBeVisible()
 })
 
 test('edit a table: seats and shape are saved', async ({ page }) => {
@@ -108,7 +124,7 @@ test('edit a table: seats and shape are saved', async ({ page }) => {
      // Still saved after a reload; the position from the last test is kept
      await openTables(page)
      await expect(list.getByRole('button', { name: /T01\s*5 seats/ })).toBeVisible()
-     expect(await tablePosition(page)).toEqual({ x: 340, y: 240 })
+     expect(await tablePosition(page)).toEqual({ x: 360, y: 340 })
 })
 
 const card = (page: Page, label: string) => page.getByRole('listitem', { name: label, exact: true })

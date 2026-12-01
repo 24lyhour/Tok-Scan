@@ -15,3 +15,5 @@
  */
 export * from './rules'
 export { TablesPage, tablesMetadata } from './floor/page'
+/** Server: an outlet's tables with their floor positions (for a <SeatLayer> on any page) */
+export { floorOf, loadMenuOptions, loadOutletTables } from './floor/data'

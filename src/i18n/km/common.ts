@@ -56,6 +56,15 @@ export const common: CommonMessages = {
                generic: 'មានបញ្ហាអ្វីមួយ។ សូមព្យាយាមម្ដងទៀត។',
           },
      },
+     seatLayer: {
+          seats: { one: '{count} កៅអី', other: '{count} កៅអី' },
+          empty: 'មិនទាន់មានតុនៅឡើយ។',
+          zoomIn: 'ពង្រីក',
+          zoomOut: 'បង្រួម',
+          fit: 'បង្ហាញបន្ទប់ទាំងមូល',
+          keys: 'គ្រាប់ចុចព្រួញជ្រើស និងផ្លាស់ទីតុ (Shift៖ ៥ ជំហាន)។ Enter ដើម្បីកែ។ Esc ដើម្បីលែង។',
+          keysPick: 'គ្រាប់ចុចព្រួញជ្រើសតុ។ Enter ដើម្បីបើក។ Esc ដើម្បីលែង។',
+     },
      toast: {
           region: 'ការជូនដំណឹង',
           saved: 'បានរក្សាទុកការផ្លាស់ប្ដូរ',
