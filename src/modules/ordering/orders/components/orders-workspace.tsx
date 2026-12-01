@@ -7,7 +7,7 @@ import { useTranslations } from '@/i18n/client'
 import { type FloorTable, TableStatusLegend, toSeatItem } from '@/modules/tables/rules'
 import { SeatLayer, type SeatMarker } from '@/shared/components/seat-layers'
 import { toast } from '@/shared/components/toast'
-import { ModalFooter, TokScanModal } from '@/shared/components/tok-scan-modal'
+import { ModalBody, ModalFooter, TokScanModal } from '@/shared/components/tok-scan-modal'
 import { COLORS } from '@/shared/config/colors'
 import { formatMoney, interpolate, plural } from '@/shared/i18n/format'
 import { getLocaleConfig } from '@/shared/i18n/locales'
@@ -51,7 +51,7 @@ function markerColor(status: OrderStatus, late: boolean): Pick<SeatMarker, 'colo
      return { color: COLORS.progress }
 }
 
-type View = 'floor' | 'orders' | 'detail'
+type View = 'floor' | 'orders'
 
 /** The steps staff move an order to with one tap (Completed comes with the bill, Module 3) */
 const ONE_TAP = ['confirmed', 'preparing', 'ready', 'served'] as const
@@ -59,10 +59,11 @@ type OneTap = (typeof ONE_TAP)[number]
 const isOneTap = (s: OrderStatus | null): s is OneTap => ONE_TAP.some((x) => x === s)
 
 /**
- * The Orders page's three parts (guide p.10 + the floor plan markers): floor plan (left) — tables
- * in their live colour, a marker on every table that needs staff, tap one to see only its orders;
- * order tasks (middle) — status tabs with counts, search, one-tap next step; order detail (right).
- * On phones the three parts are tabs. New orders pop up as a message.
+ * The Orders page (guide p.10 + the floor plan markers), a grid: the floor plan (2/3) — tables in
+ * their live colour, a marker on every table that needs staff, tap one to see only its orders —
+ * and the order tasks (1/3) — status tabs with counts, search, cards with a one-tap next step.
+ * Smaller screens: the list goes under the plan (2 cards per row); phones: floor plan / orders
+ * tabs. An order opens in a side panel (detail, cancel, activity). New orders pop up.
  */
 export function OrdersWorkspace({
      tables,
@@ -162,7 +163,8 @@ export function OrdersWorkspace({
           TABS.map((t) => [t, orders.filter((o) => IN_TAB[t](o.status) && matches(o)).length]),
      )
      const list = orders.filter((o) => IN_TAB[tab](o.status) && matches(o))
-     const chosen = orders.find((o) => o.id === orderId) ?? list[0] ?? null
+     // The order open in the side panel (none = panel closed)
+     const chosen = orders.find((o) => o.id === orderId) ?? null
 
      const move = (order: StaffOrder, status: OrderStatus) =>
           startTransition(async () => {
@@ -205,9 +207,9 @@ export function OrdersWorkspace({
 
      return (
           <div>
-               {/* Phones: the three parts as tabs */}
+               {/* Phones: floor plan and orders as tabs */}
                <div role="tablist" className="mb-3 flex gap-1 rounded-xl bg-paper p-1 lg:hidden">
-                    {(['floor', 'orders', 'detail'] as const).map((v) => (
+                    {(['floor', 'orders'] as const).map((v) => (
                          <button
                               key={v}
                               type="button"
@@ -219,16 +221,12 @@ export function OrdersWorkspace({
                                    view === v ? 'bg-white text-ink shadow-sm' : 'text-ink-2',
                               )}
                          >
-                              {v === 'floor'
-                                   ? tablesText.views.floor
-                                   : v === 'orders'
-                                     ? copy.metaTitle
-                                     : copy.activity}
+                              {v === 'floor' ? tablesText.views.floor : copy.metaTitle}
                          </button>
                     ))}
                </div>
 
-               <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,0.95fr)]">
+               <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(22rem,1fr)]">
                     {/* 1. Floor plan */}
                     <section
                          aria-label={interpolate(copy.floorLabel, { zone })}
@@ -288,7 +286,8 @@ export function OrdersWorkspace({
                     <section
                          aria-label={copy.metaTitle}
                          className={cn(
-                              'rounded-3xl border border-line bg-white',
+                              // Desktop: stays in view next to the floor plan while the page scrolls
+                              'rounded-3xl border border-line bg-white xl:sticky xl:top-4',
                               view !== 'orders' && 'hidden lg:block',
                          )}
                     >
@@ -344,7 +343,10 @@ export function OrdersWorkspace({
                          {list.length === 0 ? (
                               <p className="px-4 pb-6 text-sm text-ink-2">{copy.empty}</p>
                          ) : (
-                              <ul aria-label={copy.tabs[tab]} className="space-y-2 px-3 pb-3">
+                              <ul
+                                   aria-label={copy.tabs[tab]}
+                                   className="grid gap-2 px-3 pb-3 sm:grid-cols-2 xl:grid-cols-1"
+                              >
                                    {list.map((o) => {
                                         const late = isLate(o.status, o.waitMinutes)
                                         return (
@@ -358,7 +360,6 @@ export function OrdersWorkspace({
                                                        }
                                                        onClick={() => {
                                                             setOrderId(o.id)
-                                                            setView('detail')
                                                        }}
                                                        onKeyDown={(e) => {
                                                             if (
@@ -367,7 +368,6 @@ export function OrdersWorkspace({
                                                             ) {
                                                                  e.preventDefault()
                                                                  setOrderId(o.id)
-                                                                 setView('detail')
                                                             }
                                                        }}
                                                        className={cn(
@@ -429,130 +429,121 @@ export function OrdersWorkspace({
                               {copy.refresh}
                          </p>
                     </section>
-
-                    {/* 3. Order detail */}
-                    <section
-                         aria-label={chosen ? chosen.number : copy.pickOrder}
-                         className={cn(
-                              'rounded-3xl border border-line bg-white p-4',
-                              view !== 'detail' && 'hidden lg:block',
-                         )}
-                    >
-                         {!chosen ? (
-                              <p className="text-sm text-ink-2">{copy.pickOrder}</p>
-                         ) : (
-                              <>
-                                   <div className="flex items-start justify-between gap-3">
-                                        <div>
-                                             <h2 className="tabular text-base font-bold text-ink">
-                                                  {chosen.number}
-                                             </h2>
-                                             <p className="mt-0.5 text-sm text-ink-2">
-                                                  {tableName(chosen.tableId)} ·{' '}
-                                                  {time(chosen.placedAt)}
-                                             </p>
-                                        </div>
-                                        <span
-                                             className={cn(
-                                                  'rounded-full px-2.5 py-1 text-xs font-semibold',
-                                                  STATUS_CHIP[chosen.status],
-                                             )}
-                                        >
-                                             {copy.status[chosen.status]}
-                                        </span>
-                                   </div>
-                                   <ul className="mt-4 divide-y divide-line text-sm">
-                                        {chosen.items.map((item, i) => (
-                                             <li key={i} className="flex gap-3 py-2.5">
-                                                  <span className="tabular font-bold text-ink">
-                                                       {item.quantity}×
-                                                  </span>
-                                                  <span className="min-w-0 flex-1">
-                                                       <span className="font-medium text-ink">
-                                                            {item.name}
-                                                       </span>
-                                                       {item.options.length > 0 && (
-                                                            <span className="block text-xs text-ink-2">
-                                                                 {item.options.join(' · ')}
-                                                            </span>
-                                                       )}
-                                                       {item.note && (
-                                                            <span className="mt-0.5 block text-xs font-semibold text-saffron-600">
-                                                                 “{item.note}”
-                                                            </span>
-                                                       )}
-                                                  </span>
-                                                  <span className="tabular text-ink-2">
-                                                       {formatMoney(item.lineTotal)}
-                                                  </span>
-                                             </li>
-                                        ))}
-                                   </ul>
-                                   {chosen.note && (
-                                        <p className="mt-2 rounded-xl bg-saffron-50 px-3 py-2 text-sm text-ink">
-                                             <span className="font-semibold">{copy.note}:</span>{' '}
-                                             {chosen.note}
-                                        </p>
-                                   )}
-                                   <dl className="tabular mt-3 space-y-1 border-t border-line pt-3 text-sm">
-                                        <div className="flex justify-between text-ink-2">
-                                             <dt>{copy.subtotal}</dt>
-                                             <dd>{formatMoney(chosen.subtotal)}</dd>
-                                        </div>
-                                        {chosen.serviceCharge > 0 && (
-                                             <div className="flex justify-between text-ink-2">
-                                                  <dt>{copy.serviceCharge}</dt>
-                                                  <dd>{formatMoney(chosen.serviceCharge)}</dd>
-                                             </div>
-                                        )}
-                                        {chosen.vat > 0 && (
-                                             <div className="flex justify-between text-ink-2">
-                                                  <dt>{copy.vat}</dt>
-                                                  <dd>{formatMoney(chosen.vat)}</dd>
-                                             </div>
-                                        )}
-                                        <div className="flex justify-between font-bold text-ink">
-                                             <dt>{copy.total}</dt>
-                                             <dd>{formatMoney(chosen.total)}</dd>
-                                        </div>
-                                   </dl>
-                                   {canEdit && (
-                                        <div className="mt-4 flex flex-wrap gap-2">
-                                             {nextButton(chosen, 'md')}
-                                             {canMove(chosen.status, 'cancelled') && (
-                                                  <button
-                                                       type="button"
-                                                       disabled={pending}
-                                                       onClick={() => setCancelling(chosen)}
-                                                       className="h-11 rounded-xl border border-line px-4 text-sm font-semibold text-error hover:bg-error/5"
-                                                  >
-                                                       {copy.cancel}
-                                                  </button>
-                                             )}
-                                        </div>
-                                   )}
-                                   <h3 className="mt-5 text-xs font-semibold tracking-wide text-ink-2 uppercase">
-                                        {copy.activity}
-                                   </h3>
-                                   <ol className="mt-2 space-y-1.5 text-xs text-ink-2">
-                                        {[...chosen.activity].reverse().map((a, i) => (
-                                             <li key={i} className="flex gap-2">
-                                                  <span className="tabular w-11 shrink-0">
-                                                       {time(a.at)}
-                                                  </span>
-                                                  <span>
-                                                       <span className="font-semibold text-ink">
-                                                            {copy.status[a.status]}
-                                                       </span>{' '}
-                                                       · {a.by}
-                                                  </span>
-                                             </li>
-                                        ))}
-                                   </ol>
-                              </>
-                         )}
-                    </section>
                </div>
+
+               {/* 3. Order detail — a side panel, so the floor plan and the list stay big */}
+               <TokScanModal
+                    title={chosen?.number ?? ''}
+                    description={
+                         chosen
+                              ? `${tableName(chosen.tableId)} · ${time(chosen.placedAt)}`
+                              : undefined
+                    }
+                    placement="right"
+                    isOpen={chosen !== null}
+                    onOpenChange={(open) => !open && setOrderId(null)}
+               >
+                    {chosen && (
+                         <ModalBody className="pb-6">
+                              <span
+                                   className={cn(
+                                        'inline-flex rounded-full px-2.5 py-1 text-xs font-semibold',
+                                        STATUS_CHIP[chosen.status],
+                                   )}
+                              >
+                                   {copy.status[chosen.status]}
+                              </span>
+                              <ul className="mt-4 divide-y divide-line text-sm">
+                                   {chosen.items.map((item, i) => (
+                                        <li key={i} className="flex gap-3 py-2.5">
+                                             <span className="tabular font-bold text-ink">
+                                                  {item.quantity}×
+                                             </span>
+                                             <span className="min-w-0 flex-1">
+                                                  <span className="font-medium text-ink">
+                                                       {item.name}
+                                                  </span>
+                                                  {item.options.length > 0 && (
+                                                       <span className="block text-xs text-ink-2">
+                                                            {item.options.join(' · ')}
+                                                       </span>
+                                                  )}
+                                                  {item.note && (
+                                                       <span className="mt-0.5 block text-xs font-semibold text-saffron-600">
+                                                            “{item.note}”
+                                                       </span>
+                                                  )}
+                                             </span>
+                                             <span className="tabular text-ink-2">
+                                                  {formatMoney(item.lineTotal)}
+                                             </span>
+                                        </li>
+                                   ))}
+                              </ul>
+                              {chosen.note && (
+                                   <p className="mt-2 rounded-xl bg-saffron-50 px-3 py-2 text-sm text-ink">
+                                        <span className="font-semibold">{copy.note}:</span>{' '}
+                                        {chosen.note}
+                                   </p>
+                              )}
+                              <dl className="tabular mt-3 space-y-1 border-t border-line pt-3 text-sm">
+                                   <div className="flex justify-between text-ink-2">
+                                        <dt>{copy.subtotal}</dt>
+                                        <dd>{formatMoney(chosen.subtotal)}</dd>
+                                   </div>
+                                   {chosen.serviceCharge > 0 && (
+                                        <div className="flex justify-between text-ink-2">
+                                             <dt>{copy.serviceCharge}</dt>
+                                             <dd>{formatMoney(chosen.serviceCharge)}</dd>
+                                        </div>
+                                   )}
+                                   {chosen.vat > 0 && (
+                                        <div className="flex justify-between text-ink-2">
+                                             <dt>{copy.vat}</dt>
+                                             <dd>{formatMoney(chosen.vat)}</dd>
+                                        </div>
+                                   )}
+                                   <div className="flex justify-between font-bold text-ink">
+                                        <dt>{copy.total}</dt>
+                                        <dd>{formatMoney(chosen.total)}</dd>
+                                   </div>
+                              </dl>
+                              {canEdit && (
+                                   <div className="mt-4 flex flex-wrap gap-2">
+                                        {nextButton(chosen, 'md')}
+                                        {canMove(chosen.status, 'cancelled') && (
+                                             <button
+                                                  type="button"
+                                                  disabled={pending}
+                                                  onClick={() => setCancelling(chosen)}
+                                                  className="h-11 rounded-xl border border-line px-4 text-sm font-semibold text-error hover:bg-error/5"
+                                             >
+                                                  {copy.cancel}
+                                             </button>
+                                        )}
+                                   </div>
+                              )}
+                              <h3 className="mt-5 text-xs font-semibold tracking-wide text-ink-2 uppercase">
+                                   {copy.activity}
+                              </h3>
+                              <ol className="mt-2 space-y-1.5 text-xs text-ink-2">
+                                   {[...chosen.activity].reverse().map((a, i) => (
+                                        <li key={i} className="flex gap-2">
+                                             <span className="tabular w-11 shrink-0">
+                                                  {time(a.at)}
+                                             </span>
+                                             <span>
+                                                  <span className="font-semibold text-ink">
+                                                       {copy.status[a.status]}
+                                                  </span>{' '}
+                                                  · {a.by}
+                                             </span>
+                                        </li>
+                                   ))}
+                              </ol>
+                         </ModalBody>
+                    )}
+               </TokScanModal>
 
                <TokScanModal
                     title={copy.cancelTitle}
