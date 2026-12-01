@@ -21,6 +21,19 @@ export type SeatLayerItem = {
      color: string
      /** Second line under the label; default "4 seats" (e.g. an open bill "$27.50") */
      caption?: string
+     /**
+      * A flag above the item with a line down to it — "this table needs you" (e.g. a new order):
+      * its text ("New · 2 min"), colour, and whether it pulses (pulsing stops for reduced motion).
+      */
+     marker?: SeatMarker
+}
+
+export type SeatMarker = {
+     text: string
+     color: string
+     /** Text colour on the flag (default white; use ink on light colours like saffron) */
+     textColor?: string
+     pulse?: boolean
 }
 
 /**

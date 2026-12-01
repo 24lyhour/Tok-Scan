@@ -1,5 +1,10 @@
 import { QrCode } from 'lucide-react'
 
+import { getNamespace } from '@/i18n/messages'
+import type { Organization } from '@/payload-types'
+import { interpolate } from '@/shared/i18n/format'
+import { getLocaleConfig, type Locale } from '@/shared/i18n/locales'
+
 import { Logo } from '@/shared/components/brand/logo'
 
 /**
@@ -35,5 +40,29 @@ export function GuestNotice({
                     <Logo size="sm" tagline={false} />
                </p>
           </main>
+     )
+}
+
+/** The notice for a QR code that can't open the menu: an old code, or a restaurant not open */
+export function GuestEntryNotice({
+     kind,
+     organization,
+     locale,
+}: {
+     kind: 'invalid' | 'unavailable'
+     organization: Organization
+     locale: Locale
+}) {
+     const m = getNamespace(locale, 'ordering').guest
+     const notice = kind === 'invalid' ? m.invalid : m.unavailable
+     return (
+          <div lang={getLocaleConfig(locale).htmlLang}>
+               <GuestNotice
+                    title={interpolate(notice.title, { restaurant: organization.name })}
+                    body={notice.body}
+                    restaurant={organization.name}
+                    poweredBy={getNamespace(locale, 'common').poweredBy}
+               />
+          </div>
      )
 }

@@ -20,6 +20,8 @@ export const APP_ROUTES = {
           template
                ? `/menu/design/preview?template=${encodeURIComponent(template)}`
                : '/menu/design/preview',
+     /** Orders (Module 1): floor plan, order tasks, order detail */
+     orders: '/orders',
      tables: '/tables',
      /** Tables page, "QR codes" tab: how many tables + their QR codes */
      tablesQr: '/tables?view=qr',

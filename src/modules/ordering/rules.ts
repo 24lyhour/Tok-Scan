@@ -1,0 +1,10 @@
+/**
+ * BROWSER-SAFE entry of the ordering module: constants, pure logic, error codes — no server code.
+ * For texts, client components and other modules. Inside this module, import relatively.
+ */
+export * from './collections/orders/constants'
+export * from './collections/table-sessions/constants'
+export { canMove, isActive, nextStatus } from './logic/lifecycle'
+export { shortOrderNumber } from './logic/numbers'
+export { lineTotal, orderTotals, type TaxSettings, type Totals } from './logic/totals'
+export { ORDERING_ERROR_CODES, type OrderingErrorCode } from './validation/errors'

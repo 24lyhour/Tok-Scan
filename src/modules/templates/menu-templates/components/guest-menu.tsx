@@ -1,4 +1,5 @@
 import { Clock, MapPin, Phone, Plus, Star, Wifi } from 'lucide-react'
+import type { ReactNode } from 'react'
 
 import type { TemplatesContent } from '@/i18n/messages'
 import type { GuestMenuCategory } from '@/modules/catalog'
@@ -36,6 +37,7 @@ export function GuestMenu({
      copy,
      khrRate,
      menu = null,
+     renderAdd,
 }: {
      template: MenuTemplate
      /** Logo, cover, description, Wi-Fi, contact, hours, social links */
@@ -51,6 +53,8 @@ export function GuestMenu({
      khrRate: number | null
      /** The menu on now (Lunch · 11:00–14:30) and, off-hours, the next one ("Dinner from 17:00") */
      menu?: { name: string; hours: string | null; next: string | null } | null
+     /** The guest page's "add to cart" button for a dish; without it (preview) a plain + is drawn */
+     renderAdd?: (dish: Dish) => ReactNode
 }) {
      const description = pickText(profile.description, locale)
      const openToday = today !== null && profile.hours.days.includes(today)
@@ -251,6 +255,7 @@ export function GuestMenu({
                                                             locale={locale}
                                                             copy={copy}
                                                             khrRate={khrRate}
+                                                            add={renderAdd?.(d)}
                                                        />
                                                   ))}
                                              </div>
@@ -277,12 +282,15 @@ function DishCard({
      locale,
      copy,
      khrRate,
+     add,
 }: {
      dish: Dish
      layout: MenuTemplate['layout']
      locale: Locale
      copy: TemplatesContent['guest']
      khrRate: number | null
+     /** The guest page's add button (else a plain +) */
+     add?: ReactNode
 }) {
      const name = pickText(dish.name, locale)
      const description = pickText(dish.description, locale)
@@ -341,12 +349,14 @@ function DishCard({
                                         {interpolate(copy.minutes, { count: dish.prepMinutes })}
                                    </span>
                               )}
-                              <span
-                                   aria-hidden
-                                   className="flex size-8 items-center justify-center rounded-full bg-(--tpl-accent) text-(--tpl-on-accent)"
-                              >
-                                   <Plus className="size-4" />
-                              </span>
+                              {add ?? (
+                                   <span
+                                        aria-hidden
+                                        className="flex size-8 items-center justify-center rounded-full bg-(--tpl-accent) text-(--tpl-on-accent)"
+                                   >
+                                        <Plus className="size-4" />
+                                   </span>
+                              )}
                          </span>
                     ) : (
                          <span className="rounded-full border border-(--tpl-border) px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-(--tpl-muted)">

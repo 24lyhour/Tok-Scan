@@ -36,8 +36,11 @@ export async function resetTestOwner(): Promise<void> {
                overrideAccess: true,
           })
           if (orgIds.length) {
-               // Dishes before categories (a category with dishes can't be deleted)
+               // Orders before the tables and branches they point at; dishes before categories
+               // (a category with dishes can't be deleted)
                for (const collection of [
+                    'orders',
+                    'table-sessions',
                     'products',
                     'categories',
                     'tables',

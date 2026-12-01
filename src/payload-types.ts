@@ -76,6 +76,8 @@ export interface Config {
     menus: Menu;
     categories: Category;
     products: Product;
+    'table-sessions': TableSession;
+    orders: Order;
     media: Media;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
@@ -92,6 +94,8 @@ export interface Config {
     menus: MenusSelect<false> | MenusSelect<true>;
     categories: CategoriesSelect<false> | CategoriesSelect<true>;
     products: ProductsSelect<false> | ProductsSelect<true>;
+    'table-sessions': TableSessionsSelect<false> | TableSessionsSelect<true>;
+    orders: OrdersSelect<false> | OrdersSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -478,6 +482,84 @@ export interface Product {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "table-sessions".
+ */
+export interface TableSession {
+  id: number;
+  tenant?: (number | null) | Organization;
+  number: string;
+  outlet: number | Outlet;
+  table: number | Table;
+  status: 'open' | 'awaiting_payment' | 'closed';
+  startedAt: string;
+  closedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "orders".
+ */
+export interface Order {
+  id: number;
+  tenant?: (number | null) | Organization;
+  number: string;
+  outlet: number | Outlet;
+  table: number | Table;
+  session: number | TableSession;
+  status: 'pending' | 'confirmed' | 'preparing' | 'ready' | 'served' | 'completed' | 'cancelled';
+  source: 'qr' | 'waiter';
+  note?: string | null;
+  items: {
+    product?: (number | null) | Product;
+    name:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+    options?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+    unitPrice: number;
+    quantity: number;
+    note?: string | null;
+    lineTotal: number;
+    id?: string | null;
+  }[];
+  subtotal: number;
+  serviceCharge: number;
+  vat: number;
+  total: number;
+  placedAt: string;
+  confirmedAt?: string | null;
+  preparingAt?: string | null;
+  readyAt?: string | null;
+  servedAt?: string | null;
+  completedAt?: string | null;
+  cancelledAt?: string | null;
+  activity?:
+    | {
+        at: string;
+        status: 'pending' | 'confirmed' | 'preparing' | 'ready' | 'served' | 'completed' | 'cancelled';
+        by: string;
+        id?: string | null;
+      }[]
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -531,6 +613,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'products';
         value: number | Product;
+      } | null)
+    | ({
+        relationTo: 'table-sessions';
+        value: number | TableSession;
+      } | null)
+    | ({
+        relationTo: 'orders';
+        value: number | Order;
       } | null)
     | ({
         relationTo: 'media';
@@ -869,6 +959,68 @@ export interface ProductsSelect<T extends boolean = true> {
         id?: T;
       };
   sortOrder?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "table-sessions_select".
+ */
+export interface TableSessionsSelect<T extends boolean = true> {
+  tenant?: T;
+  number?: T;
+  outlet?: T;
+  table?: T;
+  status?: T;
+  startedAt?: T;
+  closedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "orders_select".
+ */
+export interface OrdersSelect<T extends boolean = true> {
+  tenant?: T;
+  number?: T;
+  outlet?: T;
+  table?: T;
+  session?: T;
+  status?: T;
+  source?: T;
+  note?: T;
+  items?:
+    | T
+    | {
+        product?: T;
+        name?: T;
+        options?: T;
+        unitPrice?: T;
+        quantity?: T;
+        note?: T;
+        lineTotal?: T;
+        id?: T;
+      };
+  subtotal?: T;
+  serviceCharge?: T;
+  vat?: T;
+  total?: T;
+  placedAt?: T;
+  confirmedAt?: T;
+  preparingAt?: T;
+  readyAt?: T;
+  servedAt?: T;
+  completedAt?: T;
+  cancelledAt?: T;
+  activity?:
+    | T
+    | {
+        at?: T;
+        status?: T;
+        by?: T;
+        id?: T;
+      };
   updatedAt?: T;
   createdAt?: T;
 }

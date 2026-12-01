@@ -21,6 +21,7 @@ import {
      superAdminComponents,
      superAdminTranslations,
 } from './super-admin/payload'
+import { orderingCollections, orderingTenantScoped } from './ordering/payload'
 import { tablesCollections, tablesTenantScoped } from './tables/payload'
 import { tenancyCollections, tenancyPlugin, tenancyTenantScoped } from './tenancy/payload'
 
@@ -29,6 +30,7 @@ export const collections: CollectionConfig[] = [
      ...tenancyCollections,
      ...tablesCollections,
      ...catalogCollections,
+     ...orderingCollections,
      ...coreCollections,
 ]
 
@@ -37,6 +39,7 @@ const tenantScoped = {
      ...tenancyTenantScoped,
      ...tablesTenantScoped,
      ...catalogTenantScoped,
+     ...orderingTenantScoped,
      ...coreTenantScoped,
 }
 

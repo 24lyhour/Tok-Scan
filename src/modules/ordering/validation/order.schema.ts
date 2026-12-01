@@ -1,0 +1,45 @@
+/**
+ * The guest's "Send order" — what the phone sends. Only ids, quantities, choices and notes: the
+ * server finds the dishes and prices itself (never trusts the phone's prices).
+ */
+import { z } from 'zod'
+
+import { optionalText } from '@/shared/lib/validation'
+
+import { ORDER_LIMITS } from '../collections/orders/constants'
+
+const index = z.number().int().min(0).max(99)
+
+export const orderLineSchema = z.object({
+     dish: z.number().int().positive(),
+     quantity: z.number().int().min(1).max(ORDER_LIMITS.quantity),
+     /** Picked choices: option group index → choice index (as on the dish) */
+     choices: z.array(z.object({ group: index, choice: index })).max(ORDER_LIMITS.choices),
+     note: optionalText(ORDER_LIMITS.lineNote),
+})
+
+export const placeOrderSchema = z.object({
+     /** Which table: the QR code's address parts */
+     org: z.string().min(1).max(80),
+     table: z.string().min(1).max(20),
+     key: z.string().min(1).max(64),
+     lines: z.array(orderLineSchema).min(1).max(ORDER_LIMITS.lines),
+     note: optionalText(ORDER_LIMITS.orderNote),
+})
+
+export type OrderLineInput = z.output<typeof orderLineSchema>
+export type PlaceOrderInput = z.input<typeof placeOrderSchema>
+
+/** Staff moving an order: which order, to which status */
+export const setStatusSchema = z.object({
+     id: z.number().int().positive(),
+     status: z.enum([
+          'pending',
+          'confirmed',
+          'preparing',
+          'ready',
+          'served',
+          'completed',
+          'cancelled',
+     ]),
+})

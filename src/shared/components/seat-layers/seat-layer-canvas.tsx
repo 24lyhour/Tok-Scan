@@ -5,7 +5,20 @@ import type { KonvaEventObject } from 'konva/lib/Node'
 import type { Shape as KonvaShape } from 'konva/lib/Shape'
 import { Maximize2, Minus, Plus, RotateCw } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
-import { Circle, Ellipse, Group, Layer, Rect, Shape, Stage, Text } from 'react-konva'
+import Konva from 'konva'
+import {
+     Circle,
+     Ellipse,
+     Group,
+     Label,
+     Layer,
+     Line,
+     Rect,
+     Shape,
+     Stage,
+     Tag,
+     Text,
+} from 'react-konva'
 
 import { COLORS } from '@/shared/config/colors'
 import { cn } from '@/shared/lib/utils'
@@ -24,7 +37,7 @@ import {
      TILE_SIZE,
      turn,
 } from './geometry'
-import type { SeatLayerAction, SeatLayerItem, SeatLayerMode } from './types'
+import type { SeatLayerAction, SeatLayerItem, SeatLayerMode, SeatMarker } from './types'
 
 export type PlacedItem = SeatLayerItem & { at: Point }
 
@@ -34,6 +47,8 @@ const DOT_STEP = FLOOR.grid * 2
 const ZOOM = { min: 1, max: 3, step: 1.25 } as const
 /** Room above an item for its seats (the action buttons sit above that) */
 const SEAT_ROOM = CHAIR.gap + BENCH.thickness
+/** Room a marker needs above an item; nearer the top wall it hangs below instead */
+const MARKER_ROOM = SEAT_ROOM + 60
 
 type View = { zoom: number; x: number; y: number }
 const FIT: View = { zoom: 1, x: 0, y: 0 }
@@ -48,6 +63,96 @@ function drawDots(ctx: Context, shape: KonvaShape) {
           }
      }
      ctx.fillShape(shape)
+}
+
+/** A ring around an item that slowly pulses (a new order). Still for reduced-motion users. */
+function PulseRing({ width, height, color }: { width: number; height: number; color: string }) {
+     const ref = useRef<Konva.Rect>(null)
+     useEffect(() => {
+          const node = ref.current
+          if (!node || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+          const animation = new Konva.Animation((frame) => {
+               const t = ((frame?.time ?? 0) % 1600) / 1600
+               node.opacity(0.7 * (1 - t))
+               node.scale({ x: 1 + 0.18 * t, y: 1 + 0.18 * t })
+          }, node.getLayer())
+          animation.start()
+          return () => {
+               animation.stop()
+          }
+     }, [])
+     const w = width + 20
+     const h = height + 20
+     return (
+          <Rect
+               ref={ref}
+               x={width / 2}
+               y={height / 2}
+               offsetX={w / 2}
+               offsetY={h / 2}
+               width={w}
+               height={h}
+               cornerRadius={22}
+               stroke={color}
+               strokeWidth={3}
+               opacity={0.5}
+               listening={false}
+          />
+     )
+}
+
+/** The flag above an item with a glowing line down to it ("T07 · New · 2 min") */
+function Marker({
+     marker,
+     width,
+     height,
+     below,
+     font,
+}: {
+     marker: SeatMarker
+     width: number
+     height: number
+     /** No room above the item (top of the room): the flag hangs below it, pointing up */
+     below: boolean
+     font: string
+}) {
+     const tip = below ? height + SEAT_ROOM + 10 : -SEAT_ROOM - 10
+     return (
+          <>
+               <Line
+                    points={[width / 2, tip, width / 2, below ? height + 4 : -4]}
+                    stroke={marker.color}
+                    strokeWidth={3}
+                    lineCap="round"
+                    opacity={0.75}
+                    shadowColor={marker.color}
+                    shadowBlur={12}
+                    shadowOpacity={0.9}
+                    listening={false}
+               />
+               <Label x={width / 2} y={tip}>
+                    <Tag
+                         fill={marker.color}
+                         cornerRadius={14}
+                         pointerDirection={below ? 'up' : 'down'}
+                         pointerWidth={14}
+                         pointerHeight={9}
+                         shadowColor={COLORS.ink}
+                         shadowBlur={10}
+                         shadowOpacity={0.25}
+                         shadowOffsetY={3}
+                    />
+                    <Text
+                         text={marker.text}
+                         fontFamily={font}
+                         fontSize={16}
+                         fontStyle="bold"
+                         padding={9}
+                         fill={marker.textColor ?? 'white'}
+                    />
+               </Label>
+          </>
+     )
 }
 
 /** Chairs, stools and sofa benches share one look */
@@ -97,9 +202,12 @@ export default function SeatLayerCanvas({
      action,
      onSelect,
      onMove,
+     fit = 'room',
 }: {
      items: PlacedItem[]
      mode: SeatLayerMode
+     /** What the plan first shows (and the fit button returns to): the whole room, or the tables */
+     fit?: 'room' | 'items'
      selected: number | null
      /** Accessible name of the plan */
      label: string
@@ -112,7 +220,8 @@ export default function SeatLayerCanvas({
      const box = useRef<HTMLDivElement>(null)
      const [width, setWidth] = useState(0)
      const [font, setFont] = useState('sans-serif')
-     const [view, setView] = useState<View>(FIT)
+     // null = fitted (the whole room, or the tables) — worked out from the box size on every render
+     const [zoomed, setView] = useState<View | null>(null)
      const [hovered, setHovered] = useState<number | null>(null)
      const [dragging, setDragging] = useState<number | null>(null)
      const canMove = mode === 'edit' && Boolean(onMove)
@@ -123,7 +232,7 @@ export default function SeatLayerCanvas({
           if (!el) return
           const observer = new ResizeObserver(([entry]) => {
                setWidth(entry?.contentRect.width ?? 0)
-               setView(FIT)
+               setView(null)
           })
           observer.observe(el)
           // The canvas draws its own text: use the page's font (Khmer / Chinese included)
@@ -133,7 +242,6 @@ export default function SeatLayerCanvas({
 
      const base = width / FLOOR.width
      const height = FLOOR.height * base
-     const scale = base * view.zoom
 
      /** Keep the zoomed room covering the box (no empty space past its walls) */
      const clampView = (v: View): View => ({
@@ -141,6 +249,33 @@ export default function SeatLayerCanvas({
           x: Math.min(0, Math.max(width - FLOOR.width * base * v.zoom, v.x)),
           y: Math.min(0, Math.max(height - FLOOR.height * base * v.zoom, v.y)),
      })
+     /** The fitted view: the whole room, or zoomed to the tables (with room for seats and markers) */
+     function fitView(): View {
+          if (fit === 'room' || items.length === 0 || width === 0) return FIT
+          const pad = MARKER_ROOM + 20
+          const boxes = items.map((t) => ({ ...t.at, ...footprint(t.shape, t.rotation ?? 0) }))
+          const left = Math.max(0, Math.min(...boxes.map((b) => b.x)) - pad)
+          const top = Math.max(0, Math.min(...boxes.map((b) => b.y)) - pad)
+          const right = Math.min(FLOOR.width, Math.max(...boxes.map((b) => b.x + b.width)) + pad)
+          const bottom = Math.min(FLOOR.height, Math.max(...boxes.map((b) => b.y + b.height)) + pad)
+          const zoom = Math.min(
+               ZOOM.max,
+               Math.max(
+                    ZOOM.min,
+                    Math.min(FLOOR.width / (right - left), FLOOR.height / (bottom - top)),
+               ),
+          )
+          const s = base * zoom
+          return clampView({
+               zoom,
+               x: width / 2 - ((left + right) / 2) * s,
+               y: height / 2 - ((top + bottom) / 2) * s,
+          })
+     }
+
+     const view = zoomed ?? fitView()
+     const scale = base * view.zoom
+
      /** Zoom keeping the floor point under `at` (box pixels) still */
      const zoomAt = (zoom: number, at: Point = { x: width / 2, y: height / 2 }) => {
           const next = Math.min(ZOOM.max, Math.max(ZOOM.min, zoom))
@@ -336,6 +471,13 @@ export default function SeatLayerCanvas({
                                              onMouseDown={(e) => canMove && cursor(e, 'grabbing')}
                                              onMouseUp={(e) => canMove && cursor(e, 'grab')}
                                         >
+                                             {t.marker?.pulse && (
+                                                  <PulseRing
+                                                       width={fp.width}
+                                                       height={fp.height}
+                                                       color={t.marker.color}
+                                                  />
+                                             )}
                                              {/* The item and its seats, turned around the middle of its box */}
                                              <Group
                                                   name="top"
@@ -416,6 +558,15 @@ export default function SeatLayerCanvas({
                                                        listening={false}
                                                   />
                                              )}
+                                             {t.marker && (
+                                                  <Marker
+                                                       marker={t.marker}
+                                                       width={fp.width}
+                                                       height={fp.height}
+                                                       below={t.at.y < MARKER_ROOM}
+                                                       font={font}
+                                                  />
+                                             )}
                                         </Group>
                                    )
                               })}
@@ -474,8 +625,8 @@ export default function SeatLayerCanvas({
                          {
                               label: labels.fit,
                               icon: Maximize2,
-                              onClick: () => setView(FIT),
-                              disabled: view.zoom === 1,
+                              onClick: () => setView(null),
+                              disabled: zoomed === null,
                          },
                     ].map(({ label: name, icon: Icon, onClick, disabled }) => (
                          <button

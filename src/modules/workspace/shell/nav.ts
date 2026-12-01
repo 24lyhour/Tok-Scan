@@ -74,7 +74,7 @@ export const NAV: { group: NavGroupId; items: NavItem[] }[] = [
      {
           group: 'operations',
           items: [
-               { id: 'orders', icon: ClipboardList },
+               { id: 'orders', icon: ClipboardList, href: APP_ROUTES.orders },
                { id: 'billing', icon: ReceiptText },
                { id: 'payments', icon: Wallet },
                { id: 'tables', icon: UtensilsCrossed, href: APP_ROUTES.tables },
