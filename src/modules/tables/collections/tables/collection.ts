@@ -10,7 +10,7 @@ import {
 } from '@/modules/core/payload'
 import { relationId } from '@/shared/lib/payload'
 
-import { TABLE_DEFAULTS, TABLE_LIMITS } from './constants'
+import { FLOOR, TABLE_DEFAULTS, TABLE_LIMITS, TABLE_SHAPES } from './constants'
 import { requireSameTenantMenu } from './hooks/require-same-tenant-menu'
 
 /**
@@ -62,7 +62,29 @@ export const Tables: CollectionConfig = {
                defaultValue: TABLE_DEFAULTS.zone,
                maxLength: TABLE_LIMITS.zone,
           },
-          { name: 'seats', type: 'number', defaultValue: TABLE_DEFAULTS.seats, min: 1 },
+          {
+               name: 'seats',
+               type: 'number',
+               defaultValue: TABLE_DEFAULTS.seats,
+               min: 1,
+               max: TABLE_LIMITS.seats,
+          },
+          {
+               name: 'shape',
+               type: 'select',
+               options: [...TABLE_SHAPES],
+               defaultValue: TABLE_DEFAULTS.shape,
+          },
+          {
+               // Where the table stands on the floor plan (/tables). Empty = placed automatically.
+               name: 'floor',
+               type: 'group',
+               admin: { description: 'Position on the floor plan — set by dragging the table' },
+               fields: [
+                    { name: 'x', type: 'number', min: 0, max: FLOOR.width },
+                    { name: 'y', type: 'number', min: 0, max: FLOOR.height },
+               ],
+          },
           {
                name: 'qrKey',
                type: 'text',

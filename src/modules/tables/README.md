@@ -2,13 +2,20 @@
 
 Design: guide p.15 · Each table has its own QR code: `https://<domain>/r/<orgSlug>/t/<label>?k=<qrKey>`.
 
-| Folder / file            | What                                                                                     |
-| ------------------------ | ---------------------------------------------------------------------------------------- |
-| `collections/tables/`    | `tables` — label (T01…), number, zone, seats, secret `qrKey`. Tenant- and outlet-scoped. |
-| `qr.ts`                  | `tableLabel`, `newQrKey`, `buildTableQrUrl`, `qrSvg` (one QR look everywhere)            |
-| `components/qr-code.tsx` | `QrCode` — QR drawn in the browser                                                       |
+| Folder / file         | What                                                                                                              |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `collections/tables/` | `tables` — label (T01…), number, zone, seats, shape, floor position (`floor.x/y`), secret `qrKey`. Outlet-scoped. |
+| `floor/`              | `/tables` floor plan: zone tabs, drag to move (react-konva, browser only), table drawer (zone · seats · shape)    |
+| `floor/geometry.ts`   | snap to the grid, keep inside the room, place never-moved tables automatically (pure, tested)                     |
+| `validation/`         | error codes · `table.schema` (drawer) · `position.schema` (a move)                                                |
+| `qr.ts`               | `tableLabel`, `newQrKey`, `buildTableQrUrl`, `qrSvg` (one QR look everywhere)                                     |
+| `components/`         | `QrCode` (QR drawn in the browser) · `TableStatusGrid` (dashboard)                                                |
+| `status.ts`           | statuses + their colours (classes, and plain colours for the canvas)                                              |
 
-Who can do what: members read; owner/admin create, change and delete (`@/modules/core`).
-Changing `qrKey` invalidates printed codes. The guest page `/r/<slug>/t/<label>` comes with Module 1 (menu).
+The floor plan works in its own units (1200 × 800, 20-unit grid) and scales to the screen. The same
+tables are also listed as buttons under the plan: a canvas can't be used with a keyboard or a screen reader.
 
-Entry points: `index.ts` (QR helpers, `QrCode`, constants) · `payload.ts` (collection, registry only).
+Who can do what: members read; owner/admin create, change, move and delete (`@/modules/core`).
+Changing `qrKey` invalidates printed codes. Live table status comes with Module 1 (orders); until then every table is "Available".
+
+Entry points: `index.ts` (pages + everything in rules) · `rules.ts` (browser-safe: constants, QR helpers, schemas, small components — for other modules) · `payload.ts` (collection, registry only).

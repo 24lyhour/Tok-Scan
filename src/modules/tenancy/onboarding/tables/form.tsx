@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from 'react'
 
-import { buildTableQrUrl, QrCode, TABLE_LIMITS, tableLabel } from '@/modules/tables'
+import { buildTableQrUrl, QrCode, TABLE_LIMITS, tableLabel } from '@/modules/tables/rules'
 import { useTranslations } from '@/i18n/client'
 import { interpolate, localizeDigits } from '@/shared/i18n/format'
 import { formValues } from '@/shared/lib/validation'

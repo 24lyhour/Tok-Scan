@@ -353,6 +353,14 @@ export interface Table {
   number: number;
   zone?: string | null;
   seats?: number | null;
+  shape?: ('square' | 'round' | 'long') | null;
+  /**
+   * Position on the floor plan — set by dragging the table
+   */
+  floor?: {
+    x?: number | null;
+    y?: number | null;
+  };
   /**
    * Secret part of the QR link — regenerate to revoke printed codes
    */
@@ -743,6 +751,13 @@ export interface TablesSelect<T extends boolean = true> {
   number?: T;
   zone?: T;
   seats?: T;
+  shape?: T;
+  floor?:
+    | T
+    | {
+        x?: T;
+        y?: T;
+      };
   qrKey?: T;
   active?: T;
   menu?: T;

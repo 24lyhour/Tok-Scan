@@ -1,0 +1,22 @@
+/** Edit one table (floor plan drawer) — Zod schema shared by the form and the server action. */
+import { z } from 'zod'
+
+import { numberField, optionalText, type SchemaField } from '@/shared/lib/validation'
+
+import { TABLE_DEFAULTS, TABLE_LIMITS, TABLE_SHAPES } from '../collections/tables/constants'
+
+export const tableSchema = z.object({
+     /** Left empty, the table goes in "Indoor" */
+     zone: optionalText(TABLE_LIMITS.zone).transform((zone) => zone || TABLE_DEFAULTS.zone),
+     seats: numberField('seatsInvalid', 1, TABLE_LIMITS.seats).refine(
+          Number.isInteger,
+          'seatsInvalid',
+     ),
+     shape: z.enum(TABLE_SHAPES, 'required'),
+})
+
+export type TableField = SchemaField<typeof tableSchema>
+export type TableInput = z.output<typeof tableSchema>
+
+/** Field order on screen (the first invalid one gets focus) */
+export const TABLE_FIELDS: readonly TableField[] = ['zone', 'seats', 'shape']

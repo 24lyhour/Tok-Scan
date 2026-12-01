@@ -2,7 +2,7 @@
 
 import { redirect } from 'next/navigation'
 
-import { newQrKey, TABLE_DEFAULTS, tableLabel } from '@/modules/tables'
+import { newQrKey, TABLE_DEFAULTS, tableLabel } from '@/modules/tables/rules'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formValues } from '@/shared/lib/validation'
 
@@ -50,7 +50,9 @@ export async function saveTables(
                          },
                          overrideAccess: true,
                     })
-               } else if (existing.zone !== zone) {
+               } else if (returnTo === 'dashboard' && existing.zone !== zone) {
+                    // Onboarding: one zone for all. On /tables each table keeps the zone set on
+                    // the floor plan; the zone here is only for the tables being added.
                     await payload.update({
                          collection: 'tables',
                          id: existing.id,
