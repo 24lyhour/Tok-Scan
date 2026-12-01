@@ -23,6 +23,7 @@ export const COLORS = {
      warning: '#d97706',
      info: '#2563eb',
      progress: '#7c3aed',
+     error: '#dc2626',
 } as const
 
 export type ColorToken = keyof typeof COLORS

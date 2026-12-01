@@ -27,4 +27,4 @@ export {
      type SeatRotation,
      type SeatShape,
 } from './geometry'
-export type { SeatLayerAction, SeatLayerItem, SeatLayerMode } from './types'
+export type { SeatLayerAction, SeatLayerItem, SeatLayerMode, SeatMarker } from './types'

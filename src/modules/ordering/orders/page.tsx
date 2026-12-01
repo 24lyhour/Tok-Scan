@@ -1,0 +1,42 @@
+import type { Metadata } from 'next'
+
+import { TranslationsProvider } from '@/i18n/provider'
+import { getTranslations } from '@/i18n/server'
+import { loadOutletTables } from '@/modules/tables'
+import { getOrgContext, getPublicOrigin } from '@/modules/tenancy'
+
+import { LiveRefresh } from '../guest/components/live-refresh'
+import { OrdersWorkspace } from './components/orders-workspace'
+import { loadOutletOrders } from './data'
+
+export async function ordersMetadata(): Promise<Metadata> {
+     const { m } = await getTranslations('ordering')
+     return { title: m.staff.metaTitle }
+}
+
+/**
+ * /orders — the branch's orders (Module 1 + guide p.10), in three parts: the floor plan with a
+ * marker on every table that needs staff, the order tasks (New · Preparing · Ready · Served), and
+ * the chosen order's detail with its next step. Updates every 10 seconds.
+ */
+export async function OrdersPage() {
+     const { payload, user, organization, outlet, canEdit } = await getOrgContext()
+     const { locale } = await getTranslations('ordering')
+     const qr = { origin: await getPublicOrigin(), orgSlug: organization.slug }
+     const [tables, { orders, sessions }] = await Promise.all([
+          loadOutletTables(payload, outlet.id, qr),
+          loadOutletOrders(payload, user, outlet.id, locale),
+     ])
+
+     return (
+          <TranslationsProvider namespaces={['ordering', 'tables']}>
+               <LiveRefresh />
+               <OrdersWorkspace
+                    tables={tables}
+                    orders={orders}
+                    sessions={sessions}
+                    canEdit={canEdit}
+               />
+          </TranslationsProvider>
+     )
+}

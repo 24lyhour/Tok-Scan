@@ -1,0 +1,130 @@
+import type { CollectionConfig } from 'payload'
+
+import { ADMIN_GROUPS, nobody, tenantManagers, tenantMembers } from '@/modules/core/payload'
+
+import { serverOnly } from '../server-write'
+
+import { ORDER_LIMITS, ORDER_SOURCES, ORDER_STATUSES } from './constants'
+
+/**
+ * Orders (Module 1, guide p.10 + p.19). Tenant- and outlet-scoped. Created only by the server
+ * (the guest's "Send order", checked against the database prices); staff then move the status
+ * (Orders page). Each line keeps a copy of the dish name and price at the time of ordering, so
+ * later menu changes never change an order. Never deleted (financial history).
+ */
+export const Orders: CollectionConfig = {
+     slug: 'orders',
+     admin: {
+          group: ADMIN_GROUPS.restaurant,
+          useAsTitle: 'number',
+          defaultColumns: ['number', 'table', 'status', 'total', 'placedAt'],
+     },
+     access: {
+          read: tenantMembers,
+          create: nobody,
+          update: tenantManagers,
+          delete: nobody,
+     },
+     // One number per branch (ORD-YYMMDD-NNNN is counted per branch per day)
+     indexes: [{ fields: ['outlet', 'number'], unique: true }],
+     fields: [
+          { name: 'number', type: 'text', required: true, index: true, access: serverOnly },
+          {
+               name: 'outlet',
+               type: 'relationship',
+               relationTo: 'outlets',
+               required: true,
+               index: true,
+               access: serverOnly,
+          },
+          {
+               name: 'table',
+               type: 'relationship',
+               relationTo: 'tables',
+               required: true,
+               index: true,
+               access: serverOnly,
+          },
+          {
+               name: 'session',
+               type: 'relationship',
+               relationTo: 'table-sessions',
+               required: true,
+               index: true,
+               access: serverOnly,
+          },
+          {
+               name: 'status',
+               type: 'select',
+               options: [...ORDER_STATUSES],
+               defaultValue: 'pending',
+               required: true,
+               index: true,
+          },
+          {
+               name: 'source',
+               type: 'select',
+               options: [...ORDER_SOURCES],
+               defaultValue: 'qr',
+               required: true,
+               access: serverOnly,
+          },
+          { name: 'note', type: 'textarea', maxLength: ORDER_LIMITS.orderNote, access: serverOnly },
+          {
+               name: 'items',
+               type: 'array',
+               required: true,
+               minRows: 1,
+               maxRows: ORDER_LIMITS.lines,
+               access: serverOnly,
+               fields: [
+                    // The dish (may be deleted later — the copies below keep the order readable)
+                    { name: 'product', type: 'relationship', relationTo: 'products' },
+                    /** Dish name at the time ({ en, km, zh }) */
+                    { name: 'name', type: 'json', required: true },
+                    /** Chosen options at the time: [{ group, choice, priceDelta }] */
+                    { name: 'options', type: 'json' },
+                    /** Dish price + options, USD */
+                    { name: 'unitPrice', type: 'number', required: true, min: 0 },
+                    {
+                         name: 'quantity',
+                         type: 'number',
+                         required: true,
+                         min: 1,
+                         max: ORDER_LIMITS.quantity,
+                    },
+                    { name: 'note', type: 'text', maxLength: ORDER_LIMITS.lineNote },
+                    { name: 'lineTotal', type: 'number', required: true, min: 0 },
+               ],
+          },
+          { name: 'subtotal', type: 'number', required: true, min: 0, access: serverOnly },
+          { name: 'serviceCharge', type: 'number', required: true, min: 0, access: serverOnly },
+          { name: 'vat', type: 'number', required: true, min: 0, access: serverOnly },
+          { name: 'total', type: 'number', required: true, min: 0, access: serverOnly },
+          // When each step happened (set by the server with the status)
+          { name: 'placedAt', type: 'date', required: true, index: true, access: serverOnly },
+          { name: 'confirmedAt', type: 'date', access: serverOnly },
+          { name: 'preparingAt', type: 'date', access: serverOnly },
+          { name: 'readyAt', type: 'date', access: serverOnly },
+          { name: 'servedAt', type: 'date', access: serverOnly },
+          { name: 'completedAt', type: 'date', access: serverOnly },
+          { name: 'cancelledAt', type: 'date', access: serverOnly },
+          {
+               // Who did what, when (guide p.10 "Activity & audit"); written by the server only
+               name: 'activity',
+               type: 'array',
+               access: serverOnly,
+               fields: [
+                    { name: 'at', type: 'date', required: true },
+                    {
+                         name: 'status',
+                         type: 'select',
+                         options: [...ORDER_STATUSES],
+                         required: true,
+                    },
+                    /** "Guest · Table 07", or the staff member's name */
+                    { name: 'by', type: 'text', required: true },
+               ],
+          },
+     ],
+}

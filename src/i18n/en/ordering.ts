@@ -1,4 +1,7 @@
-/** English — Module 1, customer QR ordering: the guest's table page. The source of truth. */
+/** English — Module 1, customer QR ordering: the guest's table page and the staff Orders page. */
+import type { OrderingErrorCode, OrderStatus } from '@/modules/ordering/rules'
+import type { PluralForms } from '@/shared/i18n/format'
+
 export type OrderingContent = {
      guest: {
           /** `{label}` — "Table T07" on the menu */
@@ -11,7 +14,92 @@ export type OrderingContent = {
           invalid: { title: string; body: string }
           /** Restaurant suspended / closed, or this branch closed. `{restaurant}` */
           unavailable: { title: string; body: string }
+          /** `{name}` */
+          add: string
+          added: string
+          required: string
+          optional: string
+          chooseOne: string
+          chooseAny: string
+          instructions: string
+          instructionsPlaceholder: string
+          fewer: string
+          more: string
+          /** `{price}` */
+          addToCart: string
+          viewCart: string
+          items: PluralForms
+          /** `{table}` */
+          cartTitle: string
+          /** `{name}` */
+          remove: string
+          emptyCart: { title: string; body: string; action: string }
+          orderNote: string
+          orderNotePlaceholder: string
+          subtotal: string
+          /** `{percent}` */
+          serviceCharge: string
+          vat: string
+          estimated: string
+          payLater: string
+          send: string
+          confirmTitle: string
+          confirmBody: string
+          sending: string
+          keepEditing: string
+          placedTitle: string
+          placedBody: string
+          /** `{table}` */
+          ordersTitle: string
+          live: string
+          orderMore: string
+          myOrders: string
+          noOrders: string
+          total: string
+          /** The guest's words for each status */
+          status: Record<OrderStatus, string>
      }
+     staff: {
+          metaTitle: string
+          tabs: {
+               label: string
+               new: string
+               preparing: string
+               ready: string
+               served: string
+               all: string
+          }
+          search: string
+          floorLabel: string
+          allTables: string
+          showAll: string
+          empty: string
+          pickOrder: string
+          /** `{label}` */
+          table: string
+          /** `{count}` minutes waiting */
+          wait: string
+          items: PluralForms
+          /** The button for the next step, by the status it moves TO */
+          next: Record<'confirmed' | 'preparing' | 'ready' | 'served' | 'completed', string>
+          cancel: string
+          cancelTitle: string
+          cancelBody: string
+          keep: string
+          activity: string
+          note: string
+          subtotal: string
+          serviceCharge: string
+          vat: string
+          total: string
+          updated: string
+          /** `{table}` */
+          newOrder: string
+          refresh: string
+          /** Staff words for each status */
+          status: Record<OrderStatus, string>
+     }
+     errors: Record<OrderingErrorCode, string>
 }
 
 export const ordering: OrderingContent = {
@@ -27,5 +115,116 @@ export const ordering: OrderingContent = {
                title: '{restaurant} isn’t open here right now',
                body: 'The menu can’t be opened at the moment. Please ask a member of staff.',
           },
+          add: 'Add {name}',
+          added: '{name} added',
+          required: 'Required',
+          optional: 'Optional',
+          chooseOne: 'Choose 1',
+          chooseAny: 'Choose any',
+          instructions: 'Special instructions',
+          instructionsPlaceholder: 'e.g. No chilli please',
+          fewer: 'Fewer',
+          more: 'More',
+          addToCart: 'Add to cart · {price}',
+          viewCart: 'View cart',
+          items: { one: '{count} item', other: '{count} items' },
+          cartTitle: 'Your cart · {table}',
+          remove: 'Remove {name}',
+          emptyCart: {
+               title: 'Your cart is empty',
+               body: 'Browse the menu and tap + to add dishes. Your order goes straight to the kitchen.',
+               action: 'Browse menu',
+          },
+          orderNote: 'Note for the whole order',
+          orderNotePlaceholder: 'e.g. We’re in a hurry',
+          subtotal: 'Subtotal',
+          serviceCharge: 'Service charge {percent}%',
+          vat: 'VAT {percent}%',
+          estimated: 'Estimated total',
+          payLater: 'You’ll pay once at the end — all your orders join one bill.',
+          send: 'Send order',
+          confirmTitle: 'Send order to the kitchen?',
+          confirmBody: 'You can’t change it once the kitchen accepts it.',
+          sending: 'Sending…',
+          keepEditing: 'Keep editing',
+          placedTitle: 'Order placed!',
+          placedBody: 'The kitchen has your order. This page updates by itself as it’s prepared.',
+          ordersTitle: 'Your orders · {table}',
+          live: 'Live',
+          orderMore: 'Order more',
+          myOrders: 'My orders',
+          noOrders: 'No orders yet.',
+          total: 'Total',
+          status: {
+               pending: 'Sent — waiting for the kitchen',
+               confirmed: 'Accepted by the kitchen',
+               preparing: 'Being prepared',
+               ready: 'Ready — on its way to you',
+               served: 'Served',
+               completed: 'Paid',
+               cancelled: 'Cancelled',
+          },
+     },
+     staff: {
+          metaTitle: 'Orders',
+          tabs: {
+               label: 'Order status',
+               new: 'New',
+               preparing: 'Preparing',
+               ready: 'Ready',
+               served: 'Served',
+               all: 'All today',
+          },
+          search: 'Order, table or dish',
+          floorLabel: 'Floor plan of {zone}',
+          allTables: 'All tables',
+          showAll: 'Show all tables',
+          empty: 'No orders here.',
+          pickOrder: 'Choose an order to see it here.',
+          table: 'Table {label}',
+          wait: '{count} min',
+          items: { one: '{count} item', other: '{count} items' },
+          next: {
+               confirmed: 'Accept',
+               preparing: 'Start preparing',
+               ready: 'Mark ready',
+               served: 'Mark served',
+               completed: 'Complete',
+          },
+          cancel: 'Cancel order',
+          cancelTitle: 'Cancel this order?',
+          cancelBody: 'The guest will see it as cancelled. This can’t be undone.',
+          keep: 'Keep order',
+          activity: 'Activity',
+          note: 'Note',
+          subtotal: 'Subtotal',
+          serviceCharge: 'Service charge',
+          vat: 'VAT',
+          total: 'Total',
+          updated: 'Order updated',
+          newOrder: 'New order · {table}',
+          refresh: 'Updates every 10 seconds',
+          status: {
+               pending: 'New',
+               confirmed: 'Accepted',
+               preparing: 'Preparing',
+               ready: 'Ready',
+               served: 'Served',
+               completed: 'Completed',
+               cancelled: 'Cancelled',
+          },
+     },
+     errors: {
+          invalidTable:
+               'This QR code doesn’t work any more. Please scan the code on your table again.',
+          unavailable:
+               'The restaurant isn’t taking orders right now. Please ask a member of staff.',
+          dishUnavailable:
+               'A dish in your cart is sold out or no longer on the menu. Please remove it.',
+          optionsInvalid: 'Please choose the options for each dish again.',
+          tooMany: 'You’ve just sent several orders. Please wait a minute, or ask a member of staff.',
+          emptyCart: 'Your cart is empty.',
+          statusInvalid: 'This order can’t be changed like that any more.',
+          generic: 'Something went wrong. Please try again.',
      },
 }

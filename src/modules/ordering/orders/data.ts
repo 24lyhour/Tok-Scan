@@ -1,0 +1,135 @@
+import 'server-only'
+
+import type { Payload } from 'payload'
+
+import type { Order, TableSession } from '@/payload-types'
+import type { Locale } from '@/shared/i18n/locales'
+import { pickText, type TranslatedText } from '@/shared/i18n/translated-text'
+import { relationId } from '@/shared/lib/payload'
+
+import type { OrderSource, OrderStatus } from '../collections/orders/constants'
+import type { SessionStatus } from '../collections/table-sessions/constants'
+import { isActive } from '../logic/lifecycle'
+import { shortOrderNumber, startOfRestaurantDay } from '../logic/numbers'
+
+/** An order as the Orders page shows it — names already in the staff member's language */
+export type StaffOrder = {
+     id: number
+     number: string
+     short: string
+     tableId: number
+     sessionId: number
+     status: OrderStatus
+     source: OrderSource
+     note: string
+     items: { name: string; options: string[]; quantity: number; note: string; lineTotal: number }[]
+     itemCount: number
+     subtotal: number
+     serviceCharge: number
+     vat: number
+     total: number
+     placedAt: string
+     /** Minutes since it was placed (worked out on the server, so pages agree) */
+     waitMinutes: number
+     activity: { at: string; status: OrderStatus; by: string }[]
+}
+
+/** An open visit: whether the bill was asked for, and its running total */
+export type StaffSession = { id: number; tableId: number; status: SessionStatus; total: number }
+
+const isText = (v: unknown): v is TranslatedText =>
+     typeof v === 'object' && v !== null && 'en' in v && typeof v.en === 'string'
+
+function toStaffOrder(o: Order, locale: Locale, now: number): StaffOrder {
+     const items = (o.items ?? []).map((item) => ({
+          name: isText(item.name) ? pickText(item.name, locale) : '',
+          options: Array.isArray(item.options)
+               ? item.options.flatMap((opt) =>
+                      typeof opt === 'object' && opt && 'choice' in opt && isText(opt.choice)
+                           ? [pickText(opt.choice, locale)]
+                           : [],
+                 )
+               : [],
+          quantity: item.quantity,
+          note: item.note ?? '',
+          lineTotal: item.lineTotal,
+     }))
+     return {
+          id: o.id,
+          number: o.number,
+          short: shortOrderNumber(o.number),
+          tableId: relationId(o.table) ?? 0,
+          sessionId: relationId(o.session) ?? 0,
+          status: o.status,
+          source: o.source,
+          note: o.note ?? '',
+          items,
+          itemCount: items.reduce((sum, i) => sum + i.quantity, 0),
+          subtotal: o.subtotal,
+          serviceCharge: o.serviceCharge,
+          vat: o.vat,
+          total: o.total,
+          placedAt: o.placedAt,
+          waitMinutes: Math.max(0, Math.floor((now - new Date(o.placedAt).getTime()) / 60_000)),
+          activity: (o.activity ?? []).map((a) => ({ at: a.at, status: a.status, by: a.by })),
+     }
+}
+
+/**
+ * The branch's orders for the Orders page: today's (Phnom Penh), plus any older one still being
+ * handled, newest first — and the open visits with their running totals. Read as the signed-in
+ * staff member (access rules apply), never with overrideAccess.
+ */
+export async function loadOutletOrders(
+     payload: Payload,
+     user: { id: number; collection: 'users' } & object,
+     outletId: number,
+     locale: Locale,
+): Promise<{ orders: StaffOrder[]; sessions: StaffSession[] }> {
+     const now = Date.now()
+     const [orders, sessions] = await Promise.all([
+          payload.find({
+               collection: 'orders',
+               where: {
+                    outlet: { equals: outletId },
+                    or: [
+                         { placedAt: { greater_than_equal: startOfRestaurantDay().toISOString() } },
+                         {
+                              status: {
+                                   in: ['pending', 'confirmed', 'preparing', 'ready', 'served'],
+                              },
+                         },
+                    ],
+               },
+               sort: '-placedAt',
+               limit: 300,
+               depth: 0,
+               user,
+               overrideAccess: false,
+          }),
+          payload.find({
+               collection: 'table-sessions',
+               where: { outlet: { equals: outletId }, status: { not_equals: 'closed' } },
+               pagination: false,
+               depth: 0,
+               user,
+               overrideAccess: false,
+          }),
+     ])
+     const staffOrders = orders.docs.map((o) => toStaffOrder(o, locale, now))
+     const totalOf = (session: TableSession) =>
+          staffOrders
+               .filter((o) => o.sessionId === session.id && o.status !== 'cancelled')
+               .reduce((sum, o) => sum + o.total, 0)
+     return {
+          orders: staffOrders,
+          sessions: sessions.docs.map((s) => ({
+               id: s.id,
+               tableId: relationId(s.table) ?? 0,
+               status: s.status,
+               total: Math.round(totalOf(s) * 100) / 100,
+          })),
+     }
+}
+
+export { isActive }

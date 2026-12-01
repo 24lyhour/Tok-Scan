@@ -7,3 +7,5 @@
  * Public API — what routes in src/app import.
  */
 export { GuestTablePage, guestTableMetadata } from './guest/page'
+export { GuestOrdersPage, guestOrdersMetadata } from './guest/orders-page'
+export { OrdersPage, ordersMetadata } from './orders/page'

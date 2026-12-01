@@ -40,6 +40,7 @@ export function SeatLayer({
      action,
      onMove,
      empty,
+     fit,
 }: {
      items: SeatLayerItem[]
      /** Accessible name, e.g. "Floor plan of Indoor" */
@@ -52,6 +53,8 @@ export function SeatLayer({
      onMove?: (id: number, to: Placement) => void
      /** Shown instead of the plan when there are no items */
      empty?: string
+     /** First show the whole room (default) or zoom to the tables (narrow columns, e.g. Orders) */
+     fit?: 'room' | 'items'
 }) {
      const { m, locale } = useTranslations('common')
      const copy = m.seatLayer
@@ -89,6 +92,7 @@ export function SeatLayer({
                action={action}
                onSelect={choose}
                onMove={onMove}
+               fit={fit}
           />
      )
 }
