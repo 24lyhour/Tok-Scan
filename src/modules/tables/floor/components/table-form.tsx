@@ -5,10 +5,13 @@ import { useState } from 'react'
 import { useTranslations } from '@/i18n/client'
 import { ChoiceChips, Field, inputClass, Select, Stepper } from '@/shared/components/form'
 import { TokScanFormModal } from '@/shared/components/tok-scan-modal'
-import { interpolate } from '@/shared/i18n/format'
+import { SeatPreview } from '@/shared/components/seat-layers'
+import { interpolate, plural } from '@/shared/i18n/format'
 import { formValues } from '@/shared/lib/validation'
 
 import {
+     isSeatRotation,
+     TABLE_DEFAULTS,
      TABLE_LIMITS,
      TABLE_ROTATIONS,
      TABLE_SHAPES,
@@ -33,11 +36,13 @@ export function TableFormModal({
      isOpen: boolean
      onOpenChange: (open: boolean) => void
 }) {
-     const { m } = useTranslations('tables')
+     const { m, locale } = useTranslations('tables')
+     const common = useTranslations('common').m
      const copy = m.form
      const [seats, setSeats] = useState(table.seats)
      const [shape, setShape] = useState<TableShape>(table.shape)
      const [rotation, setRotation] = useState(String(table.rotation))
+     const facing = Number(rotation)
 
      return (
           <TokScanFormModal
@@ -133,6 +138,22 @@ export function TableFormModal({
                               />
                               <p className="mt-1.5 text-xs text-ink-3">{copy.turnHint}</p>
                          </Field>
+                         {/* What the table will look like on the floor plan — before saving */}
+                         <figure className="rounded-xl border border-line bg-paper p-3">
+                              <figcaption className="text-xs font-semibold text-ink-2">
+                                   {copy.preview}
+                              </figcaption>
+                              <SeatPreview
+                                   shape={shape}
+                                   seats={seats}
+                                   rotation={
+                                        isSeatRotation(facing) ? facing : TABLE_DEFAULTS.rotation
+                                   }
+                                   label={table.label}
+                                   caption={plural(locale, seats, common.seatLayer.seats)}
+                                   className="mx-auto max-w-44"
+                              />
+                         </figure>
                          {menus.length > 0 && (
                               <Field
                                    id={form.id('menu')}

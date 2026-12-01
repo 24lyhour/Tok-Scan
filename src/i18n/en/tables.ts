@@ -37,6 +37,8 @@ export type TablesContent = {
           /** Which way the table faces (0° / 90° / 180° / 270°) */
           turn: string
           turnHint: string
+          /** Live picture of the table, before saving */
+          preview: string
           menu: string
           menuAuto: string
           menuHint: string
@@ -103,6 +105,7 @@ export const tables: TablesContent = {
           },
           turn: 'Facing',
           turnHint: 'Turn it on the plan too: select the table, then press R or the turn button.',
+          preview: 'Preview',
           menu: 'Menu',
           menuAuto: 'Auto: the menu on now',
           menuHint: 'Change it any time. The printed QR code keeps working.',

@@ -150,8 +150,13 @@ test('edit a table: seats and shape are saved', async ({ page }) => {
 
      // A bar counter facing 90°: its narrow box is fitted back on the floor
      await list.getByRole('button', { name: /T01/ }).click()
+     // The preview shows the change at once, before saving
+     const preview = drawer.getByRole('img', { name: 'T01 · 5 seats', exact: true })
+     await expect(preview.locator('[data-seat="chair"]')).toHaveCount(5)
      await drawer.getByRole('radio', { name: 'Bar counter' }).click()
      await drawer.getByRole('radio', { name: '90°', exact: true }).click()
+     await expect(preview.locator('[data-seat="stool"]')).toHaveCount(5)
+     await expect(preview.locator('[data-rotation="90"]')).toHaveCount(1)
      await drawer.getByRole('button', { name: 'Save table' }).click()
      await expect(page.getByText('Table saved').first()).toBeVisible()
      await openTables(page)

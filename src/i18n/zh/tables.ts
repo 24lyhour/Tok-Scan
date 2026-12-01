@@ -33,6 +33,7 @@ export const tables: TablesContent = {
           },
           turn: '朝向',
           turnHint: '也可以在平面图上旋转：选中餐桌后按 R 或旋转按钮。',
+          preview: '预览',
           menu: '菜单',
           menuAuto: '自动：当前时段的菜单',
           menuHint: '可随时更改，已打印的二维码仍然有效。',
