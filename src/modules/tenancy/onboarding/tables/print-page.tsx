@@ -2,7 +2,8 @@ import { ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 
-import { buildTableQrUrl, qrSvg } from '@/modules/tables'
+import { buildTableQrUrl, qrSvg } from '@/modules/tables/rules'
+import { APP_ROUTES } from '@/shared/config/app-routes'
 import { getTranslations } from '@/i18n/server'
 import { Logo } from '@/shared/components/brand/logo'
 import { interpolate, localizeDigits } from '@/shared/i18n/format'
@@ -29,6 +30,8 @@ export async function PrintQrPage() {
      const common = (await getTranslations('common')).m
      const origin = await getPublicOrigin()
      const brand = organization.brand?.primaryColor ?? DEFAULT_BRAND_COLOR
+     // Back to where the tables are managed: the app's Tables page once onboarding is finished
+     const back = ctx.step === 'done' ? APP_ROUTES.tables : onboardingRoutes.tables
 
      const cards = await Promise.all(
           tables.map(async (t) => ({
@@ -46,7 +49,7 @@ export async function PrintQrPage() {
 
                <header className="mx-auto max-w-5xl px-4 py-6 print:hidden">
                     <Link
-                         href={onboardingRoutes.tables}
+                         href={back}
                          className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-2 hover:text-ink"
                     >
                          <ArrowLeft aria-hidden className="size-4" />

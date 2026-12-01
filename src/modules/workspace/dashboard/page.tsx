@@ -11,7 +11,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 
 import { getTranslations } from '@/i18n/server'
-import { TableStatusGrid } from '@/modules/tables'
+import { TableStatusGrid } from '@/modules/tables/rules'
 import { ChecklistCard } from '@/modules/tenancy'
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/shared/components/ui/card'
 import { Note } from '@/shared/components/ui/note'

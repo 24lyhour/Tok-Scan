@@ -49,6 +49,7 @@ export type {
      LandingContent,
      LegalContent,
      SettingsContent,
+     TablesContent,
      OnboardingContent,
      TemplatesContent,
      WorkspaceContent,

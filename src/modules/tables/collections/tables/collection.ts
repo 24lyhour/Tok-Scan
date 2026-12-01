@@ -10,7 +10,7 @@ import {
 } from '@/modules/core/payload'
 import { relationId } from '@/shared/lib/payload'
 
-import { TABLE_DEFAULTS, TABLE_LIMITS } from './constants'
+import { FLOOR, isSeatRotation, TABLE_DEFAULTS, TABLE_LIMITS, TABLE_SHAPES } from './constants'
 import { requireSameTenantMenu } from './hooks/require-same-tenant-menu'
 
 /**
@@ -62,7 +62,39 @@ export const Tables: CollectionConfig = {
                defaultValue: TABLE_DEFAULTS.zone,
                maxLength: TABLE_LIMITS.zone,
           },
-          { name: 'seats', type: 'number', defaultValue: TABLE_DEFAULTS.seats, min: 1 },
+          {
+               name: 'seats',
+               type: 'number',
+               defaultValue: TABLE_DEFAULTS.seats,
+               min: 1,
+               max: TABLE_LIMITS.seats,
+          },
+          {
+               name: 'shape',
+               type: 'select',
+               options: [...TABLE_SHAPES],
+               defaultValue: TABLE_DEFAULTS.shape,
+          },
+          {
+               // Which way it faces on the floor plan: 0 · 90 · 180 · 270 (degrees, clockwise)
+               name: 'rotation',
+               type: 'number',
+               defaultValue: 0,
+               min: 0,
+               max: 270,
+               validate: (value: number | null | undefined) =>
+                    value == null || isSeatRotation(value) || 'Rotation must be 0, 90, 180 or 270',
+          },
+          {
+               // Where the table stands on the floor plan (/tables). Empty = placed automatically.
+               name: 'floor',
+               type: 'group',
+               admin: { description: 'Position on the floor plan — set by dragging the table' },
+               fields: [
+                    { name: 'x', type: 'number', min: 0, max: FLOOR.width },
+                    { name: 'y', type: 'number', min: 0, max: FLOOR.height },
+               ],
+          },
           {
                name: 'qrKey',
                type: 'text',

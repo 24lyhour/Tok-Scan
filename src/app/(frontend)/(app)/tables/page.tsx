@@ -1,7 +1,11 @@
-import type { Metadata } from 'next'
+import { TablesPage, tablesMetadata } from '@/modules/tables'
+import { TablesSettingsPage } from '@/modules/tenancy'
 
-import { TablesSettingsPage, tablesMetadata } from '@/modules/tenancy'
+export const generateMetadata = tablesMetadata
 
-export const generateMetadata = (): Promise<Metadata> => tablesMetadata()
+type SearchParams = Promise<Record<string, string | string[] | undefined>>
 
-export default TablesSettingsPage
+/** /tables — the floor plan, and under it how many tables the outlet has */
+export default function Page({ searchParams }: { searchParams: SearchParams }) {
+     return <TablesPage searchParams={searchParams} manage={<TablesSettingsPage />} />
+}
