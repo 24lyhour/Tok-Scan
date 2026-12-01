@@ -5,6 +5,7 @@ import { TranslationsProvider } from '@/i18n/provider'
 import { getTranslations } from '@/i18n/server'
 import { LogoutButton } from '@/modules/tenancy'
 import { initials, ShellLayout } from '@/shared/components/shell'
+import { sidebarCollapsed } from '@/shared/components/shell/server'
 import { CONSOLE_ROUTES } from '@/shared/config/app-routes'
 
 import { getConsoleContext } from '../server/context'
@@ -24,6 +25,7 @@ export async function ConsoleShell({ children }: { children: ReactNode }) {
      return (
           <TranslationsProvider namespaces={['console']}>
                <ShellLayout
+                    collapsed={await sidebarCollapsed()}
                     sidebar={
                          <ConsoleSidebar
                               pendingCount={pendingCount}

@@ -71,6 +71,10 @@ export const common: CommonMessages = {
           saved: 'បានរក្សាទុកការផ្លាស់ប្ដូរ',
           deleted: 'បានលុប',
      },
+     shell: {
+          collapse: 'បង្រួមម៉ឺនុយ',
+          expand: 'ពង្រីកម៉ឺនុយ',
+     },
      states: {
           loading: 'កំពុងផ្ទុក…',
           saving: 'កំពុងរក្សាទុក…',

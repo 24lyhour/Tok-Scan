@@ -4,6 +4,7 @@
  */
 export { initials } from '@/shared/lib/initials'
 export { ShellLayout } from './shell-layout'
+export { useShell } from './shell-frame'
 export {
      ShellSidebar,
      type ShellNavGroup,
