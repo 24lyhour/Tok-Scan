@@ -56,6 +56,16 @@ export const common: CommonMessages = {
                generic: '出了点问题，请重试。',
           },
      },
+     seatLayer: {
+          seats: { one: '{count} 个座位', other: '{count} 个座位' },
+          empty: '还没有餐桌。',
+          zoomIn: '放大',
+          zoomOut: '缩小',
+          fit: '显示整个房间',
+          turn: '旋转',
+          keys: '方向键选择并移动餐桌（Shift：5 格），R 旋转，Enter 编辑，Esc 取消选择。',
+          keysPick: '方向键选择餐桌，Enter 打开，Esc 取消选择。',
+     },
      toast: {
           region: '通知',
           saved: '更改已保存',

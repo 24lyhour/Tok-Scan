@@ -6,7 +6,7 @@ import { cache } from 'react'
 
 import { limitsFor } from '@/modules/core'
 import { MANAGER_ROLES, orgIdsWithRole } from '@/modules/core/payload'
-import { TABLE_LIMITS } from '@/modules/tables'
+import { TABLE_LIMITS } from '@/modules/tables/rules'
 import type { Organization, Outlet, Table } from '@/payload-types'
 import { CONSOLE_ROUTES } from '@/shared/config/app-routes'
 import { getServerURL } from '@/shared/config/server-url'

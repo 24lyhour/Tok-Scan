@@ -1,7 +1,7 @@
 /** Step 4 · Tables & QR codes — Zod schema shared by the form and the server action (guide p.23). */
 import { z } from 'zod'
 
-import { TABLE_DEFAULTS, TABLE_LIMITS } from '@/modules/tables'
+import { TABLE_DEFAULTS, TABLE_LIMITS } from '@/modules/tables/rules'
 import { numberField, optionalText, type SchemaField } from '@/shared/lib/validation'
 
 export const tablesSchema = z.object({

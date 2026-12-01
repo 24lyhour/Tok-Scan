@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { TABLE_DEFAULTS } from '@/modules/tables'
+import { TABLE_DEFAULTS } from '@/modules/tables/rules'
 
 import { getPublicOrigin, maxTablesFor, type OnboardingContext } from '../server/context'
 

@@ -62,6 +62,18 @@ export const common = {
           },
      },
      /** Toasts (short messages in the corner) */
+     /** Seat layer (floor plan): src/shared/components/seat-layers */
+     seatLayer: {
+          seats: { one: '{count} seat', other: '{count} seats' },
+          empty: 'No tables yet.',
+          zoomIn: 'Zoom in',
+          zoomOut: 'Zoom out',
+          fit: 'Show the whole room',
+          turn: 'Turn',
+          /** Keyboard help (screen readers): edit mode / pick and view modes */
+          keys: 'Arrow keys choose and move a table (Shift: 5 steps). R turns it. Enter edits it. Esc lets go.',
+          keysPick: 'Arrow keys choose a table. Enter opens it. Esc lets go.',
+     },
      toast: {
           region: 'Notifications',
           saved: 'Changes saved',
