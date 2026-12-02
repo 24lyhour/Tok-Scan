@@ -197,6 +197,10 @@ A page renders only its content. To add one (e.g. Menu):
 
 ### Adding a module (e.g. Menu)
 
+> **Shortcut:** `yarn make:module <module> --entity <entity>` does steps 2 and 4–7 for you (a working list +
+> add + delete page) and wires every registry — see [docs/modules/CLI/cli-create-module.md](./modules/CLI/cli-create-module.md).
+> You still write the spec, the migration, the sidebar link and the translations.
+
 1. Write the spec `docs/modules/NN-<name>.md`, then the module `README.md` (routes + who can do what).
 2. **Data:** `collections/<name>/collection.ts` + `constants.ts` (+ `hooks/`), access from `@/modules/core`;
    list it in `collections/index.ts` → `payload.ts` → `src/modules/index.ts`.

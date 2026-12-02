@@ -3,7 +3,7 @@
  * in the guest's language. An old code gets a friendly message; an unknown restaurant a 404.
  */
 import config from '@payload-config'
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 import { getPayload } from 'payload'
 
 import { apiLogin } from '../helpers/api-login'
@@ -161,6 +161,143 @@ test('the restaurant works the order: marker on the floor plan, Accept → Ready
      // Served: cooking is over, so it can't be cancelled any more
      await expect(detail.getByRole('button', { name: 'Cancel order' })).toHaveCount(0)
      await guest.close()
+})
+
+/** The guest at T01 sends one Fish Amok (the cart is empty) */
+async function guestOrdersOne(page: Page) {
+     await page.goto(tableUrl)
+     await page.getByRole('button', { name: 'Add Fish Amok' }).click()
+     await page.getByRole('button', { name: /View cart · 1 item/ }).click()
+     await page.getByRole('button', { name: /Send order · / }).click()
+     await page
+          .getByRole('alertdialog', { name: 'Send order to the kitchen?' })
+          .getByRole('button', { name: 'Send order' })
+          .click()
+     await expect(page.getByRole('heading', { name: 'Order placed!' })).toBeVisible()
+}
+
+/** Staff pick table T01 on the floor plan (the keyboard: → picks the first table) */
+async function pickT01(page: Page) {
+     await page.goto('/orders')
+     await page.waitForLoadState('networkidle')
+     const floor = page.getByRole('application', { name: /^Floor plan of / })
+     await floor.focus()
+     await floor.press('ArrowRight')
+     await expect(page.getByText(/^Running bill · /)).toBeVisible()
+}
+
+test('Close table: the visit ends, the next guests at the table see none of its orders', async ({
+     page,
+     browser,
+}) => {
+     await apiLogin(page, testOwner)
+     await pickT01(page)
+     // The served order from the test above is the whole running bill — and picking the table
+     // opened the tab where its orders are
+     await expect(page.getByText('Running bill · $22.53')).toBeVisible()
+     await expect(page.getByRole('tab', { name: /^Served/ })).toHaveAttribute(
+          'aria-selected',
+          'true',
+     )
+     await page.getByRole('button', { name: 'Close table' }).click()
+     await page
+          .getByRole('alertdialog', { name: 'Close Table T01?' })
+          .getByRole('button', { name: 'Close table' })
+          .click()
+     await expect(page.getByText('Table T01 is free again')).toBeVisible()
+     await expect(page.getByText(/^Running bill · /)).toHaveCount(0)
+     // Its served order is now Completed, by the owner
+     await page.getByRole('tab', { name: /All today/ }).click()
+     await expect(page.getByText('Completed', { exact: true })).toBeVisible()
+
+     // The next guests: no old orders, no "My orders"
+     const guest = await browser.newPage()
+     await guest.goto(`/r/${testRestaurant.slug}/t/T01/orders?k=e2ekey01`)
+     await expect(guest.getByText('No orders yet.')).toBeVisible()
+     await expect(guest.getByText('We are in a hurry')).toHaveCount(0)
+     await guest.goto(tableUrl)
+     await expect(guest.getByRole('link', { name: /My orders/ })).toHaveCount(0)
+
+     // They order: a new visit with only their order — and it can't be closed while it's waiting
+     await guestOrdersOne(guest)
+     await expect(guest.getByText('1×')).toBeVisible()
+     await expect(guest.getByText('3×')).toHaveCount(0)
+     await pickT01(page)
+     await expect(page.getByRole('tab', { name: /^New/ })).toHaveAttribute('aria-selected', 'true')
+     // Not allowed while it waits: the button says why (and the server refuses too)
+     await expect(page.getByRole('button', { name: 'Close table' })).toHaveAttribute(
+          'aria-disabled',
+          'true',
+     )
+     await expect(
+          page.getByText('Finish or cancel its waiting, cooking and ready orders first.'),
+     ).toBeVisible()
+     await guest.close()
+})
+
+test('a visit is never over by itself while an order is in progress — only once abandoned for 4 hours', async ({
+     page,
+}) => {
+     const payload = await getPayload({ config })
+     const { docs: open } = await payload.find({
+          collection: 'table-sessions',
+          where: {
+               status: { not_equals: 'closed' },
+               'tenant.slug': { equals: testRestaurant.slug },
+          },
+          overrideAccess: true,
+     })
+     expect(open).toHaveLength(1)
+     const visit = open[0]!
+     const { docs: orders } = await payload.find({
+          collection: 'orders',
+          where: { session: { equals: visit.id } },
+          overrideAccess: true,
+     })
+     /** Pretend the visit and its orders are 5 hours old, untouched since (the adapter keeps the
+      *  times as given; Payload's own update would set updatedAt to now) */
+     const age = async (status: 'pending' | 'served') => {
+          const fiveHoursAgo = new Date(Date.now() - 5 * 3600_000).toISOString()
+          await payload.db.updateOne({
+               collection: 'table-sessions',
+               id: visit.id,
+               data: { startedAt: fiveHoursAgo },
+          })
+          for (const o of orders) {
+               await payload.db.updateOne({
+                    collection: 'orders',
+                    id: o.id,
+                    data: { status, placedAt: fiveHoursAgo, updatedAt: fiveHoursAgo },
+               })
+          }
+     }
+     const guestPage = `/r/${testRestaurant.slug}/t/T01/orders?k=e2ekey01`
+
+     // 5 hours, but the order is still waiting for the kitchen: the guests are still there
+     await age('pending')
+     await page.goto(guestPage)
+     await expect(page.getByText('Sent — waiting for the kitchen')).toBeVisible()
+
+     // 5 hours with everything served and nothing since: abandoned — new guests see nothing of it…
+     await age('served')
+     await page.goto(guestPage)
+     await expect(page.getByText('No orders yet.')).toBeVisible()
+     // …and their first order closes it (its served order → Completed) and starts their own visit
+     await guestOrdersOne(page)
+     const after = await payload.findByID({
+          collection: 'table-sessions',
+          id: visit.id,
+          overrideAccess: true,
+     })
+     expect(after.status).toBe('closed')
+     expect(after.closedAt).toBeTruthy()
+     const old = await payload.findByID({
+          collection: 'orders',
+          id: orders[0]!.id,
+          overrideAccess: true,
+     })
+     expect(old.status).toBe('completed')
+     expect(old.activity?.at(-1)?.by).toMatch(/^Auto · /)
 })
 
 test('an old or wrong code gets a friendly message, not a 404', async ({ page }) => {

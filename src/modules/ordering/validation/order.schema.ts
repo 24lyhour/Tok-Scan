@@ -43,3 +43,6 @@ export const setStatusSchema = z.object({
           'cancelled',
      ]),
 })
+
+/** Staff "Close table": which visit */
+export const closeTableSchema = z.object({ sessionId: z.number().int().positive() })

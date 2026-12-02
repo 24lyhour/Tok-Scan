@@ -108,6 +108,7 @@ function panelVars(placement: ModalPlacement, size: ModalSize, width?: string, h
  *   placement="right" | "left"    side drawer — edit forms (dish, table, member)
  *   placement="top" | "bottom"    sheet across the screen
  *   size="sm|md|lg|xl|full"  ·  width="1000px"  ·  height="full|auto|80vh"  ·  persistent
+ *   tone="brand"                  dark brand-green header (detail panels, e.g. an order)
  *
  * Open it with a react-aria `Button` as `trigger`, or from code with `isOpen` + `onOpenChange`
  * (e.g. clicking a table row). Put content in `ModalBody` / `ModalFooter`; a form wraps both so
@@ -136,6 +137,7 @@ export function TokScanModal({
      onOpenChange,
      persistent = false,
      hideClose = false,
+     tone = 'plain',
      children,
 }: ModalLayoutProps & {
      title: ReactNode
@@ -149,9 +151,12 @@ export function TokScanModal({
      onOpenChange?: (open: boolean) => void
      /** Hide the ✕ in the header (confirmations use their own Cancel button) */
      hideClose?: boolean
+     /** Header look: plain (default) or brand — dark green with white text */
+     tone?: 'plain' | 'brand'
      children: ReactNode | ((close: () => void) => ReactNode)
 }) {
      const { m } = useTranslations('common')
+     const brand = tone === 'brand'
 
      const overlay = (
           <ModalOverlay
@@ -178,25 +183,45 @@ export function TokScanModal({
                     <AriaDialog role={role} className="flex min-h-0 flex-1 flex-col outline-none">
                          {({ close }) => (
                               <>
-                                   <header className="flex items-start gap-3 px-5 pt-5 pb-3 sm:px-6 sm:pt-6">
+                                   <header
+                                        className={cn(
+                                             'flex items-start gap-3 px-5 pt-5 sm:px-6 sm:pt-6',
+                                             brand
+                                                  ? 'bg-brand-900 pb-5 text-white sm:pb-6'
+                                                  : 'pb-3',
+                                        )}
+                                   >
                                         <div className="min-w-0 flex-1">
                                              <Heading
                                                   slot="title"
-                                                  className="text-lg font-bold tracking-tight text-ink"
+                                                  className={cn(
+                                                       'text-lg font-bold tracking-tight',
+                                                       brand ? 'text-white' : 'text-ink',
+                                                  )}
                                              >
                                                   {title}
                                              </Heading>
                                              {description && (
-                                                  <p className="mt-1.5 text-sm text-ink-2">
+                                                  <div
+                                                       className={cn(
+                                                            'mt-1.5 text-sm',
+                                                            brand ? 'text-white/75' : 'text-ink-2',
+                                                       )}
+                                                  >
                                                        {description}
-                                                  </p>
+                                                  </div>
                                              )}
                                         </div>
                                         {!hideClose && (
                                              <Button
                                                   onPress={close}
                                                   aria-label={m.actions.close}
-                                                  className="-mt-1 -mr-1 flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-3 outline-none hover:bg-paper hover:text-ink data-focus-visible:ring-3 data-focus-visible:ring-brand-300"
+                                                  className={cn(
+                                                       '-mt-1 -mr-1 flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg outline-none data-focus-visible:ring-3 data-focus-visible:ring-brand-300',
+                                                       brand
+                                                            ? 'text-white/70 hover:bg-white/10 hover:text-white'
+                                                            : 'text-ink-3 hover:bg-paper hover:text-ink',
+                                                  )}
                                              >
                                                   <X aria-hidden className="size-5" />
                                              </Button>

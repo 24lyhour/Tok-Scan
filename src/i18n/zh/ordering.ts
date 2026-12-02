@@ -103,6 +103,14 @@ export const ordering: OrderingContent = {
           updated: '订单已更新',
           newOrder: '新订单 · {table}',
           refresh: '每 10 秒自动更新',
+          closeTable: '关台',
+          closeTitle: '关闭{table}？',
+          closeBody:
+               '客人已离开：已上菜的订单将标为“已完成”，餐桌空出给下一批客人，他们不会看到这些订单。',
+          closeBusy: '请先完成或取消等待中、制作中和待上菜的订单。',
+          bill: '当前账单',
+          keepOpen: '暂不',
+          closed: '{table}已空出',
           status: {
                pending: '新订单',
                confirmed: '已接单',
@@ -121,6 +129,7 @@ export const ordering: OrderingContent = {
           tooMany: '您刚刚提交了多个订单，请稍等一分钟或询问服务员。',
           emptyCart: '购物车是空的。',
           statusInvalid: '这个订单已无法这样修改。',
+          tableBusy: '这张桌还有等待中、制作中或待上菜的订单。请先完成或取消。',
           generic: '出了点问题，请重试。',
      },
 }
