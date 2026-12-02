@@ -130,6 +130,8 @@ export const reports: ReportsContent = {
                search: '搜索订单、桌号或员工',
                allShifts: '所有班次',
                allStaff: '所有员工',
+               fromTime: '下单时间从',
+               toTime: '下单时间至',
                apply: '筛选',
                clear: '清除筛选',
                empty: '没有符合这些筛选条件的交易。',

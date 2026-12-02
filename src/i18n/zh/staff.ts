@@ -83,6 +83,10 @@ export const staff: StaffContent = {
           intro: '每个角色可以做什么（指南第 17 页）。盾牌图标表示敏感操作。',
           permission: '权限',
           sensitive: '敏感',
+          /** Under the Admin column */
+          owner: '您（店主）',
+          /** Under each role: active staff of this branch */
+          count: '{count} 名员工',
           rows: {
                viewDashboard: '查看仪表板',
                editMenu: '编辑菜单和价格',

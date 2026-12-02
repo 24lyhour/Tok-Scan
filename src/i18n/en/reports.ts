@@ -136,6 +136,8 @@ export const reports = {
                search: 'Search order, table or staff',
                allShifts: 'All shifts',
                allStaff: 'All staff',
+               fromTime: 'Placed from (time)',
+               toTime: 'Placed until (time)',
                apply: 'Filter',
                clear: 'Clear filters',
                empty: 'No transactions match these filters.',

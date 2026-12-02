@@ -5,7 +5,9 @@
  * commit real values. Creates the staff account, or resets its password if it already exists.
  * Safe to run again. Log in at /admin/login.
  *
- * Only runs against a local database unless you pass --remote (use a strong password there).
+ * Only runs against a local database unless SEED_REMOTE=1 (use a strong password there):
+ *   SEED_REMOTE=1 yarn seed:admin
+ * (`payload run` drops command-line flags such as --remote, so the choice is a variable.)
  */
 import config from '@payload-config'
 import { getPayload } from 'payload'
@@ -27,9 +29,9 @@ const dbHost = (() => {
      }
 })()
 const isLocal = ['localhost', '127.0.0.1', '::1', '[::1]'].includes(dbHost)
-if (!isLocal && !process.argv.includes('--remote')) {
+if (!isLocal && process.env.SEED_REMOTE !== '1') {
      console.error(
-          `Refusing to seed a non-local database (${dbHost || 'unknown host'}). Use --remote to override.`,
+          `Refusing to seed a non-local database (${dbHost || 'unknown host'}). Set SEED_REMOTE=1 to override.`,
      )
      process.exit(1)
 }

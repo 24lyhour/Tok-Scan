@@ -1,8 +1,8 @@
 /**
  * The Sales summary's transactions: every order of the chosen business days, filtered by status
- * (all · sales · cancelled), search (order number, table, staff), shift and staff — with the
- * totals of what the filter shows, pure. The filters live in the page address (?tab=&q=&txShift=
- * &staff=&page=), next to the report's own (from, to, scope).
+ * (all · sales · cancelled), search (order number, table, staff), shift, time of day and staff —
+ * with the totals of what the filter shows, pure. The filters live in the page address (?tab=&q=
+ * &txShift=&txFrom=&txTo=&staff=&page=), next to the report's own (from, to, scope).
  */
 import { listHref, type ListQuery, parseListQuery } from '@/shared/lib/list-query'
 
@@ -22,6 +22,9 @@ export const TRANSACTIONS_PAGE_SIZE = 25
 export type TransactionsQuery = ListQuery<TransactionTab> & {
      /** shiftToken, '' = every shift */
      shift: string
+     /** Placed from / until this time of day, "HH:MM" at the restaurant; '' = no limit */
+     fromTime: string
+     toTime: string
      /** A staff name, NOBODY, or '' = everyone */
      staff: string
      /** Rows per page (one of TRANSACTIONS_PAGE_SIZES) */
@@ -31,11 +34,35 @@ export type TransactionsQuery = ListQuery<TransactionTab> & {
 type Params = Record<string, string | string[] | undefined>
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)
 
+const HH_MM = /^([01]\d|2[0-3]):[0-5]\d$/
+const timeParam = (v: string | string[] | undefined) => {
+     const value = (one(v) ?? '').trim()
+     return HH_MM.test(value) ? value : ''
+}
+const minutesOf = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5))
+
+/** Minute of the day at the restaurant (Phnom Penh, UTC+7 all year): 14:05 → 845 */
+export const minuteOfDay = (ms: number) =>
+     Math.floor(((((ms + 7 * 3_600_000) % 86_400_000) + 86_400_000) % 86_400_000) / 60_000)
+
+/**
+ * Is this minute of the day in [from, to)? Either end may be '' (start / end of the day). When
+ * `from` is after `to` the window runs past midnight: 22:00–02:00 keeps 23:30 and 01:15.
+ */
+export function inTimeWindow(minute: number, from: string, to: string): boolean {
+     if (!from && !to) return true
+     const start = from ? minutesOf(from) : 0
+     const end = to ? minutesOf(to) : 24 * 60
+     return start <= end ? minute >= start && minute < end : minute >= start || minute < end
+}
+
 export const parseTransactionsQuery = (params: Params): TransactionsQuery => {
      const size = Number(one(params.size))
      return {
           ...parseListQuery(params, TRANSACTION_TABS),
           shift: (one(params.txShift) ?? '').slice(0, 40),
+          fromTime: timeParam(params.txFrom),
+          toTime: timeParam(params.txTo),
           staff: (one(params.staff) ?? '').slice(0, 80),
           size: (TRANSACTIONS_PAGE_SIZES as readonly number[]).includes(size)
                ? size
@@ -56,6 +83,8 @@ export const transactionsHref = (
           tab: q.tab,
           q: q.q,
           txShift: q.shift,
+          txFrom: q.fromTime,
+          txTo: q.toTime,
           staff: q.staff,
           size: q.size === TRANSACTIONS_PAGE_SIZE ? undefined : q.size,
           page: q.page,
@@ -93,6 +122,7 @@ export function filterTransactions(orders: readonly SummaryOrder[], query: Trans
      const filtered = orders.filter(
           (o) =>
                (!query.shift || shiftToken(o.shift) === query.shift) &&
+               inTimeWindow(minuteOfDay(o.placedAt), query.fromTime, query.toTime) &&
                (!query.staff || (o.servedBy ?? NOBODY) === query.staff) &&
                (!needle ||
                     [o.number, o.table, o.servedBy ?? ''].some((v) =>

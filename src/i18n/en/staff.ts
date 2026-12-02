@@ -90,6 +90,10 @@ export const staff = {
           intro: 'What each role may do (guide p.17). The shield marks sensitive actions.',
           permission: 'Permission',
           sensitive: 'Sensitive',
+          /** Under the Admin column */
+          owner: 'You (owner)',
+          /** Under each role: active staff of this branch */
+          count: '{count} staff',
           rows: {
                viewDashboard: 'View dashboard',
                editMenu: 'Edit menu & prices',

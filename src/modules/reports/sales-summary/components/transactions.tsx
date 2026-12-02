@@ -1,6 +1,7 @@
 import Link from 'next/link'
 
 import type { ReportsContent } from '@/i18n/messages'
+import { ALL_DAY, type Shift, timeOf } from '@/modules/tenancy/rules'
 import { Select } from '@/shared/components/form'
 import {
      TableToolButton,
@@ -10,10 +11,10 @@ import {
 } from '@/shared/components/tok-scan-table'
 import { StatusPill, type StatusTone } from '@/shared/components/ui/status-pill'
 import { APP_ROUTES } from '@/shared/config/app-routes'
-import { formatMoney, interpolate, localizeDigits } from '@/shared/i18n/format'
+import { formatMoney, formatTime, interpolate, localizeDigits } from '@/shared/i18n/format'
 import type { Locale } from '@/shared/i18n/locales'
 
-import { shiftLabel, type SheetTexts } from '../../logic/export-sheets'
+import { shiftLabel, shiftToken, type SheetTexts } from '../../logic/export-sheets'
 import type { SummaryOrder } from '../../logic/sales-summary'
 import { summaryQuery, type SummaryFilters } from '../../logic/summary-filters'
 import {
@@ -45,6 +46,7 @@ export function Transactions({
      texts,
      stampOf,
      multiBranch,
+     shiftsByBranch,
      m,
      locale,
 }: {
@@ -55,6 +57,8 @@ export function Transactions({
      /** When it was placed: "2026-12-02 00:50" (a night order can be after midnight) */
      stampOf: (ms: number) => string
      multiBranch: boolean
+     /** Each branch's shifts — their hours are shown in the shift filter */
+     shiftsByBranch: readonly (readonly Shift[])[]
      m: ReportsContent['sales']
      locale: Locale
 }) {
@@ -67,7 +71,27 @@ export function Transactions({
      const keep = Object.fromEntries(new URLSearchParams(summaryQuery(filters)))
      const href = (change: Partial<TransactionsQuery>) =>
           transactionsHref(APP_ROUTES.reportsTransactions, keep, query, change)
-     const filtered = Boolean(query.q || query.shift || query.staff || query.tab !== 'all')
+     const filtered = Boolean(
+          query.q ||
+          query.shift ||
+          query.fromTime ||
+          query.toTime ||
+          query.staff ||
+          query.tab !== 'all',
+     )
+     // "Morning · 6:00 AM–2:00 PM" — the hours only when every branch works that shift the same
+     const hoursOf = (token: string) => {
+          const spans = new Set(
+               shiftsByBranch.flatMap((shifts) =>
+                    shifts
+                         .filter((sh) => sh.key !== ALL_DAY.key && shiftToken(sh) === token)
+                         .map((sh) => `${timeOf(sh.starts)}|${timeOf(sh.starts + sh.minutes)}`),
+               ),
+          )
+          if (spans.size !== 1) return ''
+          const [from = '', to = ''] = [...spans][0]!.split('|')
+          return ` · ${formatTime(from, locale)}–${formatTime(to, locale)}`
+     }
      // The rows per page ride along with the search form (the default is left out)
      const size = query.size === TRANSACTIONS_PAGE_SIZE ? undefined : String(query.size)
 
@@ -147,6 +171,8 @@ export function Transactions({
                                    q: '',
                                    page: 1,
                                    shift: '',
+                                   fromTime: '',
+                                   toTime: '',
                                    staff: '',
                                    size: query.size,
                               })}
@@ -189,9 +215,29 @@ export function Transactions({
                                    {result.shifts.map(({ token, shift }) => (
                                         <option key={token} value={token}>
                                              {shiftLabel(shift, texts)}
+                                             {hoursOf(token)}
                                         </option>
                                    ))}
                               </Select>
+                              <span className="inline-flex items-center gap-1.5 text-sm text-ink-2">
+                                   <input
+                                        type="time"
+                                        name="txFrom"
+                                        aria-label={copy.fromTime}
+                                        title={copy.fromTime}
+                                        defaultValue={query.fromTime}
+                                        className="h-10 rounded-xl border border-line bg-white px-2.5 text-sm text-ink outline-none focus:border-brand-500 focus:ring-3 focus:ring-brand-100"
+                                   />
+                                   <span aria-hidden>–</span>
+                                   <input
+                                        type="time"
+                                        name="txTo"
+                                        aria-label={copy.toTime}
+                                        title={copy.toTime}
+                                        defaultValue={query.toTime}
+                                        className="h-10 rounded-xl border border-line bg-white px-2.5 text-sm text-ink outline-none focus:border-brand-500 focus:ring-3 focus:ring-brand-100"
+                                   />
+                              </span>
                               <Select
                                    compact
                                    name="staff"

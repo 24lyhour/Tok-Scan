@@ -5,6 +5,8 @@ import type { OrderStatus } from '@/modules/ordering/rules'
 import type { SummaryOrder } from './sales-summary'
 import {
      filterTransactions,
+     inTimeWindow,
+     minuteOfDay,
      NOBODY,
      parseTransactionsQuery,
      TRANSACTIONS_PAGE_SIZE,
@@ -49,6 +51,8 @@ describe('parseTransactionsQuery / transactionsHref', () => {
                q: 'T02',
                page: 2,
                shift: 'Night',
+               fromTime: '',
+               toTime: '',
                staff: 'Dara',
                size: 25,
           })
@@ -112,5 +116,45 @@ describe('filterTransactions', () => {
           expect(r.totalPages).toBe(2)
           expect(r.rows).toHaveLength(3)
           expect(r.totals.total).toBe(TRANSACTIONS_PAGE_SIZE + 3)
+     })
+})
+
+describe('time of day', () => {
+     // 2026-12-02 at the restaurant (UTC+7): hh:mm → ms
+     const at = (hh: number, mm = 0) => Date.UTC(2026, 11, 2, hh - 7, mm)
+
+     it('reads the restaurant clock and only well-formed times', () => {
+          expect(minuteOfDay(at(14, 5))).toBe(14 * 60 + 5)
+          expect(minuteOfDay(at(1, 30))).toBe(90)
+          const q = query({ txFrom: '11:00', txTo: '25:00' })
+          expect([q.fromTime, q.toTime]).toEqual(['11:00', ''])
+          expect(transactionsHref('/r', {}, query({ txFrom: '11:00', txTo: '14:00' }))).toBe(
+               '/r?txFrom=11%3A00&txTo=14%3A00',
+          )
+     })
+
+     it('keeps [from, to), open ends, and windows past midnight', () => {
+          expect(inTimeWindow(600, '', '')).toBe(true)
+          expect(inTimeWindow(11 * 60, '11:00', '14:00')).toBe(true)
+          expect(inTimeWindow(14 * 60, '11:00', '14:00')).toBe(false)
+          expect(inTimeWindow(23 * 60, '22:00', '')).toBe(true)
+          expect(inTimeWindow(5 * 60, '', '06:00')).toBe(true)
+          expect(inTimeWindow(23 * 60 + 30, '22:00', '02:00')).toBe(true)
+          expect(inTimeWindow(75, '22:00', '02:00')).toBe(true)
+          expect(inTimeWindow(12 * 60, '22:00', '02:00')).toBe(false)
+     })
+
+     it('filters the transactions by when they were placed', () => {
+          const orders = [
+               order('served', 5, { placedAt: at(9) }),
+               order('served', 7, { placedAt: at(12, 30) }),
+               order('served', 11, { placedAt: at(23) }),
+          ]
+          expect(
+               filterTransactions(orders, query({ txFrom: '12:00', txTo: '13:00' })).totals.total,
+          ).toBe(7)
+          expect(
+               filterTransactions(orders, query({ txFrom: '22:00', txTo: '10:00' })).totals.total,
+          ).toBe(16)
      })
 })

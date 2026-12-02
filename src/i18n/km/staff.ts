@@ -84,6 +84,10 @@ export const staff: StaffContent = {
           intro: 'អ្វីដែលតួនាទីនីមួយៗអាចធ្វើបាន (មគ្គុទ្ទេសក៍ ទំ.១៧)។ រូបខែលបង្ហាញសកម្មភាពរសើប។',
           permission: 'សិទ្ធិ',
           sensitive: 'រសើប',
+          /** Under the Admin column */
+          owner: 'អ្នក (ម្ចាស់ហាង)',
+          /** Under each role: active staff of this branch */
+          count: 'បុគ្គលិក {count} នាក់',
           rows: {
                viewDashboard: 'មើលផ្ទាំងគ្រប់គ្រង',
                editMenu: 'កែម៉ឺនុយ និងតម្លៃ',

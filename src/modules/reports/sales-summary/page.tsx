@@ -304,6 +304,7 @@ export async function SalesSummaryPage({
                          texts={view.texts}
                          stampOf={view.stampOf}
                          multiBranch={outlets.length > 1}
+                         shiftsByBranch={outlets.map((o) => o.shifts)}
                          m={s}
                          locale={locale}
                     />

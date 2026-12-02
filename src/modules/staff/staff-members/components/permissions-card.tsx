@@ -6,13 +6,27 @@ import {
      PERMISSIONS,
      SENSITIVE_PERMISSIONS,
      STAFF_ROLES,
+     type StaffRole,
      type WorkRole,
 } from '@/modules/core'
 
 const COLUMNS: readonly WorkRole[] = ['admin', ...STAFF_ROLES]
 
-/** Roles & permissions (guide p.17) — read-only: the matrix the app enforces */
-export function PermissionsCard({ m }: { m: StaffContent }) {
+/**
+ * Roles & permissions (guide p.17) — read-only: drawn from the matrix the app enforces
+ * (core/staff-permissions.ts), with how many active staff of this branch hold each role.
+ */
+export function PermissionsCard({
+     m,
+     counts,
+     format,
+}: {
+     m: StaffContent
+     /** Active staff per role */
+     counts: Record<StaffRole, number>
+     /** "2 staff" in the reader's digits */
+     format: (count: number) => string
+}) {
      const copy = m.permissions
      const roleName = (role: WorkRole) => (role === 'admin' ? m.admin : m.roles[role])
      return (
@@ -27,7 +41,7 @@ export function PermissionsCard({ m }: { m: StaffContent }) {
                     <p className="text-sm text-ink-3">{copy.intro}</p>
                </header>
                <div className="overflow-x-auto">
-                    <table className="w-full min-w-[34rem] text-sm">
+                    <table className="w-full min-w-136 text-sm">
                          <thead>
                               <tr className="border-y border-line bg-paper/60 text-[0.6875rem] font-semibold tracking-[0.08em] text-ink-3 uppercase">
                                    <th scope="col" className="px-4 py-2.5 text-left">
@@ -39,7 +53,18 @@ export function PermissionsCard({ m }: { m: StaffContent }) {
                                              scope="col"
                                              className="px-2 py-2.5 text-center"
                                         >
-                                             {roleName(role)}
+                                             <span className="block">{roleName(role)}</span>
+                                             <span
+                                                  className={
+                                                       role !== 'admin' && counts[role] > 0
+                                                            ? 'block text-[0.625rem] font-semibold tracking-normal text-brand-700 normal-case'
+                                                            : 'block text-[0.625rem] font-medium tracking-normal text-ink-3 normal-case'
+                                                  }
+                                             >
+                                                  {role === 'admin'
+                                                       ? m.permissions.owner
+                                                       : format(counts[role])}
+                                             </span>
                                         </th>
                                    ))}
                               </tr>
