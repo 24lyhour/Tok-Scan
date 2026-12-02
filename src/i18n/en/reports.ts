@@ -83,6 +83,8 @@ export const reports = {
           to: 'To',
           branch: 'Branch',
           allBranches: 'All branches',
+          /** The filter bar's chips */
+          chips: { days: 'Days' },
           show: 'Show',
           presets: {
                today: 'Today',
@@ -139,7 +141,12 @@ export const reports = {
                fromTime: 'Placed from (time)',
                toTime: 'Placed until (time)',
                apply: 'Filter',
-               clear: 'Clear filters',
+               clear: 'Clear all',
+               activeFilters: 'Filters:',
+               noFilters: 'No filters: every order of these business days.',
+               removeFilter: 'Remove filter {filter}',
+               searchChip: 'Search',
+               timeChip: 'Time',
                empty: 'No transactions match these filters.',
                totals: 'Totals of these transactions',
                sales: 'Sales',

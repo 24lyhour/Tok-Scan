@@ -24,8 +24,10 @@ import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formatMoney, interpolate, localizeDigits } from '@/shared/i18n/format'
 import { cn } from '@/shared/lib/utils'
 
+import { ActiveFilters, type ReportChip } from '../components/active-filters'
 import { ReportCard } from '../components/report-card'
 import { ReportsTabs, SECTION_HREF, type ReportSection } from '../components/reports-tabs'
+import { shiftHours } from '../components/shift-hours'
 import { daysBetween } from '../logic/day-range'
 import type { ExportSheetId } from '../logic/export-sheets'
 import { summaryQuery } from '../logic/summary-filters'
@@ -69,9 +71,45 @@ export async function SalesSummaryPage({
      const n = (value: number) => localizeDigits(value, locale)
      const sheet = (id: ExportSheetId) => view.sheets.find((x) => x.id === id)
      const base = SECTION_HREF[section]
-     const query = summaryQuery({ ...filters, shifts: null })
+     // Days, branch and shift: every tab, link and preset keeps them
+     const query = summaryQuery(filters)
      const preset = (from: string, to: string) =>
-          `${base}?${summaryQuery({ ...filters, from, to, shifts: null })}`
+          `${base}?${summaryQuery({ ...filters, from, to })}`
+     const shiftsByBranch = outlets.map((o) => o.shifts)
+     const shiftName = (token: string) =>
+          token === 'outside' ? s.outside : token === 'all-day' ? s.allDay : token
+     const shiftChoice = filters.shifts?.length === 1 ? filters.shifts[0]! : ''
+
+     // The report-wide filters in use — one chip each, on every tab ("Clear all" → today, this branch)
+     const defaults = { from: today, to: today, scope: 'outlet', shifts: null } as const
+     const reportChips: ReportChip[] = [
+          ...(filters.from !== today || filters.to !== today
+               ? [
+                      {
+                           label: s.chips.days,
+                           value:
+                                filters.from === filters.to
+                                     ? filters.from
+                                     : `${filters.from} – ${filters.to}`,
+                           change: { from: today, to: today },
+                      },
+                 ]
+               : []),
+          ...(filters.scope === 'all'
+               ? [{ label: s.branch, value: s.allBranches, change: { scope: 'outlet' as const } }]
+               : []),
+          ...(filters.shifts
+               ? [
+                      {
+                           label: s.columns.shift,
+                           value: filters.shifts
+                                .map((t) => shiftName(t) + shiftHours(t, shiftsByBranch, locale))
+                                .join(', '),
+                           change: { shifts: null },
+                      },
+                 ]
+               : []),
+     ]
      const presets = [
           { label: s.presets.today, from: today, to: today },
           { label: s.presets.yesterday, from: addDays(today, -1), to: addDays(today, -1) },
@@ -145,7 +183,8 @@ export async function SalesSummaryPage({
                     className="space-y-3 rounded-2xl border border-line bg-white p-4 shadow-card"
                >
                     <div className="flex flex-wrap items-end gap-3">
-                         <form action={base} className="flex flex-wrap items-end gap-3">
+                         {/* Starts afresh when the filters change (a chip, a preset, Clear all) */}
+                         <form key={query} action={base} className="flex flex-wrap items-end gap-3">
                               <label className="space-y-1 text-xs font-medium text-ink-2">
                                    <span className="block">{s.from}</span>
                                    <input
@@ -175,6 +214,22 @@ export async function SalesSummaryPage({
                                    >
                                         <option value="outlet">{view.outlet.name}</option>
                                         <option value="all">{s.allBranches}</option>
+                                   </select>
+                              </label>
+                              <label className="space-y-1 text-xs font-medium text-ink-2">
+                                   <span className="block">{s.columns.shift}</span>
+                                   <select
+                                        name="shift"
+                                        defaultValue={shiftChoice}
+                                        className={cn(inputClass, 'h-10 w-56')}
+                                   >
+                                        <option value="">{s.transactions.allShifts}</option>
+                                        {view.shiftOptions.map((token) => (
+                                             <option key={token} value={token}>
+                                                  {shiftName(token)}
+                                                  {shiftHours(token, shiftsByBranch, locale)}
+                                             </option>
+                                        ))}
                                    </select>
                               </label>
                               <button
@@ -271,6 +326,18 @@ export async function SalesSummaryPage({
                     </div>
                </section>
 
+               {section !== 'transactions' && (
+                    <ActiveFilters
+                         chips={reportChips.map((chip) => ({
+                              label: chip.label,
+                              value: chip.value,
+                              href: `${base}?${summaryQuery({ ...filters, ...chip.change })}`,
+                         }))}
+                         clearHref={`${base}?${summaryQuery({ ...filters, ...defaults })}`}
+                         copy={s.transactions}
+                    />
+               )}
+
                {section === 'summary' && (
                     <ul aria-label={s.keyFigures} className="grid grid-cols-2 gap-3 lg:grid-cols-5">
                          {kpis.map(({ id, label, icon, value, note }) => (
@@ -304,7 +371,8 @@ export async function SalesSummaryPage({
                          texts={view.texts}
                          stampOf={view.stampOf}
                          multiBranch={outlets.length > 1}
-                         shiftsByBranch={outlets.map((o) => o.shifts)}
+                         reportChips={reportChips}
+                         defaults={defaults}
                          m={s}
                          locale={locale}
                     />

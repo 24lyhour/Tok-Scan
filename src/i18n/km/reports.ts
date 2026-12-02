@@ -85,6 +85,8 @@ export const reports: ReportsContent = {
           to: 'ដល់',
           branch: 'សាខា',
           allBranches: 'គ្រប់សាខា',
+          /** The filter bar's chips */
+          chips: { days: 'ថ្ងៃ' },
           show: 'បង្ហាញ',
           presets: {
                today: 'ថ្ងៃនេះ',
@@ -141,7 +143,12 @@ export const reports: ReportsContent = {
                fromTime: 'បានកម្មង់ចាប់ពី (ម៉ោង)',
                toTime: 'បានកម្មង់រហូតដល់ (ម៉ោង)',
                apply: 'ច្រោះ',
-               clear: 'សម្អាតតម្រង',
+               clear: 'សម្អាតទាំងអស់',
+               activeFilters: 'តម្រង៖',
+               noFilters: 'គ្មានតម្រង៖ ការកម្មង់ទាំងអស់នៃថ្ងៃលក់ទាំងនេះ។',
+               removeFilter: 'ដកតម្រង {filter}',
+               searchChip: 'ស្វែងរក',
+               timeChip: 'ម៉ោង',
                empty: 'គ្មានប្រតិបត្តិការត្រូវនឹងតម្រងទាំងនេះទេ។',
                totals: 'សរុបនៃប្រតិបត្តិការទាំងនេះ',
                sales: 'ការលក់',

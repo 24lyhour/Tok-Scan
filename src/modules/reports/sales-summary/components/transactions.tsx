@@ -1,7 +1,5 @@
-import Link from 'next/link'
 
 import type { ReportsContent } from '@/i18n/messages'
-import { ALL_DAY, type Shift, timeOf } from '@/modules/tenancy/rules'
 import { Select } from '@/shared/components/form'
 import {
      TableToolButton,
@@ -14,7 +12,8 @@ import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formatMoney, formatTime, interpolate, localizeDigits } from '@/shared/i18n/format'
 import type { Locale } from '@/shared/i18n/locales'
 
-import { shiftLabel, shiftToken, type SheetTexts } from '../../logic/export-sheets'
+import { shiftLabel, type SheetTexts } from '../../logic/export-sheets'
+import { ActiveFilters, type FilterChip, type ReportChip } from '../../components/active-filters'
 import type { SummaryOrder } from '../../logic/sales-summary'
 import { summaryQuery, type SummaryFilters } from '../../logic/summary-filters'
 import {
@@ -46,7 +45,8 @@ export function Transactions({
      texts,
      stampOf,
      multiBranch,
-     shiftsByBranch,
+     reportChips,
+     defaults,
      m,
      locale,
 }: {
@@ -57,8 +57,10 @@ export function Transactions({
      /** When it was placed: "2026-12-02 00:50" (a night order can be after midnight) */
      stampOf: (ms: number) => string
      multiBranch: boolean
-     /** Each branch's shifts — their hours are shown in the shift filter */
-     shiftsByBranch: readonly (readonly Shift[])[]
+     /** The report-wide filters in use (days, branch, shift), shown with this list's own */
+     reportChips: readonly ReportChip[]
+     /** The report's filters after "Clear all" */
+     defaults: Partial<SummaryFilters>
      m: ReportsContent['sales']
      locale: Locale
 }) {
@@ -71,29 +73,43 @@ export function Transactions({
      const keep = Object.fromEntries(new URLSearchParams(summaryQuery(filters)))
      const href = (change: Partial<TransactionsQuery>) =>
           transactionsHref(APP_ROUTES.reportsTransactions, keep, query, change)
-     const filtered = Boolean(
-          query.q ||
-          query.shift ||
-          query.fromTime ||
-          query.toTime ||
-          query.staff ||
-          query.tab !== 'all',
-     )
-     // "Morning · 6:00 AM–2:00 PM" — the hours only when every branch works that shift the same
-     const hoursOf = (token: string) => {
-          const spans = new Set(
-               shiftsByBranch.flatMap((shifts) =>
-                    shifts
-                         .filter((sh) => sh.key !== ALL_DAY.key && shiftToken(sh) === token)
-                         .map((sh) => `${timeOf(sh.starts)}|${timeOf(sh.starts + sh.minutes)}`),
-               ),
-          )
-          if (spans.size !== 1) return ''
-          const [from = '', to = ''] = [...spans][0]!.split('|')
-          return ` · ${formatTime(from, locale)}–${formatTime(to, locale)}`
-     }
      // The rows per page ride along with the search form (the default is left out)
      const size = query.size === TRANSACTIONS_PAGE_SIZE ? undefined : String(query.size)
+
+     // What the list shows right now: one chip per filter in use, each with its own ×
+     const keepOf = (change: Partial<SummaryFilters>) =>
+          Object.fromEntries(new URLSearchParams(summaryQuery({ ...filters, ...change })))
+     const chips: FilterChip[] = [
+          ...reportChips.map((chip) => ({
+               label: chip.label,
+               value: chip.value,
+               href: transactionsHref(APP_ROUTES.reportsTransactions, keepOf(chip.change), query),
+          })),
+          ...(query.tab !== 'all'
+               ? [{ label: copy.status, value: copy.tabs[query.tab], href: href({ tab: 'all' }) }]
+               : []),
+          ...(query.q
+               ? [{ label: copy.searchChip, value: `“${query.q}”`, href: href({ q: '' }) }]
+               : []),
+          ...(query.fromTime || query.toTime
+               ? [
+                      {
+                           label: copy.timeChip,
+                           value: `${query.fromTime ? formatTime(query.fromTime, locale) : '…'}–${query.toTime ? formatTime(query.toTime, locale) : '…'}`,
+                           href: href({ fromTime: '', toTime: '' }),
+                      },
+                 ]
+               : []),
+          ...(query.staff
+               ? [
+                      {
+                           label: c.staff,
+                           value: query.staff === NOBODY ? m.nobody : query.staff,
+                           href: href({ staff: '' }),
+                      },
+                 ]
+               : []),
+     ]
 
      const columns: TableColumn<SummaryOrder>[] = [
           {
@@ -159,28 +175,21 @@ export function Transactions({
 
      return (
           <section aria-labelledby="transactions-title" className="space-y-3">
-               <div className="flex flex-wrap items-baseline justify-end gap-2">
+               <div className="flex flex-wrap items-center gap-2">
                     {/* The tab already says it: a heading for screen readers only */}
                     <h2 id="transactions-title" className="sr-only">
                          {copy.title}
                     </h2>
-                    {filtered && (
-                         <Link
-                              href={transactionsHref(APP_ROUTES.reportsTransactions, keep, {
-                                   tab: 'all',
-                                   q: '',
-                                   page: 1,
-                                   shift: '',
-                                   fromTime: '',
-                                   toTime: '',
-                                   staff: '',
-                                   size: query.size,
-                              })}
-                              className="text-xs font-semibold text-brand-700 hover:underline"
-                         >
-                              {copy.clear}
-                         </Link>
-                    )}
+                    <ActiveFilters
+                         chips={chips}
+                         clearHref={transactionsHref(
+                              APP_ROUTES.reportsTransactions,
+                              keepOf(defaults),
+                              query,
+                              { tab: 'all', q: '', shift: '', fromTime: '', toTime: '', staff: '' },
+                         )}
+                         copy={copy}
+                    />
                </div>
                <TokScanList
                     tabs={{
@@ -194,6 +203,8 @@ export function Transactions({
                          })),
                     }}
                     search={{
+                         // Every filter of this row: a change (or "Clear filters") resets the inputs
+                         resetKey: href({ page: result.page }),
                          action: APP_ROUTES.reportsTransactions,
                          placeholder: copy.search,
                          defaultValue: query.q,
@@ -205,20 +216,6 @@ export function Transactions({
                     }}
                     filters={
                          <>
-                              <Select
-                                   compact
-                                   name="txShift"
-                                   aria-label={c.shift}
-                                   defaultValue={query.shift}
-                              >
-                                   <option value="">{copy.allShifts}</option>
-                                   {result.shifts.map(({ token, shift }) => (
-                                        <option key={token} value={token}>
-                                             {shiftLabel(shift, texts)}
-                                             {hoursOf(token)}
-                                        </option>
-                                   ))}
-                              </Select>
                               <span className="inline-flex items-center gap-1.5 text-sm text-ink-2">
                                    <input
                                         type="time"
