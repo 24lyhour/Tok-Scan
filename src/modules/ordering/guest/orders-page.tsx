@@ -60,9 +60,13 @@ export async function GuestOrdersPage({
           )
      }
 
-     const { organization, table } = entry
+     const { organization, outlet, table } = entry
      const m = getNamespace(locale, 'ordering').guest
-     const { orders } = await loadTableOrders(payload, organization.id, table.id)
+     const { orders } = await loadTableOrders(payload, {
+          organizationId: organization.id,
+          outletId: outlet.id,
+          tableId: table.id,
+     })
      const justPlaced = placed ? orders.find((o) => o.number === placed) : undefined
 
      return (

@@ -11,6 +11,8 @@
           "generate:importmap": "cross-env NODE_OPTIONS=--no-deprecation payload generate:importmap",
           "generate:types": "cross-env NODE_OPTIONS=--no-deprecation payload generate:types",
           "lint": "cross-env NODE_OPTIONS=--no-deprecation eslint .",
+          "make:module": "tsx scripts/make-module.ts",
+          "make:submodule": "tsx scripts/make-submodule.ts",
           "payload": "cross-env NODE_OPTIONS=--no-deprecation payload",
           "seed:admin": "cross-env NODE_OPTIONS=--no-deprecation payload run src/modules/super-admin/scripts/seed-super-admin.ts",
           "seed:demo": "cross-env NODE_OPTIONS=--no-deprecation payload run src/modules/ordering/scripts/seed-demo-orders.ts",

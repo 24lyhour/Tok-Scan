@@ -96,6 +96,16 @@ export type OrderingContent = {
           /** `{table}` */
           newOrder: string
           refresh: string
+          closeTable: string
+          /** `{table}` */
+          closeTitle: string
+          closeBody: string
+          /** Why Close table is off */
+          closeBusy: string
+          bill: string
+          keepOpen: string
+          /** `{table}` */
+          closed: string
           /** Staff words for each status */
           status: Record<OrderStatus, string>
      }
@@ -204,6 +214,14 @@ export const ordering: OrderingContent = {
           updated: 'Order updated',
           newOrder: 'New order · {table}',
           refresh: 'Updates every 10 seconds',
+          closeTable: 'Close table',
+          closeTitle: 'Close {table}?',
+          closeBody:
+               'The guests have left: their served orders become Completed and the table is free for the next guests, who won’t see these orders.',
+          closeBusy: 'Finish or cancel its waiting, cooking and ready orders first.',
+          bill: 'Running bill',
+          keepOpen: 'Not yet',
+          closed: '{table} is free again',
           status: {
                pending: 'New',
                confirmed: 'Accepted',
@@ -225,6 +243,8 @@ export const ordering: OrderingContent = {
           tooMany: 'You’ve just sent several orders. Please wait a minute, or ask a member of staff.',
           emptyCart: 'Your cart is empty.',
           statusInvalid: 'This order can’t be changed like that any more.',
+          tableBusy:
+               'This table still has orders waiting, cooking or ready. Finish or cancel them first.',
           generic: 'Something went wrong. Please try again.',
      },
 }

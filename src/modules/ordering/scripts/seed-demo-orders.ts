@@ -7,10 +7,13 @@
  *   yarn seed:demo                                       only lists the local restaurants to choose
  *
  * The restaurant must always be named: it never picks one by itself. (`payload run` doesn't pass
- * command-line flags to the script, so the choice is in variables.) Adds a few demo dishes when
- * the menu has fewer than 3. Uses the real rules (database prices, totals with service charge +
+ * command-line flags to the script, so the choice is in variables.) Adds a few demo dishes, with
+ * photos (`demo-photos/`, credits in its README), when the menu has fewer than 3 — and gives its
+ * own demo dishes from an earlier run their photo when they have none. Uses the real rules (database prices, totals with service charge +
  * VAT, order numbers). LOCAL databases only — no override: demo orders never reach a real one.
  */
+import { fileURLToPath } from 'node:url'
+
 import config from '@payload-config'
 import { getPayload } from 'payload'
 
@@ -111,6 +114,27 @@ const loadDishes = async () =>
                overrideAccess: true,
           })
      ).docs
+/** The demo dishes, each with its photo in demo-photos/<photo>.jpg */
+const DEMO: { en: string; km: string; price: number; photo: string; options?: boolean }[] = [
+     { en: 'Fish Amok', km: 'អាម៉ុកត្រី', price: 6.5, photo: 'fish-amok', options: true },
+     { en: 'Beef Lok Lak', km: 'ឡុកឡាក់សាច់គោ', price: 7, photo: 'beef-lok-lak' },
+     { en: 'Kuy Teav', km: 'គុយទាវ', price: 4.5, photo: 'kuy-teav' },
+     { en: 'Iced Coffee', km: 'កាហ្វេទឹកកក', price: 2, photo: 'iced-coffee' },
+     { en: 'Fresh Coconut', km: 'ដូងស្រស់', price: 2.5, photo: 'fresh-coconut' },
+     { en: 'Mango Sticky Rice', km: 'បាយដំណើបស្វាយ', price: 3, photo: 'mango-sticky-rice' },
+]
+
+/** Uploads a demo photo into this restaurant's media (local files: /media) */
+const uploadPhoto = async (d: (typeof DEMO)[number]) =>
+     (
+          await payload.create({
+               collection: 'media',
+               data: { tenant: organization.id, alt: d.en },
+               filePath: fileURLToPath(new URL(`./demo-photos/${d.photo}.jpg`, import.meta.url)),
+               overrideAccess: true,
+          })
+     ).id
+
 let products = await loadDishes()
 if (products.length < 3) {
      const category = await payload.create({
@@ -121,15 +145,7 @@ if (products.length < 3) {
           },
           overrideAccess: true,
      })
-     const demo: { en: string; km: string; price: number; options?: boolean }[] = [
-          { en: 'Fish Amok', km: 'អាម៉ុកត្រី', price: 6.5, options: true },
-          { en: 'Beef Lok Lak', km: 'ឡុកឡាក់សាច់គោ', price: 7 },
-          { en: 'Kuy Teav', km: 'គុយទាវ', price: 4.5 },
-          { en: 'Iced Coffee', km: 'កាហ្វេទឹកកក', price: 2 },
-          { en: 'Fresh Coconut', km: 'ដូងស្រស់', price: 2.5 },
-          { en: 'Mango Sticky Rice', km: 'បាយដំណើបស្វាយ', price: 3 },
-     ]
-     for (const d of demo) {
+     for (const d of DEMO) {
           await payload.create({
                collection: 'products',
                data: {
@@ -137,6 +153,7 @@ if (products.length < 3) {
                     category: category.id,
                     name: { en: d.en, km: d.km },
                     price: d.price,
+                    photo: await uploadPhoto(d),
                     status: 'active',
                     ...(d.options
                          ? {
@@ -166,7 +183,25 @@ if (products.length < 3) {
           })
      }
      products = await loadDishes()
-     console.log(`Added ${demo.length} demo dishes.`)
+     console.log(`Added ${DEMO.length} demo dishes with photos.`)
+} else {
+     // Demo dishes from an earlier run, still without a photo → their photo (yours are left alone)
+     let photos = 0
+     for (const d of DEMO) {
+          for (const p of products.filter((x) => x.name.en === d.en && !x.photo)) {
+               await payload.update({
+                    collection: 'products',
+                    id: p.id,
+                    data: { photo: await uploadPhoto(d) },
+                    overrideAccess: true,
+               })
+               photos++
+          }
+     }
+     if (photos) {
+          products = await loadDishes()
+          console.log(`Added photos to ${photos} demo dishes.`)
+     }
 }
 
 const toDish = (p: Product): MenuDish => ({

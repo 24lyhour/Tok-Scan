@@ -69,8 +69,10 @@ export const MENU_TEMPLATES: Record<MenuTemplateId, MenuTemplate> = {
                surface: '#F8F7F4',
                text: '#202124',
                muted: '#5F6368',
-               accent: '#C5A46D',
-               onAccent: '#202124',
+               // Deeper gold, so buttons and chips carry WHITE text (5 : 1) — soft champagne gold
+               // #C5A46D only passes with dark text (decided 2026-12-02, design-guide §7)
+               accent: '#8C6A2F',
+               onAccent: '#FFFFFF',
                border: '#EEEEEE',
                hero: '#F8F7F4',
                onHero: '#202124',

@@ -110,6 +110,8 @@ export async function loadOutletOrders(
           payload.find({
                collection: 'table-sessions',
                where: { outlet: { equals: outletId }, status: { not_equals: 'closed' } },
+               // Newest first: the page takes a table's first one as its current visit
+               sort: '-startedAt',
                pagination: false,
                depth: 0,
                user,
@@ -117,9 +119,27 @@ export async function loadOutletOrders(
           }),
      ])
      const staffOrders = orders.docs.map((o) => toStaffOrder(o, locale, now))
+     // Each running bill from all of its visit's orders (a visit can span midnight)
+     const billed = sessions.docs.length
+          ? (
+                 await payload.find({
+                      collection: 'orders',
+                      where: {
+                           outlet: { equals: outletId },
+                           session: { in: sessions.docs.map((s) => s.id) },
+                           status: { not_equals: 'cancelled' },
+                      },
+                      select: { session: true, total: true },
+                      pagination: false,
+                      depth: 0,
+                      user,
+                      overrideAccess: false,
+                 })
+            ).docs
+          : []
      const totalOf = (session: TableSession) =>
-          staffOrders
-               .filter((o) => o.sessionId === session.id && o.status !== 'cancelled')
+          billed
+               .filter((o) => relationId(o.session) === session.id)
                .reduce((sum, o) => sum + o.total, 0)
      return {
           orders: staffOrders,

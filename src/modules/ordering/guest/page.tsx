@@ -69,7 +69,11 @@ export async function GuestTablePage({
      const copy = getNamespace(locale, 'templates').guest
      const [{ menus, now, categories }, { orders }] = await Promise.all([
           loadTableMenu(payload, organization.id, table),
-          loadTableOrders(payload, organization.id, table.id),
+          loadTableOrders(payload, {
+               organizationId: organization.id,
+               outletId: outlet.id,
+               tableId: table.id,
+          }),
      ])
      const tableName = interpolate(m.guest.table, { label: table.label })
 

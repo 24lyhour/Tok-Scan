@@ -16,6 +16,8 @@ export const ORDERING_ERROR_CODES = [
      'emptyCart',
      /** Staff: that status change isn't allowed (e.g. cancel after cooking started) */
      'statusInvalid',
+     /** Staff: "Close table" while an order is still waiting, cooking or ready to serve */
+     'tableBusy',
      'generic',
 ] as const
 export type OrderingErrorCode = (typeof ORDERING_ERROR_CODES)[number]
