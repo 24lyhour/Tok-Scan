@@ -3,7 +3,10 @@
  * written. Used by the sidebar menu, onboarding redirects and server actions.
  */
 export const APP_ROUTES = {
+     /** Dashboard → Overview: today, live (KPIs, best sellers, tables) */
      dashboard: '/dashboard',
+     /** Dashboard → Analytics: charts and trends (`?range=today|7d|30d|90d|custom&from=&to=`) */
+     dashboardAnalytics: '/dashboard/analytics',
      /** Menu: categories + dishes (Module 8) */
      menu: '/menu',
      /** Guest menu design: choose one of the templates */
@@ -23,11 +26,17 @@ export const APP_ROUTES = {
      /** Orders (Module 1): floor plan, order tasks, order detail */
      orders: '/orders',
      tables: '/tables',
-     /** Sales Reports (Module 11) → Sales summary: the closing report per business day and shift
-      *  (`?from=&to=&scope=all&shift=`) */
+     /** Sales Reports (Module 11) → Summary: the closing report per business day and shift
+      *  (`?from=&to=&scope=all`; the other report tabs take the same query) */
      reports: '/reports',
-     /** Sales Reports → Analytics: charts and trends (`?range=today|7d|30d|90d`) */
-     reportsAnalytics: '/reports/analytics',
+     /** Sales Reports → Transactions: every order, filtered (`&tab=&q=&txShift=&staff=&page=`) */
+     reportsTransactions: '/reports/transactions',
+     /** Sales Reports → By staff */
+     reportsStaff: '/reports/staff',
+     /** Sales Reports → By item */
+     reportsItems: '/reports/items',
+     /** Sales Reports → Journal (accounting) */
+     reportsJournal: '/reports/journal',
      /** The Sales summary as an .xlsx file (same query as the page, plus `sheet=`) */
      reportsExport: '/reports/export',
      /** Tables page, "QR codes" tab: how many tables + their QR codes */

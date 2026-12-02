@@ -5,6 +5,7 @@ import {
      addDays,
      ALL_DAY,
      businessDayBounds,
+     isReservedShiftName,
      placeInShift,
      shiftProblem,
      shiftsFor,
@@ -171,5 +172,21 @@ describe('businessDayBounds / addDays', () => {
      it('moves days across months', () => {
           expect(addDays('2026-11-30', 1)).toBe('2026-12-01')
           expect(addDays('2026-12-01', -1)).toBe('2026-11-30')
+     })
+})
+
+describe('isReservedShiftName', () => {
+     it('keeps the reports’ own names, as tokens or as labels in any language', () => {
+          for (const name of [
+               'all-day',
+               ' All Day ',
+               'outside',
+               'Outside shifts',
+               '全天',
+               'ក្រៅវេន',
+          ])
+               expect(isReservedShiftName(name), name).toBe(true)
+          for (const name of ['Morning', 'Outsider', 'Day'])
+               expect(isReservedShiftName(name)).toBe(false)
      })
 })

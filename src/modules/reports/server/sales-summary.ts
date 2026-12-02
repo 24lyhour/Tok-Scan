@@ -21,6 +21,22 @@ import { dishOf } from './dish'
 
 type User = { id: number; collection: 'users' } & object
 
+/** Every branch of the restaurant, with what the report needs (shift options, business days) */
+export async function branchesOf(payload: Payload, user: User, organization: Organization) {
+     const { docs } = await payload.find({
+          collection: 'outlets',
+          where: { tenant: { equals: organization.id } },
+          sort: 'createdAt',
+          select: { name: true, vatTin: true, shiftMode: true, shifts: true },
+          depth: 0,
+          pagination: false,
+          user,
+          overrideAccess: false,
+     })
+     return docs
+}
+export type Branch = Awaited<ReturnType<typeof branchesOf>>[number]
+
 /** A branch in the report, with the shifts it works with now */
 export type SummaryOutlet = { id: number; name: string; vatTin: string; shifts: Shift[] }
 
@@ -44,6 +60,7 @@ export async function loadSalesSummary({
      user,
      organization,
      outlet,
+     branches,
      filters,
      locale,
 }: {
@@ -51,22 +68,13 @@ export async function loadSalesSummary({
      user: User
      organization: Organization
      outlet: Outlet
+     /** Every branch (branchesOf) */
+     branches: readonly Branch[]
      filters: SummaryFilters
      locale: Locale
 }) {
      const read = { depth: 0, pagination: false, user, overrideAccess: false } as const
-     const outletDocs =
-          filters.scope === 'all'
-               ? (
-                      await payload.find({
-                           collection: 'outlets',
-                           where: { tenant: { equals: organization.id } },
-                           sort: 'createdAt',
-                           select: { name: true, vatTin: true, shiftMode: true, shifts: true },
-                           ...read,
-                      })
-                 ).docs
-               : [outlet]
+     const outletDocs = filters.scope === 'all' ? branches : [outlet]
      const outlets: SummaryOutlet[] = outletDocs.map((o) => ({
           id: o.id,
           name: o.name,
@@ -121,6 +129,9 @@ export async function loadSalesSummary({
      ])
      const labelOf = new Map(tables.docs.map((t) => [t.id, t.label]))
 
+     /** The shifts the period's orders were filed in — before the shift filter, so a filter never
+      *  hides an old shift's option */
+     const filedIn = new Set<string>()
      const orders: SummaryOrder[] = docs.flatMap((o) => {
           const branch = outletOf.get(relationId(o.outlet) ?? 0)
           if (!branch) return []
@@ -132,6 +143,7 @@ export async function loadSalesSummary({
                  }
                : placeInShift(placedAt, branch.shifts)
           if (placed.businessDay < filters.from || placed.businessDay > filters.to) return []
+          filedIn.add(shiftToken(placed.shift))
           if (filters.shifts && !filters.shifts.includes(shiftToken(placed.shift))) return []
           const position = placed.shift
                ? branch.shifts.findIndex((s) => s.key === placed.shift?.key)
@@ -172,10 +184,16 @@ export async function loadSalesSummary({
           ]
      })
 
-     // The shifts to filter by: every branch's, by name, then "outside shifts"
+     // The shifts to filter by: every branch's now (the export can switch to all branches), the
+     // ones the period's orders were filed in (renamed or removed since), then "outside shifts"
      const shiftOptions = [
-          ...new Set([...outlets.flatMap((o) => o.shifts.map((s) => shiftToken(s))), 'outside']),
+          ...new Set([
+               ...branches.flatMap((b) => shiftsFor(organization, b).map((s) => shiftToken(s))),
+               ...filedIn,
+          ]),
      ]
+          .filter((token) => token !== 'outside')
+          .concat('outside')
 
      return {
           filters,

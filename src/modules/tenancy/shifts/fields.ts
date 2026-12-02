@@ -1,9 +1,16 @@
-import type { Field } from 'payload'
+import type { Field, TextFieldSingleValidation } from 'payload'
+import { array, text } from 'payload/shared'
 
 import { TIME_PATTERN } from '@/shared/lib/time'
 
 import { ACCOUNT_CODE_MAX, ACCOUNT_DEFAULTS, ACCOUNT_IDS } from '../accounting/constants'
-import { MAX_SHIFTS, SHIFT_NAME_MAX, shiftProblem, type ShiftSetting } from './logic'
+import {
+     isReservedShiftName,
+     MAX_SHIFTS,
+     SHIFT_NAME_MAX,
+     shiftProblem,
+     type ShiftSetting,
+} from './logic'
 
 const time = (name: 'starts' | 'ends'): Field => ({
      name,
@@ -22,10 +29,27 @@ export const shiftsField = (description: string): Field => ({
      type: 'array',
      maxRows: MAX_SHIFTS,
      admin: { description },
-     validate: (rows: unknown) =>
-          (Array.isArray(rows) && shiftProblem(rows as ShiftSetting[])) || true,
+     // A custom validate replaces Payload's own, so it runs that first (maxRows)
+     validate: (rows, options) => {
+          const base = array(rows, options)
+          if (base !== true) return base
+          return (Array.isArray(rows) && shiftProblem(rows as ShiftSetting[])) || true
+     },
      fields: [
-          { name: 'name', type: 'text', required: true, maxLength: SHIFT_NAME_MAX },
+          {
+               name: 'name',
+               type: 'text',
+               required: true,
+               maxLength: SHIFT_NAME_MAX,
+               // Payload's own text checks (required, maxLength) first, then the reserved names
+               validate: ((value, options) => {
+                    const base = text(value, options)
+                    if (base !== true) return base
+                    return typeof value === 'string' && isReservedShiftName(value)
+                         ? 'This name is kept for the reports — choose another.'
+                         : true
+               }) satisfies TextFieldSingleValidation,
+          },
           time('starts'),
           time('ends'),
           { name: 'active', type: 'checkbox', defaultValue: true },

@@ -1,4 +1,4 @@
-/** English — Sales Reports (/reports: Sales summary; /reports/analytics; guide p.16). */
+/** English — Sales Reports (/reports: Sales summary; guide p.16). */
 export const reports = {
      meta: { title: 'Sales Reports' },
      intro: 'Your sales summary for a period: served orders only, from gross sales to what was collected, compared with the period before.',
@@ -69,7 +69,14 @@ export const reports = {
           soon: 'KHQR, cash and card totals appear here once Billing & Payments is on.',
      },
      denied: 'Only the owner or an admin can see sales reports.',
-     tabs: { label: 'Report', summary: 'Sales summary', analytics: 'Analytics' },
+     tabs: {
+          label: 'Report',
+          summary: 'Summary',
+          transactions: 'Transactions',
+          staff: 'By staff',
+          items: 'By item',
+          journal: 'Journal',
+     },
      sales: {
           intro: 'The closing report: each business day and shift, from gross sales to what was collected. Numbers that add up, ready for your accountant.',
           from: 'From',
@@ -77,7 +84,12 @@ export const reports = {
           branch: 'Branch',
           allBranches: 'All branches',
           show: 'Show',
-          presets: { today: 'Today', yesterday: 'Yesterday', week: 'Last 7 days' },
+          presets: {
+               today: 'Today',
+               yesterday: 'Yesterday',
+               week: 'Last 7 days',
+               month: 'Last 30 days',
+          },
           period: 'Business days {from} – {to}',
           oneDay: 'Business day {day}',
           vatTin: 'VAT TIN {tin}',
@@ -103,6 +115,16 @@ export const reports = {
           nobody: 'Not recorded',
           noLongerOnMenu: 'No longer on the menu',
           memo: 'Sales {day} · {branch}',
+          toolbar: 'Report filters',
+          quickPick: 'Quick pick',
+          keyFigures: 'Key figures',
+          kpiNotes: {
+               gross: 'Gross {amount} · no discounts yet',
+               taxes: 'Service {service} · VAT {vat}',
+               days: 'Over {count} business days',
+               avg: 'Net sales ÷ orders',
+               cancelled: 'Worth {amount}, not counted',
+          },
           transactions: {
                title: 'Transactions',
                status: 'Status',
@@ -116,13 +138,19 @@ export const reports = {
                totals: 'Totals of these transactions',
                sales: 'Sales',
                cancelledValue: '{count} · {amount}',
+               paymentMethod: 'Payment method',
+               paymentSoon: 'Cash, KHQR and card arrive with Billing & Payments.',
+               soon: 'Soon',
+               perPage: 'Rows per page',
                pages: {
+                    pages: 'Pages',
                     showing: 'Showing {from}–{to} of {total}',
                     previous: 'Previous page',
                     next: 'Next page',
                },
           },
           columns: {
+               payment: 'Payment',
                day: 'Business day',
                branch: 'Branch',
                shift: 'Shift',
@@ -168,6 +196,10 @@ export const reports = {
           button: 'Export to Excel',
           title: 'Export to Excel',
           intro: 'Choose what goes in the file. The preview shows each sheet exactly as it will be in Excel.',
+          period: 'Period',
+          selectAll: 'Select all',
+          selectNone: 'Clear',
+          sheetCount: '{count} sheets',
           sheets: 'Sheets',
           shifts: 'Shifts',
           preview: 'Preview',

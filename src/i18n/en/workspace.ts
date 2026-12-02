@@ -61,6 +61,7 @@ export const workspace = {
           role: '{role} · {org}',
      },
      dashboard: {
+          tabs: { label: 'Dashboard', overview: 'Overview', analytics: 'Analytics' },
           kpi: {
                revenue: 'Sales (ordered)',
                orders: 'Total orders',

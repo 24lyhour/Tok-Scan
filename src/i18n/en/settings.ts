@@ -88,6 +88,8 @@ export const settings = {
           photoSize: 'The image must be 2 MB or smaller.',
           linkInvalid: 'Enter a link (https://…) or an @handle.',
           shiftName: 'Give the shift a name.',
+          shiftReserved:
+               '"All day" and "Outside shifts" are kept for the reports. Choose another name.',
           shiftOverlap: 'Shifts overlap: each one must start after the one before it ends.',
           shiftTooLong: 'Together the shifts run longer than one day (24 hours).',
           accountCode: 'Use up to 20 letters, digits, dots or dashes.',

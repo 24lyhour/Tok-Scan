@@ -223,7 +223,7 @@ function ShiftSlots({
                                         />
                                    </label>
                               </div>
-                              <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_9rem_9rem]">
+                              <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10.5rem_10.5rem]">
                                    <Field
                                         id={form.id(field('Name'))}
                                         label={copy.name}

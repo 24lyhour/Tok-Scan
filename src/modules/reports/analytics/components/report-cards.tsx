@@ -139,7 +139,7 @@ export function Categories({
                                    <div aria-hidden className="mt-1.5 h-1.5 rounded-full bg-paper">
                                         <div
                                              className={cn(
-                                                  'h-full rounded-full',
+                                                  'h-full origin-left animate-grow-right rounded-full motion-reduce:animate-none',
                                                   i === 0 ? 'bg-saffron-500' : 'bg-brand-600',
                                              )}
                                              style={{ width: `${Math.max(2, row.share)}%` }}

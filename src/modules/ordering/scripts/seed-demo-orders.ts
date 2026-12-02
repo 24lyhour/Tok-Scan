@@ -362,6 +362,25 @@ const addOrder = async ({
      return true
 }
 
+// The demo shifts come FIRST, before any order: each new order is filed in the shift it was
+// placed in. Only when the restaurant has none (SEED_SHIFTS=0: leave them).
+const DAYS = Math.min(31, Math.max(0, Number(process.env.SEED_DAYS ?? 7) || 0))
+const DEMO_SHIFTS = [
+     { key: 'morning', name: 'Morning', starts: '06:00', ends: '14:00', active: true },
+     { key: 'afternoon', name: 'Afternoon', starts: '14:00', ends: '22:00', active: true },
+     { key: 'night', name: 'Night', starts: '22:00', ends: '06:00', active: true },
+]
+if (DAYS && !organization.shifts?.length && process.env.SEED_SHIFTS !== '0') {
+     await payload.update({
+          collection: 'organizations',
+          id: organization.id,
+          data: { shifts: DEMO_SHIFTS.map(({ key: _key, ...s }) => s) },
+          ...ctx,
+     })
+     console.log(
+          'Set the demo shifts: Morning 06:00–14:00, Afternoon 14:00–22:00, Night 22:00–06:00.',
+     )
+}
 let created = 0
 
 // Now: every table busy with a different story (the Orders page)
@@ -394,25 +413,7 @@ for (const [t, table] of tables.entries()) {
      }
 }
 
-// The week before: closed visits in every shift, served by the demo staff (the Sales summary).
-// Gives the restaurant three demo shifts first when it has none (SEED_SHIFTS=0: leave them).
-const DAYS = Math.min(31, Math.max(0, Number(process.env.SEED_DAYS ?? 7) || 0))
-const DEMO_SHIFTS = [
-     { key: 'morning', name: 'Morning', starts: '06:00', ends: '14:00', active: true },
-     { key: 'afternoon', name: 'Afternoon', starts: '14:00', ends: '22:00', active: true },
-     { key: 'night', name: 'Night', starts: '22:00', ends: '06:00', active: true },
-]
-if (DAYS && !organization.shifts?.length && process.env.SEED_SHIFTS !== '0') {
-     await payload.update({
-          collection: 'organizations',
-          id: organization.id,
-          data: { shifts: DEMO_SHIFTS.map(({ key: _key, ...s }) => s) },
-          ...ctx,
-     })
-     console.log(
-          'Set the demo shifts: Morning 06:00–14:00, Afternoon 14:00–22:00, Night 22:00–06:00.',
-     )
-}
+// The week before: closed visits in every shift, served by the demo staff (the Sales summary)
 /** Orders per shift: [minutes after the shift starts], a few more at the weekend-ish */
 const SLOTS: Record<string, number[]> = {
      morning: [70, 150, 250, 340, 420],

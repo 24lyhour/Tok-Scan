@@ -10,7 +10,8 @@ export type Bar = {
 }
 
 /**
- * Vertical bars, plain CSS (no chart library, renders on the server). Brand green; the one bar
+ * Vertical bars, plain CSS (no chart library, renders on the server); they grow in on first show
+ * (none for reduced motion). Brand green; the one bar
  * that matters most (`highlight`, e.g. the peak) in saffron — guide p.16: "saffron highlights only
  * the single most important value". Screen readers get the bars as a list.
  */
@@ -38,12 +39,14 @@ export function BarChart({
                          >
                               <div
                                    className={cn(
-                                        'w-full rounded-t-[3px]',
+                                        'w-full origin-bottom animate-grow-up rounded-t-[3px] transition-[height] duration-500 ease-out-soft motion-reduce:animate-none',
                                         i === highlight ? 'bg-saffron-500' : 'bg-brand-600',
                                         bar.value === 0 && 'bg-line',
                                    )}
                                    style={{
                                         height: `${max ? Math.max(2, (bar.value / max) * 100) : 2}%`,
+                                        // A wave from left to right, the whole chart within 0.4 s
+                                        animationDelay: `${Math.round((i / bars.length) * 400)}ms`,
                                    }}
                               />
                          </div>

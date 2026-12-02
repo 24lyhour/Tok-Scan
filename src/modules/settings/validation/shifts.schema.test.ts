@@ -49,6 +49,17 @@ describe('shiftsSchema', () => {
           expect(!result.ok && result.fieldErrors).toEqual({ org2Name: 'shiftName' })
      })
 
+     it('keeps "All day" and "Outside" for the reports', () => {
+          const result = validate(
+               shiftsSchema,
+               form({ org1Name: 'Outside', org1Active: 'on', org2Name: ' All Day ' }),
+          )
+          expect(!result.ok && result.fieldErrors).toEqual({
+               org1Name: 'shiftReserved',
+               org2Name: 'shiftReserved',
+          })
+     })
+
      it('refuses overlapping shifts on the whole set', () => {
           const result = validate(
                shiftsSchema,

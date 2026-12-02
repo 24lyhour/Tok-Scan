@@ -1,4 +1,4 @@
-/** Chinese — Sales Reports (/reports, /reports/analytics). */
+/** Chinese — Sales Reports (/reports). */
 import type { ReportsContent } from '../en/reports'
 
 export const reports: ReportsContent = {
@@ -71,7 +71,14 @@ export const reports: ReportsContent = {
           soon: '开通结账与支付后，这里会显示 KHQR、现金和刷卡的金额。',
      },
      denied: '只有店主或管理员可以查看销售报表。',
-     tabs: { label: '报表', summary: '销售汇总', analytics: '分析' },
+     tabs: {
+          label: '报表',
+          summary: '概览',
+          transactions: '交易记录',
+          staff: '按员工',
+          items: '按菜品',
+          journal: '会计分录',
+     },
      sales: {
           intro: '结账报表：每个营业日和班次，从销售总额到实收金额。数字相互吻合，可直接交给会计。',
           from: '从',
@@ -79,7 +86,7 @@ export const reports: ReportsContent = {
           branch: '分店',
           allBranches: '所有分店',
           show: '显示',
-          presets: { today: '今天', yesterday: '昨天', week: '最近 7 天' },
+          presets: { today: '今天', yesterday: '昨天', week: '最近 7 天', month: '最近 30 天' },
           period: '营业日 {from} – {to}',
           oneDay: '营业日 {day}',
           vatTin: '增值税号 {tin}',
@@ -103,6 +110,16 @@ export const reports: ReportsContent = {
           nobody: '未记录',
           noLongerOnMenu: '已不在菜单上',
           memo: '销售 {day} · {branch}',
+          toolbar: '报表筛选',
+          quickPick: '快速选择',
+          keyFigures: '关键数据',
+          kpiNotes: {
+               gross: '总销售额 {amount} · 暂无折扣',
+               taxes: '服务费 {service} · 增值税 {vat}',
+               days: '共 {count} 个营业日',
+               avg: '净销售额 ÷ 订单数',
+               cancelled: '金额 {amount}，不计入',
+          },
           transactions: {
                title: '交易记录',
                status: '状态',
@@ -116,13 +133,19 @@ export const reports: ReportsContent = {
                totals: '这些交易的合计',
                sales: '销售',
                cancelledValue: '{count} · {amount}',
+               paymentMethod: '支付方式',
+               paymentSoon: '现金、KHQR 和银行卡将随账单与支付功能上线。',
+               soon: '即将推出',
+               perPage: '每页行数',
                pages: {
+                    pages: '页码',
                     showing: '显示第 {from}–{to} 条，共 {total} 条',
                     previous: '上一页',
                     next: '下一页',
                },
           },
           columns: {
+               payment: '支付',
                day: '营业日',
                branch: '分店',
                shift: '班次',
@@ -168,6 +191,10 @@ export const reports: ReportsContent = {
           button: '导出 Excel',
           title: '导出 Excel',
           intro: '选择文件中包含的内容。预览会按 Excel 中的样子显示每个工作表。',
+          period: '时段',
+          selectAll: '全选',
+          selectNone: '清除',
+          sheetCount: '{count} 个工作表',
           sheets: '工作表',
           shifts: '班次',
           preview: '预览',

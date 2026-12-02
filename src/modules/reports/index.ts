@@ -5,9 +5,11 @@
  *   logic/    pure, tested: today's sales, % vs the same time yesterday, avg. ticket, best sellers
  *   server/   loadDashboard — one branch's numbers + live table status, read as the owner
  *             loadSalesReport — the Sales Reports page's numbers for a period
- *   sales-summary/  /reports — Sales summary (finance): per business day + shift, staff, items,
- *                   journal; Export to Excel with a preview (/reports/export)
- *   analytics/      /reports/analytics — charts: net sales by day, top products, peak hours
+ *   sales-summary/  the finance tabs, one toolbar (days, branch, Export to Excel with a preview):
+ *                   /reports (Summary) · /reports/transactions · /reports/staff · /reports/items ·
+ *                   /reports/journal; the .xlsx at /reports/export
+ *   analytics/      /dashboard/analytics (Dashboard → Analytics) — charts: net sales by day,
+ *                   top products, peak hours
  *
  * The dashboard is live: its sales are what guests ORDERED today. The Sales Reports are the
  * books: served orders only (gross → net → total collected). With Billing & Payments both become

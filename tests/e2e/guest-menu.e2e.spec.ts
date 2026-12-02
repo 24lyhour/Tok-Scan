@@ -193,16 +193,30 @@ test('the dashboard shows today’s sales: the served order, best sellers, the t
      await expect(page.getByText(/^1 of \d+ in use$/)).toBeVisible()
 })
 
-test('Sales Reports → Analytics: gross to total collected, top products, categories', async ({
+test('Dashboard → Analytics: gross to total collected, top products, categories', async ({
      page,
 }) => {
      await apiLogin(page, testOwner)
+     await page.goto('/dashboard')
+     const tabs = page.getByRole('navigation', { name: 'Dashboard', exact: true })
+     await expect(tabs.getByRole('link', { name: 'Overview' })).toHaveAttribute(
+          'aria-current',
+          'page',
+     )
+     await tabs.getByRole('link', { name: 'Analytics' }).click()
+     await expect(page).toHaveURL(/\/dashboard\/analytics$/)
+     await expect(tabs.getByRole('link', { name: 'Analytics' })).toHaveAttribute(
+          'aria-current',
+          'page',
+     )
+     // Sales Reports keeps the finance tabs only
      await page.goto('/reports')
-     await page
-          .getByRole('navigation', { name: 'Report' })
-          .getByRole('link', { name: 'Analytics' })
-          .click()
-     await expect(page).toHaveURL(/\/reports\/analytics$/)
+     await expect(
+          page.getByRole('navigation', { name: 'Report' }).getByRole('link', { name: 'Analytics' }),
+     ).toHaveCount(0)
+     // The old address still works
+     await page.goto('/reports/analytics?range=7d')
+     await expect(page).toHaveURL(/\/dashboard\/analytics\?range=7d$/)
      // The last 7 days by default
      await expect(page.getByRole('link', { name: '7 days' })).toHaveAttribute(
           'aria-current',
@@ -210,7 +224,7 @@ test('Sales Reports → Analytics: gross to total collected, top products, categ
      )
 
      await page.getByRole('link', { name: 'Today', exact: true }).click()
-     await expect(page).toHaveURL(/\/reports\/analytics\?range=today$/)
+     await expect(page).toHaveURL(/\/dashboard\/analytics\?range=today$/)
 
      // The served order: 3 × Fish Amok $6.50 = $19.50, + 5% service + 10% VAT = $22.53
      const summary = page.locator('dl[aria-label="Sales summary"]')
@@ -245,7 +259,7 @@ test('Sales Reports → Analytics: gross to total collected, top products, categ
      await expect(page.locator('[data-kpi="net"]')).toContainText('Nothing to compare with yet')
 
      if (process.env.E2E_SCREENSHOTS) {
-          await page.goto('/reports/analytics?range=7d')
+          await page.goto('/dashboard/analytics?range=7d')
           await page.screenshot({
                path: `${process.env.E2E_SCREENSHOTS}/sales-analytics.png`,
                fullPage: true,
@@ -253,18 +267,18 @@ test('Sales Reports → Analytics: gross to total collected, top products, categ
      }
 })
 
-test('Sales Reports → Sales summary: today by shift, by staff, by item, and a balanced journal', async ({
+test('Sales Reports tabs: Summary, Transactions, By staff, By item, Journal — the same days on each', async ({
      page,
 }) => {
      await apiLogin(page, testOwner)
      await page.goto('/dashboard')
      await page.getByRole('link', { name: 'Sales Reports' }).click()
      await expect(page).toHaveURL(/\/reports$/)
-     await expect(
-          page.getByRole('navigation', { name: 'Report' }).getByRole('link', {
-               name: 'Sales summary',
-          }),
-     ).toHaveAttribute('aria-current', 'page')
+     const tabs = page.getByRole('navigation', { name: 'Report' })
+     await expect(tabs.getByRole('link', { name: 'Summary' })).toHaveAttribute(
+          'aria-current',
+          'page',
+     )
      // Today's business day by default
      await expect(page.getByRole('link', { name: 'Today', exact: true })).toHaveAttribute(
           'aria-current',
@@ -284,15 +298,24 @@ test('Sales Reports → Sales summary: today by shift, by staff, by item, and a 
      await expect(shifts.locator('tr[data-style="total"]')).toHaveText(
           /^Total1\$19\.50\$0\.00\$0\.00\$19\.50\$0\.98\$2\.05\$22\.530\$0\.00$/,
      )
+     // Key figures
+     await expect(page.locator('[data-kpi="net"]')).toContainText('$19.50')
+     await expect(page.locator('[data-kpi="total"]')).toContainText('$22.53')
+     await expect(page.locator('[data-kpi="orders"]')).toContainText(/Orders\s*1(?!\d)/)
 
+     // Each tab keeps the days: the report's query rides along
+     await tabs.getByRole('link', { name: 'By staff' }).click()
+     await expect(page).toHaveURL(new RegExp(`/reports/staff\\?from=${orderDay}&to=${orderDay}$`))
      await expect(
           page.getByRole('table', { name: 'Sales by staff' }).getByRole('row').nth(1),
      ).toHaveText('E2E Owner1$19.50$22.53')
+     await tabs.getByRole('link', { name: 'By item' }).click()
      await expect(
           page.getByRole('table', { name: 'Item sales' }).getByRole('row').nth(1),
      ).toHaveText('Fish AmokKhmer Classics3$19.50')
 
      // Debit what was collected; credit sales, service charge and VAT (default account codes)
+     await tabs.getByRole('link', { name: 'Journal' }).click()
      const journal = page.getByRole('table', { name: 'Journal' })
      await expect(journal).toContainText(/1200Payments clearing\$22\.53Sales/)
      await expect(journal).toContainText(/4000Sales revenue\$19\.50Sales/)
@@ -302,10 +325,28 @@ test('Sales Reports → Sales summary: today by shift, by staff, by item, and a 
      await expect(page.getByText('Balanced: debits = credits')).toBeVisible()
 
      // Transactions: the order with its status and who served it; totals follow the filters
+     await tabs.getByRole('link', { name: /^Transactions\s*1$/ }).click()
+     await expect(page).toHaveURL(/\/reports\/transactions\?/)
      const transactions = page.getByRole('table', { name: 'Transactions' })
      await expect(transactions.getByRole('row').nth(1)).toHaveText(
-          /^ORD-\d{6}-\d{4}.*All dayT01ServedE2E Owner\$22\.53$/,
+          // Payment: "—" until Billing & Payments records it
+          /^ORD-\d{6}-\d{4}.*All dayT01ServedE2E Owner—\$22\.53$/,
      )
+     // One page: the pager still shows where the list ends; rows per page can be changed
+     await expect(page.getByText('Showing 1–1 of 1')).toBeVisible()
+     await expect(
+          page.getByRole('navigation', { name: 'Pages' }).getByRole('link', { name: '1' }),
+     ).toHaveAttribute('aria-current', 'page')
+     await page
+          .getByRole('navigation', { name: 'Rows per page' })
+          .getByRole('link', { name: '10', exact: true })
+          .click()
+     await expect(page).toHaveURL(/size=10/)
+     await expect(
+          page
+               .getByRole('navigation', { name: 'Rows per page' })
+               .getByRole('link', { name: '10', exact: true }),
+     ).toHaveAttribute('aria-current', 'true')
      const totals = page.getByRole('definition').filter({ hasText: /^\$22\.53$/ })
      await expect(totals).toHaveCount(1)
      await page.getByRole('link', { name: /^Cancelled/ }).click()
@@ -324,7 +365,13 @@ test('Sales Reports → Sales summary: today by shift, by staff, by item, and a 
      )
 
      // Yesterday: nothing yet
+     await tabs.getByRole('link', { name: 'Summary' }).click()
+     await expect(page).toHaveURL(/\/reports\?from=/)
      await page.getByRole('link', { name: 'Yesterday' }).click()
+     await expect(page.getByRole('link', { name: 'Yesterday' })).toHaveAttribute(
+          'aria-current',
+          'page',
+     )
      await expect(page.getByText('No orders in these business days.')).toBeVisible()
 })
 
@@ -472,7 +519,7 @@ test('Settings → Shifts & accounting: three shifts a day; the Sales summary us
 
      // The report lists the new shifts and journals with the new code. The order keeps the business
      // day it was filed in ("All day"), even though Morning now starts the day at 06:00.
-     await page.goto(`/reports?from=${orderDay}&to=${orderDay}`)
+     await page.goto(`/reports/journal?from=${orderDay}&to=${orderDay}`)
      await expect(
           page.getByText('Shifts: Morning 06:00–14:00 · Afternoon 14:00–22:00 · Night 22:00–06:00'),
      ).toBeVisible()
@@ -481,6 +528,7 @@ test('Settings → Shifts & accounting: three shifts a day; the Sales summary us
      )
 
      if (process.env.E2E_SCREENSHOTS) {
+          await page.goto(`/reports?from=${orderDay}&to=${orderDay}`)
           await page.screenshot({
                path: `${process.env.E2E_SCREENSHOTS}/sales-summary.png`,
                fullPage: true,

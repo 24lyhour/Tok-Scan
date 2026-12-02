@@ -7,7 +7,10 @@ import { cn } from '@/shared/lib/utils'
 
 import { Card } from './card'
 
-/** One number with a label and icon (guide p.8 stat cards). Reused by dashboards and reports. */
+/**
+ * One number with a label and icon (guide p.8 stat cards), fading in. Reused by dashboards and
+ * reports; pass a <CountUp> as `value` for a number that counts up.
+ */
 export function StatCard({
      label,
      value,
@@ -23,7 +26,12 @@ export function StatCard({
      className?: string
 }) {
      return (
-          <Card className={cn('gap-2 rounded-2xl px-4 py-4 ring-line', className)}>
+          <Card
+               className={cn(
+                    'gap-2 rounded-2xl px-4 py-4 ring-line animate-in duration-500 fade-in-0 slide-in-from-bottom-1 motion-reduce:animate-none',
+                    className,
+               )}
+          >
                <div className="flex items-start justify-between gap-2">
                     <p className="text-xs text-ink-3">{label}</p>
                     <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-paper text-ink-2">

@@ -85,6 +85,7 @@ export const settings: SettingsContent = {
           photoSize: '图片不能超过 2 MB。',
           linkInvalid: '请输入链接（https://…）或 @用户名。',
           shiftName: '请为班次命名。',
+          shiftReserved: '“全天”和“班次以外”为报表保留名称，请换一个名称。',
           shiftOverlap: '班次重叠：每个班次必须在上一个班次结束后开始。',
           shiftTooLong: '所有班次加起来超过一天（24 小时）。',
           accountCode: '最多 20 个字母、数字、点或短横线。',

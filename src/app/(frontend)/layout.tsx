@@ -70,7 +70,7 @@ export default async function FrontendLayout({ children }: { children: React.Rea
                     {/* Scroll-reveal content must stay visible when JavaScript is off */}
                     <noscript
                          dangerouslySetInnerHTML={{
-                              __html: '<style>[data-reveal]{opacity:1!important;transform:none!important}</style>',
+                              __html: '<style>[data-reveal],[data-count-up]{opacity:1!important;transform:none!important}</style>',
                          }}
                     />
                </head>

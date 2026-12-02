@@ -11,6 +11,7 @@ export const SETTINGS_ERROR_CODES = [
      'linkInvalid',
      // Shifts & accounting
      'shiftName',
+     'shiftReserved',
      'shiftOverlap',
      'shiftTooLong',
      'accountCode',

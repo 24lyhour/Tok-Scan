@@ -71,6 +71,20 @@
      --animate-backdrop-out: backdrop-out 200ms ease-in;
      --animate-backdrop-in-slow: backdrop-in 280ms ease-out;
      --animate-backdrop-out-slow: backdrop-out 280ms ease-in;
+     /* Chart bars grow from their base on first show (BarChart, category shares) */
+     --animate-grow-up: grow-up 700ms var(--ease-out-soft) both;
+     --animate-grow-right: grow-right 700ms var(--ease-out-soft) both;
+
+     @keyframes grow-up {
+          from {
+               transform: scaleY(0);
+          }
+     }
+     @keyframes grow-right {
+          from {
+               transform: scaleX(0);
+          }
+     }
 
      @keyframes backdrop-in {
           from {

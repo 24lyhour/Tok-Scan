@@ -36,6 +36,7 @@ export {
      ALL_DAY,
      businessDayBounds,
      isBusinessDay,
+     isReservedShiftName,
      MAX_SHIFTS,
      OUTSIDE_SHIFTS,
      placeInShift,

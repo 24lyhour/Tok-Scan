@@ -59,6 +59,7 @@ export const workspace: WorkspaceContent = {
           role: '{role} · {org}',
      },
      dashboard: {
+          tabs: { label: 'ផ្ទាំងគ្រប់គ្រង', overview: 'ទិដ្ឋភាពទូទៅ', analytics: 'វិភាគ' },
           kpi: {
                revenue: 'ការលក់ (តាមការកុម្ម៉ង់)',
                orders: 'ការកុម្ម៉ង់សរុប',

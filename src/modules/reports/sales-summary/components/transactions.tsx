@@ -2,7 +2,12 @@ import Link from 'next/link'
 
 import type { ReportsContent } from '@/i18n/messages'
 import { Select } from '@/shared/components/form'
-import { TokScanList, TokScanTable, type TableColumn } from '@/shared/components/tok-scan-table'
+import {
+     TableToolButton,
+     TokScanList,
+     TokScanTable,
+     type TableColumn,
+} from '@/shared/components/tok-scan-table'
 import { StatusPill, type StatusTone } from '@/shared/components/ui/status-pill'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formatMoney, interpolate, localizeDigits } from '@/shared/i18n/format'
@@ -16,6 +21,7 @@ import {
      NOBODY,
      TRANSACTION_TABS,
      TRANSACTIONS_PAGE_SIZE,
+     TRANSACTIONS_PAGE_SIZES,
      transactionsHref,
      type TransactionsQuery,
 } from '../../logic/transactions'
@@ -60,8 +66,10 @@ export function Transactions({
      // The report's own filters, kept by every transactions link and form
      const keep = Object.fromEntries(new URLSearchParams(summaryQuery(filters)))
      const href = (change: Partial<TransactionsQuery>) =>
-          transactionsHref(APP_ROUTES.reports, keep, query, change)
+          transactionsHref(APP_ROUTES.reportsTransactions, keep, query, change)
      const filtered = Boolean(query.q || query.shift || query.staff || query.tab !== 'all')
+     // The rows per page ride along with the search form (the default is left out)
+     const size = query.size === TRANSACTIONS_PAGE_SIZE ? undefined : String(query.size)
 
      const columns: TableColumn<SummaryOrder>[] = [
           {
@@ -98,6 +106,16 @@ export function Transactions({
                cell: (o) => (o.status === 'cancelled' ? '—' : (o.servedBy ?? m.nobody)),
           },
           {
+               id: 'payment',
+               header: c.payment,
+               // Cash / KHQR / card arrive with Billing & Payments (Modules 3–4)
+               cell: () => (
+                    <span className="text-ink-3" title={copy.paymentSoon}>
+                         —
+                    </span>
+               ),
+          },
+          {
                id: 'total',
                header: c.total,
                align: 'right',
@@ -117,18 +135,20 @@ export function Transactions({
 
      return (
           <section aria-labelledby="transactions-title" className="space-y-3">
-               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <h2 id="transactions-title" className="text-base font-bold text-ink">
+               <div className="flex flex-wrap items-baseline justify-end gap-2">
+                    {/* The tab already says it: a heading for screen readers only */}
+                    <h2 id="transactions-title" className="sr-only">
                          {copy.title}
                     </h2>
                     {filtered && (
                          <Link
-                              href={transactionsHref(APP_ROUTES.reports, keep, {
+                              href={transactionsHref(APP_ROUTES.reportsTransactions, keep, {
                                    tab: 'all',
                                    q: '',
                                    page: 1,
                                    shift: '',
                                    staff: '',
+                                   size: query.size,
                               })}
                               className="text-xs font-semibold text-brand-700 hover:underline"
                          >
@@ -148,10 +168,14 @@ export function Transactions({
                          })),
                     }}
                     search={{
-                         action: APP_ROUTES.reports,
+                         action: APP_ROUTES.reportsTransactions,
                          placeholder: copy.search,
                          defaultValue: query.q,
-                         keep: { ...keep, tab: query.tab === 'all' ? undefined : query.tab },
+                         keep: {
+                              ...keep,
+                              tab: query.tab === 'all' ? undefined : query.tab,
+                              size,
+                         },
                     }}
                     filters={
                          <>
@@ -181,6 +205,12 @@ export function Transactions({
                                         </option>
                                    ))}
                               </Select>
+                              <TableToolButton disabled title={copy.paymentSoon}>
+                                   {copy.paymentMethod}
+                                   <span className="rounded-full bg-paper px-1.5 text-[0.625rem] font-semibold">
+                                        {copy.soon}
+                                   </span>
+                              </TableToolButton>
                               <button
                                    type="submit"
                                    className="h-10 rounded-xl border border-line bg-white px-4 text-sm font-semibold text-ink hover:bg-paper"
@@ -193,10 +223,15 @@ export function Transactions({
                          page: result.page,
                          totalPages: result.totalPages,
                          total: result.total,
-                         pageSize: TRANSACTIONS_PAGE_SIZE,
+                         pageSize: query.size,
                          hrefFor: (page) => href({ page }),
                          labels: copy.pages,
                          locale,
+                         sizes: {
+                              options: TRANSACTIONS_PAGE_SIZES,
+                              label: copy.perPage,
+                              hrefFor: (size) => href({ size }),
+                         },
                     }}
                >
                     <TokScanTable

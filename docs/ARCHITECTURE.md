@@ -22,12 +22,12 @@ src/
 │  │  └─ plugin.ts               # multi-tenant plugin
 │  ├─ tables/                    # Module 10 — collections/tables · qr.ts · components/qr-code
 │  ├─ workspace/                 # signed-in app: AppShell (sidebar, switcher, top bar) + dashboard
-│  ├─ reports/                   # Module 11 — read-only numbers: logic/ (pure + tests) · server/ (loaders, Excel) · sales-summary/ (/reports, export) · analytics/ (/reports/analytics) · components/
+│  ├─ reports/                   # Module 11 — read-only numbers: logic/ (pure + tests) · server/ (loaders, Excel) · sales-summary/ (/reports, export) · analytics/ (/dashboard/analytics, Dashboard → Analytics) · components/
 │  ├─ assistant/                 # TOKSCAN chat — reusable (landing: visitor · app: owner)
 │  ├─ super-admin/               # super-admin console: texts, data, Payload wiring (UI in shared) — Module 16
 │  └─ marketing/landing/         # public landing page (guide p.21–22)
 ├─ shared/                       # used by 2+ modules, NO business rules, never imports modules
-│  ├─ components/ui/             # shadcn + StatCard · StatNote · TrendNote · BarChart · Legend · Note (reusable building blocks)
+│  ├─ components/ui/             # shadcn + StatCard · StatNote · TrendNote · BarChart · PageTabs · Legend · Note (reusable building blocks)
 │  ├─ components/form/           # Field, inputs, Toggle, Stepper, ChoiceChips, useActionForm
 │  ├─ components/tok-scan-modal/ # TokScanModal (modal | drawer) · TokScanFormModal · TokScanConfirmModal
 │  ├─ components/tok-scan-table/ # TokScanTable · TableTabs · TableSearch · TablePagination

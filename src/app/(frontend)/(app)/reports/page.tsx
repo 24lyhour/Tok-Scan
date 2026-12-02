@@ -1,10 +1,10 @@
 import { SalesSummaryPage, salesSummaryMetadata } from '@/modules/reports'
 
-export const generateMetadata = salesSummaryMetadata
+export const generateMetadata = () => salesSummaryMetadata('summary')
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>
 
-/** /reports — Sales Reports → Sales summary (Module 11): the closing report per business day and shift */
+/** /reports — Sales Reports → Summary (Module 11): key figures + the report per business day and shift */
 export default function Page({ searchParams }: { searchParams: SearchParams }) {
      return <SalesSummaryPage searchParams={searchParams} />
 }

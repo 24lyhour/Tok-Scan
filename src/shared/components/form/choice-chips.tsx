@@ -1,5 +1,7 @@
 'use client'
 
+import { Check } from 'lucide-react'
+
 import { cn } from '@/shared/lib/utils'
 
 type ChoiceProps<V extends string> = {
@@ -11,6 +13,8 @@ type ChoiceProps<V extends string> = {
      invalid?: boolean
      /** At least one option must be chosen — counts towards the form's `ready` state */
      required?: boolean
+     /** `sm`: smaller chips for dense panels (filters, export options) */
+     size?: 'md' | 'sm'
      className?: string
 }
 
@@ -27,7 +31,7 @@ export function ChoiceChips<V extends string>(
                | { multiple: true; value: V[]; onChange: (next: V[]) => void }
           ),
 ) {
-     const { id, name, label, options, invalid, required = false, className } = props
+     const { id, name, label, options, invalid, required = false, size = 'md', className } = props
      const selected: V[] = props.multiple ? props.value : [props.value]
 
      const toggle = (value: V) => {
@@ -64,12 +68,17 @@ export function ChoiceChips<V extends string>(
                                    : { role: 'radio', 'aria-checked': active })}
                               onClick={() => toggle(o.value)}
                               className={cn(
-                                   'min-h-10 min-w-11 rounded-full border px-4 text-sm font-medium transition-colors duration-[120ms] outline-none focus-visible:ring-3 focus-visible:ring-brand-300',
+                                   'inline-flex min-w-11 items-center justify-center gap-1.5 rounded-full border font-medium transition-colors duration-[120ms] outline-none focus-visible:ring-3 focus-visible:ring-brand-300',
+                                   size === 'sm' ? 'min-h-8 px-3 text-xs' : 'min-h-10 px-4 text-sm',
                                    active
                                         ? 'border-brand-700 bg-brand-700 text-white'
                                         : 'border-line bg-white text-ink hover:border-brand-300',
                               )}
                          >
+                              {/* Several can be on: a tick shows which, not only the colour */}
+                              {props.multiple && active && (
+                                   <Check aria-hidden className="size-3.5 shrink-0" />
+                              )}
                               {o.label}
                          </button>
                     )

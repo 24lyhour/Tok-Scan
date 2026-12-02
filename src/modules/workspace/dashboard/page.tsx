@@ -17,19 +17,21 @@ import { loadDashboard, type BestSeller } from '@/modules/reports'
 import { TableStatusGrid } from '@/modules/tables/rules'
 import { ChecklistCard } from '@/modules/tenancy'
 import { LiveRefresh } from '@/shared/components/live-refresh'
+import { CountUp } from '@/shared/components/motion/count-up'
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/shared/components/ui/card'
 import { Note } from '@/shared/components/ui/note'
 import { StatCard, StatNote, TrendNote } from '@/shared/components/ui/stat-card'
-import { formatMoney, interpolate, localizeDigits } from '@/shared/i18n/format'
+import { interpolate, localizeDigits } from '@/shared/i18n/format'
 
 import { APP_ROUTES } from '@/shared/config/app-routes'
 
 import { getWorkspaceContext } from '../server/context'
+import { DashboardTabs } from './dashboard-tabs'
 
 type KpiId = 'revenue' | 'orders' | 'pending' | 'completed' | 'customers' | 'avgTicket'
 
 /**
- * Owner dashboard (guide p.8): the "Get <restaurant> live" checklist until setup is finished
+ * Dashboard → Overview (guide p.8): the "Get <restaurant> live" checklist until setup is finished
  * (p.22), today's numbers (from the reports module), best sellers, and the outlet's tables live.
  * Re-read every 30 s. The app layout (AppShell) adds the sidebar and top bar. Built from shared
  * pieces: ChecklistCard · StatCard · Card · TableStatusGrid · Note.
@@ -68,23 +70,23 @@ export async function DashboardPage() {
           />
      )
 
-     const kpis: { id: KpiId; icon: LucideIcon; value: string; footer: ReactNode }[] = [
+     const kpis: { id: KpiId; icon: LucideIcon; value: ReactNode; footer: ReactNode }[] = [
           {
                id: 'revenue',
                icon: Wallet,
-               value: formatMoney(sales.revenue.value),
+               value: <CountUp value={sales.revenue.value} format="money" locale={locale} />,
                footer: trend(sales.revenue.change),
           },
           {
                id: 'orders',
                icon: ClipboardList,
-               value: n(sales.orders.value),
+               value: <CountUp value={sales.orders.value} locale={locale} />,
                footer: trend(sales.orders.change),
           },
           {
                id: 'pending',
                icon: Clock,
-               value: n(sales.pending.value),
+               value: <CountUp value={sales.pending.value} locale={locale} />,
                footer: sales.pending.late ? (
                     <StatNote tone="alert">
                          {interpolate(copy.trend.late, {
@@ -101,7 +103,7 @@ export async function DashboardPage() {
           {
                id: 'completed',
                icon: CircleCheck,
-               value: n(sales.completed.value),
+               value: <CountUp value={sales.completed.value} locale={locale} />,
                footer:
                     sales.completed.rate === null ? null : (
                          <StatNote>
@@ -119,7 +121,12 @@ export async function DashboardPage() {
           {
                id: 'avgTicket',
                icon: ReceiptText,
-               value: sales.avgTicket.value === null ? '—' : formatMoney(sales.avgTicket.value),
+               value:
+                    sales.avgTicket.value === null ? (
+                         '—'
+                    ) : (
+                         <CountUp value={sales.avgTicket.value} format="money" locale={locale} />
+                    ),
                footer: sales.avgTicket.value === null ? null : trend(sales.avgTicket.change),
           },
      ]
@@ -129,6 +136,7 @@ export async function DashboardPage() {
           <div className="mx-auto max-w-6xl space-y-5">
                {/* Numbers, not tasks: every 30 s is fresh enough and spares the database */}
                <LiveRefresh seconds={30} />
+               <DashboardTabs active="overview" />
                {!setupDone && (
                     <section className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
                          <ChecklistCard

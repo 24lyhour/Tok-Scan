@@ -1,38 +1,61 @@
-import Link from 'next/link'
+import {
+     BookOpenCheck,
+     LayoutGrid,
+     Package,
+     ReceiptText,
+     Users,
+     type LucideIcon,
+} from 'lucide-react'
 
 import { getTranslations } from '@/i18n/server'
+import { PageTabs } from '@/shared/components/ui/page-tabs'
 import { APP_ROUTES } from '@/shared/config/app-routes'
-import { cn } from '@/shared/lib/utils'
 
-const TABS = ['summary', 'analytics'] as const
-const HREF: Record<(typeof TABS)[number], string> = {
+export const REPORT_SECTIONS = ['summary', 'transactions', 'staff', 'items', 'journal'] as const
+export type ReportSection = (typeof REPORT_SECTIONS)[number]
+
+export const SECTION_HREF: Record<ReportSection, string> = {
      summary: APP_ROUTES.reports,
-     analytics: APP_ROUTES.reportsAnalytics,
+     transactions: APP_ROUTES.reportsTransactions,
+     staff: APP_ROUTES.reportsStaff,
+     items: APP_ROUTES.reportsItems,
+     journal: APP_ROUTES.reportsJournal,
+}
+const ICON: Record<ReportSection, LucideIcon> = {
+     summary: LayoutGrid,
+     transactions: ReceiptText,
+     staff: Users,
+     items: Package,
+     journal: BookOpenCheck,
 }
 
-/** Top of the Sales Reports pages: Sales summary (finance) · Analytics (charts) */
-export async function ReportsTabs({ active }: { active: (typeof TABS)[number] }) {
+/**
+ * Top of every Sales Reports page: Summary · Transactions · By staff · By item · Journal — the same
+ * days and branch (`query` keeps them from tab to tab). Charts and trends live on the Dashboard
+ * (Dashboard → Analytics).
+ */
+export async function ReportsTabs({
+     active,
+     query = '',
+     counts = {},
+}: {
+     active: ReportSection
+     /** The report's filters (from, to, scope) to keep from tab to tab */
+     query?: string
+     counts?: Partial<Record<ReportSection, string>>
+}) {
      const { m } = await getTranslations('reports')
      return (
-          <nav
-               aria-label={m.tabs.label}
-               className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-paper p-1"
-          >
-               {TABS.map((tab) => (
-                    <Link
-                         key={tab}
-                         href={HREF[tab]}
-                         aria-current={tab === active ? 'page' : undefined}
-                         className={cn(
-                              'shrink-0 rounded-lg px-4 py-2 text-sm font-semibold whitespace-nowrap',
-                              tab === active
-                                   ? 'bg-white text-ink shadow-sm'
-                                   : 'text-ink-3 hover:text-ink',
-                         )}
-                    >
-                         {m.tabs[tab]}
-                    </Link>
-               ))}
-          </nav>
+          <PageTabs
+               label={m.tabs.label}
+               active={active}
+               tabs={REPORT_SECTIONS.map((id) => ({
+                    id,
+                    label: m.tabs[id],
+                    icon: ICON[id],
+                    count: counts[id],
+                    href: query ? `${SECTION_HREF[id]}?${query}` : SECTION_HREF[id],
+               }))}
+          />
      )
 }

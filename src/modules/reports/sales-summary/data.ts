@@ -5,7 +5,7 @@ import { getOrgContext } from '@/modules/tenancy'
 
 import { buildSheets, type SheetTexts } from '../logic/export-sheets'
 import { parseSummaryFilters } from '../logic/summary-filters'
-import { businessDayOf, loadSalesSummary } from '../server/sales-summary'
+import { branchesOf, businessDayOf, loadSalesSummary } from '../server/sales-summary'
 
 type Params = Record<string, string | string[] | undefined>
 
@@ -22,11 +22,28 @@ const clockOf = (ms: number) => stampOf(ms).slice(11)
 export async function salesSummaryFor(params: Params) {
      const { payload, user, organization, outlet, canEdit } = await getOrgContext()
      if (!canEdit) return null
-     const today = businessDayOf(organization, outlet)
+     const branches = await branchesOf(payload, user, organization)
+     // Today: this branch's business day — for all branches, the latest of theirs (a branch whose
+     // day starts earlier may already be on the next one)
+     // (the preview and the download send every value as a list: ?scope=all → ['all'])
+     const today =
+          [params.scope].flat()[0] === 'all'
+               ? branches
+                      .map((b) => businessDayOf(organization, b))
+                      .reduce((a, b) => (b > a ? b : a), businessDayOf(organization, outlet))
+               : businessDayOf(organization, outlet)
      const filters = parseSummaryFilters(params, today)
      const { m, locale } = await getTranslations('reports')
      const ordering = (await getTranslations('ordering', locale)).m
-     const data = await loadSalesSummary({ payload, user, organization, outlet, filters, locale })
+     const data = await loadSalesSummary({
+          payload,
+          user,
+          organization,
+          outlet,
+          branches,
+          filters,
+          locale,
+     })
 
      const s = m.sales
      const texts: SheetTexts = {

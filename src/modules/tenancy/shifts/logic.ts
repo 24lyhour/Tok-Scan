@@ -12,6 +12,23 @@ import { TIME_PATTERN } from '@/shared/lib/time'
 
 export const MAX_SHIFTS = 3
 export const SHIFT_NAME_MAX = 30
+
+/** The reports' own buckets: their tokens ('all-day', 'outside') */
+export const RESERVED_SHIFT_NAMES = ['all-day', 'outside'] as const
+/** …and what the reports call them, in every language (en · km · zh), compared without case,
+ *  spaces, hyphens or underscores — so no shift shows up as a second "All day" */
+const RESERVED_LABELS = [
+     ...RESERVED_SHIFT_NAMES,
+     'all day',
+     'outside shifts',
+     'ពេញមួយថ្ងៃ',
+     'ក្រៅវេន',
+     '全天',
+     '班次以外',
+]
+const plain = (name: string) => name.toLowerCase().replace(/[\s_-]+/g, '')
+const RESERVED = new Set(RESERVED_LABELS.map(plain))
+export const isReservedShiftName = (name: string) => RESERVED.has(plain(name))
 export const SHIFT_MODES = ['restaurant', 'own'] as const
 export type ShiftMode = (typeof SHIFT_MODES)[number]
 

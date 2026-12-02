@@ -15,6 +15,8 @@ export type TransactionTab = (typeof TRANSACTION_TABS)[number]
 
 /** Staff filter value for orders nobody served */
 export const NOBODY = '-'
+/** Rows per page the reader can pick; the first default is TRANSACTIONS_PAGE_SIZE */
+export const TRANSACTIONS_PAGE_SIZES = [10, 25, 50, 100] as const
 export const TRANSACTIONS_PAGE_SIZE = 25
 
 export type TransactionsQuery = ListQuery<TransactionTab> & {
@@ -22,16 +24,24 @@ export type TransactionsQuery = ListQuery<TransactionTab> & {
      shift: string
      /** A staff name, NOBODY, or '' = everyone */
      staff: string
+     /** Rows per page (one of TRANSACTIONS_PAGE_SIZES) */
+     size: number
 }
 
 type Params = Record<string, string | string[] | undefined>
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)
 
-export const parseTransactionsQuery = (params: Params): TransactionsQuery => ({
-     ...parseListQuery(params, TRANSACTION_TABS),
-     shift: (one(params.txShift) ?? '').slice(0, 40),
-     staff: (one(params.staff) ?? '').slice(0, 80),
-})
+export const parseTransactionsQuery = (params: Params): TransactionsQuery => {
+     const size = Number(one(params.size))
+     return {
+          ...parseListQuery(params, TRANSACTION_TABS),
+          shift: (one(params.txShift) ?? '').slice(0, 40),
+          staff: (one(params.staff) ?? '').slice(0, 80),
+          size: (TRANSACTIONS_PAGE_SIZES as readonly number[]).includes(size)
+               ? size
+               : TRANSACTIONS_PAGE_SIZE,
+     }
+}
 
 /** The page address with these transaction filters (the report's own filters in `keep`) */
 export const transactionsHref = (
@@ -47,6 +57,7 @@ export const transactionsHref = (
           q: q.q,
           txShift: q.shift,
           staff: q.staff,
+          size: q.size === TRANSACTIONS_PAGE_SIZE ? undefined : q.size,
           page: q.page,
      })
 }
@@ -102,10 +113,10 @@ export function filterTransactions(orders: readonly SummaryOrder[], query: Trans
                       : true,
           )
           .sort((a, b) => b.placedAt - a.placedAt)
-     const totalPages = Math.max(1, Math.ceil(shown.length / TRANSACTIONS_PAGE_SIZE))
+     const totalPages = Math.max(1, Math.ceil(shown.length / query.size))
      const page = Math.min(query.page, totalPages)
      return {
-          rows: shown.slice((page - 1) * TRANSACTIONS_PAGE_SIZE, page * TRANSACTIONS_PAGE_SIZE),
+          rows: shown.slice((page - 1) * query.size, page * query.size),
           total: shown.length,
           page,
           totalPages,

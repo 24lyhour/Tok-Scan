@@ -58,6 +58,7 @@ export const workspace: WorkspaceContent = {
           role: '{role} · {org}',
      },
      dashboard: {
+          tabs: { label: '仪表板', overview: '概览', analytics: '分析' },
           kpi: {
                revenue: '销售额（按订单）',
                orders: '订单总数',

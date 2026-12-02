@@ -11,6 +11,7 @@ import {
      ACCOUNT_CODE_MAX,
      ACCOUNT_IDS,
      type AccountId,
+     isReservedShiftName,
      MAX_SHIFTS,
      SHIFT_MODES,
      SHIFT_NAME_MAX,
@@ -102,6 +103,12 @@ export const shiftsSchema = z
                          ctx.addIssue({
                               code: 'custom',
                               message: 'shiftName',
+                              path: [shiftField(group, n, 'Name')],
+                         })
+                    } else if (isReservedShiftName(name)) {
+                         ctx.addIssue({
+                              code: 'custom',
+                              message: 'shiftReserved',
                               path: [shiftField(group, n, 'Name')],
                          })
                     }

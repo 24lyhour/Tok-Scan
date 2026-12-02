@@ -60,6 +60,7 @@ export const console: ConsoleContent = {
           more: '在数据后台打开',
           empty: '没有符合条件的机构。',
           showing: '显示第 {from}–{to} 个，共 {total} 个',
+          pages: '页码',
           previous: '上一页',
           next: '下一页',
      },

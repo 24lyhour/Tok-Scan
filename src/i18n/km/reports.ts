@@ -1,4 +1,4 @@
-/** Khmer — Sales Reports (/reports, /reports/analytics). */
+/** Khmer — Sales Reports (/reports). */
 import type { ReportsContent } from '../en/reports'
 
 export const reports: ReportsContent = {
@@ -71,7 +71,14 @@ export const reports: ReportsContent = {
           soon: 'សរុប KHQR សាច់ប្រាក់ និងកាត នឹងបង្ហាញនៅទីនេះ នៅពេលការគិតប្រាក់ និងការបង់ប្រាក់ដំណើរការ។',
      },
      denied: 'មានតែម្ចាស់ ឬអ្នកគ្រប់គ្រងទេ ដែលអាចមើលរបាយការណ៍លក់បាន។',
-     tabs: { label: 'របាយការណ៍', summary: 'សង្ខេបការលក់', analytics: 'ការវិភាគ' },
+     tabs: {
+          label: 'របាយការណ៍',
+          summary: 'សង្ខេប',
+          transactions: 'ប្រតិបត្តិការ',
+          staff: 'តាមបុគ្គលិក',
+          items: 'តាមមុខម្ហូប',
+          journal: 'ទិនានុប្បវត្តិ',
+     },
      sales: {
           intro: 'របាយការណ៍បិទបញ្ជី៖ ថ្ងៃអាជីវកម្ម និងវេននីមួយៗ ចាប់ពីការលក់សរុប រហូតដល់ប្រាក់ដែលបានប្រមូល។ លេខដែលត្រូវគ្នា រួចរាល់សម្រាប់គណនេយ្យកររបស់អ្នក។',
           from: 'ពី',
@@ -79,7 +86,12 @@ export const reports: ReportsContent = {
           branch: 'សាខា',
           allBranches: 'គ្រប់សាខា',
           show: 'បង្ហាញ',
-          presets: { today: 'ថ្ងៃនេះ', yesterday: 'ម្សិលមិញ', week: '៧ ថ្ងៃចុងក្រោយ' },
+          presets: {
+               today: 'ថ្ងៃនេះ',
+               yesterday: 'ម្សិលមិញ',
+               week: '៧ ថ្ងៃចុងក្រោយ',
+               month: '៣០ ថ្ងៃចុងក្រោយ',
+          },
           period: 'ថ្ងៃអាជីវកម្ម {from} – {to}',
           oneDay: 'ថ្ងៃអាជីវកម្ម {day}',
           vatTin: 'លេខអត្តសញ្ញាណកម្មពន្ធ {tin}',
@@ -105,6 +117,16 @@ export const reports: ReportsContent = {
           nobody: 'មិនបានកត់ត្រា',
           noLongerOnMenu: 'លែងមាននៅក្នុងម៉ឺនុយ',
           memo: 'ការលក់ {day} · {branch}',
+          toolbar: 'តម្រងរបាយការណ៍',
+          quickPick: 'ជ្រើសរហ័ស',
+          keyFigures: 'តួលេខសំខាន់ៗ',
+          kpiNotes: {
+               gross: 'សរុបដុល {amount} · មិនទាន់មានបញ្ចុះតម្លៃ',
+               taxes: 'សេវា {service} · អាករ {vat}',
+               days: 'ក្នុង {count} ថ្ងៃអាជីវកម្ម',
+               avg: 'ការលក់សុទ្ធ ÷ ការកុម្ម៉ង់',
+               cancelled: 'តម្លៃ {amount} មិនរាប់បញ្ចូល',
+          },
           transactions: {
                title: 'ប្រតិបត្តិការ',
                status: 'ស្ថានភាព',
@@ -118,13 +140,19 @@ export const reports: ReportsContent = {
                totals: 'សរុបនៃប្រតិបត្តិការទាំងនេះ',
                sales: 'ការលក់',
                cancelledValue: '{count} · {amount}',
+               paymentMethod: 'វិធីបង់ប្រាក់',
+               paymentSoon: 'សាច់ប្រាក់ KHQR និងកាត នឹងមានជាមួយការចេញវិក្កយបត្រ និងការទូទាត់។',
+               soon: 'ឆាប់ៗ',
+               perPage: 'ជួរក្នុងមួយទំព័រ',
                pages: {
+                    pages: 'ទំព័រ',
                     showing: 'បង្ហាញ {from}–{to} នៃ {total}',
                     previous: 'ទំព័រមុន',
                     next: 'ទំព័របន្ទាប់',
                },
           },
           columns: {
+               payment: 'ការទូទាត់',
                day: 'ថ្ងៃអាជីវកម្ម',
                branch: 'សាខា',
                shift: 'វេន',
@@ -170,6 +198,10 @@ export const reports: ReportsContent = {
           button: 'នាំចេញជា Excel',
           title: 'នាំចេញជា Excel',
           intro: 'ជ្រើសរើសអ្វីដែលត្រូវដាក់ក្នុងឯកសារ។ ការមើលជាមុនបង្ហាញសន្លឹកនីមួយៗ ដូចដែលវានឹងមាននៅក្នុង Excel។',
+          period: 'រយៈពេល',
+          selectAll: 'ជ្រើសទាំងអស់',
+          selectNone: 'សម្អាត',
+          sheetCount: '{count} សន្លឹក',
           sheets: 'សន្លឹក',
           shifts: 'វេន',
           preview: 'មើលជាមុន',

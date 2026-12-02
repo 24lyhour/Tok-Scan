@@ -1,10 +1,12 @@
 import { ClipboardList, Package, ReceiptText, Wallet, type LucideIcon } from 'lucide-react'
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import type { ReactNode } from 'react'
 
 import { getTranslations } from '@/i18n/server'
 import { getOrgContext } from '@/modules/tenancy'
 import { inputClass } from '@/shared/components/form'
+import { CountUp } from '@/shared/components/motion/count-up'
 import { BarChart } from '@/shared/components/ui/bar-chart'
 import { Note } from '@/shared/components/ui/note'
 import { StatCard, TrendNote } from '@/shared/components/ui/stat-card'
@@ -21,27 +23,33 @@ import { cn } from '@/shared/lib/utils'
 import { dayOf, REPORT_RANGES, restaurantHour } from '../logic/sales-report'
 import { loadSalesReport } from '../server/sales-report'
 import { ReportCard } from '../components/report-card'
-import { ReportsTabs } from '../components/reports-tabs'
 import { Categories, SummaryCard, TopProducts } from './components/report-cards'
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>
 
 export async function analyticsMetadata(): Promise<Metadata> {
-     const { m } = await getTranslations('reports')
-     return { title: `${m.tabs.analytics} · ${m.meta.title}` }
+     const { m } = await getTranslations('workspace')
+     return { title: `${m.dashboard.tabs.analytics} · ${m.nav.items.dashboard}` }
 }
 
 /** About 8 labels under a chart, whatever the number of bars */
 const labelEvery = (count: number) => Math.max(1, Math.ceil(count / 8))
 
 /**
- * /reports/analytics — Sales Reports → Analytics (guide p.16): the sales summary of a period (today,
+ * /dashboard/analytics — Dashboard → Analytics (guide p.16): the sales summary of a period (today,
  * 7 / 30 days, a quarter, or custom days) for the current branch: KPIs vs the period before, net
  * sales by day (by hour for a single day), the summary from gross to total collected, top
  * products, categories, peak hours.
- * Owner / admin only (guide: "View sales reports").
+ * Owner / admin only (guide: "View sales reports"). The route passes the Dashboard's tabs in
+ * `tabs` (the reports module does not import the workspace).
  */
-export async function AnalyticsPage({ searchParams }: { searchParams: SearchParams }) {
+export async function AnalyticsPage({
+     searchParams,
+     tabs,
+}: {
+     searchParams: SearchParams
+     tabs?: ReactNode
+}) {
      const { payload, user, outlet, canEdit } = await getOrgContext()
      const { m, locale } = await getTranslations('reports')
      if (!canEdit) return <Note className="mx-auto max-w-xl">{m.denied}</Note>
@@ -67,18 +75,38 @@ export async function AnalyticsPage({ searchParams }: { searchParams: SearchPara
      const kpis: {
           id: keyof typeof m.kpi
           icon: LucideIcon
-          value: string
+          value: ReactNode
           change: number | null
      }[] = [
-          { id: 'net', icon: Wallet, value: formatMoney(summary.net), change: change.net },
-          { id: 'orders', icon: ClipboardList, value: n(summary.orders), change: change.orders },
+          {
+               id: 'net',
+               icon: Wallet,
+               value: <CountUp value={summary.net} format="money" locale={locale} />,
+               change: change.net,
+          },
+          {
+               id: 'orders',
+               icon: ClipboardList,
+               value: <CountUp value={summary.orders} locale={locale} />,
+               change: change.orders,
+          },
           {
                id: 'avgOrderValue',
                icon: ReceiptText,
-               value: summary.avgOrderValue === null ? '—' : formatMoney(summary.avgOrderValue),
+               value:
+                    summary.avgOrderValue === null ? (
+                         '—'
+                    ) : (
+                         <CountUp value={summary.avgOrderValue} format="money" locale={locale} />
+                    ),
                change: change.avgOrderValue,
           },
-          { id: 'itemsSold', icon: Package, value: n(summary.itemsSold), change: change.itemsSold },
+          {
+               id: 'itemsSold',
+               icon: Package,
+               value: <CountUp value={summary.itemsSold} locale={locale} />,
+               change: change.itemsSold,
+          },
      ]
 
      const labelOf = (start: number) =>
@@ -91,7 +119,7 @@ export async function AnalyticsPage({ searchParams }: { searchParams: SearchPara
 
      return (
           <div className="mx-auto max-w-6xl space-y-5">
-               <ReportsTabs active="analytics" />
+               {tabs}
                <header className="flex flex-wrap items-end justify-between gap-4">
                     <div>
                          <p className="max-w-2xl text-sm text-ink-3">{m.intro}</p>
@@ -99,7 +127,8 @@ export async function AnalyticsPage({ searchParams }: { searchParams: SearchPara
                               {outlet.name} ·{' '}
                               {interpolate(m.period, {
                                    from: formatDay(report.period.from, locale),
-                                   to: formatDay(report.period.to, locale),
+                                   // `to` is the moment after the period (the next midnight, or now)
+                                   to: formatDay(report.period.to - 1, locale),
                               })}
                          </p>
                     </div>
@@ -111,7 +140,7 @@ export async function AnalyticsPage({ searchParams }: { searchParams: SearchPara
                               {REPORT_RANGES.map((id) => (
                                    <Link
                                         key={id}
-                                        href={`${APP_ROUTES.reportsAnalytics}?range=${id}`}
+                                        href={`${APP_ROUTES.dashboardAnalytics}?range=${id}`}
                                         aria-current={id === choice.range ? 'page' : undefined}
                                         className={cn(
                                              'rounded-lg px-3 py-1.5 text-sm font-semibold',
@@ -126,7 +155,7 @@ export async function AnalyticsPage({ searchParams }: { searchParams: SearchPara
                          </nav>
                          {/* Custom days: a plain GET form, so the address can be shared */}
                          <form
-                              action={APP_ROUTES.reportsAnalytics}
+                              action={APP_ROUTES.dashboardAnalytics}
                               aria-label={m.ranges.custom}
                               className={cn(
                                    'flex flex-wrap items-end gap-2 rounded-xl p-1',

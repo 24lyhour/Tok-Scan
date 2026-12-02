@@ -44,11 +44,24 @@ const query = (params: Record<string, string> = {}) => parseTransactionsQuery(pa
 describe('parseTransactionsQuery / transactionsHref', () => {
      it('reads the filters and writes them back, keeping the report’s own', () => {
           const q = query({ tab: 'sales', q: ' T02 ', txShift: 'Night', staff: 'Dara', page: '2' })
-          expect(q).toEqual({ tab: 'sales', q: 'T02', page: 2, shift: 'Night', staff: 'Dara' })
+          expect(q).toEqual({
+               tab: 'sales',
+               q: 'T02',
+               page: 2,
+               shift: 'Night',
+               staff: 'Dara',
+               size: 25,
+          })
           expect(transactionsHref('/reports', { from: '2026-12-01' }, q, { staff: '' })).toBe(
                '/reports?from=2026-12-01&tab=sales&q=T02&txShift=Night',
           )
           expect(query({ tab: 'nope' }).tab).toBe('all')
+          // Rows per page: one of the offered sizes, written back unless it is the default
+          expect(query({ size: '50' }).size).toBe(50)
+          expect(query({ size: '7' }).size).toBe(25)
+          expect(transactionsHref('/reports', {}, query({ size: '100' }), { page: 2 })).toBe(
+               '/reports?size=100&page=2',
+          )
      })
 })
 
@@ -84,6 +97,12 @@ describe('filterTransactions', () => {
           const r = filterTransactions(orders, query({ staff: 'Sokha' }))
           expect(r.shifts.map((s) => s.token)).toEqual(['Morning', 'Night', 'outside'])
           expect(r.staff).toEqual(['Dara', 'Sokha', NOBODY])
+     })
+
+     it('pages by the chosen size', () => {
+          const many = Array.from({ length: 23 }, () => order('served', 1))
+          const r = filterTransactions(many, query({ size: '10', page: '3' }))
+          expect([r.totalPages, r.rows.length]).toEqual([3, 3])
      })
 
      it('pages the rows but totals all of them', () => {
