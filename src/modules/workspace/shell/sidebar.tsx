@@ -3,19 +3,24 @@
 import type { ReactNode } from 'react'
 
 import { useTranslations } from '@/i18n/client'
+import type { Permissions } from '@/modules/core'
 import { ShellSidebar } from '@/shared/components/shell'
 
-import { NAV } from './nav'
+import { canSee, NAV } from './nav'
 
 /**
  * Restaurant app sidebar (guide p.8 / p.24): the shared green ShellSidebar with this app's menu
- * (nav.ts), the organization/outlet switcher and the plan + user cards.
+ * (nav.ts), the organization/outlet switcher and the plan + user cards. Only the items this
+ * person may use (the owner: all; a staff member on a staff device: their role's — guide p.17).
  */
 export function Sidebar({
      switcher,
      footer,
      qrUnlocked,
+     access,
 }: {
+     /** What the person working may do, and whether this is a staff device */
+     access: { can: Permissions; staffMode: boolean }
      /** Organization / outlet switcher */
      switcher: ReactNode
      /** Plan card + user card (bottom) */
@@ -38,15 +43,22 @@ export function Sidebar({
                     soon: common.states.soon,
                     locked: m.nav.locked,
                }}
-               groups={NAV.map(({ group, items }) => ({
-                    id: group,
-                    label: m.nav.groups[group],
-                    items: items.map((item) => ({
-                         ...item,
-                         label: m.nav.items[item.id],
-                         locked: Boolean(item.lockable && !qrUnlocked),
-                    })),
-               }))}
+               groups={NAV.flatMap(({ group, items }) => {
+                    const shown = items.filter((item) => canSee(item, access))
+                    return shown.length
+                         ? [
+                                {
+                                     id: group,
+                                     label: m.nav.groups[group],
+                                     items: shown.map(({ need: _need, ...item }) => ({
+                                          ...item,
+                                          label: m.nav.items[item.id],
+                                          locked: Boolean(item.lockable && !qrUnlocked),
+                                     })),
+                                },
+                           ]
+                         : []
+               })}
           />
      )
 }

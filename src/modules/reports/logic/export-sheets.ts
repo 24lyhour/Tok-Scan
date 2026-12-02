@@ -6,7 +6,7 @@ import type { AccountId } from '@/modules/tenancy/rules'
 
 import type { SalesSummaryReport, ShiftRow, SummaryOrder } from './sales-summary'
 
-export const EXPORT_SHEETS = ['summary', 'items', 'orders', 'staff', 'journal'] as const
+export const EXPORT_SHEETS = ['summary', 'items', 'orders', 'staff', 'shifts', 'journal'] as const
 export type ExportSheetId = (typeof EXPORT_SHEETS)[number]
 
 export const isExportSheet = (value: unknown): value is ExportSheetId =>
@@ -49,6 +49,13 @@ export type SheetTexts = {
           debit: string
           credit: string
           memo: string
+          member: string
+          role: string
+          clockIn: string
+          clockOut: string
+          worked: string
+          breaks: string
+          served: string
      }
      allDay: string
      outside: string
@@ -61,6 +68,31 @@ export type SheetTexts = {
      memo: string
      status: Record<SummaryOrder['status'], string>
 }
+
+/**
+ * One staff shift of the period (Module 12): the words already in the reader's language, the
+ * numbers from its end-of-shift report (null while it is still open).
+ */
+export type StaffShiftLine = {
+     day: string
+     branch: string
+     staff: string
+     role: string
+     shift: string
+     clockIn: number
+     clockOut: number | null
+     /** "Closed by the owner", "Still open"… */
+     status: string
+     workedMinutes: number | null
+     breakMinutes: number | null
+     served: number | null
+     net: number | null
+     total: number | null
+}
+
+/** 465 → "7:45" (hours:minutes — sorts and reads well in a spreadsheet) */
+export const hoursClock = (minutes: number) =>
+     `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`
 
 /** A shift's name for people: its own, "All day", or "Outside shifts" */
 export function shiftLabel(
@@ -86,7 +118,16 @@ export function buildSheets(
      report: SalesSummaryReport,
      ids: readonly ExportSheetId[],
      t: SheetTexts,
-     { multiBranch, timeOf }: { multiBranch: boolean; timeOf: (ms: number) => string },
+     {
+          multiBranch,
+          timeOf,
+          staffShifts = [],
+     }: {
+          multiBranch: boolean
+          timeOf: (ms: number) => string
+          /** Every staff shift of the period (the "Staff shifts" sheet) */
+          staffShifts?: readonly StaffShiftLine[]
+     },
 ): Sheet[] {
      const c = t.columns
      const branch = (name: string): Cell[] => (multiBranch ? [name] : [])
@@ -207,6 +248,64 @@ export function buildSheets(
                               report.total.orders,
                               report.total.net,
                               report.total.total,
+                         ],
+                         style: 'total' as const,
+                    },
+               ],
+          }),
+          shifts: () => ({
+               columns: [
+                    text(c.day),
+                    ...branchColumn,
+                    text(c.member),
+                    text(c.role),
+                    text(c.shift),
+                    text(c.clockIn),
+                    text(c.clockOut),
+                    text(c.worked),
+                    text(c.breaks),
+                    int(c.served),
+                    money(c.net),
+                    money(c.total),
+                    text(c.status),
+               ],
+               rows: [
+                    ...staffShifts.map((l) => ({
+                         cells: [
+                              l.day,
+                              ...branch(l.branch),
+                              l.staff,
+                              l.role,
+                              l.shift,
+                              timeOf(l.clockIn),
+                              l.clockOut === null ? '' : timeOf(l.clockOut),
+                              l.workedMinutes === null ? '' : hoursClock(l.workedMinutes),
+                              l.breakMinutes === null ? '' : hoursClock(l.breakMinutes),
+                              l.served,
+                              l.net,
+                              l.total,
+                              l.status,
+                         ],
+                    })),
+                    {
+                         cells: [
+                              t.grandTotal,
+                              ...branch(''),
+                              '',
+                              '',
+                              '',
+                              '',
+                              '',
+                              hoursClock(
+                                   staffShifts.reduce((n, l) => n + (l.workedMinutes ?? 0), 0),
+                              ),
+                              hoursClock(
+                                   staffShifts.reduce((n, l) => n + (l.breakMinutes ?? 0), 0),
+                              ),
+                              staffShifts.reduce((n, l) => n + (l.served ?? 0), 0),
+                              sumOf(staffShifts.map((l) => l.net ?? 0)),
+                              sumOf(staffShifts.map((l) => l.total ?? 0)),
+                              '',
                          ],
                          style: 'total' as const,
                     },

@@ -24,6 +24,7 @@ import {
 import { orderingCollections, orderingTenantScoped } from './ordering/payload'
 import { tablesCollections, tablesTenantScoped } from './tables/payload'
 import { tenancyCollections, tenancyPlugin, tenancyTenantScoped } from './tenancy/payload'
+import { staffCollections, staffTenantScoped } from './staff/payload'
 
 export const collections: CollectionConfig[] = [
      ...superAdminCollections,
@@ -31,6 +32,7 @@ export const collections: CollectionConfig[] = [
      ...tablesCollections,
      ...catalogCollections,
      ...orderingCollections,
+     ...staffCollections,
      ...coreCollections,
 ]
 
@@ -40,6 +42,7 @@ const tenantScoped = {
      ...tablesTenantScoped,
      ...catalogTenantScoped,
      ...orderingTenantScoped,
+     ...staffTenantScoped,
      ...coreTenantScoped,
 }
 

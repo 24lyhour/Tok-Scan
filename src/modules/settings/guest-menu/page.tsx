@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation'
 import { ExternalLink, Eye } from 'lucide-react'
 import type { Metadata } from 'next'
 
@@ -23,7 +24,8 @@ export async function guestMenuSettingsMetadata(): Promise<Metadata> {
  * ones the plan unlocks), the language guests see first, and Riel prices under USD.
  */
 export async function GuestMenuSettingsPage() {
-     const { organization, outlet, canEdit } = await getOrgContext()
+     const { organization, outlet, canSetUp: canEdit, staffMode } = await getOrgContext()
+     if (staffMode) redirect(APP_ROUTES.myShift)
      const { m } = await getTranslations('settings')
      const names = (await getTranslations('templates')).m.items
      const plan = planOf(organization)

@@ -55,4 +55,5 @@ export type {
      OnboardingContent,
      TemplatesContent,
      WorkspaceContent,
+     StaffContent,
 } from './en'

@@ -308,10 +308,22 @@ export async function SalesSummaryPage({
                          locale={locale}
                     />
                ) : section === 'staff' ? (
-                    <ReportCard title={s.staff}>
-                         {sheet('staff') && <SheetTable sheet={sheet('staff')!} label={s.staff} />}
-                         <p className="mt-3 text-xs text-ink-3">{s.staffNote}</p>
-                    </ReportCard>
+                    <div className="space-y-4">
+                         <ReportCard title={s.staff}>
+                              {sheet('staff') && (
+                                   <SheetTable sheet={sheet('staff')!} label={s.staff} />
+                              )}
+                              <p className="mt-3 text-xs text-ink-3">{s.staffNote}</p>
+                         </ReportCard>
+                         <ReportCard title={s.staffShifts}>
+                              {sheet('shifts') && sheet('shifts')!.rows.length > 1 ? (
+                                   <SheetTable sheet={sheet('shifts')!} label={s.staffShifts} />
+                              ) : (
+                                   <p className="text-sm text-ink-3">{s.staffShiftsEmpty}</p>
+                              )}
+                              <p className="mt-3 text-xs text-ink-3">{s.staffShiftsNote}</p>
+                         </ReportCard>
+                    </div>
                ) : section === 'items' ? (
                     <ReportCard title={s.items}>
                          {sheet('items') && <SheetTable sheet={sheet('items')!} label={s.items} />}

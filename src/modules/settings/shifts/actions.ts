@@ -18,7 +18,7 @@ export async function saveShifts(
      _prev: SettingsFormState<ShiftsField>,
      formData: FormData,
 ): Promise<SettingsFormState<ShiftsField>> {
-     const { payload, user, organization, outlet, canEdit } = await getOrgContext()
+     const { payload, user, organization, outlet, canSetUp: canEdit } = await getOrgContext()
      if (!canEdit) return { status: 'error', formError: 'generic' }
 
      const result = validate(shiftsSchema, formValues(formData))

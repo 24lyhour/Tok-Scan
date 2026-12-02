@@ -156,3 +156,18 @@ export const addDays = (day: string, days: number) =>
 /** "06:00" ↔ minutes, for showing a shift's times */
 export const timeOf = (minutes: number) =>
      `${String(Math.floor((minutes % DAY_MIN) / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+
+/**
+ * When `shift` runs on business `day` (ms): a night shift 22:00–06:00 of 2 Dec ends on 3 Dec at
+ * 06:00. `shifts` = the branch's shifts (the first one starts the business day).
+ */
+export function shiftWindow(
+     day: string,
+     shift: Shift,
+     shifts: readonly Shift[],
+): { from: number; to: number } {
+     const dayStart = shifts[0]?.starts ?? 0
+     const { from: dayFrom } = businessDayBounds(day, shifts)
+     const from = dayFrom + ((shift.starts - dayStart + DAY_MIN) % DAY_MIN) * MIN_MS
+     return { from, to: from + shift.minutes * MIN_MS }
+}

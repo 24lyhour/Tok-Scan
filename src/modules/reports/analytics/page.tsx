@@ -50,9 +50,9 @@ export async function AnalyticsPage({
      searchParams: SearchParams
      tabs?: ReactNode
 }) {
-     const { payload, user, outlet, canEdit } = await getOrgContext()
+     const { payload, user, outlet, can } = await getOrgContext()
      const { m, locale } = await getTranslations('reports')
-     if (!canEdit) return <Note className="mx-auto max-w-xl">{m.denied}</Note>
+     if (!can.viewReports) return <Note className="mx-auto max-w-xl">{m.denied}</Note>
 
      const report = await loadSalesReport(payload, user, outlet.id, await searchParams, locale)
      const { summary, change, overTime, choice, today } = report

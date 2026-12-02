@@ -103,6 +103,10 @@ export const reports = {
                'Who served each order. Once billing is on, this becomes the cashier who took the payment.',
           items: 'Item sales',
           journal: 'Journal',
+          staffShifts: 'Staff shifts',
+          staffShiftsNote:
+               'Every shift your staff worked in these business days, with its end-of-shift report. Hours are h:mm.',
+          staffShiftsEmpty: 'No staff shifts in these business days.',
           journalNote:
                'One entry per branch per business day, for your accounting software. Account codes: Settings → Shifts & accounting.',
           balanced: 'Balanced: debits = credits',
@@ -177,6 +181,13 @@ export const reports = {
                debit: 'Debit',
                credit: 'Credit',
                memo: 'Memo',
+               member: 'Staff',
+               role: 'Role',
+               clockIn: 'Clock in',
+               clockOut: 'Clock out',
+               worked: 'Worked',
+               breaks: 'Breaks',
+               served: 'Orders served',
           },
           accounts: {
                clearing: 'Payments clearing',
@@ -189,6 +200,7 @@ export const reports = {
                items: 'Item sales',
                orders: 'Order list',
                staff: 'Sales by staff',
+               shifts: 'Staff shifts',
                journal: 'Journal',
           },
      },

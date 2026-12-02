@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation'
 import {
      CircleCheck,
      ClipboardList,
@@ -38,6 +39,7 @@ type KpiId = 'revenue' | 'orders' | 'pending' | 'completed' | 'customers' | 'avg
  */
 export async function DashboardPage() {
      const ctx = await getWorkspaceContext()
+     if (ctx.staffMode && !ctx.can.viewDashboard) redirect(APP_ROUTES.myShift)
      const { m, locale } = await getTranslations('workspace')
      const onboarding = (await getTranslations('onboarding', locale)).m
      const common = (await getTranslations('common', locale)).m

@@ -1,9 +1,16 @@
 import 'server-only'
 
 import { getTranslations } from '@/i18n/server'
+import { loadStaffShifts } from '@/modules/staff'
 import { getOrgContext } from '@/modules/tenancy'
 
-import { buildSheets, type SheetTexts } from '../logic/export-sheets'
+import {
+     buildSheets,
+     type SheetTexts,
+     shiftLabel,
+     shiftToken,
+     type StaffShiftLine,
+} from '../logic/export-sheets'
 import { parseSummaryFilters } from '../logic/summary-filters'
 import { branchesOf, businessDayOf, loadSalesSummary } from '../server/sales-summary'
 
@@ -17,11 +24,12 @@ const clockOf = (ms: number) => stampOf(ms).slice(11)
 
 /**
  * The Sales summary for an address query — what the page shows, the preview previews and the
- * download writes. null when the signed-in member may not see sales reports (owner / admin only).
+ * download writes. null when the signed-in member may not see sales reports (owner / admin, or a
+ * manager signed in on a staff device — guide p.17).
  */
 export async function salesSummaryFor(params: Params) {
-     const { payload, user, organization, outlet, canEdit } = await getOrgContext()
-     if (!canEdit) return null
+     const { payload, user, organization, outlet, can } = await getOrgContext()
+     if (!can.viewReports) return null
      const branches = await branchesOf(payload, user, organization)
      // Today: this branch's business day — for all branches, the latest of theirs (a branch whose
      // day starts earlier may already be on the next one)
@@ -35,6 +43,7 @@ export async function salesSummaryFor(params: Params) {
      const filters = parseSummaryFilters(params, today)
      const { m, locale } = await getTranslations('reports')
      const ordering = (await getTranslations('ordering', locale)).m
+     const staff = (await getTranslations('staff', locale)).m
      const data = await loadSalesSummary({
           payload,
           user,
@@ -59,9 +68,39 @@ export async function salesSummaryFor(params: Params) {
           memo: s.memo,
           status: ordering.staff.status,
      }
+     // Every staff shift of the period (Module 12), in the shifts the filter keeps
+     const branchName = new Map(data.outlets.map((o) => [o.id, o.name]))
+     const staffShifts: StaffShiftLine[] = (
+          await loadStaffShifts(payload, user, {
+               organizationId: organization.id,
+               outletIds: data.outlets.map((o) => o.id),
+               from: filters.from,
+               to: filters.to,
+          })
+     )
+          .filter((row) => {
+               const shift = row.shift.key === 'outside' ? null : row.shift
+               return !filters.shifts || filters.shifts.includes(shiftToken(shift))
+          })
+          .map((row) => ({
+               day: row.businessDay,
+               branch: branchName.get(row.outletId) ?? '',
+               staff: row.staff.name,
+               role: row.staff.role ? staff.roles[row.staff.role] : '',
+               shift: shiftLabel(row.shift.key === 'outside' ? null : row.shift, texts),
+               clockIn: row.clockIn,
+               clockOut: row.clockOut,
+               status: row.closedBy ? staff.report.closedBy[row.closedBy] : staff.report.open,
+               workedMinutes: row.report?.workedMinutes ?? null,
+               breakMinutes: row.report?.breakMinutes ?? null,
+               served: row.report?.served ?? null,
+               net: row.report?.net ?? null,
+               total: row.report?.total ?? null,
+          }))
      const sheets = buildSheets(data.report, filters.sheets, texts, {
           multiBranch: data.outlets.length > 1,
           timeOf: clockOf,
+          staffShifts,
      })
      return {
           ...data,

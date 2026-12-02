@@ -78,6 +78,8 @@ export interface Config {
     products: Product;
     'table-sessions': TableSession;
     orders: Order;
+    'staff-members': StaffMember;
+    'staff-shifts': StaffShift;
     media: Media;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
@@ -96,6 +98,8 @@ export interface Config {
     products: ProductsSelect<false> | ProductsSelect<true>;
     'table-sessions': TableSessionsSelect<false> | TableSessionsSelect<true>;
     orders: OrdersSelect<false> | OrdersSelect<true>;
+    'staff-members': StaffMembersSelect<false> | StaffMembersSelect<true>;
+    'staff-shifts': StaffShiftsSelect<false> | StaffShiftsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -372,6 +376,12 @@ export interface Outlet {
         id?: string | null;
       }[]
     | null;
+  /**
+   * Staff devices (PIN sign-in) of this branch
+   */
+  staffDevices?: {
+    epoch?: number | null;
+  };
   status?: ('active' | 'temporarily_closed' | 'archived') | null;
   updatedAt: string;
   createdAt: string;
@@ -591,8 +601,73 @@ export interface Order {
         at: string;
         status: 'pending' | 'confirmed' | 'preparing' | 'ready' | 'served' | 'completed' | 'cancelled';
         by: string;
+        staff?: (number | null) | StaffMember;
         id?: string | null;
       }[]
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "staff-members".
+ */
+export interface StaffMember {
+  id: number;
+  tenant?: (number | null) | Organization;
+  name: string;
+  role: 'manager' | 'cashier' | 'kitchen' | 'waiter';
+  outlet: number | Outlet;
+  shiftKey?: string | null;
+  /**
+   * On: their time follows their shift. Off: Clock in / out.
+   */
+  autoClock?: boolean | null;
+  active?: boolean | null;
+  pinDigest: string;
+  lastActiveAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "staff-shifts".
+ */
+export interface StaffShift {
+  id: number;
+  tenant?: (number | null) | Organization;
+  staff: number | StaffMember;
+  outlet: number | Outlet;
+  businessDay: string;
+  shift?: {
+    key?: string | null;
+    name?: string | null;
+  };
+  mode: 'auto' | 'manual';
+  planned?: {
+    from?: string | null;
+    to?: string | null;
+  };
+  clockIn: string;
+  clockOut?: string | null;
+  breaks?:
+    | {
+        start: string;
+        end?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  status: 'open' | 'closed';
+  closedAt?: string | null;
+  closedBy?: ('staff' | 'owner' | 'auto') | null;
+  report?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
     | null;
   updatedAt: string;
   createdAt: string;
@@ -660,6 +735,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'orders';
         value: number | Order;
+      } | null)
+    | ({
+        relationTo: 'staff-members';
+        value: number | StaffMember;
+      } | null)
+    | ({
+        relationTo: 'staff-shifts';
+        value: number | StaffShift;
       } | null)
     | ({
         relationTo: 'media';
@@ -893,6 +976,11 @@ export interface OutletsSelect<T extends boolean = true> {
         active?: T;
         id?: T;
       };
+  staffDevices?:
+    | T
+    | {
+        epoch?: T;
+      };
   status?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -1092,8 +1180,64 @@ export interface OrdersSelect<T extends boolean = true> {
         at?: T;
         status?: T;
         by?: T;
+        staff?: T;
         id?: T;
       };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "staff-members_select".
+ */
+export interface StaffMembersSelect<T extends boolean = true> {
+  tenant?: T;
+  name?: T;
+  role?: T;
+  outlet?: T;
+  shiftKey?: T;
+  autoClock?: T;
+  active?: T;
+  pinDigest?: T;
+  lastActiveAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "staff-shifts_select".
+ */
+export interface StaffShiftsSelect<T extends boolean = true> {
+  tenant?: T;
+  staff?: T;
+  outlet?: T;
+  businessDay?: T;
+  shift?:
+    | T
+    | {
+        key?: T;
+        name?: T;
+      };
+  mode?: T;
+  planned?:
+    | T
+    | {
+        from?: T;
+        to?: T;
+      };
+  clockIn?: T;
+  clockOut?: T;
+  breaks?:
+    | T
+    | {
+        start?: T;
+        end?: T;
+        id?: T;
+      };
+  status?: T;
+  closedAt?: T;
+  closedBy?: T;
+  report?: T;
   updatedAt?: T;
   createdAt?: T;
 }

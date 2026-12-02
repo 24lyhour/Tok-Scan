@@ -1,8 +1,10 @@
+import { redirect } from 'next/navigation'
 import type { Metadata } from 'next'
 
 import { TranslationsProvider } from '@/i18n/provider'
 import { getTranslations } from '@/i18n/server'
 import { getOrgContext } from '@/modules/tenancy'
+import { APP_ROUTES } from '@/shared/config/app-routes'
 import { accountCodesOf, type ShiftSetting } from '@/modules/tenancy/rules'
 
 import { SettingsHeader } from '../components/settings-header'
@@ -32,7 +34,8 @@ const slotsOf = (saved: readonly ShiftSetting[] | null | undefined): SlotValues[
  * own or the restaurant's) and the journal's account codes.
  */
 export async function ShiftsSettingsPage() {
-     const { organization, outlet, canEdit } = await getOrgContext()
+     const { organization, outlet, canSetUp: canEdit, staffMode } = await getOrgContext()
+     if (staffMode) redirect(APP_ROUTES.myShift)
      const { m } = await getTranslations('settings')
 
      return (

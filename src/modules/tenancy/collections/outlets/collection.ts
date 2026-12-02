@@ -132,6 +132,13 @@ export const Outlets: CollectionConfig = {
           },
           shiftsField("This branch's own shifts (used when Shift mode is 'own')"),
           {
+               // Staff mode (Module 12): raising the epoch signs out every staff device of the branch
+               name: 'staffDevices',
+               type: 'group',
+               admin: { readOnly: true, description: 'Staff devices (PIN sign-in) of this branch' },
+               fields: [{ name: 'epoch', type: 'number', defaultValue: 0, min: 0 }],
+          },
+          {
                name: 'status',
                type: 'select',
                defaultValue: 'active',

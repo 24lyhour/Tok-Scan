@@ -7,6 +7,7 @@ import {
      CalendarClock,
      ChartColumn,
      ClipboardList,
+     Clock3,
      LayoutDashboard,
      Package,
      Palette,
@@ -21,6 +22,7 @@ import {
      type LucideIcon,
 } from 'lucide-react'
 
+import type { Permission, Permissions } from '@/modules/core'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 
 export const NAV_GROUPS = ['overview', 'catalogue', 'operations', 'people'] as const
@@ -28,6 +30,7 @@ export type NavGroupId = (typeof NAV_GROUPS)[number]
 
 export const NAV_ITEMS = [
      'dashboard',
+     'myShift',
      'menu',
      'menus',
      'categories',
@@ -52,45 +55,73 @@ export type NavItem = {
      href?: string
      /** Unlocks later (QR codes: after the menu exists) */
      lockable?: boolean
+     /**
+      * Who sees it (Module 12): a permission of the guide's matrix, 'owner' (the owner's own
+      * browser, never a staff device) or 'staff' (a staff device only). None = everyone.
+      */
+     need?: Permission | 'owner' | 'staff'
 }
 
 export const NAV: { group: NavGroupId; items: NavItem[] }[] = [
      {
           group: 'overview',
-          items: [{ id: 'dashboard', icon: LayoutDashboard, href: APP_ROUTES.dashboard }],
+          items: [
+               {
+                    id: 'dashboard',
+                    icon: LayoutDashboard,
+                    href: APP_ROUTES.dashboard,
+                    need: 'viewDashboard',
+               },
+               // The signed-in staff member's clock, breaks and own sales
+               { id: 'myShift', icon: Clock3, href: APP_ROUTES.myShift, need: 'staff' },
+          ],
      },
      {
           group: 'catalogue',
           items: [
                // Menu Management = categories + products together (guide p.9); each also has its own page
-               { id: 'menu', icon: BookOpen, href: APP_ROUTES.menu },
-               { id: 'menus', icon: CalendarClock, href: APP_ROUTES.menuMenus },
-               { id: 'categories', icon: Tag, href: APP_ROUTES.menuCategories },
-               { id: 'products', icon: Package, href: APP_ROUTES.menuProducts },
+               { id: 'menu', icon: BookOpen, href: APP_ROUTES.menu, need: 'editMenu' },
+               { id: 'menus', icon: CalendarClock, href: APP_ROUTES.menuMenus, need: 'editMenu' },
+               { id: 'categories', icon: Tag, href: APP_ROUTES.menuCategories, need: 'editMenu' },
+               { id: 'products', icon: Package, href: APP_ROUTES.menuProducts, need: 'editMenu' },
                // Guest menu templates (6; one free, all from Growth)
-               { id: 'design', icon: Palette, href: APP_ROUTES.menuDesign },
+               { id: 'design', icon: Palette, href: APP_ROUTES.menuDesign, need: 'editMenu' },
           ],
      },
      {
           group: 'operations',
           items: [
-               { id: 'orders', icon: ClipboardList, href: APP_ROUTES.orders },
-               { id: 'billing', icon: ReceiptText },
-               { id: 'payments', icon: Wallet },
-               { id: 'tables', icon: UtensilsCrossed, href: APP_ROUTES.tables },
-               { id: 'qr', icon: QrCode, href: '/onboarding/tables/print', lockable: true },
+               { id: 'orders', icon: ClipboardList, href: APP_ROUTES.orders, need: 'workOrders' },
+               { id: 'billing', icon: ReceiptText, need: 'processPayments' },
+               { id: 'payments', icon: Wallet, need: 'processPayments' },
+               { id: 'tables', icon: UtensilsCrossed, href: APP_ROUTES.tables, need: 'owner' },
+               {
+                    id: 'qr',
+                    icon: QrCode,
+                    href: '/onboarding/tables/print',
+                    lockable: true,
+                    need: 'owner',
+               },
           ],
      },
      {
           group: 'people',
           items: [
-               { id: 'customers', icon: Users },
-               { id: 'staff', icon: UserRound },
-               { id: 'reports', icon: ChartColumn, href: APP_ROUTES.reports },
-               { id: 'settings', icon: Settings, href: APP_ROUTES.settings },
+               { id: 'customers', icon: Users, need: 'owner' },
+               { id: 'staff', icon: UserRound, href: APP_ROUTES.staff, need: 'manageStaff' },
+               { id: 'reports', icon: ChartColumn, href: APP_ROUTES.reports, need: 'viewReports' },
+               { id: 'settings', icon: Settings, href: APP_ROUTES.settings, need: 'owner' },
           ],
      },
 ]
+
+/** May this person see the item? (the owner's browser, or the staff member on a staff device) */
+export function canSee(item: NavItem, access: { can: Permissions; staffMode: boolean }): boolean {
+     if (!item.need) return true
+     if (item.need === 'owner') return !access.staffMode
+     if (item.need === 'staff') return access.staffMode
+     return access.can[item.need]
+}
 
 /** The menu item (and its group) for a URL — gives every app page its title. */
 export function navItemFor(pathname: string): { group: NavGroupId; item: NavItem } {

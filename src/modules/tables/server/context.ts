@@ -1,11 +1,17 @@
 import 'server-only'
 
+import { cache } from 'react'
+
 import { getOrgContext, type OrgContext } from '@/modules/tenancy'
 
 /**
  * Every tables page and action starts here: the owner's organization and current outlet, and
- * whether they may change tables (owner / admin). Shared with other app pages (tenancy).
+ * whether they may change tables and print QR codes — the owner / an admin in their own browser,
+ * never a device in staff mode (Module 12 spec §2). Shared with other app pages (tenancy).
  */
-export const getTablesContext = getOrgContext
+export const getTablesContext = cache(async (): Promise<OrgContext> => {
+     const ctx = await getOrgContext()
+     return { ...ctx, canEdit: ctx.canSetUp }
+})
 
 export type TablesContext = OrgContext

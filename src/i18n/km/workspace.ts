@@ -14,6 +14,7 @@ export const workspace: WorkspaceContent = {
           },
           items: {
                dashboard: 'ផ្ទាំងគ្រប់គ្រង',
+               myShift: 'វេនរបស់ខ្ញុំ',
                menu: 'គ្រប់គ្រងម៉ឺនុយ',
                menus: 'ម៉ឺនុយ',
                categories: 'ប្រភេទ',
@@ -55,6 +56,8 @@ export const workspace: WorkspaceContent = {
           search: 'ស្វែងរកការកុម្ម៉ង់ តុ វិក្កយបត្រ…',
           notifications: 'ការជូនដំណឹង',
      },
+     /** A device in staff mode (Module 12): the signed-in staff member's card */
+     staffMode: { device: 'ឧបករណ៍បុគ្គលិក', switch: 'ប្តូរបុគ្គលិក' },
      user: {
           role: '{role} · {org}',
      },

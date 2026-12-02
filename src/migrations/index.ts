@@ -15,6 +15,7 @@ import * as migration_20261201_100000_table_floor_plan from './20261201_100000_t
 import * as migration_20261201_140000_table_floor_plan_repair from './20261201_140000_table_floor_plan_repair';
 import * as migration_20261201_150000_ordering from './20261201_150000_ordering';
 import * as migration_20261202_052405_shifts_accounting from './20261202_052405_shifts_accounting';
+import * as migration_20261202_093142_staff from './20261202_093142_staff';
 
 export const migrations = [
   {
@@ -100,6 +101,11 @@ export const migrations = [
   {
     up: migration_20261202_052405_shifts_accounting.up,
     down: migration_20261202_052405_shifts_accounting.down,
-    name: '20261202_052405_shifts_accounting'
+    name: '20261202_052405_shifts_accounting',
+  },
+  {
+    up: migration_20261202_093142_staff.up,
+    down: migration_20261202_093142_staff.down,
+    name: '20261202_093142_staff'
   },
 ];

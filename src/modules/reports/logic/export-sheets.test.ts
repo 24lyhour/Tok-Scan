@@ -17,6 +17,7 @@ const T: SheetTexts = {
           items: 'Item sales',
           orders: 'Order list',
           staff: 'Sales by staff',
+          shifts: 'Staff shifts',
           journal: 'Journal',
      },
      columns: {
@@ -46,6 +47,13 @@ const T: SheetTexts = {
           debit: 'Debit',
           credit: 'Credit',
           memo: 'Memo',
+          member: 'Staff',
+          role: 'Role',
+          clockIn: 'Clock in',
+          clockOut: 'Clock out',
+          worked: 'Worked',
+          breaks: 'Breaks',
+          served: 'Orders served',
      },
      allDay: 'All day',
      outside: 'Outside shifts',
@@ -117,7 +125,7 @@ describe('buildSheets', () => {
           expect(
                buildSheets(report, ['journal', 'summary'], T, options).map((s) => s.name),
           ).toEqual(['Summary by shift', 'Journal'])
-          expect(buildSheets(report, EXPORT_SHEETS, T, options)).toHaveLength(5)
+          expect(buildSheets(report, EXPORT_SHEETS, T, options)).toHaveLength(6)
      })
 
      it('summary: a row per shift, the day total, the grand total', () => {
@@ -170,6 +178,77 @@ describe('buildSheets', () => {
                ['', '', 23.1, 23.1],
           ])
           expect(journal?.rows[0]?.cells[5]).toBe('Sales 2026-12-02 · Main')
+     })
+})
+
+describe('Staff shifts sheet', () => {
+     const line = {
+          day: '2026-12-02',
+          branch: 'Main',
+          staff: 'Dara',
+          role: 'Waiter',
+          shift: 'Morning',
+          clockIn: 0,
+          status: 'Closed by the staff member',
+     }
+     it('one row per shift (hours as h:mm), an open shift left blank, and the totals', () => {
+          const [sheet] = buildSheets(report, ['shifts'], T, {
+               ...options,
+               staffShifts: [
+                    {
+                         ...line,
+                         clockOut: 1,
+                         workedMinutes: 465,
+                         breakMinutes: 30,
+                         served: 4,
+                         net: 40,
+                         total: 46.2,
+                    },
+                    {
+                         ...line,
+                         staff: 'Sok',
+                         clockOut: null,
+                         status: 'Still open',
+                         workedMinutes: null,
+                         breakMinutes: null,
+                         served: null,
+                         net: null,
+                         total: null,
+                    },
+               ],
+          })
+          expect(sheet?.name).toBe('Staff shifts')
+          expect(sheet?.rows.map((r) => r.cells)).toEqual([
+               [
+                    '2026-12-02',
+                    'Dara',
+                    'Waiter',
+                    'Morning',
+                    '09:30',
+                    '09:30',
+                    '7:45',
+                    '0:30',
+                    4,
+                    40,
+                    46.2,
+                    'Closed by the staff member',
+               ],
+               [
+                    '2026-12-02',
+                    'Sok',
+                    'Waiter',
+                    'Morning',
+                    '09:30',
+                    '',
+                    '',
+                    '',
+                    null,
+                    null,
+                    null,
+                    'Still open',
+               ],
+               ['Total', '', '', '', '', '', '7:45', '0:30', 4, 40, 46.2, ''],
+          ])
      })
 })
 

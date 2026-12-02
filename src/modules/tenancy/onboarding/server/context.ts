@@ -4,14 +4,15 @@ import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { cache } from 'react'
 
-import { limitsFor } from '@/modules/core'
+import { limitsFor, permissionsOf, type Permissions, type StaffRole } from '@/modules/core'
 import { MANAGER_ROLES, orgIdsWithRole } from '@/modules/core/payload'
 import { TABLE_LIMITS } from '@/modules/tables/rules'
-import type { Organization, Outlet, Table } from '@/payload-types'
-import { CONSOLE_ROUTES } from '@/shared/config/app-routes'
+import type { Organization, Outlet, Table, User } from '@/payload-types'
+import { APP_ROUTES, CONSOLE_ROUTES } from '@/shared/config/app-routes'
 import { getServerURL } from '@/shared/config/server-url'
 
 import { getCurrentUser } from '../../auth/server/current-user'
+import { readSignedInStaffId, readStaffDevice, type StaffDevice } from '../../auth/server/device'
 import { ONBOARDING_STEPS, type OnboardingStep } from '../../collections/organizations/constants'
 import { relationId } from '@/shared/lib/payload'
 import { onboardingRoutes, STEP_PATHS } from '../routes'
@@ -25,8 +26,13 @@ const stepIndex = (step: OnboardingStep) => ONBOARDING_STEPS.indexOf(step)
  */
 export const getOnboardingContext = cache(async () => {
      const { payload, user, staff } = await getCurrentUser()
-     // tok-scan staff (the `admins` table) never onboard: they work in the console
-     if (!user) redirect(staff ? CONSOLE_ROUTES.home : onboardingRoutes.signup)
+     // tok-scan staff (the `admins` table) never onboard: they work in the console. A device in
+     // staff mode is NOT the owner: owner-only pages and actions (onboarding, setup) send it to the
+     // staff app instead (Module 12 — see getOrgContext)
+     if (!user) {
+          if (staff) redirect(CONSOLE_ROUTES.home)
+          redirect((await getStaffDevice()) ? APP_ROUTES.myShift : onboardingRoutes.signup)
+     }
 
      // The owner's organization = their first membership with orgRole "owner"
      const orgId = relationId(user.tenants?.find((t) => t.orgRole === 'owner')?.tenant)
@@ -87,16 +93,96 @@ export const getOnboardingContext = cache(async () => {
 
 export type OnboardingContext = Awaited<ReturnType<typeof getOnboardingContext>>
 
+/** This device in staff mode (Module 12), checked against the database; null = a normal browser */
+export const getStaffDevice = cache(async (): Promise<StaffDevice | null> => {
+     const { payload, user, staff } = await getCurrentUser()
+     // Signed in with a password = the owner's own browser, whatever cookies are left
+     return user || staff ? null : readStaffDevice(payload)
+})
+
+/** The staff member signed in with their PIN on this device: active, of this branch */
+export type SignedInStaff = { id: number; name: string; role: StaffRole }
+
 /**
- * For app pages AFTER onboarding (menu, menu design…): the owner's organization and first outlet,
- * and whether they may change the restaurant's setup (owner / admin). Cached per request.
+ * For app pages AFTER onboarding (menu, orders, reports…): the organization and outlet, who is
+ * working and what they may do (`can`, guide p.17 matrix):
+ * - the owner, signed in with their password → Admin, everything (`member` null);
+ * - a device in staff mode → the branch of its pass, and the staff member signed in with their
+ *   PIN (`member`, their role's permissions) — or nobody yet (`member` null, no permissions).
+ * `canEdit` (change the menu, menu design…) = `can.editMenu`; `canSetUp` (Settings, Tables, QR
+ * codes) = the owner in their own browser only, never a staff device. `user` is the
+ * owner in both cases: Payload reads run with the owner's access rules, after these checks.
+ * Cached per request.
  */
 export const getOrgContext = cache(async () => {
+     const device = await getStaffDevice()
+     if (device) return deviceContext(device)
+
      const { payload, user, organization, outlet } = await getOnboardingContext()
      if (!organization || !outlet) redirect(onboardingRoutes.resume)
-     const canEdit = orgIdsWithRole(user, MANAGER_ROLES).includes(organization.id)
-     return { payload, user, organization, outlet, canEdit }
+     const admin = orgIdsWithRole(user, MANAGER_ROLES).includes(organization.id)
+     const can: Permissions = permissionsOf(admin ? 'admin' : null)
+     return {
+          payload,
+          user,
+          organization,
+          outlet,
+          canEdit: can.editMenu,
+          /** The owner / an admin in their own browser: Settings, Tables, QR codes */
+          canSetUp: can.manageStaff,
+          can,
+          /** In staff mode (a shared device): true */
+          staffMode: false,
+          member: null as SignedInStaff | null,
+     }
 })
+
+async function deviceContext(device: StaffDevice) {
+     const { payload } = await getCurrentUser()
+     const user: User = device.owner
+     const [organization, outlet, staffId] = await Promise.all([
+          payload.findByID({
+               collection: 'organizations',
+               id: device.organizationId,
+               depth: 1,
+               overrideAccess: true,
+          }),
+          payload.findByID({
+               collection: 'outlets',
+               id: device.outletId,
+               depth: 0,
+               overrideAccess: true,
+          }),
+          readSignedInStaffId(payload, device),
+     ])
+     const doc = staffId
+          ? await payload
+                 .findByID({
+                      collection: 'staff-members',
+                      id: staffId,
+                      depth: 0,
+                      overrideAccess: true,
+                 })
+                 .catch(() => null)
+          : null
+     // Switched off, moved to another branch or deleted since they signed in: nobody
+     const member: SignedInStaff | null =
+          doc && doc.active !== false && relationId(doc.outlet) === device.outletId
+               ? { id: doc.id, name: doc.name, role: doc.role }
+               : null
+     const can = permissionsOf(member?.role ?? null)
+     return {
+          payload,
+          user,
+          organization,
+          outlet,
+          canEdit: can.editMenu,
+          canSetUp: false,
+          can,
+          staffMode: true,
+          member,
+     }
+}
 
 export type OrgContext = Awaited<ReturnType<typeof getOrgContext>>
 

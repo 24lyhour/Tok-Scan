@@ -16,6 +16,7 @@ export const workspace = {
           } satisfies Record<NavGroupId, string>,
           items: {
                dashboard: 'Dashboard',
+               myShift: 'My shift',
                menu: 'Menu Management',
                menus: 'Menus',
                categories: 'Categories',
@@ -57,6 +58,8 @@ export const workspace = {
           search: 'Search orders, tables, invoices…',
           notifications: 'Notifications',
      },
+     /** A device in staff mode (Module 12): the signed-in staff member's card */
+     staffMode: { device: 'Staff device', switch: 'Switch staff' },
      user: {
           role: '{role} · {org}',
      },

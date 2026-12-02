@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation'
 import type { Metadata } from 'next'
 import { Printer } from 'lucide-react'
 import Link from 'next/link'
@@ -46,7 +47,8 @@ export async function TablesPage({
      searchParams: SearchParams
      manage?: ReactNode
 }) {
-     const { payload, organization, outlet, canEdit } = await getTablesContext()
+     const { payload, organization, outlet, canEdit, staffMode } = await getTablesContext()
+     if (staffMode) redirect(APP_ROUTES.myShift)
      const params = await searchParams
      const zone = params.zone
      const view: View = params.view === 'qr' && canEdit && manage ? 'qr' : 'floor'

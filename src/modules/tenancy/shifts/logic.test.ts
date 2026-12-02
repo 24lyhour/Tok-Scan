@@ -9,6 +9,7 @@ import {
      placeInShift,
      shiftProblem,
      shiftsFor,
+     shiftWindow,
      type ShiftSetting,
 } from './logic'
 
@@ -188,5 +189,22 @@ describe('isReservedShiftName', () => {
                expect(isReservedShiftName(name), name).toBe(true)
           for (const name of ['Morning', 'Outsider', 'Day'])
                expect(isReservedShiftName(name)).toBe(false)
+     })
+})
+
+describe('shiftWindow', () => {
+     const shifts = activeShifts([
+          { name: 'Morning', starts: '06:00', ends: '14:00' },
+          { name: 'Night', starts: '22:00', ends: '06:00' },
+     ])
+     it('a shift on its business day; a night shift ends the next morning', () => {
+          expect(shiftWindow('2026-12-02', shifts[0]!, shifts)).toEqual({
+               from: Date.parse('2026-12-02T06:00:00+07:00'),
+               to: Date.parse('2026-12-02T14:00:00+07:00'),
+          })
+          expect(shiftWindow('2026-12-02', shifts[1]!, shifts)).toEqual({
+               from: Date.parse('2026-12-02T22:00:00+07:00'),
+               to: Date.parse('2026-12-03T06:00:00+07:00'),
+          })
      })
 })

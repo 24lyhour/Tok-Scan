@@ -146,6 +146,8 @@ export const Orders: CollectionConfig = {
                     },
                     /** "Guest · Table 07", or the staff member's name */
                     { name: 'by', type: 'text', required: true },
+                    /** The staff member (PIN sign-in, Module 12) — their shift report counts it */
+                    { name: 'staff', type: 'relationship', relationTo: 'staff-members' },
                ],
           },
      ],

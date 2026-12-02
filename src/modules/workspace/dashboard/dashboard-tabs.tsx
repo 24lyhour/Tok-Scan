@@ -12,8 +12,8 @@ export type DashboardTab = 'overview' | 'analytics'
  * Analytics is for owners / admins (it shows sales), so staff see no tabs at all.
  */
 export async function DashboardTabs({ active }: { active: DashboardTab }) {
-     const { canEdit } = await getOrgContext()
-     if (!canEdit) return null
+     const { can } = await getOrgContext()
+     if (!can.viewReports) return null
      const { m } = await getTranslations('workspace')
      const t = m.dashboard.tabs
      return (

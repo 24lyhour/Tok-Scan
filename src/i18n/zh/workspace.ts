@@ -13,6 +13,7 @@ export const workspace: WorkspaceContent = {
           },
           items: {
                dashboard: '控制台',
+               myShift: '我的班次',
                menu: '菜单管理',
                menus: '菜单列表',
                categories: '分类',
@@ -54,6 +55,8 @@ export const workspace: WorkspaceContent = {
           search: '搜索订单、餐桌、发票…',
           notifications: '通知',
      },
+     /** A device in staff mode (Module 12): the signed-in staff member's card */
+     staffMode: { device: '员工设备', switch: '切换员工' },
      user: {
           role: '{role} · {org}',
      },

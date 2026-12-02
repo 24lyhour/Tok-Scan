@@ -49,6 +49,12 @@ export const APP_ROUTES = {
      settingsMenu: '/settings/menu',
      /** Work shifts (restaurant + this branch) and journal account codes — the Sales summary */
      settingsShifts: '/settings/shifts',
+     /** Staff (Module 12): the team, Add staff, roles & permissions, staff mode for a device */
+     staff: '/staff',
+     /** A device in staff mode: the PIN pad (no sidebar) */
+     staffSignIn: '/staff-sign-in',
+     /** The signed-in staff member: clock in / breaks, my sales, Close my shift */
+     myShift: '/my-shift',
 } as const
 
 /** tok-scan super-admin console (guide p.27) — route `src/app/(frontend)/console`. */

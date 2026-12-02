@@ -20,7 +20,7 @@ export async function saveGuestMenu(
      _prev: SettingsFormState<GuestMenuField>,
      formData: FormData,
 ): Promise<SettingsFormState<GuestMenuField>> {
-     const { payload, user, organization, canEdit } = await getOrgContext()
+     const { payload, user, organization, canSetUp: canEdit } = await getOrgContext()
      if (!canEdit) return { status: 'error', formError: 'generic' }
 
      const result = validate(guestMenuSchema, formValues(formData))
