@@ -5,6 +5,7 @@ import {
      CircleX,
      ClipboardList,
      ReceiptText,
+     RotateCcw,
      Settings2,
      TriangleAlert,
      Wallet,
@@ -82,6 +83,18 @@ export async function SalesSummaryPage({
 
      // The report-wide filters in use — one chip each, on every tab ("Clear all" → today, this branch)
      const defaults = { from: today, to: today, scope: 'outlet', shifts: null } as const
+     const clearHref = `${base}?${summaryQuery({ ...filters, ...defaults })}`
+     const txQuery = parseTransactionsQuery(params)
+     const txFiltered =
+          section === 'transactions' &&
+          Boolean(
+               txQuery.q ||
+               txQuery.shift ||
+               txQuery.fromTime ||
+               txQuery.toTime ||
+               txQuery.staff ||
+               txQuery.tab !== 'all',
+          )
      const reportChips: ReportChip[] = [
           ...(filters.from !== today || filters.to !== today
                ? [
@@ -110,6 +123,7 @@ export async function SalesSummaryPage({
                  ]
                : []),
      ]
+     const filtered = reportChips.length > 0 || txFiltered
      const presets = [
           { label: s.presets.today, from: today, to: today },
           { label: s.presets.yesterday, from: addDays(today, -1), to: addDays(today, -1) },
@@ -238,6 +252,15 @@ export async function SalesSummaryPage({
                               >
                                    {s.show}
                               </button>
+                              {filtered && (
+                                   <Link
+                                        href={clearHref}
+                                        className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-line px-4 text-sm font-semibold text-ink-2 hover:bg-paper hover:text-ink"
+                                   >
+                                        <RotateCcw aria-hidden className="size-4" />
+                                        {s.transactions.clear}
+                                   </Link>
+                              )}
                          </form>
                          <div className="ml-auto">
                               <ExportDialog
@@ -333,7 +356,7 @@ export async function SalesSummaryPage({
                               value: chip.value,
                               href: `${base}?${summaryQuery({ ...filters, ...chip.change })}`,
                          }))}
-                         clearHref={`${base}?${summaryQuery({ ...filters, ...defaults })}`}
+                         clearHref={clearHref}
                          copy={s.transactions}
                     />
                )}
@@ -367,7 +390,7 @@ export async function SalesSummaryPage({
                     <Transactions
                          orders={report.orders}
                          filters={filters}
-                         query={parseTransactionsQuery(params)}
+                         query={txQuery}
                          texts={view.texts}
                          stampOf={view.stampOf}
                          multiBranch={outlets.length > 1}
