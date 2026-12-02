@@ -6,6 +6,7 @@
  *   components/           Settings header (section tabs) + section card
  *   restaurant-profile/   /settings/profile: logo, cover, description, social links (organization)
  *   guest-menu/           /settings/menu: default design, first language, Riel prices
+ *   shifts/               /settings/shifts: work shifts (restaurant + branch), journal account codes
  */
 export {
      isSettingsErrorCode,
@@ -14,3 +15,4 @@ export {
 } from './validation/errors'
 export { GuestMenuSettingsPage, guestMenuSettingsMetadata } from './guest-menu/page'
 export { RestaurantProfilePage, restaurantProfileMetadata } from './restaurant-profile/page'
+export { ShiftsSettingsPage, shiftsSettingsMetadata } from './shifts/page'

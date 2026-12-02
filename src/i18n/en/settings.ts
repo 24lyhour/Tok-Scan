@@ -2,9 +2,9 @@
 import type { SettingsErrorCode } from '@/modules/settings'
 
 export const settings = {
-     meta: { profile: 'Restaurant profile', menu: 'Guest menu' },
+     meta: { profile: 'Restaurant profile', menu: 'Guest menu', shifts: 'Shifts & accounting' },
      nav: 'Settings sections',
-     tabs: { profile: 'Restaurant profile', menu: 'Guest menu' },
+     tabs: { profile: 'Restaurant profile', menu: 'Guest menu', shifts: 'Shifts & accounting' },
      preview: 'See it on your menu',
      save: 'Save changes',
      saving: 'Saving…',
@@ -50,12 +50,47 @@ export const settings = {
           showKhr: 'Show prices in Riel too',
           showKhrHint: 'e.g. {example} (this branch: 1 USD = {rate} KHR)',
      },
+     shifts: {
+          title: 'Shifts & accounting',
+          subtitle:
+               'Your work shifts and account codes for the Sales summary report. Each new order is filed in the shift it was placed in.',
+          restaurant: 'Restaurant shifts',
+          restaurantHint:
+               'Up to 3 shifts, used by every branch unless it sets its own. Turn a shift off to stop using it. The first shift starts the business day; a shift may end after midnight.',
+          shift: 'Shift {n}',
+          name: 'Name',
+          placeholders: ['Morning', 'Afternoon', 'Night'],
+          starts: 'Starts',
+          ends: 'Ends',
+          active: 'In use',
+          overnight: 'Ends after midnight (next day)',
+          noneOn: 'No shift in use: the whole business day is one shift, "All day".',
+          branch: 'This branch: {name}',
+          branchHint: "Use the restaurant's shifts, or give this branch its own.",
+          modes: {
+               restaurant: "Use the restaurant's shifts",
+               own: 'Own shifts for this branch',
+          },
+          accounts: 'Account codes',
+          accountsHint:
+               "For the Sales summary's journal. Each business day: Payments clearing (debit) = Sales revenue + Service charge income + VAT payable (credits). Use your accountant's codes.",
+          accountNames: {
+               clearing: 'Payments clearing',
+               sales: 'Sales revenue',
+               serviceCharge: 'Service charge income',
+               vat: 'VAT payable',
+          },
+     },
      errors: {
           templateLocked: 'This design is available from the Growth plan.',
           tooLong: 'This is too long.',
           photoType: 'Use a JPG, PNG or WebP image.',
           photoSize: 'The image must be 2 MB or smaller.',
           linkInvalid: 'Enter a link (https://…) or an @handle.',
+          shiftName: 'Give the shift a name.',
+          shiftOverlap: 'Shifts overlap: each one must start after the one before it ends.',
+          shiftTooLong: 'Together the shifts run longer than one day (24 hours).',
+          accountCode: 'Use up to 20 letters, digits, dots or dashes.',
           generic: 'Something went wrong. Please try again.',
      } satisfies Record<SettingsErrorCode, string>,
 }

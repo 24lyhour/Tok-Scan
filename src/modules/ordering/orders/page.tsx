@@ -4,8 +4,8 @@ import { TranslationsProvider } from '@/i18n/provider'
 import { getTranslations } from '@/i18n/server'
 import { loadOutletTables } from '@/modules/tables'
 import { getOrgContext, getPublicOrigin } from '@/modules/tenancy'
+import { LiveRefresh } from '@/shared/components/live-refresh'
 
-import { LiveRefresh } from '../guest/components/live-refresh'
 import { OrdersWorkspace } from './components/orders-workspace'
 import { loadOutletOrders } from './data'
 

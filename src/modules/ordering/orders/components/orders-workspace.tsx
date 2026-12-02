@@ -624,7 +624,7 @@ export function OrdersWorkspace({
                                                        <span
                                                             aria-hidden
                                                             className={cn(
-                                                                 'absolute top-1.5 -left-[1.3125rem] size-2.5 rounded-full ring-4 ring-card',
+                                                                 'absolute top-1.5 -left-5.25 size-2.5 rounded-full ring-4 ring-card',
                                                                  i === 0
                                                                       ? 'bg-brand-500'
                                                                       : 'bg-line',

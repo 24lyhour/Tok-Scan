@@ -23,6 +23,13 @@ export const APP_ROUTES = {
      /** Orders (Module 1): floor plan, order tasks, order detail */
      orders: '/orders',
      tables: '/tables',
+     /** Sales Reports (Module 11) → Sales summary: the closing report per business day and shift
+      *  (`?from=&to=&scope=all&shift=`) */
+     reports: '/reports',
+     /** Sales Reports → Analytics: charts and trends (`?range=today|7d|30d|90d`) */
+     reportsAnalytics: '/reports/analytics',
+     /** The Sales summary as an .xlsx file (same query as the page, plus `sheet=`) */
+     reportsExport: '/reports/export',
      /** Tables page, "QR codes" tab: how many tables + their QR codes */
      tablesQr: '/tables?view=qr',
      /** Settings (Module 13) — opens on Restaurant profile */
@@ -31,6 +38,8 @@ export const APP_ROUTES = {
      settingsProfile: '/settings/profile',
      /** Guest menu defaults: design, first language, Riel prices */
      settingsMenu: '/settings/menu',
+     /** Work shifts (restaurant + this branch) and journal account codes — the Sales summary */
+     settingsShifts: '/settings/shifts',
 } as const
 
 /** tok-scan super-admin console (guide p.27) — route `src/app/(frontend)/console`. */

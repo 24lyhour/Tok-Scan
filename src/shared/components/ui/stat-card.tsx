@@ -1,6 +1,8 @@
 import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 
+import { interpolate, localizeDigits } from '@/shared/i18n/format'
+import type { Locale } from '@/shared/i18n/locales'
 import { cn } from '@/shared/lib/utils'
 
 import { Card } from './card'
@@ -31,5 +33,54 @@ export function StatCard({
                <p className="tabular text-2xl font-bold tracking-tight text-ink">{value}</p>
                {footer}
           </Card>
+     )
+}
+
+/**
+ * The line under a StatCard's number: a trend ("↑ 12.4% vs …" green, "↓ …" red), a warning
+ * (red, no arrow) or a plain note.
+ */
+export function StatNote({
+     tone = 'muted',
+     children,
+}: {
+     tone?: 'up' | 'down' | 'alert' | 'muted'
+     children: ReactNode
+}) {
+     return (
+          <p
+               className={cn(
+                    'text-xs font-medium',
+                    tone === 'up' && 'text-success',
+                    (tone === 'down' || tone === 'alert') && 'text-error',
+                    tone === 'muted' && 'text-ink-3',
+               )}
+          >
+               {tone === 'up' ? '↑ ' : tone === 'down' ? '↓ ' : ''}
+               {children}
+          </p>
+     )
+}
+
+/**
+ * "↑ 12.4% vs this time yesterday": a % change (green up, red down) in the reader's digits, or
+ * `none` when there's nothing to compare with. `label` holds a `{change}` placeholder.
+ */
+export function TrendNote({
+     change,
+     label,
+     none,
+     locale,
+}: {
+     change: number | null
+     label: string
+     none: string
+     locale: Locale
+}) {
+     if (change === null) return <StatNote>{none}</StatNote>
+     return (
+          <StatNote tone={change > 0 ? 'up' : change < 0 ? 'down' : 'muted'}>
+               {interpolate(label, { change: `${localizeDigits(Math.abs(change), locale)}%` })}
+          </StatNote>
      )
 }

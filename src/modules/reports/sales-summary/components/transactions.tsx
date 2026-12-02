@@ -1,0 +1,249 @@
+import Link from 'next/link'
+
+import type { ReportsContent } from '@/i18n/messages'
+import { Select } from '@/shared/components/form'
+import { TokScanList, TokScanTable, type TableColumn } from '@/shared/components/tok-scan-table'
+import { StatusPill, type StatusTone } from '@/shared/components/ui/status-pill'
+import { APP_ROUTES } from '@/shared/config/app-routes'
+import { formatMoney, interpolate, localizeDigits } from '@/shared/i18n/format'
+import type { Locale } from '@/shared/i18n/locales'
+
+import { shiftLabel, type SheetTexts } from '../../logic/export-sheets'
+import type { SummaryOrder } from '../../logic/sales-summary'
+import { summaryQuery, type SummaryFilters } from '../../logic/summary-filters'
+import {
+     filterTransactions,
+     NOBODY,
+     TRANSACTION_TABS,
+     TRANSACTIONS_PAGE_SIZE,
+     transactionsHref,
+     type TransactionsQuery,
+} from '../../logic/transactions'
+
+const TONE: Partial<Record<SummaryOrder['status'], StatusTone>> = {
+     served: 'success',
+     completed: 'success',
+     cancelled: 'error',
+}
+const money = (amount: number) => formatMoney(amount, 'USD', { cents: true })
+
+/**
+ * Sales summary → Transactions: every order of the chosen business days, with status tabs,
+ * search (order, table, staff), shift and staff filters, and the totals of what the filter shows.
+ * Server-rendered; the filters live in the address next to the report's own (from, to, scope).
+ */
+export function Transactions({
+     orders,
+     filters,
+     query,
+     texts,
+     stampOf,
+     multiBranch,
+     m,
+     locale,
+}: {
+     orders: readonly SummaryOrder[]
+     filters: SummaryFilters
+     query: TransactionsQuery
+     texts: SheetTexts
+     /** When it was placed: "2026-12-02 00:50" (a night order can be after midnight) */
+     stampOf: (ms: number) => string
+     multiBranch: boolean
+     m: ReportsContent['sales']
+     locale: Locale
+}) {
+     const copy = m.transactions
+     const c = m.columns
+     const n = (value: number) => localizeDigits(value, locale)
+     const result = filterTransactions(orders, query)
+     const { totals } = result
+     // The report's own filters, kept by every transactions link and form
+     const keep = Object.fromEntries(new URLSearchParams(summaryQuery(filters)))
+     const href = (change: Partial<TransactionsQuery>) =>
+          transactionsHref(APP_ROUTES.reports, keep, query, change)
+     const filtered = Boolean(query.q || query.shift || query.staff || query.tab !== 'all')
+
+     const columns: TableColumn<SummaryOrder>[] = [
+          {
+               id: 'order',
+               header: c.order,
+               cell: (o) => <span className="font-semibold text-ink">{o.number}</span>,
+               className: 'whitespace-nowrap',
+          },
+          {
+               id: 'time',
+               header: c.time,
+               cell: (o) => (
+                    <span className="tabular whitespace-nowrap">{stampOf(o.placedAt)}</span>
+               ),
+          },
+          ...(multiBranch
+               ? [{ id: 'branch', header: c.branch, cell: (o: SummaryOrder) => o.outlet.name }]
+               : []),
+          { id: 'shift', header: c.shift, cell: (o) => shiftLabel(o.shift, texts) },
+          { id: 'table', header: c.table, cell: (o) => o.table },
+          {
+               id: 'status',
+               header: c.status,
+               cell: (o) => (
+                    <StatusPill tone={TONE[o.status] ?? 'neutral'}>
+                         {texts.status[o.status]}
+                    </StatusPill>
+               ),
+          },
+          {
+               id: 'staff',
+               header: c.staff,
+               // A cancelled order was never served
+               cell: (o) => (o.status === 'cancelled' ? '—' : (o.servedBy ?? m.nobody)),
+          },
+          {
+               id: 'total',
+               header: c.total,
+               align: 'right',
+               cell: (o) => (
+                    <span
+                         className={
+                              o.status === 'cancelled'
+                                   ? 'tabular text-ink-3 line-through'
+                                   : 'tabular font-semibold text-ink'
+                         }
+                    >
+                         {money(o.total)}
+                    </span>
+               ),
+          },
+     ]
+
+     return (
+          <section aria-labelledby="transactions-title" className="space-y-3">
+               <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <h2 id="transactions-title" className="text-base font-bold text-ink">
+                         {copy.title}
+                    </h2>
+                    {filtered && (
+                         <Link
+                              href={transactionsHref(APP_ROUTES.reports, keep, {
+                                   tab: 'all',
+                                   q: '',
+                                   page: 1,
+                                   shift: '',
+                                   staff: '',
+                              })}
+                              className="text-xs font-semibold text-brand-700 hover:underline"
+                         >
+                              {copy.clear}
+                         </Link>
+                    )}
+               </div>
+               <TokScanList
+                    tabs={{
+                         label: copy.status,
+                         active: query.tab,
+                         items: TRANSACTION_TABS.map((id) => ({
+                              id,
+                              label: copy.tabs[id],
+                              count: n(result.counts[id]),
+                              href: href({ tab: id }),
+                         })),
+                    }}
+                    search={{
+                         action: APP_ROUTES.reports,
+                         placeholder: copy.search,
+                         defaultValue: query.q,
+                         keep: { ...keep, tab: query.tab === 'all' ? undefined : query.tab },
+                    }}
+                    filters={
+                         <>
+                              <Select
+                                   compact
+                                   name="txShift"
+                                   aria-label={c.shift}
+                                   defaultValue={query.shift}
+                              >
+                                   <option value="">{copy.allShifts}</option>
+                                   {result.shifts.map(({ token, shift }) => (
+                                        <option key={token} value={token}>
+                                             {shiftLabel(shift, texts)}
+                                        </option>
+                                   ))}
+                              </Select>
+                              <Select
+                                   compact
+                                   name="staff"
+                                   aria-label={c.staff}
+                                   defaultValue={query.staff}
+                              >
+                                   <option value="">{copy.allStaff}</option>
+                                   {result.staff.map((name) => (
+                                        <option key={name} value={name}>
+                                             {name === NOBODY ? m.nobody : name}
+                                        </option>
+                                   ))}
+                              </Select>
+                              <button
+                                   type="submit"
+                                   className="h-10 rounded-xl border border-line bg-white px-4 text-sm font-semibold text-ink hover:bg-paper"
+                              >
+                                   {copy.apply}
+                              </button>
+                         </>
+                    }
+                    pagination={{
+                         page: result.page,
+                         totalPages: result.totalPages,
+                         total: result.total,
+                         pageSize: TRANSACTIONS_PAGE_SIZE,
+                         hrefFor: (page) => href({ page }),
+                         labels: copy.pages,
+                         locale,
+                    }}
+               >
+                    <TokScanTable
+                         caption={copy.title}
+                         rows={result.rows}
+                         rowKey={(o) => o.id}
+                         columns={columns}
+                         empty={copy.empty}
+                    />
+                    {/* What everything the filter shows adds up to (all pages) */}
+                    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-line bg-paper/60 px-4 py-3 text-sm">
+                         <p className="font-semibold text-ink">{copy.totals}</p>
+                         <dl aria-label={copy.totals} className="contents">
+                              {[
+                                   { label: copy.sales, value: n(totals.sales) },
+                                   { label: c.gross, value: money(totals.gross) },
+                                   { label: c.serviceCharge, value: money(totals.serviceCharge) },
+                                   { label: c.vat, value: money(totals.vat) },
+                                   { label: c.total, value: money(totals.total), strong: true },
+                                   ...(totals.cancelled
+                                        ? [
+                                               {
+                                                    label: c.cancelled,
+                                                    value: interpolate(copy.cancelledValue, {
+                                                         count: n(totals.cancelled),
+                                                         amount: money(totals.cancelledValue),
+                                                    }),
+                                               },
+                                          ]
+                                        : []),
+                              ].map(({ label, value, strong }) => (
+                                   <div key={label} className="flex items-baseline gap-1.5">
+                                        <dt className="text-xs text-ink-3">{label}</dt>
+                                        <dd
+                                             className={
+                                                  strong
+                                                       ? 'tabular font-bold text-ink'
+                                                       : 'tabular text-ink-2'
+                                             }
+                                        >
+                                             {value}
+                                        </dd>
+                                   </div>
+                              ))}
+                         </dl>
+                    </div>
+               </TokScanList>
+          </section>
+     )
+}

@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'vitest'
+
+import { ACCOUNT_DEFAULTS } from '@/modules/tenancy/rules'
+
+import { validate } from './errors'
+import { DEFAULT_SLOT_TIMES, shiftsSchema } from './shifts.schema'
+
+/** What the form posts: three slots per group (times always set), switches as "on" / "off" */
+function form(over: Record<string, string> = {}) {
+     const values: Record<string, string> = { mode: 'restaurant', ...ACCOUNT_DEFAULTS }
+     for (const g of ['org', 'own']) {
+          DEFAULT_SLOT_TIMES.forEach((t, i) => {
+               values[`${g}${i + 1}Name`] = ''
+               values[`${g}${i + 1}Starts`] = t.starts
+               values[`${g}${i + 1}Ends`] = t.ends
+               values[`${g}${i + 1}Active`] = 'off'
+          })
+     }
+     return { ...values, ...over }
+}
+
+describe('shiftsSchema', () => {
+     it('no shift on: nothing to save (= All day), default account codes', () => {
+          const result = validate(shiftsSchema, form())
+          expect(result.ok && result.data).toEqual({
+               organization: { shifts: [], accounts: ACCOUNT_DEFAULTS },
+               outlet: { shiftMode: 'restaurant', shifts: undefined },
+          })
+     })
+
+     it('saves the named slots, on or off, keeping their ids', () => {
+          const result = validate(
+               shiftsSchema,
+               form({
+                    org1Id: 'abc',
+                    org1Name: ' Morning ',
+                    org1Active: 'on',
+                    org3Name: 'Night',
+               }),
+          )
+          expect(result.ok && result.data.organization.shifts).toEqual([
+               { id: 'abc', name: 'Morning', starts: '06:00', ends: '14:00', active: true },
+               { name: 'Night', starts: '22:00', ends: '06:00', active: false },
+          ])
+     })
+
+     it('a shift in use needs a name', () => {
+          const result = validate(shiftsSchema, form({ org2Active: 'on' }))
+          expect(!result.ok && result.fieldErrors).toEqual({ org2Name: 'shiftName' })
+     })
+
+     it('refuses overlapping shifts on the whole set', () => {
+          const result = validate(
+               shiftsSchema,
+               form({
+                    org1Name: 'A',
+                    org1Active: 'on',
+                    org1Ends: '15:00',
+                    org2Name: 'B',
+                    org2Active: 'on',
+               }),
+          )
+          expect(!result.ok && result.fieldErrors).toEqual({ orgShifts: 'shiftOverlap' })
+     })
+
+     it('checks and saves the branch’s own shifts only when it uses them', () => {
+          const broken = {
+               own1Name: 'X',
+               own1Active: 'on',
+               own1Ends: '23:00',
+               own2Name: 'Y',
+               own2Active: 'on',
+          }
+          expect(validate(shiftsSchema, form(broken)).ok).toBe(true)
+          const result = validate(shiftsSchema, form({ ...broken, mode: 'own' }))
+          expect(!result.ok && result.fieldErrors).toEqual({ ownShifts: 'shiftOverlap' })
+
+          const own = validate(
+               shiftsSchema,
+               form({ mode: 'own', own1Name: 'Lunch', own1Active: 'on' }),
+          )
+          expect(own.ok && own.data.outlet).toEqual({
+               shiftMode: 'own',
+               shifts: [{ name: 'Lunch', starts: '06:00', ends: '14:00', active: true }],
+          })
+     })
+
+     it('account codes: letters, digits, dots, dashes', () => {
+          expect(validate(shiftsSchema, form({ sales: '4000-01' })).ok).toBe(true)
+          const result = validate(shiftsSchema, form({ vat: '', clearing: 'a b' }))
+          expect(!result.ok && result.fieldErrors).toEqual({
+               vat: 'accountCode',
+               clearing: 'accountCode',
+          })
+     })
+})

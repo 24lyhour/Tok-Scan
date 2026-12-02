@@ -265,6 +265,27 @@ export interface Organization {
     | null;
   menuLanguage?: ('en' | 'km' | 'zh') | null;
   menuShowKhr?: boolean | null;
+  /**
+   * The restaurant's work shifts; a branch can set its own
+   */
+  shifts?:
+    | {
+        name: string;
+        starts: string;
+        ends: string;
+        active?: boolean | null;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Account codes for the Sales summary journal (Settings → Shifts & accounting)
+   */
+  accounts?: {
+    clearing?: string | null;
+    sales?: string | null;
+    serviceCharge?: string | null;
+    vat?: string | null;
+  };
   plan?: ('trial' | 'starter' | 'growth' | 'premium' | 'chain') | null;
   trialEndsAt?: string | null;
   onboarding?: {
@@ -338,6 +359,19 @@ export interface Outlet {
     opens?: string | null;
     closes?: string | null;
   };
+  shiftMode?: ('restaurant' | 'own') | null;
+  /**
+   * This branch's own shifts (used when Shift mode is 'own')
+   */
+  shifts?:
+    | {
+        name: string;
+        starts: string;
+        ends: string;
+        active?: boolean | null;
+        id?: string | null;
+      }[]
+    | null;
   status?: ('active' | 'temporarily_closed' | 'archived') | null;
   updatedAt: string;
   createdAt: string;
@@ -547,6 +581,11 @@ export interface Order {
   servedAt?: string | null;
   completedAt?: string | null;
   cancelledAt?: string | null;
+  businessDay?: string | null;
+  shift?: {
+    key?: string | null;
+    name?: string | null;
+  };
   activity?:
     | {
         at: string;
@@ -774,6 +813,23 @@ export interface OrganizationsSelect<T extends boolean = true> {
   menuTemplate?: T;
   menuLanguage?: T;
   menuShowKhr?: T;
+  shifts?:
+    | T
+    | {
+        name?: T;
+        starts?: T;
+        ends?: T;
+        active?: T;
+        id?: T;
+      };
+  accounts?:
+    | T
+    | {
+        clearing?: T;
+        sales?: T;
+        serviceCharge?: T;
+        vat?: T;
+      };
   plan?: T;
   trialEndsAt?: T;
   onboarding?:
@@ -826,6 +882,16 @@ export interface OutletsSelect<T extends boolean = true> {
         days?: T;
         opens?: T;
         closes?: T;
+      };
+  shiftMode?: T;
+  shifts?:
+    | T
+    | {
+        name?: T;
+        starts?: T;
+        ends?: T;
+        active?: T;
+        id?: T;
       };
   status?: T;
   updatedAt?: T;
@@ -1013,6 +1079,13 @@ export interface OrdersSelect<T extends boolean = true> {
   servedAt?: T;
   completedAt?: T;
   cancelledAt?: T;
+  businessDay?: T;
+  shift?:
+    | T
+    | {
+        key?: T;
+        name?: T;
+      };
   activity?:
     | T
     | {

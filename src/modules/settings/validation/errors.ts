@@ -9,6 +9,11 @@ export const SETTINGS_ERROR_CODES = [
      'photoType',
      'photoSize',
      'linkInvalid',
+     // Shifts & accounting
+     'shiftName',
+     'shiftOverlap',
+     'shiftTooLong',
+     'accountCode',
      'generic',
 ] as const
 export type SettingsErrorCode = (typeof SETTINGS_ERROR_CODES)[number]

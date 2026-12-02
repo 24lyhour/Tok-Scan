@@ -86,7 +86,7 @@ export const NAV: { group: NavGroupId; items: NavItem[] }[] = [
           items: [
                { id: 'customers', icon: Users },
                { id: 'staff', icon: UserRound },
-               { id: 'reports', icon: ChartColumn },
+               { id: 'reports', icon: ChartColumn, href: APP_ROUTES.reports },
                { id: 'settings', icon: Settings, href: APP_ROUTES.settings },
           ],
      },

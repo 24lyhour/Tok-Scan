@@ -2,6 +2,7 @@
  * Locale-aware formatting helpers. Plain functions — safe on server and client.
  */
 import { getLocaleConfig, type Locale } from './locales'
+import { RESTAURANT_TIME_ZONE } from '../lib/time'
 
 /** Fill `{name}` placeholders: interpolate('{n} tables', { n: 16 }) → '16 tables'. Unknown names stay. */
 export function interpolate(template: string, values: Record<string, string | number>): string {
@@ -44,13 +45,19 @@ export type Currency = 'USD' | 'KHR'
 /**
  * Money, written the way Cambodian menus and receipts do (guide p.03) in every language:
  * USD → "$6.50" / "$19", KHR → "KHR 26,700". Latin digits so prices stay readable at a glance.
+ * `cents`: always two decimals ("$19.00", "$0.00"), so columns of a finance report line up.
  */
-export function formatMoney(amount: number, currency: Currency = 'USD'): string {
+export function formatMoney(
+     amount: number,
+     currency: Currency = 'USD',
+     { cents = false }: { cents?: boolean } = {},
+): string {
      return new Intl.NumberFormat('en-US', {
           style: 'currency',
           currency,
           currencyDisplay: currency === 'USD' ? 'narrowSymbol' : 'code',
-          minimumFractionDigits: Number.isInteger(amount) || currency === 'KHR' ? 0 : 2,
+          minimumFractionDigits:
+               currency === 'KHR' ? 0 : cents || !Number.isInteger(amount) ? 2 : 0,
           maximumFractionDigits: currency === 'KHR' ? 0 : 2,
      })
           .format(amount)
@@ -65,6 +72,25 @@ export function formatDate(value: string | Date, locale: Locale): string {
           ),
           locale,
      )
+}
+
+/** "25 Nov" — a day at the restaurant (Phnom Penh), whatever the server's time zone */
+export function formatDay(value: number | Date, locale: Locale): string {
+     return localizeDigits(
+          new Intl.DateTimeFormat(getLocaleConfig(locale).intl, {
+               day: 'numeric',
+               month: 'short',
+               timeZone: RESTAURANT_TIME_ZONE,
+          }).format(new Date(value)),
+          locale,
+     )
+}
+
+/** An hour of the day, 0–23 → "7 PM" (en) · "១៩:០០" (km) · "19:00" (zh) */
+export function formatHour(hour: number, locale: Locale): string {
+     return locale === 'en'
+          ? `${hour % 12 || 12} ${hour < 12 ? 'AM' : 'PM'}`
+          : localizeDigits(`${String(hour).padStart(2, '0')}:00`, locale)
 }
 
 /** "Aug 2026" — month and year (lists that show when something started). */

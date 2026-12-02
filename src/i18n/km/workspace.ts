@@ -60,7 +60,7 @@ export const workspace: WorkspaceContent = {
      },
      dashboard: {
           kpi: {
-               revenue: 'ចំណូលសរុប',
+               revenue: 'ការលក់ (តាមការកុម្ម៉ង់)',
                orders: 'ការកុម្ម៉ង់សរុប',
                pending: 'កំពុងរង់ចាំ',
                completed: 'បានបញ្ចប់',
@@ -68,6 +68,22 @@ export const workspace: WorkspaceContent = {
                avgTicket: 'មធ្យមក្នុងមួយវិក្កយបត្រ',
           },
           noOrders: 'មិនទាន់មានការកុម្ម៉ង់នៅឡើយ — លេខនឹងបង្ហាញនៅទីនេះ នៅពេលភ្ញៀវចាប់ផ្តើមកុម្ម៉ង់។',
+          trend: {
+               vsYesterday: '{change} ធៀបនឹងម៉ោងនេះម្សិលមិញ',
+               noCompare: 'មិនទាន់មានអ្វីប្រៀបធៀប',
+               late: '{count} រង់ចាំលើស {minutes} នាទី',
+               onTime: 'ទាន់ពេលទាំងអស់',
+               nothingWaiting: 'គ្មានអ្វីរង់ចាំ',
+               served: 'បានបម្រើ {rate}% នៃការកុម្ម៉ង់ថ្ងៃនេះ',
+          },
+          salesNote:
+               'ការលក់ = អ្វីដែលភ្ញៀវបានកុម្ម៉ង់ថ្ងៃនេះ (មិនរាប់ការលុបចោល) រហូតដល់ការគិតប្រាក់ដំណើរការ។ ធ្វើបច្ចុប្បន្នភាពរៀងរាល់ ៣០ វិនាទី។',
+          bestSellers: {
+               title: 'មុខម្ហូបលក់ដាច់',
+               period: 'ថ្ងៃនេះ',
+               sold: 'លក់បាន {count}',
+               empty: 'មិនទាន់មានម្ហូបលក់ថ្ងៃនេះទេ។',
+          },
           liveTables: 'តុផ្ទាល់',
           inUse: 'កំពុងប្រើ {used} ក្នុងចំណោម {total}',
           legend: {

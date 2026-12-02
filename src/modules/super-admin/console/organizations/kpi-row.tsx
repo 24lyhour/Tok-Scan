@@ -1,9 +1,8 @@
 import { Building2, ChartColumn, Clock, MapPin, Wallet } from 'lucide-react'
 
-import { StatCard } from '@/shared/components/ui/stat-card'
+import { StatCard, StatNote } from '@/shared/components/ui/stat-card'
 import { interpolate, localizeDigits, plural } from '@/shared/i18n/format'
 import type { Locale } from '@/shared/i18n/locales'
-import { cn } from '@/shared/lib/utils'
 
 import type { ConsoleContent } from '@/i18n/messages'
 import type { OrganizationsData } from './data'
@@ -19,18 +18,8 @@ export function KpiRow({
      locale: Locale
 }) {
      const n = (value: number) => localizeDigits(value, locale)
-     const note = (text: string, tone: 'up' | 'down' | 'muted' = 'muted') => (
-          <p
-               className={cn(
-                    'text-xs font-medium',
-                    tone === 'up' && 'text-success',
-                    tone === 'down' && 'text-error',
-                    tone === 'muted' && 'text-ink-3',
-               )}
-          >
-               {tone === 'up' ? '↑ ' : tone === 'down' ? '↓ ' : ''}
-               {text}
-          </p>
+     const note = (text: string, tone: 'up' | 'alert' | 'muted' = 'muted') => (
+          <StatNote tone={tone}>{text}</StatNote>
      )
      const days = kpis.oldestPendingDays
 
@@ -59,7 +48,7 @@ export function KpiRow({
                                      interpolate(m.kpi.oldest, {
                                           days: plural(locale, days, m.kpi.days),
                                      }),
-                                     'down',
+                                     'alert',
                                 )
                     }
                />

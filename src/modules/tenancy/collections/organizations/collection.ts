@@ -23,6 +23,7 @@ import {
 } from './constants'
 import { requireUnlockedTemplate } from './hooks/require-unlocked-template'
 import { trackStatusChange } from './hooks/track-status-change'
+import { accountsField, shiftsField } from '../../shifts/fields'
 import { checkSlugFormat, slugify } from './slug'
 
 /**
@@ -163,6 +164,9 @@ export const Organizations: CollectionConfig = {
                type: 'checkbox',
                defaultValue: true,
           },
+          // Settings → Shifts & accounting: the Sales summary report's shifts and journal codes
+          shiftsField("The restaurant's work shifts; a branch can set its own"),
+          accountsField,
           {
                // Until billing exists (Module 15), tok-scan staff set it in the console. It decides
                // the limits (outlets, tables, staff) and which menu templates are unlocked.

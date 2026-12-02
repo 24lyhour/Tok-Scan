@@ -1,0 +1,60 @@
+import type { Metadata } from 'next'
+
+import { TranslationsProvider } from '@/i18n/provider'
+import { getTranslations } from '@/i18n/server'
+import { getOrgContext } from '@/modules/tenancy'
+import { accountCodesOf, type ShiftSetting } from '@/modules/tenancy/rules'
+
+import { SettingsHeader } from '../components/settings-header'
+import { DEFAULT_SLOT_TIMES, SHIFT_SLOTS } from '../validation/shifts.schema'
+import { ShiftsEditor, type SlotValues } from './form'
+
+export async function shiftsSettingsMetadata(): Promise<Metadata> {
+     const { m } = await getTranslations('settings')
+     return { title: m.meta.shifts }
+}
+
+/** Three slots for the form: the saved shifts first, then empty ones (off, default times) */
+const slotsOf = (saved: readonly ShiftSetting[] | null | undefined): SlotValues[] =>
+     SHIFT_SLOTS.map((_, i) => {
+          const s = saved?.[i]
+          return {
+               id: s?.id ?? '',
+               name: s?.name ?? '',
+               starts: s?.starts ?? DEFAULT_SLOT_TIMES[i]!.starts,
+               ends: s?.ends ?? DEFAULT_SLOT_TIMES[i]!.ends,
+               active: s ? s.active !== false : false,
+          }
+     })
+
+/**
+ * /settings/shifts — work shifts for the Sales summary report (the restaurant's, and this branch's
+ * own or the restaurant's) and the journal's account codes.
+ */
+export async function ShiftsSettingsPage() {
+     const { organization, outlet, canEdit } = await getOrgContext()
+     const { m } = await getTranslations('settings')
+
+     return (
+          <TranslationsProvider namespaces={['settings']}>
+               <div className="mx-auto max-w-3xl space-y-5">
+                    <SettingsHeader
+                         active="shifts"
+                         title={m.shifts.title}
+                         subtitle={m.shifts.subtitle}
+                    />
+                    <ShiftsEditor
+                         version={`${organization.updatedAt}|${outlet.updatedAt}`}
+                         outletName={outlet.name}
+                         values={{
+                              org: slotsOf(organization.shifts),
+                              own: slotsOf(outlet.shifts),
+                              mode: outlet.shiftMode ?? 'restaurant',
+                              accounts: accountCodesOf(organization.accounts),
+                         }}
+                         canEdit={canEdit}
+                    />
+               </div>
+          </TranslationsProvider>
+     )
+}

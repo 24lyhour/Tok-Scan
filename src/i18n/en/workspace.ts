@@ -62,7 +62,7 @@ export const workspace = {
      },
      dashboard: {
           kpi: {
-               revenue: 'Total revenue',
+               revenue: 'Sales (ordered)',
                orders: 'Total orders',
                pending: 'Pending orders',
                completed: 'Completed',
@@ -70,6 +70,22 @@ export const workspace = {
                avgTicket: 'Avg. ticket',
           },
           noOrders: 'No orders yet — your numbers appear here once guests start ordering.',
+          trend: {
+               vsYesterday: '{change} vs this time yesterday',
+               noCompare: 'Nothing to compare with yet',
+               late: '{count} waiting over {minutes} min',
+               onTime: 'All on time',
+               nothingWaiting: 'Nothing waiting',
+               served: "{rate}% of today's orders served",
+          },
+          salesNote:
+               'Sales are what guests ordered today (cancelled orders left out), until billing is on. Updates every 30 s.',
+          bestSellers: {
+               title: 'Best sellers',
+               period: 'Today',
+               sold: '{count} sold',
+               empty: 'No dishes sold yet today.',
+          },
           liveTables: 'Live tables',
           inUse: '{used} of {total} in use',
           legend: {

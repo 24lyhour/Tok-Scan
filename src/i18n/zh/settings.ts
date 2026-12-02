@@ -1,9 +1,9 @@
 import type { SettingsContent } from '../en/settings'
 
 export const settings: SettingsContent = {
-     meta: { profile: '餐厅资料', menu: '顾客菜单' },
+     meta: { profile: '餐厅资料', menu: '顾客菜单', shifts: '班次与会计' },
      nav: '设置分区',
-     tabs: { profile: '餐厅资料', menu: '顾客菜单' },
+     tabs: { profile: '餐厅资料', menu: '顾客菜单', shifts: '班次与会计' },
      preview: '在菜单上查看',
      save: '保存更改',
      saving: '保存中…',
@@ -47,12 +47,47 @@ export const settings: SettingsContent = {
           showKhr: '同时显示瑞尔价格',
           showKhrHint: '例如 {example}（此门店：1 USD = {rate} KHR）',
      },
+     shifts: {
+          title: '班次与会计',
+          subtitle:
+               '销售汇总报表使用的工作班次和会计科目代码。每张新订单都会记入下单时所在的班次。',
+          restaurant: '餐厅班次',
+          restaurantHint:
+               '最多 3 个班次，所有分店都使用，除非分店设置自己的班次。关闭某个班次即停止使用。第一个班次开始营业日；班次可以在午夜之后结束。',
+          shift: '班次 {n}',
+          name: '名称',
+          placeholders: ['早班', '午班', '晚班'],
+          starts: '开始',
+          ends: '结束',
+          active: '使用中',
+          overnight: '午夜后结束（次日）',
+          noneOn: '没有使用中的班次：整个营业日为一个班次“全天”。',
+          branch: '本分店：{name}',
+          branchHint: '使用餐厅的班次，或为本分店设置自己的班次。',
+          modes: {
+               restaurant: '使用餐厅的班次',
+               own: '本分店自己的班次',
+          },
+          accounts: '会计科目代码',
+          accountsHint:
+               '用于销售汇总的会计分录。每个营业日：支付清算（借方）= 销售收入 + 服务费收入 + 应交增值税（贷方）。请使用会计提供的科目代码。',
+          accountNames: {
+               clearing: '支付清算',
+               sales: '销售收入',
+               serviceCharge: '服务费收入',
+               vat: '应交增值税',
+          },
+     },
      errors: {
           templateLocked: '此设计从 Growth 套餐起可用。',
           tooLong: '内容太长。',
           photoType: '请使用 JPG、PNG 或 WebP 图片。',
           photoSize: '图片不能超过 2 MB。',
           linkInvalid: '请输入链接（https://…）或 @用户名。',
+          shiftName: '请为班次命名。',
+          shiftOverlap: '班次重叠：每个班次必须在上一个班次结束后开始。',
+          shiftTooLong: '所有班次加起来超过一天（24 小时）。',
+          accountCode: '最多 20 个字母、数字、点或短横线。',
           generic: '出了点问题，请重试。',
      },
 }

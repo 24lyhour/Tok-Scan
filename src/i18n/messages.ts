@@ -51,6 +51,7 @@ export type {
      OrderingContent,
      SettingsContent,
      TablesContent,
+     ReportsContent,
      OnboardingContent,
      TemplatesContent,
      WorkspaceContent,
