@@ -5,6 +5,7 @@ import { ADMIN_GROUPS, nobody, tenantManagers, tenantMembers } from '@/modules/c
 import { serverOnly } from '../server-write'
 
 import { ORDER_LIMITS, ORDER_SOURCES, ORDER_STATUSES } from './constants'
+import { stampShift } from './hooks/stamp-shift'
 
 /**
  * Orders (Module 1, guide p.10 + p.19). Tenant- and outlet-scoped. Created only by the server
@@ -25,6 +26,7 @@ export const Orders: CollectionConfig = {
           update: tenantManagers,
           delete: nobody,
      },
+     hooks: { beforeChange: [stampShift] },
      // One number per branch (ORD-YYMMDD-NNNN is counted per branch per day)
      indexes: [{ fields: ['outlet', 'number'], unique: true }],
      fields: [
@@ -109,6 +111,26 @@ export const Orders: CollectionConfig = {
           { name: 'servedAt', type: 'date', access: serverOnly },
           { name: 'completedAt', type: 'date', access: serverOnly },
           { name: 'cancelledAt', type: 'date', access: serverOnly },
+          // Sales summary: the business day ("2026-12-02") and shift it was placed in, set once by
+          // stampShift from the branch's shifts at that moment (a night shift's 02:00 order counts
+          // in the day the shift started)
+          {
+               name: 'businessDay',
+               type: 'text',
+               index: true,
+               access: serverOnly,
+               admin: { readOnly: true },
+          },
+          {
+               name: 'shift',
+               type: 'group',
+               access: serverOnly,
+               admin: { readOnly: true },
+               fields: [
+                    { name: 'key', type: 'text' },
+                    { name: 'name', type: 'text' },
+               ],
+          },
           {
                // Who did what, when (guide p.10 "Activity & audit"); written by the server only
                name: 'activity',
@@ -124,6 +146,8 @@ export const Orders: CollectionConfig = {
                     },
                     /** "Guest · Table 07", or the staff member's name */
                     { name: 'by', type: 'text', required: true },
+                    /** The staff member (PIN sign-in, Module 12) — their shift report counts it */
+                    { name: 'staff', type: 'relationship', relationTo: 'staff-members' },
                ],
           },
      ],

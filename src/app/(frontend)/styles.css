@@ -71,6 +71,32 @@
      --animate-backdrop-out: backdrop-out 200ms ease-in;
      --animate-backdrop-in-slow: backdrop-in 280ms ease-out;
      --animate-backdrop-out-slow: backdrop-out 280ms ease-in;
+     /* Chart bars grow from their base on first show (BarChart, category shares) */
+     --animate-grow-up: grow-up 700ms var(--ease-out-soft) both;
+     --animate-grow-right: grow-right 700ms var(--ease-out-soft) both;
+
+     /* PIN pad: a wrong PIN shakes the dots */
+     --animate-shake: shake 400ms ease-in-out;
+     @keyframes shake {
+          20%,
+          60% {
+               transform: translateX(-8px);
+          }
+          40%,
+          80% {
+               transform: translateX(8px);
+          }
+     }
+     @keyframes grow-up {
+          from {
+               transform: scaleY(0);
+          }
+     }
+     @keyframes grow-right {
+          from {
+               transform: scaleX(0);
+          }
+     }
 
      @keyframes backdrop-in {
           from {
@@ -256,4 +282,23 @@
 :lang(zh) :is(h1, h2, h3) {
      letter-spacing: 0;
      line-height: 1.25;
+}
+
+/*
+ * "Print" on one card (e.g. the end-of-shift report, Module 12): the card gets
+ * `data-printing` while the browser prints, and only it is printed, full width.
+ */
+@media print {
+     body:has([data-printing]) * {
+          visibility: hidden;
+     }
+     body:has([data-printing]) [data-printing],
+     body:has([data-printing]) [data-printing] * {
+          visibility: visible;
+     }
+     body:has([data-printing]) [data-printing] {
+          position: absolute;
+          inset: 0 0 auto 0;
+          border: 0;
+     }
 }

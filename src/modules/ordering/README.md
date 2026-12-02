@@ -19,6 +19,13 @@ never deleted (financial history).
 Visits end with staff **Close table** (only when nothing is waiting, cooking or ready; served orders → Completed),
 or by themselves after `SESSION_STALE_HOURS` (4) without a new order — the next guests never see the previous guests'
 orders. `server/visits.ts → findCurrentVisit` is the one place that decides which visit is current. Live updates: the pages re-read every 10 s (`LiveRefresh`).
+Each new order is stamped with its **business day and shift** (`collections/orders/hooks/stamp-shift.ts`, from
+the branch's shifts in Settings → Shifts & accounting) for the Sales summary report; older, unstamped orders are
+placed by the report with the current shifts.
+
+Demo data (local database only): `SEED_ORG=<slug> yarn seed:demo` — busy tables now, plus the 7 days before
+(`SEED_DAYS`): closed visits in Morning / Afternoon / Night shifts served by demo staff (Sokha, Dara, Vanna, Sreypov,
+Rithy), a few cancelled. It gives the restaurant those three shifts when it has none (`SEED_SHIFTS=0` keeps them off).
 
 Next: Request bill → bill + cash (Module 3), kitchen screen (Module 6). Entry points: `index.ts` (pages) · `rules.ts`
 (browser-safe: statuses, logic, error codes) · `payload.ts` (collections, registry only).

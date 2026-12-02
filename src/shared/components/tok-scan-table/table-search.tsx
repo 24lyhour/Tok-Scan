@@ -4,6 +4,11 @@ import type { ReactNode } from 'react'
 /**
  * Search row above a table: a plain GET form, so the filter lives in the URL (shareable, works
  * without JavaScript). `keep` carries other filters (e.g. the current tab) along.
+ *
+ * The inputs show what they were given (`defaultValue`), which the browser keeps on a page
+ * change — so the form starts afresh whenever the filters change ("Clear filters", a tab…):
+ * `resetKey` (the current filters, e.g. the page address) when the row has its own filter inputs,
+ * else the search text + `keep`.
  */
 export function TableSearch({
      action,
@@ -12,6 +17,7 @@ export function TableSearch({
      name = 'q',
      maxLength = 80,
      keep = {},
+     resetKey,
      children,
 }: {
      /** Page URL the form submits to */
@@ -22,11 +28,17 @@ export function TableSearch({
      maxLength?: number
      /** Hidden fields to keep, e.g. { status: 'active' } */
      keep?: Record<string, string | undefined>
+     /** Changes whenever the current filters change (default: search text + `keep`) */
+     resetKey?: string
      /** Extra buttons on the right (filters, CSV export…) */
      children?: ReactNode
 }) {
      return (
-          <form action={action} className="flex flex-wrap items-center gap-2 p-3">
+          <form
+               key={resetKey ?? `${defaultValue ?? ''}|${JSON.stringify(keep)}`}
+               action={action}
+               className="flex flex-wrap items-center gap-2 p-3"
+          >
                {Object.entries(keep).map(
                     ([key, value]) =>
                          value && <input key={key} type="hidden" name={key} value={value} />,

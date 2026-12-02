@@ -1,17 +1,19 @@
-import Link from 'next/link'
+import { BookOpen, Clock, Store, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import { getTranslations } from '@/i18n/server'
+import { PageTabs } from '@/shared/components/ui/page-tabs'
 import { APP_ROUTES } from '@/shared/config/app-routes'
-import { cn } from '@/shared/lib/utils'
 
-const TABS = ['profile', 'menu'] as const
+const TABS = ['profile', 'menu', 'shifts'] as const
 export type SettingsTab = (typeof TABS)[number]
 
 const HREF: Record<SettingsTab, string> = {
      profile: APP_ROUTES.settingsProfile,
      menu: APP_ROUTES.settingsMenu,
+     shifts: APP_ROUTES.settingsShifts,
 }
+const ICON: Record<SettingsTab, LucideIcon> = { profile: Store, menu: BookOpen, shifts: Clock }
 
 /** Top of every Settings page: the section tabs, the page title and subtitle, an optional action. */
 export async function SettingsHeader({
@@ -26,25 +28,19 @@ export async function SettingsHeader({
      action?: ReactNode
 }) {
      const { m } = await getTranslations('settings')
+     // A fragment: the tabs sit right in the page, so they stay at the top for the whole page
      return (
-          <div className="space-y-5">
-               <nav aria-label={m.nav} className="flex w-fit gap-1 rounded-xl bg-paper p-1">
-                    {TABS.map((tab) => (
-                         <Link
-                              key={tab}
-                              href={HREF[tab]}
-                              aria-current={tab === active ? 'page' : undefined}
-                              className={cn(
-                                   'rounded-lg px-4 py-2 text-sm font-semibold',
-                                   tab === active
-                                        ? 'bg-white text-ink shadow-sm'
-                                        : 'text-ink-3 hover:text-ink',
-                              )}
-                         >
-                              {m.tabs[tab]}
-                         </Link>
-                    ))}
-               </nav>
+          <>
+               <PageTabs
+                    label={m.nav}
+                    active={active}
+                    tabs={TABS.map((tab) => ({
+                         id: tab,
+                         label: m.tabs[tab],
+                         href: HREF[tab],
+                         icon: ICON[tab],
+                    }))}
+               />
                <div className="flex flex-wrap items-end justify-between gap-3">
                     <div>
                          <h2 className="text-lg font-bold text-ink">{title}</h2>
@@ -52,6 +48,6 @@ export async function SettingsHeader({
                     </div>
                     {action}
                </div>
-          </div>
+          </>
      )
 }

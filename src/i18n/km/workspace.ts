@@ -14,6 +14,7 @@ export const workspace: WorkspaceContent = {
           },
           items: {
                dashboard: 'ផ្ទាំងគ្រប់គ្រង',
+               myShift: 'វេនរបស់ខ្ញុំ',
                menu: 'គ្រប់គ្រងម៉ឺនុយ',
                menus: 'ម៉ឺនុយ',
                categories: 'ប្រភេទ',
@@ -55,12 +56,15 @@ export const workspace: WorkspaceContent = {
           search: 'ស្វែងរកការកុម្ម៉ង់ តុ វិក្កយបត្រ…',
           notifications: 'ការជូនដំណឹង',
      },
+     /** A device in staff mode (Module 12): the signed-in staff member's card */
+     staffMode: { device: 'ឧបករណ៍បុគ្គលិក', switch: 'ប្តូរបុគ្គលិក' },
      user: {
           role: '{role} · {org}',
      },
      dashboard: {
+          tabs: { label: 'ផ្ទាំងគ្រប់គ្រង', overview: 'ទិដ្ឋភាពទូទៅ', analytics: 'វិភាគ' },
           kpi: {
-               revenue: 'ចំណូលសរុប',
+               revenue: 'ការលក់ (តាមការកុម្ម៉ង់)',
                orders: 'ការកុម្ម៉ង់សរុប',
                pending: 'កំពុងរង់ចាំ',
                completed: 'បានបញ្ចប់',
@@ -68,6 +72,22 @@ export const workspace: WorkspaceContent = {
                avgTicket: 'មធ្យមក្នុងមួយវិក្កយបត្រ',
           },
           noOrders: 'មិនទាន់មានការកុម្ម៉ង់នៅឡើយ — លេខនឹងបង្ហាញនៅទីនេះ នៅពេលភ្ញៀវចាប់ផ្តើមកុម្ម៉ង់។',
+          trend: {
+               vsYesterday: '{change} ធៀបនឹងម៉ោងនេះម្សិលមិញ',
+               noCompare: 'មិនទាន់មានអ្វីប្រៀបធៀប',
+               late: '{count} រង់ចាំលើស {minutes} នាទី',
+               onTime: 'ទាន់ពេលទាំងអស់',
+               nothingWaiting: 'គ្មានអ្វីរង់ចាំ',
+               served: 'បានបម្រើ {rate}% នៃការកុម្ម៉ង់ថ្ងៃនេះ',
+          },
+          salesNote:
+               'ការលក់ = អ្វីដែលភ្ញៀវបានកុម្ម៉ង់ថ្ងៃនេះ (មិនរាប់ការលុបចោល) រហូតដល់ការគិតប្រាក់ដំណើរការ។ ធ្វើបច្ចុប្បន្នភាពរៀងរាល់ ៣០ វិនាទី។',
+          bestSellers: {
+               title: 'មុខម្ហូបលក់ដាច់',
+               period: 'ថ្ងៃនេះ',
+               sold: 'លក់បាន {count}',
+               empty: 'មិនទាន់មានម្ហូបលក់ថ្ងៃនេះទេ។',
+          },
           liveTables: 'តុផ្ទាល់',
           inUse: 'កំពុងប្រើ {used} ក្នុងចំណោម {total}',
           legend: {

@@ -15,6 +15,10 @@ export type TranslatedText = Flat<{ en: string } & { [L in Exclude<Locale, 'en'>
 /** Any `{ en?, km?, zh? }` group — a name (English required) or a description (all optional) */
 type AnyTranslatedText = { [L in Locale]?: string | null }
 
+/** Is this stored JSON a translated text? (dish names and choices copied into an order) */
+export const isTranslatedText = (v: unknown): v is TranslatedText =>
+     typeof v === 'object' && v !== null && 'en' in v && typeof v.en === 'string'
+
 /** The text in `locale`, or English when that translation is missing. */
 export function pickText(text: AnyTranslatedText | null | undefined, locale: Locale): string {
      if (!text) return ''

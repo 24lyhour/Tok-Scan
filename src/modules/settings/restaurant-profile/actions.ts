@@ -21,7 +21,7 @@ export async function saveRestaurantProfile(
      _prev: SettingsFormState<RestaurantProfileField>,
      formData: FormData,
 ): Promise<SettingsFormState<RestaurantProfileField>> {
-     const { payload, user, organization, canEdit } = await getOrgContext()
+     const { payload, user, organization, canSetUp: canEdit } = await getOrgContext()
      if (!canEdit) return { status: 'error', formError: 'generic' }
 
      const result = validate(restaurantProfileSchema, formValues(formData))

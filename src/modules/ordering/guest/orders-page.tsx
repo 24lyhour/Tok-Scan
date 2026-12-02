@@ -5,7 +5,7 @@ import { notFound } from 'next/navigation'
 import { getNamespace } from '@/i18n/messages'
 import { formatMoney, interpolate } from '@/shared/i18n/format'
 import { getLocaleConfig } from '@/shared/i18n/locales'
-import { pickText, type TranslatedText } from '@/shared/i18n/translated-text'
+import { isTranslatedText, pickText } from '@/shared/i18n/translated-text'
 import { cn } from '@/shared/lib/utils'
 
 import type { OrderStatus } from '../collections/orders/constants'
@@ -13,15 +13,11 @@ import { shortOrderNumber } from '../logic/numbers'
 import { loadTableOrders } from '../server/table-orders'
 import { GuestLanguageBar } from './components/guest-language-bar'
 import { GuestEntryNotice } from './components/guest-notice'
-import { LiveRefresh } from './components/live-refresh'
+import { LiveRefresh } from '@/shared/components/live-refresh'
 import { guestEntry, guestMetadata, type GuestParams, type GuestSearchParams } from './entry'
 
 /** The steps a guest sees (guide S06) — cancelled shows on its own */
 const STEPS: OrderStatus[] = ['pending', 'confirmed', 'preparing', 'ready', 'served']
-
-/** A dish name / choice copied into the order ({ en, km, zh }) */
-const isText = (v: unknown): v is TranslatedText =>
-     typeof v === 'object' && v !== null && 'en' in v && typeof v.en === 'string'
 
 export async function guestOrdersMetadata({
      params,
@@ -158,7 +154,7 @@ export async function GuestOrdersPage({
                                                          typeof o === 'object' &&
                                                          o &&
                                                          'choice' in o &&
-                                                         isText(o.choice)
+                                                         isTranslatedText(o.choice)
                                                               ? [pickText(o.choice, locale)]
                                                               : [],
                                                     )
@@ -170,7 +166,7 @@ export async function GuestOrdersPage({
                                                        </span>
                                                        <span className="min-w-0 flex-1">
                                                             <span className="text-ink">
-                                                                 {isText(item.name)
+                                                                 {isTranslatedText(item.name)
                                                                       ? pickText(item.name, locale)
                                                                       : ''}
                                                             </span>

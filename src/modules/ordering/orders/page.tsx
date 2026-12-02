@@ -4,8 +4,8 @@ import { TranslationsProvider } from '@/i18n/provider'
 import { getTranslations } from '@/i18n/server'
 import { loadOutletTables } from '@/modules/tables'
 import { getOrgContext, getPublicOrigin } from '@/modules/tenancy'
+import { LiveRefresh } from '@/shared/components/live-refresh'
 
-import { LiveRefresh } from '../guest/components/live-refresh'
 import { OrdersWorkspace } from './components/orders-workspace'
 import { loadOutletOrders } from './data'
 
@@ -20,7 +20,7 @@ export async function ordersMetadata(): Promise<Metadata> {
  * the chosen order's detail with its next step. Updates every 10 seconds.
  */
 export async function OrdersPage() {
-     const { payload, user, organization, outlet, canEdit } = await getOrgContext()
+     const { payload, user, organization, outlet, can } = await getOrgContext()
      const { locale } = await getTranslations('ordering')
      const qr = { origin: await getPublicOrigin(), orgSlug: organization.slug }
      const [tables, { orders, sessions }] = await Promise.all([
@@ -35,7 +35,8 @@ export async function OrdersPage() {
                     tables={tables}
                     orders={orders}
                     sessions={sessions}
-                    canEdit={canEdit}
+                    // Every order step: the owner, or staff who may work orders (guide p.17)
+                    canEdit={can.workOrders}
                />
           </TranslationsProvider>
      )

@@ -11,9 +11,11 @@ import * as migration_20261130_073804_menus_with_schedules from './20261130_0738
 import * as migration_20261130_082523_category_status from './20261130_082523_category_status';
 import * as migration_20261130_091747_table_menu from './20261130_091747_table_menu';
 import * as migration_20261130_120000_explicit_category_menus from './20261130_120000_explicit_category_menus';
-import * as migration_20261201_150000_ordering from './20261201_150000_ordering';
 import * as migration_20261201_100000_table_floor_plan from './20261201_100000_table_floor_plan';
 import * as migration_20261201_140000_table_floor_plan_repair from './20261201_140000_table_floor_plan_repair';
+import * as migration_20261201_150000_ordering from './20261201_150000_ordering';
+import * as migration_20261202_052405_shifts_accounting from './20261202_052405_shifts_accounting';
+import * as migration_20261202_093142_staff from './20261202_093142_staff';
 
 export const migrations = [
   {
@@ -89,11 +91,21 @@ export const migrations = [
   {
     up: migration_20261201_140000_table_floor_plan_repair.up,
     down: migration_20261201_140000_table_floor_plan_repair.down,
-    name: '20261201_140000_table_floor_plan_repair'
+    name: '20261201_140000_table_floor_plan_repair',
   },
   {
     up: migration_20261201_150000_ordering.up,
     down: migration_20261201_150000_ordering.down,
     name: '20261201_150000_ordering',
+  },
+  {
+    up: migration_20261202_052405_shifts_accounting.up,
+    down: migration_20261202_052405_shifts_accounting.down,
+    name: '20261202_052405_shifts_accounting',
+  },
+  {
+    up: migration_20261202_093142_staff.up,
+    down: migration_20261202_093142_staff.down,
+    name: '20261202_093142_staff'
   },
 ];

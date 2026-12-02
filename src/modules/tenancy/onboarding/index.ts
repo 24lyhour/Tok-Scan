@@ -23,7 +23,9 @@ export {
      getOnboardingContext,
      getOrgContext,
      getPublicOrigin,
+     getStaffDevice,
      type OrgContext,
+     type SignedInStaff,
 } from './server/context'
 export { SignupPage, signupMetadata } from './signup/page'
 export { printQrMetadata, PrintQrPage } from './tables/print-page'

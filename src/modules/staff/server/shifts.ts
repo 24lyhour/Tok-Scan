@@ -1,0 +1,300 @@
+import 'server-only'
+
+import type { Payload } from 'payload'
+
+import {
+     addDays,
+     ALL_DAY,
+     placeInShift,
+     type Shift,
+     shiftsFor,
+     shiftWindow,
+} from '@/modules/tenancy/rules'
+import type { Organization, Outlet, StaffMember, StaffShift } from '@/payload-types'
+import { relationId } from '@/shared/lib/payload'
+
+import { EARLY_SIGN_IN_MINUTES, MAX_BREAKS } from '../collections/staff-shifts/constants'
+import { type ActivityOrder, shiftReport, shiftSales } from '../logic/shift-sales'
+import {
+     autoClockIn,
+     endOf,
+     hasRunOut,
+     runningBreak,
+     type TimeRecord,
+     type Window,
+} from '../logic/shift-time'
+import type { StaffErrorCode } from '../validation/errors'
+
+/**
+ * Staff shifts on the server (Module 12 spec §5): open (auto or Clock in), breaks, close with the
+ * end-of-shift report, and closing shifts whose time ran out. Callers check WHO may do it first;
+ * these write with overrideAccess (the collection takes no writes from outside).
+ */
+type Branch = { organization: Organization; outlet: Outlet }
+
+const ms = (date: string | null | undefined) => (date ? Date.parse(date) : null)
+
+/** The shift someone works in this branch (none, or a removed one → null; "All day" → null) */
+export function assignedShift(member: Pick<StaffMember, 'shiftKey'>, shifts: readonly Shift[]) {
+     const shift = shifts.find((s) => s.key === member.shiftKey)
+     return shift && shift.key !== ALL_DAY.key ? shift : null
+}
+
+/**
+ * Their assigned shift's window around now (from 30 min before it starts until it ends), with its
+ * business day — a night shift at 02:00 is the one that started the day before.
+ */
+export function plannedNow(
+     member: Pick<StaffMember, 'shiftKey'>,
+     shifts: readonly Shift[],
+     now: number,
+): { shift: Shift; window: Window; businessDay: string } | null {
+     const shift = assignedShift(member, shifts)
+     if (!shift) return null
+     const today = placeInShift(now, shifts).businessDay
+     for (const day of [addDays(today, -1), today, addDays(today, 1)]) {
+          const window = shiftWindow(day, shift, shifts)
+          if (now >= window.from - EARLY_SIGN_IN_MINUTES * 60_000 && now < window.to) {
+               return { shift, window, businessDay: day }
+          }
+     }
+     return null
+}
+
+export function recordOf(doc: StaffShift): TimeRecord {
+     const from = ms(doc.planned?.from)
+     const to = ms(doc.planned?.to)
+     return {
+          mode: doc.mode,
+          clockIn: Date.parse(doc.clockIn),
+          clockOut: ms(doc.clockOut),
+          planned: from !== null && to !== null ? { from, to } : null,
+          breaks: (doc.breaks ?? []).map((b) => ({ start: Date.parse(b.start), end: ms(b.end) })),
+     }
+}
+
+const breaksData = (record: TimeRecord) =>
+     record.breaks.map((b) => ({
+          start: new Date(b.start).toISOString(),
+          end: b.end === null ? null : new Date(b.end).toISOString(),
+     }))
+
+/** Their sales in a window: the orders whose activity names them (Module 12 spec §5) */
+export async function salesIn(payload: Payload, outletId: number, staffId: number, window: Window) {
+     const { docs } = await payload.find({
+          collection: 'orders',
+          where: {
+               outlet: { equals: outletId },
+               'activity.staff': { equals: staffId },
+               updatedAt: { greater_than_equal: new Date(window.from).toISOString() },
+          },
+          pagination: false,
+          depth: 0,
+          overrideAccess: true,
+     })
+     const tableIds = [...new Set(docs.flatMap((o) => relationId(o.table) ?? []))]
+     const tables = tableIds.length
+          ? await payload.find({
+                 collection: 'tables',
+                 where: { id: { in: tableIds } },
+                 select: { label: true },
+                 pagination: false,
+                 depth: 0,
+                 overrideAccess: true,
+            })
+          : { docs: [] }
+     const labelOf = new Map(tables.docs.map((t) => [t.id, t.label]))
+     const orders: ActivityOrder[] = docs.map((o) => ({
+          id: o.id,
+          number: o.number,
+          table: labelOf.get(relationId(o.table) ?? 0) ?? '',
+          status: o.status,
+          subtotal: o.subtotal,
+          serviceCharge: o.serviceCharge,
+          vat: o.vat,
+          total: o.total,
+          activity: (o.activity ?? []).map((a) => ({
+               at: Date.parse(a.at),
+               status: a.status,
+               staff: relationId(a.staff) ?? null,
+          })),
+     }))
+     return shiftSales(orders, staffId, window)
+}
+
+/** Close a shift: clock out (auto: its end at the latest), end a running break, save the report */
+export async function closeShift(
+     payload: Payload,
+     doc: StaffShift,
+     closedBy: 'staff' | 'owner' | 'auto',
+     now: number,
+): Promise<StaffShift> {
+     const record = recordOf(doc)
+     const clockOut = endOf(record, now)
+     const closed: TimeRecord = {
+          ...record,
+          clockOut,
+          breaks: record.breaks.map((b) => (b.end === null ? { ...b, end: clockOut } : b)),
+     }
+     const sales = await salesIn(payload, relationId(doc.outlet) ?? 0, relationId(doc.staff) ?? 0, {
+          from: record.clockIn,
+          to: clockOut,
+     })
+     return payload.update({
+          collection: 'staff-shifts',
+          id: doc.id,
+          data: {
+               clockOut: new Date(clockOut).toISOString(),
+               breaks: breaksData(closed),
+               status: 'closed',
+               closedAt: new Date(now).toISOString(),
+               closedBy,
+               report: shiftReport(closed, sales, now),
+          },
+          depth: 0,
+          overrideAccess: true,
+     })
+}
+
+/** Their open shift, after closing it if its time ran out (then null) */
+export async function openShiftOf(
+     payload: Payload,
+     staffId: number,
+     now: number,
+): Promise<StaffShift | null> {
+     const { docs } = await payload.find({
+          collection: 'staff-shifts',
+          where: { staff: { equals: staffId }, status: { equals: 'open' } },
+          sort: '-clockIn',
+          pagination: false,
+          depth: 0,
+          overrideAccess: true,
+     })
+     let open: StaffShift | null = null
+     for (const doc of docs) {
+          // Only one may stay open: the newest; older ones (and any that ran out) are closed
+          if (!open && !hasRunOut(recordOf(doc), now)) open = doc
+          else await closeShift(payload, doc, 'auto', now)
+     }
+     return open
+}
+
+/** Close every open shift of a branch whose time ran out (pages call it before they read) */
+export async function settleBranch(payload: Payload, outletId: number, now: number) {
+     const { docs } = await payload.find({
+          collection: 'staff-shifts',
+          where: { outlet: { equals: outletId }, status: { equals: 'open' } },
+          pagination: false,
+          depth: 0,
+          overrideAccess: true,
+     })
+     await Promise.all(
+          docs
+               .filter((doc) => hasRunOut(recordOf(doc), now))
+               .map((doc) => closeShift(payload, doc, 'auto', now)),
+     )
+}
+
+async function openShift(
+     payload: Payload,
+     { organization, outlet }: Branch,
+     member: StaffMember,
+     mode: 'auto' | 'manual',
+     clockIn: number,
+     now: number,
+) {
+     const shifts = shiftsFor(organization, outlet)
+     const plan = plannedNow(member, shifts, now)
+     const moment = placeInShift(clockIn, shifts)
+     return payload.create({
+          collection: 'staff-shifts',
+          data: {
+               tenant: organization.id,
+               staff: member.id,
+               outlet: outlet.id,
+               businessDay: plan?.businessDay ?? moment.businessDay,
+               shift: plan
+                    ? { key: plan.shift.key, name: plan.shift.name }
+                    : { key: moment.shift?.key ?? 'outside', name: moment.shift?.name ?? '' },
+               mode,
+               planned: plan
+                    ? {
+                           from: new Date(plan.window.from).toISOString(),
+                           to: new Date(plan.window.to).toISOString(),
+                      }
+                    : {},
+               clockIn: new Date(clockIn).toISOString(),
+               status: 'open',
+          },
+          depth: 0,
+          overrideAccess: true,
+     })
+}
+
+/**
+ * Auto (Module 12 spec §5): signing in from 30 min before their shift until its end opens it, with
+ * the clock-in at the shift's start. Nothing when Auto is off, no shift is set, or one is open.
+ */
+export async function openAutoShift(
+     payload: Payload,
+     branch: Branch,
+     member: StaffMember,
+     now: number,
+) {
+     if (member.autoClock === false) return null
+     const open = await openShiftOf(payload, member.id, now)
+     if (open) return open
+     const plan = plannedNow(member, shiftsFor(branch.organization, branch.outlet), now)
+     const clockIn = plan && autoClockIn(plan.window, now)
+     if (clockIn === null || clockIn === undefined) return null
+     // Already closed this shift today (closed early): don't open it again by itself
+     const { totalDocs } = await payload.count({
+          collection: 'staff-shifts',
+          where: {
+               staff: { equals: member.id },
+               'planned.from': { equals: new Date(plan!.window.from).toISOString() },
+          },
+          overrideAccess: true,
+     })
+     if (totalDocs > 0) return null
+     return openShift(payload, branch, member, 'auto', clockIn, now)
+}
+
+/** Clock in by hand (Auto off, or no shift set, or after closing early) */
+export async function clockIn(
+     payload: Payload,
+     branch: Branch,
+     member: StaffMember,
+     now: number,
+): Promise<StaffErrorCode | null> {
+     if (await openShiftOf(payload, member.id, now)) return 'alreadyOnShift'
+     await openShift(payload, branch, member, 'manual', now, now)
+     return null
+}
+
+/** Start or end a break on their open shift */
+export async function setBreak(
+     payload: Payload,
+     staffId: number,
+     on: boolean,
+     now: number,
+): Promise<StaffErrorCode | null> {
+     const open = await openShiftOf(payload, staffId, now)
+     if (!open) return 'notOnShift'
+     const record = recordOf(open)
+     const running = runningBreak(record)
+     if (on && running) return 'onBreak'
+     if (!on && !running) return 'notOnBreak'
+     if (on && record.breaks.length >= MAX_BREAKS) return 'tooManyBreaks'
+     const breaks = on
+          ? [...record.breaks, { start: now, end: null }]
+          : record.breaks.map((b) => (b === running ? { ...b, end: now } : b))
+     await payload.update({
+          collection: 'staff-shifts',
+          id: open.id,
+          data: { breaks: breaksData({ ...record, breaks }) },
+          depth: 0,
+          overrideAccess: true,
+     })
+     return null
+}

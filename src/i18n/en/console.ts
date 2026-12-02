@@ -74,6 +74,7 @@ export const console = {
           more: 'Open in data admin',
           empty: 'No organizations match.',
           showing: 'Showing {from}–{to} of {total}',
+          pages: 'Pages',
           previous: 'Previous page',
           next: 'Next page',
      },

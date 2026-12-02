@@ -1,10 +1,13 @@
 /**
  * Demo orders for a LOCAL restaurant, to see the Orders page busy — every status, a late order,
- * a table with two orders, notes, options:
+ * a table with two orders, notes, options — and, for the Sales summary, the week before: closed
+ * visits in a Morning / Afternoon / Night shift, served by demo staff (Sokha, Dara, Vanna,
+ * Sreypov, Rithy), a few cancelled. The restaurant gets those three demo shifts when it has none.
  *
  *   SEED_ORG=my-restaurant yarn seed:demo                add demo orders to that restaurant (slug)
  *   SEED_ORG=my-restaurant SEED_FRESH=1 yarn seed:demo   first delete its orders and visits
  *   yarn seed:demo                                       only lists the local restaurants to choose
+ *   SEED_DAYS=14 …   days of history (default 7, 0 = none) · SEED_SHIFTS=0 …   keep its shifts as they are
  *
  * The restaurant must always be named: it never picks one by itself. (`payload run` doesn't pass
  * command-line flags to the script, so the choice is in variables.) Adds a few demo dishes, with
@@ -24,7 +27,14 @@ import { relationId } from '@/shared/lib/payload'
 import { SERVER_WRITE } from '../collections/server-write'
 import type { OrderStatus } from '../collections/orders/constants'
 import { STATUS_TIME_FIELD } from '../logic/lifecycle'
-import { nextSequence, orderDay, orderNumber, orderPrefix, sessionNumber } from '../logic/numbers'
+import {
+     nextSequence,
+     orderDay,
+     orderNumber,
+     orderPrefix,
+     sessionNumber,
+     startOfRestaurantDay,
+} from '../logic/numbers'
 import { priceLines } from '../logic/price-lines'
 import { orderTotals, taxSettingsOf } from '../logic/totals'
 
@@ -244,19 +254,136 @@ const NOTES = ['', 'No chilli please', '', 'Less sugar', '', 'Extra spicy']
 
 const taxes = taxSettingsOf(outlet.taxes)
 const now = Date.now()
-const day = orderDay(new Date(now))
-const used = (
-     await payload.find({
-          collection: 'orders',
-          where: { ...tenant, outlet: { equals: outlet.id }, number: { like: orderPrefix(day) } },
-          select: { number: true },
-          pagination: false,
-          depth: 0,
-          overrideAccess: true,
-     })
-).docs.map((o) => o.number)
 
+/** Demo staff: who served (and closed) each order, per shift — shows in Sales summary → Sales by staff */
+const STAFF: Record<string, string[]> = {
+     morning: ['Sokha', 'Dara'],
+     afternoon: ['Vanna', 'Sreypov'],
+     night: ['Rithy'],
+}
+const ALL_STAFF = Object.values(STAFF).flat()
+
+/** 1–3 dishes, picked from (a, b) so every order looks different */
+const linesFor = (a: number, b: number) =>
+     Array.from({ length: 1 + ((a + b) % 3) }, (_, i) => {
+          const dish = dishList[(a * 3 + b * 2 + i) % dishList.length]!
+          return {
+               dish: dish.id,
+               quantity: 1 + ((a + i) % 3),
+               choices: dish.optionGroups.flatMap((g, gi) =>
+                    g.type === 'single' && g.required
+                         ? [{ group: gi, choice: (a + i) % g.choices.length }]
+                         : [],
+               ),
+               note: NOTES[(a + b) % NOTES.length] ?? '',
+          }
+     })
+
+/** Order numbers already taken, per day (ORD-YYMMDD-…) */
+const usedNumbers = new Map<string, string[]>()
+const takeNumber = async (placed: Date) => {
+     const d = orderDay(placed)
+     if (!usedNumbers.has(d)) {
+          const { docs } = await payload.find({
+               collection: 'orders',
+               where: {
+                    ...tenant,
+                    outlet: { equals: outlet.id },
+                    number: { like: orderPrefix(d) },
+               },
+               select: { number: true },
+               pagination: false,
+               depth: 0,
+               overrideAccess: true,
+          })
+          usedNumbers.set(
+               d,
+               docs.map((o) => o.number),
+          )
+     }
+     const used = usedNumbers.get(d)!
+     const number = orderNumber(d, nextSequence(used, d))
+     used.push(number)
+     return number
+}
+
+/** One order through the real rules (prices, totals, number); each step a few minutes apart */
+const addOrder = async ({
+     table,
+     session,
+     status,
+     placed,
+     lines,
+     staff,
+     note = '',
+}: {
+     table: (typeof tables)[number]
+     session: { id: number }
+     status: OrderStatus
+     placed: Date
+     lines: ReturnType<typeof linesFor>
+     staff: string
+     note?: string
+}) => {
+     const priced = priceLines(lines, dishes)
+     if (!priced.ok) return false
+     // Cancelled: right after it was placed. Completed: once the table was closed.
+     const reached: OrderStatus[] =
+          status === 'cancelled'
+               ? ['pending', 'cancelled']
+               : status === 'completed'
+                 ? [...STEPS, 'completed']
+                 : STEPS.slice(0, STEPS.indexOf(status) + 1)
+     const at = (i: number) =>
+          new Date(placed.getTime() + i * (status === 'completed' ? 6 : 2) * 60_000).toISOString()
+     await payload.create({
+          collection: 'orders',
+          data: {
+               tenant: organization.id,
+               outlet: outlet.id,
+               table: table.id,
+               session: session.id,
+               number: await takeNumber(placed),
+               status,
+               source: 'qr',
+               note,
+               items: priced.lines,
+               ...orderTotals(priced.lines, taxes),
+               ...Object.fromEntries(reached.map((s, i) => [STATUS_TIME_FIELD[s], at(i)])),
+               placedAt: placed.toISOString(),
+               activity: reached.map((s, i) => ({
+                    at: at(i),
+                    status: s,
+                    by: i === 0 ? `Guest · ${table.label}` : staff,
+               })),
+          },
+          ...ctx,
+     })
+     return true
+}
+
+// The demo shifts come FIRST, before any order: each new order is filed in the shift it was
+// placed in. Only when the restaurant has none (SEED_SHIFTS=0: leave them).
+const DAYS = Math.min(31, Math.max(0, Number(process.env.SEED_DAYS ?? 7) || 0))
+const DEMO_SHIFTS = [
+     { key: 'morning', name: 'Morning', starts: '06:00', ends: '14:00', active: true },
+     { key: 'afternoon', name: 'Afternoon', starts: '14:00', ends: '22:00', active: true },
+     { key: 'night', name: 'Night', starts: '22:00', ends: '06:00', active: true },
+]
+if (DAYS && !organization.shifts?.length && process.env.SEED_SHIFTS !== '0') {
+     await payload.update({
+          collection: 'organizations',
+          id: organization.id,
+          data: { shifts: DEMO_SHIFTS.map(({ key: _key, ...s }) => s) },
+          ...ctx,
+     })
+     console.log(
+          'Set the demo shifts: Morning 06:00–14:00, Afternoon 14:00–22:00, Night 22:00–06:00.',
+     )
+}
 let created = 0
+
+// Now: every table busy with a different story (the Orders page)
 for (const [t, table] of tables.entries()) {
      const story = STORIES[t % STORIES.length]!
      const startedAt = new Date(now - Math.max(...story.map((s) => s.minutes)) * 60_000)
@@ -273,65 +400,68 @@ for (const [t, table] of tables.entries()) {
           ...ctx,
      })
      for (const [o, { status, minutes }] of story.entries()) {
-          // 1–3 dishes, picked so every table looks different
-          const lines = Array.from({ length: 1 + ((t + o) % 3) }, (_, i) => {
-               const dish = dishList[(t * 3 + o * 2 + i) % dishList.length]!
-               return {
-                    dish: dish.id,
-                    quantity: 1 + ((t + i) % 3),
-                    choices: dish.optionGroups.flatMap((g, gi) =>
-                         g.type === 'single' && g.required
-                              ? [{ group: gi, choice: (t + i) % g.choices.length }]
-                              : [],
-                    ),
-                    note: NOTES[(t + i) % NOTES.length] ?? '',
-               }
+          const ok = await addOrder({
+               table,
+               session,
+               status,
+               placed: new Date(now - minutes * 60_000),
+               lines: linesFor(t, o),
+               staff: ALL_STAFF[t % ALL_STAFF.length]!,
+               note: t === 0 ? 'Birthday — bring the dessert together please' : '',
           })
-          const priced = priceLines(lines, dishes)
-          if (!priced.ok) continue
-          const placed = new Date(now - minutes * 60_000)
-          // Each step a few minutes after the last (cancelled: right after it was placed)
-          const reached: OrderStatus[] =
-               status === 'cancelled'
-                    ? ['pending', 'cancelled']
-                    : STEPS.slice(0, STEPS.indexOf(status) + 1)
-          const times = Object.fromEntries(
-               reached.map((s, i) => [
-                    STATUS_TIME_FIELD[s],
-                    new Date(placed.getTime() + i * 2 * 60_000).toISOString(),
-               ]),
-          )
-          const number = orderNumber(day, nextSequence(used, day))
-          used.push(number)
-          await payload.create({
-               collection: 'orders',
-               data: {
-                    tenant: organization.id,
-                    outlet: outlet.id,
-                    table: table.id,
-                    session: session.id,
-                    number,
-                    status,
-                    source: 'qr',
-                    note: t === 0 ? 'Birthday — bring the dessert together please' : '',
-                    items: priced.lines,
-                    ...orderTotals(priced.lines, taxes),
-                    ...times,
-                    placedAt: placed.toISOString(),
-                    activity: reached.map((s, i) => ({
-                         at: new Date(placed.getTime() + i * 2 * 60_000).toISOString(),
-                         status: s,
-                         by: i === 0 ? `Guest · ${table.label}` : 'Demo staff',
-                    })),
-               },
-               ...ctx,
-          })
-          created++
+          if (ok) created++
+     }
+}
+
+// The week before: closed visits in every shift, served by the demo staff (the Sales summary)
+/** Orders per shift: [minutes after the shift starts], a few more at the weekend-ish */
+const SLOTS: Record<string, number[]> = {
+     morning: [70, 150, 250, 340, 420],
+     afternoon: [60, 180, 300, 330, 390, 450],
+     night: [40, 110, 170],
+}
+const today = startOfRestaurantDay(new Date(now)).getTime()
+let history = 0
+for (let d = DAYS; d >= 1; d--) {
+     const dayStart = today - d * 24 * 60 * 60_000
+     for (const [s, shift] of DEMO_SHIFTS.entries()) {
+          const [h = 0, m = 0] = shift.starts.split(':').map(Number)
+          const slots = SLOTS[shift.key]!.slice(0, 3 + ((d + s) % (SLOTS[shift.key]!.length - 2)))
+          for (const [k, minutes] of slots.entries()) {
+               const placed = new Date(dayStart + (h * 60 + m + minutes) * 60_000)
+               const table = tables[(d + s * 2 + k) % tables.length]!
+               const staff = STAFF[shift.key]![(d + k) % STAFF[shift.key]!.length]!
+               const session = await payload.create({
+                    collection: 'table-sessions',
+                    data: {
+                         tenant: organization.id,
+                         outlet: outlet.id,
+                         table: table.id,
+                         number: sessionNumber(table.label, placed),
+                         status: 'closed',
+                         startedAt: placed.toISOString(),
+                         closedAt: new Date(placed.getTime() + 45 * 60_000).toISOString(),
+                    },
+                    ...ctx,
+               })
+               const ok = await addOrder({
+                    table,
+                    session,
+                    // About one order in eleven is cancelled
+                    status: (d * 5 + s * 3 + k) % 11 === 0 ? 'cancelled' : 'completed',
+                    placed,
+                    lines: linesFor(d + k, s + 1),
+                    staff,
+               })
+               if (ok) history++
+          }
      }
 }
 
 console.log(
-     `Added ${created} demo orders to "${organization.name}" (${tables.length} tables).\n` +
-          `Open http://localhost:3000/orders (signed in as its owner) to see them.`,
+     `Added ${created} demo orders to "${organization.name}" (${tables.length} tables)` +
+          (DAYS ? `, and ${history} closed orders over the ${DAYS} days before.\n` : '.\n') +
+          `Open http://localhost:3000/orders (signed in as its owner) to see them,\n` +
+          `and http://localhost:3000/reports?from=<day>&to=<day> for the Sales summary.`,
 )
 process.exit(0)

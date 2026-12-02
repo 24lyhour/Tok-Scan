@@ -41,6 +41,8 @@ export async function resetTestOwner(): Promise<void> {
                for (const collection of [
                     'orders',
                     'table-sessions',
+                    'staff-shifts',
+                    'staff-members',
                     'products',
                     'categories',
                     'tables',

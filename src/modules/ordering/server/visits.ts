@@ -3,7 +3,7 @@ import 'server-only'
 import type { Payload } from 'payload'
 
 import type { OrgContext } from '@/modules/tenancy'
-import type { TableSession } from '@/payload-types'
+import type { Order, TableSession } from '@/payload-types'
 import { relationId } from '@/shared/lib/payload'
 
 import { SERVER_WRITE } from '../collections/server-write'
@@ -22,13 +22,28 @@ import { canCloseVisit, isStaleVisit, lastActivity } from '../logic/visits'
  * placing an order: the QR code's secret key was checked by the caller.
  */
 
+/** An order's activity log as it is, to append a step (keeps who did each one, and their id) */
+export const keepActivity = (activity: Order['activity']) =>
+     (activity ?? []).map(({ at, status, by, staff }) => ({
+          at,
+          status,
+          by,
+          staff: relationId(staff) ?? null,
+     }))
+
 /** Which table: its restaurant, branch and id */
 export type TableRef = { organizationId: number; outletId: number; tableId: number }
 
 /** Who closes: a staff member (their access rules apply) or the server itself (abandoned visits) */
 type Closer =
-     | { by: string; user: OrgContext['user']; overrideAccess: false }
-     | { by: string; overrideAccess: true }
+     | {
+            by: string
+            /** The staff member signed in with their PIN (Module 12), else none */
+            staff?: number | null
+            user: OrgContext['user']
+            overrideAccess: false
+       }
+     | { by: string; staff?: undefined; overrideAccess: true }
 
 const scope = ({ organizationId, outletId }: TableRef) => ({
      tenant: { equals: organizationId },
@@ -115,7 +130,7 @@ export async function closeVisit(
      session: TableSession,
      closer: Closer,
 ): Promise<'closed' | 'busy'> {
-     const { by, ...access } = closer
+     const { by, staff = null, ...access } = closer
      const where = {
           tenant: { equals: relationId(session.tenant) ?? 0 },
           session: { equals: session.id },
@@ -157,12 +172,8 @@ export async function closeVisit(
                     status: 'completed',
                     [STATUS_TIME_FIELD.completed]: at,
                     activity: [
-                         ...(order.activity ?? []).map(({ at: a, status, by: who }) => ({
-                              at: a,
-                              status,
-                              by: who,
-                         })),
-                         { at, status: 'completed', by },
+                         ...keepActivity(order.activity),
+                         { at, status: 'completed', by, staff },
                     ],
                },
                depth: 0,

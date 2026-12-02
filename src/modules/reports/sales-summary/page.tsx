@@ -1,0 +1,450 @@
+import {
+     Banknote,
+     CalendarRange,
+     CircleCheck,
+     CircleX,
+     ClipboardList,
+     ReceiptText,
+     RotateCcw,
+     Settings2,
+     TriangleAlert,
+     Wallet,
+     type LucideIcon,
+} from 'lucide-react'
+import type { Metadata } from 'next'
+import Link from 'next/link'
+import type { ReactNode } from 'react'
+
+import { getTranslations } from '@/i18n/server'
+import { addDays, timeOf } from '@/modules/tenancy/rules'
+import { inputClass } from '@/shared/components/form'
+import { CountUp } from '@/shared/components/motion/count-up'
+import { Note } from '@/shared/components/ui/note'
+import { StatCard } from '@/shared/components/ui/stat-card'
+import { APP_ROUTES } from '@/shared/config/app-routes'
+import { formatMoney, interpolate, localizeDigits } from '@/shared/i18n/format'
+import { cn } from '@/shared/lib/utils'
+
+import { ActiveFilters, type ReportChip } from '../components/active-filters'
+import { ReportCard } from '../components/report-card'
+import { ReportsTabs, SECTION_HREF, type ReportSection } from '../components/reports-tabs'
+import { shiftHours } from '../components/shift-hours'
+import { daysBetween } from '../logic/day-range'
+import type { ExportSheetId } from '../logic/export-sheets'
+import { summaryQuery } from '../logic/summary-filters'
+import { parseTransactionsQuery } from '../logic/transactions'
+import { ExportDialog } from './components/export-dialog'
+import { SheetTable } from './components/sheet-table'
+import { Transactions } from './components/transactions'
+import { salesSummaryFor } from './data'
+
+type SearchParams = Promise<Record<string, string | string[] | undefined>>
+
+export async function salesSummaryMetadata(section: ReportSection = 'summary'): Promise<Metadata> {
+     const { m } = await getTranslations('reports')
+     return { title: `${m.tabs[section]} · ${m.meta.title}` }
+}
+
+const money = (amount: number) => formatMoney(amount, 'USD', { cents: true })
+
+/**
+ * Sales Reports, the finance tabs — one business-day report, five views:
+ *   /reports              Summary: key figures + the summary by business day and shift
+ *   /reports/transactions every order, filtered (status, search, shift, staff) with its totals
+ *   /reports/staff        sales by staff · /reports/items  item sales · /reports/journal  the journal
+ * Every tab shares the toolbar (business days, branch, quick picks, Export to Excel with a
+ * preview) and keeps it in the address (?from=&to=&scope=). Owner / admin only.
+ */
+export async function SalesSummaryPage({
+     searchParams,
+     section = 'summary',
+}: {
+     searchParams: SearchParams
+     section?: ReportSection
+}) {
+     const params = await searchParams
+     const view = await salesSummaryFor(params)
+     const { m } = await getTranslations('reports')
+     if (!view) return <Note className="mx-auto max-w-xl">{m.denied}</Note>
+
+     const s = m.sales
+     const { filters, report, outlets, today, locale } = view
+     const n = (value: number) => localizeDigits(value, locale)
+     const sheet = (id: ExportSheetId) => view.sheets.find((x) => x.id === id)
+     const base = SECTION_HREF[section]
+     // Days, branch and shift: every tab, link and preset keeps them
+     const query = summaryQuery(filters)
+     const preset = (from: string, to: string) =>
+          `${base}?${summaryQuery({ ...filters, from, to })}`
+     const shiftsByBranch = outlets.map((o) => o.shifts)
+     const shiftName = (token: string) =>
+          token === 'outside' ? s.outside : token === 'all-day' ? s.allDay : token
+     const shiftChoice = filters.shifts?.length === 1 ? filters.shifts[0]! : ''
+
+     // The report-wide filters in use — one chip each, on every tab ("Clear all" → today, this branch)
+     const defaults = { from: today, to: today, scope: 'outlet', shifts: null } as const
+     const clearHref = `${base}?${summaryQuery({ ...filters, ...defaults })}`
+     const txQuery = parseTransactionsQuery(params)
+     const txFiltered =
+          section === 'transactions' &&
+          Boolean(
+               txQuery.q ||
+               txQuery.shift ||
+               txQuery.fromTime ||
+               txQuery.toTime ||
+               txQuery.staff ||
+               txQuery.tab !== 'all',
+          )
+     const reportChips: ReportChip[] = [
+          ...(filters.from !== today || filters.to !== today
+               ? [
+                      {
+                           label: s.chips.days,
+                           value:
+                                filters.from === filters.to
+                                     ? filters.from
+                                     : `${filters.from} – ${filters.to}`,
+                           change: { from: today, to: today },
+                      },
+                 ]
+               : []),
+          ...(filters.scope === 'all'
+               ? [{ label: s.branch, value: s.allBranches, change: { scope: 'outlet' as const } }]
+               : []),
+          ...(filters.shifts
+               ? [
+                      {
+                           label: s.columns.shift,
+                           value: filters.shifts
+                                .map((t) => shiftName(t) + shiftHours(t, shiftsByBranch, locale))
+                                .join(', '),
+                           change: { shifts: null },
+                      },
+                 ]
+               : []),
+     ]
+     const filtered = reportChips.length > 0 || txFiltered
+     const presets = [
+          { label: s.presets.today, from: today, to: today },
+          { label: s.presets.yesterday, from: addDays(today, -1), to: addDays(today, -1) },
+          { label: s.presets.week, from: addDays(today, -6), to: today },
+          { label: s.presets.month, from: addDays(today, -29), to: today },
+     ]
+     const empty = report.orders.length === 0
+     const total = report.total
+
+     const kpis: { id: string; label: string; icon: LucideIcon; value: ReactNode; note: string }[] =
+          [
+               {
+                    id: 'net',
+                    label: s.columns.net,
+                    icon: Wallet,
+                    value: <CountUp value={total.net} format="cents" locale={locale} />,
+                    note: interpolate(s.kpiNotes.gross, { amount: money(total.gross) }),
+               },
+               {
+                    id: 'total',
+                    label: s.columns.total,
+                    icon: Banknote,
+                    value: <CountUp value={total.total} format="cents" locale={locale} />,
+                    note: interpolate(s.kpiNotes.taxes, {
+                         service: money(total.serviceCharge),
+                         vat: money(total.vat),
+                    }),
+               },
+               {
+                    id: 'orders',
+                    label: s.columns.orders,
+                    icon: ClipboardList,
+                    value: <CountUp value={total.orders} locale={locale} />,
+                    note: interpolate(s.kpiNotes.days, {
+                         count: n(daysBetween(filters.from, filters.to)),
+                    }),
+               },
+               {
+                    id: 'avg',
+                    label: m.kpi.avgOrderValue,
+                    icon: ReceiptText,
+                    value: total.orders ? (
+                         <CountUp value={total.net / total.orders} format="cents" locale={locale} />
+                    ) : (
+                         '—'
+                    ),
+                    note: s.kpiNotes.avg,
+               },
+               {
+                    id: 'cancelled',
+                    label: s.columns.cancelled,
+                    icon: CircleX,
+                    value: <CountUp value={total.cancelled} locale={locale} />,
+                    note: interpolate(s.kpiNotes.cancelled, {
+                         amount: money(total.cancelledValue),
+                    }),
+               },
+          ]
+
+     return (
+          <div className="mx-auto max-w-6xl space-y-5">
+               <ReportsTabs
+                    active={section}
+                    query={query}
+                    counts={{ transactions: n(report.orders.length) }}
+               />
+
+               {/* Toolbar: a plain GET form, so the address can be bookmarked and shared */}
+               <section
+                    aria-label={s.toolbar}
+                    className="space-y-3 rounded-2xl border border-line bg-white p-4 shadow-card"
+               >
+                    <div className="flex flex-wrap items-end gap-3">
+                         {/* Starts afresh when the filters change (a chip, a preset, Clear all) */}
+                         <form key={query} action={base} className="flex flex-wrap items-end gap-3">
+                              <label className="space-y-1 text-xs font-medium text-ink-2">
+                                   <span className="block">{s.from}</span>
+                                   <input
+                                        type="date"
+                                        name="from"
+                                        defaultValue={filters.from}
+                                        max={today}
+                                        className={cn(inputClass, 'h-10 w-40')}
+                                   />
+                              </label>
+                              <label className="space-y-1 text-xs font-medium text-ink-2">
+                                   <span className="block">{s.to}</span>
+                                   <input
+                                        type="date"
+                                        name="to"
+                                        defaultValue={filters.to}
+                                        max={today}
+                                        className={cn(inputClass, 'h-10 w-40')}
+                                   />
+                              </label>
+                              <label className="space-y-1 text-xs font-medium text-ink-2">
+                                   <span className="block">{s.branch}</span>
+                                   <select
+                                        name="scope"
+                                        defaultValue={filters.scope}
+                                        className={cn(inputClass, 'h-10 w-48')}
+                                   >
+                                        <option value="outlet">{view.outlet.name}</option>
+                                        <option value="all">{s.allBranches}</option>
+                                   </select>
+                              </label>
+                              <label className="space-y-1 text-xs font-medium text-ink-2">
+                                   <span className="block">{s.columns.shift}</span>
+                                   <select
+                                        name="shift"
+                                        defaultValue={shiftChoice}
+                                        className={cn(inputClass, 'h-10 w-56')}
+                                   >
+                                        <option value="">{s.transactions.allShifts}</option>
+                                        {view.shiftOptions.map((token) => (
+                                             <option key={token} value={token}>
+                                                  {shiftName(token)}
+                                                  {shiftHours(token, shiftsByBranch, locale)}
+                                             </option>
+                                        ))}
+                                   </select>
+                              </label>
+                              <button
+                                   type="submit"
+                                   className="h-10 rounded-xl bg-ink px-4 text-sm font-semibold text-white hover:bg-ink-2"
+                              >
+                                   {s.show}
+                              </button>
+                              {filtered && (
+                                   <Link
+                                        href={clearHref}
+                                        className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-line px-4 text-sm font-semibold text-ink-2 hover:bg-paper hover:text-ink"
+                                   >
+                                        <RotateCcw aria-hidden className="size-4" />
+                                        {s.transactions.clear}
+                                   </Link>
+                              )}
+                         </form>
+                         <div className="ml-auto">
+                              <ExportDialog
+                                   // New days or branch on the page = the dialog starts from them
+                                   key={query}
+                                   initial={filters}
+                                   today={today}
+                                   branchName={view.outlet.name}
+                                   shiftOptions={view.shiftOptions.map((token) => ({
+                                        token,
+                                        label:
+                                             token === 'outside'
+                                                  ? s.outside
+                                                  : token === 'all-day'
+                                                    ? s.allDay
+                                                    : token,
+                                   }))}
+                                   m={{ export: m.export, sales: s }}
+                                   locale={locale}
+                              />
+                         </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-3">
+                         <nav aria-label={s.quickPick} className="flex flex-wrap gap-1">
+                              {presets.map((p) => (
+                                   <Link
+                                        key={p.label}
+                                        href={preset(p.from, p.to)}
+                                        aria-current={
+                                             p.from === filters.from && p.to === filters.to
+                                                  ? 'page'
+                                                  : undefined
+                                        }
+                                        className="rounded-full border border-line px-3 py-1 text-xs font-semibold text-ink-2 hover:border-brand-300 hover:text-ink aria-[current=page]:border-brand-700 aria-[current=page]:bg-brand-700 aria-[current=page]:text-white"
+                                   >
+                                        {p.label}
+                                   </Link>
+                              ))}
+                         </nav>
+                         {/* The report's heading — the same lines open every sheet of the Excel file */}
+                         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-3">
+                              <span className="inline-flex items-center gap-1 font-semibold text-ink-2">
+                                   <CalendarRange aria-hidden className="size-3.5" />
+                                   {filters.from === filters.to
+                                        ? interpolate(s.oneDay, { day: filters.from })
+                                        : interpolate(s.period, {
+                                               from: filters.from,
+                                               to: filters.to,
+                                          })}
+                              </span>
+                              <span>
+                                   {view.organization.name} ·{' '}
+                                   {outlets.map((o) => o.name).join(', ')}
+                              </span>
+                              {outlets.some((o) => o.vatTin) && (
+                                   <span>
+                                        {interpolate(s.vatTin, {
+                                             tin: outlets.flatMap((o) => o.vatTin || []).join(', '),
+                                        })}
+                                   </span>
+                              )}
+                         </p>
+                         <p className="flex flex-wrap items-center gap-x-2 text-xs text-ink-3 lg:ml-auto">
+                              {outlets.map((o) => (
+                                   <span key={o.id}>
+                                        {interpolate(s.shiftsUsed, {
+                                             list: o.shifts
+                                                  .map((sh) =>
+                                                       sh.key === 'all-day'
+                                                            ? s.allDay
+                                                            : `${sh.name} ${timeOf(sh.starts)}–${timeOf(sh.starts + sh.minutes)}`,
+                                                  )
+                                                  .join(' · '),
+                                        })}
+                                        {outlets.length > 1 && ` (${o.name})`}
+                                   </span>
+                              ))}
+                              <Link
+                                   href={APP_ROUTES.settingsShifts}
+                                   className="inline-flex items-center gap-1 font-semibold text-brand-700 hover:underline"
+                              >
+                                   <Settings2 aria-hidden className="size-3.5" />
+                                   {s.editShifts}
+                              </Link>
+                         </p>
+                    </div>
+               </section>
+
+               {section !== 'transactions' && (
+                    <ActiveFilters
+                         chips={reportChips.map((chip) => ({
+                              label: chip.label,
+                              value: chip.value,
+                              href: `${base}?${summaryQuery({ ...filters, ...chip.change })}`,
+                         }))}
+                         clearHref={clearHref}
+                         copy={s.transactions}
+                    />
+               )}
+
+               {section === 'summary' && (
+                    <ul aria-label={s.keyFigures} className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+                         {kpis.map(({ id, label, icon, value, note }) => (
+                              <li key={id} data-kpi={id}>
+                                   <StatCard
+                                        label={label}
+                                        icon={icon}
+                                        value={value}
+                                        footer={<p className="text-xs text-ink-3">{note}</p>}
+                                        className="h-full"
+                                   />
+                              </li>
+                         ))}
+                    </ul>
+               )}
+
+               {empty && section !== 'transactions' ? (
+                    <Note>{s.empty}</Note>
+               ) : section === 'summary' ? (
+                    <ReportCard title={s.shifts}>
+                         {sheet('summary') && (
+                              <SheetTable sheet={sheet('summary')!} label={s.shifts} />
+                         )}
+                         <p className="mt-3 text-xs text-ink-3">{s.basis}</p>
+                    </ReportCard>
+               ) : section === 'transactions' ? (
+                    <Transactions
+                         orders={report.orders}
+                         filters={filters}
+                         query={txQuery}
+                         texts={view.texts}
+                         stampOf={view.stampOf}
+                         multiBranch={outlets.length > 1}
+                         reportChips={reportChips}
+                         defaults={defaults}
+                         m={s}
+                         locale={locale}
+                    />
+               ) : section === 'staff' ? (
+                    <div className="space-y-4">
+                         <ReportCard title={s.staff}>
+                              {sheet('staff') && (
+                                   <SheetTable sheet={sheet('staff')!} label={s.staff} />
+                              )}
+                              <p className="mt-3 text-xs text-ink-3">{s.staffNote}</p>
+                         </ReportCard>
+                         <ReportCard title={s.staffShifts}>
+                              {sheet('shifts') && sheet('shifts')!.rows.length > 1 ? (
+                                   <SheetTable sheet={sheet('shifts')!} label={s.staffShifts} />
+                              ) : (
+                                   <p className="text-sm text-ink-3">{s.staffShiftsEmpty}</p>
+                              )}
+                              <p className="mt-3 text-xs text-ink-3">{s.staffShiftsNote}</p>
+                         </ReportCard>
+                    </div>
+               ) : section === 'items' ? (
+                    <ReportCard title={s.items}>
+                         {sheet('items') && <SheetTable sheet={sheet('items')!} label={s.items} />}
+                    </ReportCard>
+               ) : (
+                    <ReportCard
+                         title={s.journal}
+                         action={
+                              <span
+                                   className={cn(
+                                        'inline-flex items-center gap-1 font-semibold',
+                                        report.balanced ? 'text-success' : 'text-error',
+                                   )}
+                              >
+                                   {report.balanced ? (
+                                        <CircleCheck aria-hidden className="size-3.5" />
+                                   ) : (
+                                        <TriangleAlert aria-hidden className="size-3.5" />
+                                   )}
+                                   {report.balanced ? s.balanced : s.unbalanced}
+                              </span>
+                         }
+                    >
+                         {sheet('journal') && (
+                              <SheetTable sheet={sheet('journal')!} label={s.journal} />
+                         )}
+                         <p className="mt-3 text-xs text-ink-3">{s.journalNote}</p>
+                    </ReportCard>
+               )}
+          </div>
+     )
+}

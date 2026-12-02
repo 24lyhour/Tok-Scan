@@ -13,6 +13,7 @@ export const workspace: WorkspaceContent = {
           },
           items: {
                dashboard: '控制台',
+               myShift: '我的班次',
                menu: '菜单管理',
                menus: '菜单列表',
                categories: '分类',
@@ -54,12 +55,15 @@ export const workspace: WorkspaceContent = {
           search: '搜索订单、餐桌、发票…',
           notifications: '通知',
      },
+     /** A device in staff mode (Module 12): the signed-in staff member's card */
+     staffMode: { device: '员工设备', switch: '切换员工' },
      user: {
           role: '{role} · {org}',
      },
      dashboard: {
+          tabs: { label: '仪表板', overview: '概览', analytics: '分析' },
           kpi: {
-               revenue: '总收入',
+               revenue: '销售额（按订单）',
                orders: '订单总数',
                pending: '待处理订单',
                completed: '已完成',
@@ -67,6 +71,21 @@ export const workspace: WorkspaceContent = {
                avgTicket: '平均客单价',
           },
           noOrders: '还没有订单——客人开始点餐后，数据会显示在这里。',
+          trend: {
+               vsYesterday: '较昨日同时段 {change}',
+               noCompare: '暂无可比较的数据',
+               late: '{count} 单等待超过 {minutes} 分钟',
+               onTime: '全部准时',
+               nothingWaiting: '没有待处理订单',
+               served: '今日订单已上菜 {rate}%',
+          },
+          salesNote: '在开通结账之前，销售额为客人今日的下单金额（不含已取消订单）。每 30 秒更新。',
+          bestSellers: {
+               title: '畅销菜品',
+               period: '今天',
+               sold: '已售 {count}',
+               empty: '今天还没有售出菜品。',
+          },
           liveTables: '实时餐桌',
           inUse: '{total} 张中 {used} 张使用中',
           legend: {

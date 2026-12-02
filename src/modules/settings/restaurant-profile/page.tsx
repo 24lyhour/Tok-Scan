@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation'
 import { ExternalLink, Eye } from 'lucide-react'
 import type { Metadata } from 'next'
 
@@ -22,7 +23,8 @@ export async function restaurantProfileMetadata(): Promise<Metadata> {
  * Wi-Fi, phone, address and hours).
  */
 export async function RestaurantProfilePage() {
-     const { organization, canEdit } = await getOrgContext()
+     const { organization, canSetUp: canEdit, staffMode } = await getOrgContext()
+     if (staffMode) redirect(APP_ROUTES.myShift)
      const { m } = await getTranslations('settings')
 
      return (

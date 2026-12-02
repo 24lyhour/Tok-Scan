@@ -60,6 +60,7 @@ export const console: ConsoleContent = {
           more: 'បើកក្នុងផ្ទាំងទិន្នន័យ',
           empty: 'គ្មានអង្គភាពត្រូវនឹងការស្វែងរកទេ។',
           showing: 'បង្ហាញ {from}–{to} នៃ {total}',
+          pages: 'ទំព័រ',
           previous: 'ទំព័រមុន',
           next: 'ទំព័របន្ទាប់',
      },

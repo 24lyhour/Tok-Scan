@@ -4,6 +4,7 @@
  */
 import config from '@payload-config'
 import { expect, type Page, test } from '@playwright/test'
+import ExcelJS from 'exceljs'
 import { getPayload } from 'payload'
 
 import { apiLogin } from '../helpers/api-login'
@@ -18,6 +19,9 @@ test.describe.configure({ mode: 'serial' })
 
 /** The QR code link of the test restaurant's table T01 (createTestRestaurant: key e2ekey01) */
 const tableUrl = `/r/${testRestaurant.slug}/t/T01?k=e2ekey01`
+
+/** The business day the served order was filed in (read from the Sales summary) */
+let orderDay = ''
 
 test.beforeAll(async () => {
      await resetTestOwner()
@@ -161,6 +165,375 @@ test('the restaurant works the order: marker on the floor plan, Accept → Ready
      // Served: cooking is over, so it can't be cancelled any more
      await expect(detail.getByRole('button', { name: 'Cancel order' })).toHaveCount(0)
      await guest.close()
+})
+
+test('the dashboard shows today’s sales: the served order, best sellers, the table in use', async ({
+     page,
+}) => {
+     await apiLogin(page, testOwner)
+     await page.goto('/dashboard')
+     const kpi = (id: string) => page.locator(`[data-kpi="${id}"]`)
+
+     // The one order so far: 3 × Fish Amok, $22.53 with service + VAT, already served
+     await expect(kpi('revenue')).toContainText('Sales (ordered)')
+     await expect(kpi('revenue')).toContainText('$22.53')
+     // Exactly 1 (not 10, 11 …): the label, then the number with no digit after it
+     await expect(kpi('orders')).toContainText(/Total orders\s*1(?!\d)/)
+     await expect(kpi('pending')).toContainText('Nothing waiting')
+     await expect(kpi('completed')).toContainText("100% of today's orders served")
+     await expect(kpi('avgTicket')).toContainText('$22.53')
+     await expect(kpi('customers')).toContainText('—')
+
+     const best = page.getByRole('list', { name: 'Best sellers' })
+     await expect(best.getByRole('listitem')).toHaveCount(1)
+     await expect(best).toContainText('Fish Amok')
+     await expect(best).toContainText('3 sold')
+
+     // T01's visit is still open (not closed yet)
+     await expect(page.getByText(/^1 of \d+ in use$/)).toBeVisible()
+})
+
+test('Dashboard → Analytics: gross to total collected, top products, categories', async ({
+     page,
+}) => {
+     await apiLogin(page, testOwner)
+     await page.goto('/dashboard')
+     const tabs = page.getByRole('navigation', { name: 'Dashboard', exact: true })
+     await expect(tabs.getByRole('link', { name: 'Overview' })).toHaveAttribute(
+          'aria-current',
+          'page',
+     )
+     await tabs.getByRole('link', { name: 'Analytics' }).click()
+     await expect(page).toHaveURL(/\/dashboard\/analytics$/)
+     await expect(tabs.getByRole('link', { name: 'Analytics' })).toHaveAttribute(
+          'aria-current',
+          'page',
+     )
+     // Sales Reports keeps the finance tabs only
+     await page.goto('/reports')
+     await expect(
+          page.getByRole('navigation', { name: 'Report' }).getByRole('link', { name: 'Analytics' }),
+     ).toHaveCount(0)
+     // The old address still works
+     await page.goto('/reports/analytics?range=7d')
+     await expect(page).toHaveURL(/\/dashboard\/analytics\?range=7d$/)
+     // The last 7 days by default
+     await expect(page.getByRole('link', { name: '7 days' })).toHaveAttribute(
+          'aria-current',
+          'page',
+     )
+
+     await page.getByRole('link', { name: 'Today', exact: true }).click()
+     await expect(page).toHaveURL(/\/dashboard\/analytics\?range=today$/)
+
+     // The served order: 3 × Fish Amok $6.50 = $19.50, + 5% service + 10% VAT = $22.53
+     const summary = page.locator('dl[aria-label="Sales summary"]')
+     await expect(summary).toContainText(/Gross sales.*\$19\.50/)
+     await expect(summary).toContainText(/Net sales\s*\$19\.50/)
+     await expect(summary).toContainText(/Service charge\s*\+ \$0\.98/)
+     await expect(summary).toContainText(/VAT\s*\+ \$2\.05/)
+     await expect(summary).toContainText(/Total collected\s*\$22\.53/)
+
+     await expect(page.locator('[data-kpi="net"]')).toContainText('$19.50')
+     await expect(page.locator('[data-kpi="orders"]')).toContainText(/Orders\s*1(?!\d)/)
+     await expect(page.locator('[data-kpi="itemsSold"]')).toContainText(/Items sold\s*3(?!\d)/)
+
+     const products = page.getByRole('table', { name: 'Top products' })
+     await expect(products.getByRole('row')).toHaveCount(2)
+     await expect(products.getByRole('row').nth(1)).toHaveText(/1\s*Fish Amok\s*3\s*\$19\.50/)
+     await expect(page.getByRole('list', { name: 'Sales by category' })).toContainText(
+          /Khmer Classics\s*\$19\.50 · 100%/,
+     )
+     // Net sales by hour today, with the peak named
+     await expect(page.getByText(/^Peak: .+ · \$19\.50$/)).toBeVisible()
+
+     // Custom days: today only → hour by hour, compared with the day before
+     const custom = page.getByRole('form', { name: 'Custom' })
+     const today = await custom.getByLabel('To').inputValue()
+     await custom.getByLabel('From').fill(today)
+     await custom.getByRole('button', { name: 'Custom' }).click()
+     await expect(page).toHaveURL(new RegExp(`range=custom&from=${today}&to=${today}$`))
+     await expect(page.getByRole('figure', { name: 'Net sales by hour' })).toBeVisible()
+     await expect(page.locator('[data-kpi="net"]')).toContainText('$19.50')
+     // Nothing sold the day before
+     await expect(page.locator('[data-kpi="net"]')).toContainText('Nothing to compare with yet')
+
+     if (process.env.E2E_SCREENSHOTS) {
+          await page.goto('/dashboard/analytics?range=7d')
+          await page.screenshot({
+               path: `${process.env.E2E_SCREENSHOTS}/sales-analytics.png`,
+               fullPage: true,
+          })
+     }
+})
+
+test('Sales Reports tabs: Summary, Transactions, By staff, By item, Journal — the same days on each', async ({
+     page,
+}) => {
+     await apiLogin(page, testOwner)
+     await page.goto('/dashboard')
+     await page.getByRole('link', { name: 'Sales Reports' }).click()
+     await expect(page).toHaveURL(/\/reports$/)
+     const tabs = page.getByRole('navigation', { name: 'Report' })
+     await expect(tabs.getByRole('link', { name: 'Summary' })).toHaveAttribute(
+          'aria-current',
+          'page',
+     )
+     // Today's business day by default
+     await expect(page.getByRole('link', { name: 'Today', exact: true })).toHaveAttribute(
+          'aria-current',
+          'page',
+     )
+     // No shifts set yet: the whole business day is one shift
+     await expect(page.getByText('Shifts: All day')).toBeVisible()
+
+     // The served order: 3 × Fish Amok = $19.50, + $0.98 service + $2.05 VAT = $22.53
+     const shifts = page.getByRole('table', { name: 'Summary by shift' })
+     await expect(shifts.getByRole('row')).toHaveCount(4) // header, All day, day total, total
+     await expect(shifts.getByRole('row').nth(1)).toHaveText(
+          /^\d{4}-\d{2}-\d{2}All day1\$19\.50\$0\.00\$0\.00\$19\.50\$0\.98\$2\.05\$22\.530\$0\.00$/,
+     )
+     await expect(shifts.locator('tr[data-style="subtotal"]')).toContainText('Day total')
+     orderDay = (await shifts.getByRole('row').nth(1).getByRole('cell').first().textContent()) ?? ''
+     await expect(shifts.locator('tr[data-style="total"]')).toHaveText(
+          /^Total1\$19\.50\$0\.00\$0\.00\$19\.50\$0\.98\$2\.05\$22\.530\$0\.00$/,
+     )
+     // Key figures
+     await expect(page.locator('[data-kpi="net"]')).toContainText('$19.50')
+     await expect(page.locator('[data-kpi="total"]')).toContainText('$22.53')
+     await expect(page.locator('[data-kpi="orders"]')).toContainText(/Orders\s*1(?!\d)/)
+
+     // Each tab keeps the days: the report's query rides along
+     await tabs.getByRole('link', { name: 'By staff' }).click()
+     await expect(page).toHaveURL(new RegExp(`/reports/staff\\?from=${orderDay}&to=${orderDay}$`))
+     await expect(
+          page.getByRole('table', { name: 'Sales by staff' }).getByRole('row').nth(1),
+     ).toHaveText('E2E Owner1$19.50$22.53')
+     await tabs.getByRole('link', { name: 'By item' }).click()
+     await expect(
+          page.getByRole('table', { name: 'Item sales' }).getByRole('row').nth(1),
+     ).toHaveText('Fish AmokKhmer Classics3$19.50')
+
+     // Debit what was collected; credit sales, service charge and VAT (default account codes)
+     await tabs.getByRole('link', { name: 'Journal' }).click()
+     const journal = page.getByRole('table', { name: 'Journal' })
+     await expect(journal).toContainText(/1200Payments clearing\$22\.53Sales/)
+     await expect(journal).toContainText(/4000Sales revenue\$19\.50Sales/)
+     await expect(journal).toContainText(/4100Service charge income\$0\.98Sales/)
+     await expect(journal).toContainText(/2100VAT payable\$2\.05Sales/)
+     await expect(journal.locator('tr[data-style="total"]')).toHaveText('Total$22.53$22.53')
+     await expect(page.getByText('Balanced: debits = credits')).toBeVisible()
+
+     // Transactions: the order with its status and who served it; totals follow the filters
+     await tabs.getByRole('link', { name: /^Transactions\s*1$/ }).click()
+     await expect(page).toHaveURL(/\/reports\/transactions\?/)
+     const transactions = page.getByRole('table', { name: 'Transactions' })
+     await expect(transactions.getByRole('row').nth(1)).toHaveText(
+          // Payment: "—" until Billing & Payments records it
+          /^ORD-\d{6}-\d{4}.*All dayT01ServedE2E Owner—\$22\.53$/,
+     )
+     // One page: the pager still shows where the list ends; rows per page can be changed
+     await expect(page.getByText('Showing 1–1 of 1')).toBeVisible()
+     await expect(
+          page.getByRole('navigation', { name: 'Pages' }).getByRole('link', { name: '1' }),
+     ).toHaveAttribute('aria-current', 'page')
+     await page
+          .getByRole('navigation', { name: 'Rows per page' })
+          .getByRole('link', { name: '10', exact: true })
+          .click()
+     await expect(page).toHaveURL(/size=10/)
+     await expect(
+          page
+               .getByRole('navigation', { name: 'Rows per page' })
+               .getByRole('link', { name: '10', exact: true }),
+     ).toHaveAttribute('aria-current', 'true')
+     const totals = page.getByRole('definition').filter({ hasText: /^\$22\.53$/ })
+     await expect(totals).toHaveCount(1)
+     await page.getByRole('link', { name: /^Cancelled/ }).click()
+     await expect(page).toHaveURL(/tab=cancelled/)
+     await expect(page.getByText('No transactions match these filters.')).toBeVisible()
+     await page.getByRole('link', { name: 'Clear filters' }).click()
+     await page.getByRole('combobox', { name: 'Served by' }).selectOption('E2E Owner')
+     await page.getByRole('searchbox', { name: 'Search order, table or staff' }).fill('T01')
+     await page.getByRole('button', { name: 'Filter', exact: true }).click()
+     await expect(page).toHaveURL(/q=T01&.*staff=E2E\+Owner/)
+     await expect(transactions.getByRole('row')).toHaveCount(2)
+     // The report's own days stay as they were
+     await expect(page.getByRole('link', { name: 'Today', exact: true })).toHaveAttribute(
+          'aria-current',
+          'page',
+     )
+
+     // Yesterday: nothing yet
+     await tabs.getByRole('link', { name: 'Summary' }).click()
+     await expect(page).toHaveURL(/\/reports\?from=/)
+     await page.getByRole('link', { name: 'Yesterday' }).click()
+     await expect(page.getByRole('link', { name: 'Yesterday' })).toHaveAttribute(
+          'aria-current',
+          'page',
+     )
+     await expect(page.getByText('No orders in these business days.')).toBeVisible()
+})
+
+test('Export to Excel: the preview shows each sheet; the .xlsx has the same sheets and numbers', async ({
+     page,
+}) => {
+     await apiLogin(page, testOwner)
+     await page.goto('/reports')
+     await page.getByRole('button', { name: 'Export to Excel' }).click()
+     const dialog = page.getByRole('dialog', { name: 'Export to Excel' })
+     const preview = dialog.getByRole('region', { name: 'Preview' })
+
+     await expect(preview.getByRole('tab', { name: 'Summary by shift' })).toHaveAttribute(
+          'aria-selected',
+          'true',
+     )
+     await expect(
+          preview
+               .getByRole('table', { name: 'Preview: Summary by shift' })
+               .locator('tr[data-style="total"]'),
+     ).toContainText('$22.53')
+     await preview.getByRole('tab', { name: 'Order list' }).click()
+     await expect(preview.getByRole('table', { name: 'Preview: Order list' })).toContainText(
+          /T01ServedE2E Owner\$19\.50\$0\.98\$2\.05\$22\.53/,
+     )
+
+     // Leave the journal out: gone from the preview, then from the file
+     await dialog
+          .getByRole('group', { name: 'Sheets' })
+          .getByRole('button', { name: 'Journal' })
+          .click()
+     await expect(preview.getByRole('tab', { name: 'Journal' })).toHaveCount(0)
+     // No sheet at all: nothing to download
+     for (const name of ['Summary by shift', 'Item sales', 'Order list', 'Sales by staff']) {
+          await dialog.getByRole('group', { name: 'Sheets' }).getByRole('button', { name }).click()
+     }
+     await expect(dialog.getByRole('alert')).toHaveText('Choose at least one sheet.')
+     for (const name of ['Summary by shift', 'Item sales', 'Order list', 'Sales by staff']) {
+          await dialog.getByRole('group', { name: 'Sheets' }).getByRole('button', { name }).click()
+     }
+     await expect(preview.getByRole('tab')).toHaveCount(4)
+
+     if (process.env.E2E_SCREENSHOTS) {
+          await page.screenshot({ path: `${process.env.E2E_SCREENSHOTS}/sales-export.png` })
+     }
+
+     const [download] = await Promise.all([
+          page.waitForEvent('download'),
+          dialog.getByRole('link', { name: 'Download .xlsx' }).click(),
+     ])
+     expect(download.suggestedFilename()).toMatch(
+          new RegExp(`^sales-summary_${testRestaurant.slug}_\\d{4}-\\d{2}-\\d{2}\\.xlsx$`),
+     )
+     const book = new ExcelJS.Workbook()
+     await book.xlsx.readFile(await download.path())
+     expect(book.worksheets.map((w) => w.name)).toEqual([
+          'Summary by shift',
+          'Item sales',
+          'Order list',
+          'Sales by staff',
+     ])
+
+     const summary = book.getWorksheet('Summary by shift')!
+     expect(summary.getCell('A1').value).toBe('Sales summary')
+     /** The row whose first cell is `first`, as { column header: value } */
+     const rowOf = (sheet: ExcelJS.Worksheet, first: string) => {
+          // ExcelJS row values are sparse, 1-based arrays
+          let header: unknown[] = []
+          let found: unknown[] = []
+          sheet.eachRow((row) => {
+               const values = row.values as unknown[]
+               if (values[1] === 'Business day' || values[1] === 'Item') header = values
+               else if (header.length && values[1] === first) found = values
+          })
+          return Object.fromEntries(
+               header.flatMap((name, i) => (name == null ? [] : [[String(name), found[i]]])),
+          )
+     }
+     expect(rowOf(summary, 'Total')).toMatchObject({
+          Orders: 1,
+          'Gross sales': 19.5,
+          'Net sales': 19.5,
+          'Service charge': 0.98,
+          VAT: 2.05,
+          'Total collected': 22.53,
+     })
+     expect(rowOf(book.getWorksheet('Item sales')!, 'Fish Amok')).toMatchObject({
+          Category: 'Khmer Classics',
+          Qty: 3,
+          'Gross sales': 19.5,
+     })
+})
+
+test('Settings → Shifts & accounting: three shifts a day; the Sales summary uses them', async ({
+     page,
+}) => {
+     await apiLogin(page, testOwner)
+     await page.goto('/settings/shifts')
+     // (the restaurant's slots; the branch's own slots, hidden, have the same note)
+     await expect(page.getByText(/No shift in use/).first()).toBeVisible()
+
+     /** Pick a time in a shift's time list, e.g. ('Shift 1 · Starts', '6:00 AM') */
+     const pickTime = async (label: string, time: string) => {
+          await page.getByRole('button', { name: label }).click()
+          await page.getByRole('option', { name: time, exact: true }).click()
+     }
+     const shifts = [
+          { name: 'Morning', starts: '6:00 AM', ends: '2:00 PM' },
+          { name: 'Afternoon', starts: '2:00 PM', ends: '10:00 PM' },
+          { name: 'Night', starts: '10:00 PM', ends: '6:00 AM' },
+     ]
+     for (const [i, s] of shifts.entries()) {
+          const slot = page.getByRole('group', { name: `Shift ${i + 1}`, exact: true })
+          await slot.getByRole('switch', { name: `Shift ${i + 1} · In use` }).click()
+          await slot.getByRole('textbox', { name: 'Name' }).fill(s.name)
+          await pickTime(`Shift ${i + 1} · Starts`, s.starts)
+          await pickTime(`Shift ${i + 1} · Ends`, s.ends)
+     }
+     await expect(
+          page
+               .getByRole('group', { name: 'Shift 3', exact: true })
+               .getByText('Ends after midnight (next day)'),
+     ).toBeVisible()
+
+     // Overlapping shifts are refused, with the reason
+     await pickTime('Shift 2 · Starts', '1:00 PM')
+     await page.getByRole('button', { name: 'Save changes' }).click()
+     await expect(page.getByRole('alert').filter({ hasText: 'Shifts overlap' })).toBeVisible()
+     await pickTime('Shift 2 · Starts', '2:00 PM')
+
+     await page.getByRole('textbox', { name: 'Sales revenue' }).fill('4010')
+     await page.getByRole('button', { name: 'Save changes' }).click()
+     await expect(
+          page.getByRole('region', { name: 'Notifications' }).getByText('Changes saved'),
+     ).toBeVisible()
+
+     // Kept after a reload
+     await page.reload()
+     await expect(
+          page.getByRole('group', { name: 'Shift 3', exact: true }).getByRole('textbox', {
+               name: 'Name',
+          }),
+     ).toHaveValue('Night')
+     await expect(page.getByRole('textbox', { name: 'Sales revenue' })).toHaveValue('4010')
+
+     // The report lists the new shifts and journals with the new code. The order keeps the business
+     // day it was filed in ("All day"), even though Morning now starts the day at 06:00.
+     await page.goto(`/reports/journal?from=${orderDay}&to=${orderDay}`)
+     await expect(
+          page.getByText('Shifts: Morning 06:00–14:00 · Afternoon 14:00–22:00 · Night 22:00–06:00'),
+     ).toBeVisible()
+     await expect(page.getByRole('table', { name: 'Journal' })).toContainText(
+          /4010Sales revenue\$19\.50/,
+     )
+
+     if (process.env.E2E_SCREENSHOTS) {
+          await page.goto(`/reports?from=${orderDay}&to=${orderDay}`)
+          await page.screenshot({
+               path: `${process.env.E2E_SCREENSHOTS}/sales-summary.png`,
+               fullPage: true,
+          })
+     }
 })
 
 /** The guest at T01 sends one Fish Amok (the cart is empty) */

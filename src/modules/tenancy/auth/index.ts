@@ -17,5 +17,13 @@ export {
 export { LogoutButton } from './logout/logout-button'
 export { authRoutes } from './routes'
 export { getCurrentUser } from './server/current-user'
+export {
+     endStaffDevice,
+     signInStaff,
+     signOutStaff,
+     startStaffDevice,
+     type StaffDevice,
+} from './server/device'
+export { clearAuthCookie, endSession, setAuthCookie } from './server/session'
 export type { LoginErrorCode } from './errors'
 export type { GoogleErrorCode } from './google/config'

@@ -1,10 +1,11 @@
-import { Sparkles } from 'lucide-react'
+import { Repeat, Sparkles, Store } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import { TranslationsProvider } from '@/i18n/provider'
 import { getTranslations } from '@/i18n/server'
 import { AssistantWidget } from '@/modules/agents'
 import { PLAN_NAMES } from '@/modules/core'
+import { switchStaff } from '@/modules/staff'
 import { authRoutes, LogoutButton } from '@/modules/tenancy'
 import { initials, ShellLayout } from '@/shared/components/shell'
 import { sidebarCollapsed } from '@/shared/components/shell/server'
@@ -32,6 +33,81 @@ export async function AppShell({ children }: { children: ReactNode }) {
 
      // "Free trial" on the trial; the plan's product name once tok-scan sets a paid plan
      const planLabel = plan.tier === 'trial' ? m.plan.trial : PLAN_NAMES[plan.tier]
+     const access = { can: ctx.can, staffMode: ctx.staffMode }
+
+     // A device in staff mode (Module 12): who is working, "Switch staff" — no plan, no log out
+     if (ctx.staffMode && ctx.member) {
+          const staff = (await getTranslations('staff', locale)).m
+          const member = ctx.member
+          return (
+               <TranslationsProvider namespaces={['workspace']}>
+                    <ShellLayout
+                         collapsed={await sidebarCollapsed()}
+                         sidebar={
+                              <Sidebar
+                                   access={access}
+                                   qrUnlocked={false}
+                                   switcher={
+                                        <div className="flex items-center gap-2.5 rounded-xl bg-white/5 px-3 py-2.5">
+                                             <Store
+                                                  aria-hidden
+                                                  className="size-4 shrink-0 text-saffron-300"
+                                             />
+                                             <span className="min-w-0 text-xs">
+                                                  <span className="block truncate text-sm font-semibold text-white">
+                                                       {organization.name}
+                                                  </span>
+                                                  <span className="block truncate text-white/60">
+                                                       {ctx.outlet.name} · {m.staffMode.device}
+                                                  </span>
+                                             </span>
+                                        </div>
+                                   }
+                                   footer={
+                                        <div className="flex items-center gap-2.5 border-t border-white/10 px-1 pt-3">
+                                             <span
+                                                  aria-hidden
+                                                  className="flex size-9 shrink-0 items-center justify-center rounded-full bg-saffron-500 text-xs font-bold text-white"
+                                             >
+                                                  {initials(member.name)}
+                                             </span>
+                                             <span className="min-w-0 flex-1 text-xs">
+                                                  <span className="block truncate text-sm font-semibold text-white">
+                                                       {member.name}
+                                                  </span>
+                                                  <span className="block truncate text-white/60">
+                                                       {staff.roles[member.role]}
+                                                  </span>
+                                             </span>
+                                             <form action={switchStaff}>
+                                                  <button
+                                                       type="submit"
+                                                       title={m.staffMode.switch}
+                                                       className="flex h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-white/80 hover:bg-white/10 hover:text-white"
+                                                  >
+                                                       <Repeat aria-hidden className="size-4" />
+                                                       {m.staffMode.switch}
+                                                  </button>
+                                             </form>
+                                        </div>
+                                   }
+                              />
+                         }
+                         topbar={
+                              <Topbar
+                                   today={interpolate(m.topbar.today, {
+                                        date: formatDate(new Date(), locale),
+                                   })}
+                                   planBadge={staff.roles[member.role]}
+                              />
+                         }
+                    >
+                         {children}
+                    </ShellLayout>
+               </TranslationsProvider>
+          )
+     }
+
      const footer = (
           <>
                {/* Plan card */}
@@ -100,6 +176,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
                     collapsed={await sidebarCollapsed()}
                     sidebar={
                          <Sidebar
+                              access={access}
                               qrUnlocked={ctx.qrUnlocked}
                               switcher={
                                    <Switcher

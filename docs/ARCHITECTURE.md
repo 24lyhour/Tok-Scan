@@ -15,17 +15,19 @@ src/
 │  │  └─ i18n/
 │  ├─ tenancy/                   # Module 14 — Organization / Tenant
 │  │  ├─ collections/            # users · organizations · outlets
+│  │  ├─ shifts/ · accounting/   # work shifts + business day (stamped on each order) · journal account codes
 │  │  ├─ auth/                   # login/ (page·form·schema·actions) · google/ · server/
 │  │  ├─ onboarding/             # signup/ organization/ outlet/ tables/ go-live/
 │  │  ├─ shared/                 # auth shell + social sign-in (auth and onboarding)
 │  │  └─ plugin.ts               # multi-tenant plugin
 │  ├─ tables/                    # Module 10 — collections/tables · qr.ts · components/qr-code
 │  ├─ workspace/                 # signed-in app: AppShell (sidebar, switcher, top bar) + dashboard
+│  ├─ reports/                   # Module 11 — read-only numbers: logic/ (pure + tests) · server/ (loaders, Excel) · sales-summary/ (/reports, export) · analytics/ (/dashboard/analytics, Dashboard → Analytics) · components/
 │  ├─ assistant/                 # TOKSCAN chat — reusable (landing: visitor · app: owner)
 │  ├─ super-admin/               # super-admin console: texts, data, Payload wiring (UI in shared) — Module 16
 │  └─ marketing/landing/         # public landing page (guide p.21–22)
 ├─ shared/                       # used by 2+ modules, NO business rules, never imports modules
-│  ├─ components/ui/             # shadcn + StatCard · Legend · Note (reusable building blocks)
+│  ├─ components/ui/             # shadcn + StatCard · StatNote · TrendNote · BarChart · PageTabs · Legend · Note (reusable building blocks)
 │  ├─ components/form/           # Field, inputs, Toggle, Stepper, ChoiceChips, useActionForm
 │  ├─ components/tok-scan-modal/ # TokScanModal (modal | drawer) · TokScanFormModal · TokScanConfirmModal
 │  ├─ components/tok-scan-table/ # TokScanTable · TableTabs · TableSearch · TablePagination

@@ -9,6 +9,8 @@ import {
      tenantMembers,
 } from '@/modules/core/payload'
 
+import { SHIFT_MODES } from '../../shifts/logic'
+import { shiftsField } from '../../shifts/fields'
 import { OUTLET_DEFAULTS, OUTLET_LIMITS, WEEKDAYS } from './constants'
 
 const percent = (name: string, defaultValue: number) =>
@@ -120,6 +122,21 @@ export const Outlets: CollectionConfig = {
                     { name: 'opens', type: 'text', defaultValue: OUTLET_DEFAULTS.opens },
                     { name: 'closes', type: 'text', defaultValue: OUTLET_DEFAULTS.closes },
                ],
+          },
+          {
+               // Sales summary shifts: the restaurant's, or this branch's own (below)
+               name: 'shiftMode',
+               type: 'select',
+               defaultValue: 'restaurant',
+               options: [...SHIFT_MODES],
+          },
+          shiftsField("This branch's own shifts (used when Shift mode is 'own')"),
+          {
+               // Staff mode (Module 12): raising the epoch signs out every staff device of the branch
+               name: 'staffDevices',
+               type: 'group',
+               admin: { readOnly: true, description: 'Staff devices (PIN sign-in) of this branch' },
+               fields: [{ name: 'epoch', type: 'number', defaultValue: 0, min: 0 }],
           },
           {
                name: 'status',

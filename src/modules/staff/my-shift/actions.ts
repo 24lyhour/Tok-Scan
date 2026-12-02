@@ -1,0 +1,71 @@
+'use server'
+
+import { revalidatePath } from 'next/cache'
+import { z } from 'zod'
+
+import { getOrgContext } from '@/modules/tenancy'
+import { APP_ROUTES } from '@/shared/config/app-routes'
+
+import { clockIn, closeShift, openShiftOf, setBreak } from '../server/shifts'
+import type { StaffErrorCode, StaffResult } from '../validation/errors'
+
+/** The staff member signed in on this device (My shift is theirs only) */
+async function me() {
+     const ctx = await getOrgContext()
+     return ctx.staffMode && ctx.member ? { ...ctx, member: ctx.member } : null
+}
+
+const done = (error: StaffErrorCode | null): StaffResult => {
+     if (error) return { ok: false, error }
+     revalidatePath(APP_ROUTES.myShift)
+     return { ok: true }
+}
+
+/** Clock in by hand (now) */
+export async function clockInAction(): Promise<StaffResult> {
+     const ctx = await me()
+     if (!ctx) return { ok: false, error: 'signedOut' }
+     const { payload, organization, outlet, member } = ctx
+     try {
+          const doc = await payload.findByID({
+               collection: 'staff-members',
+               id: member.id,
+               depth: 0,
+               overrideAccess: true,
+          })
+          return done(await clockIn(payload, { organization, outlet }, doc, Date.now()))
+     } catch (error) {
+          payload.logger.error({ err: error, msg: 'Staff: clock in failed' })
+          return { ok: false, error: 'generic' }
+     }
+}
+
+/** Start (true) or end (false) a break */
+export async function breakAction(rawOn: unknown): Promise<StaffResult> {
+     const ctx = await me()
+     const on = z.boolean().safeParse(rawOn)
+     if (!ctx) return { ok: false, error: 'signedOut' }
+     if (!on.success) return { ok: false, error: 'generic' }
+     try {
+          return done(await setBreak(ctx.payload, ctx.member.id, on.data, Date.now()))
+     } catch (error) {
+          ctx.payload.logger.error({ err: error, msg: 'Staff: break failed' })
+          return { ok: false, error: 'generic' }
+     }
+}
+
+/** Close my shift (Clock out): the end-of-shift report is saved */
+export async function closeMyShiftAction(): Promise<StaffResult> {
+     const ctx = await me()
+     if (!ctx) return { ok: false, error: 'signedOut' }
+     const now = Date.now()
+     try {
+          const open = await openShiftOf(ctx.payload, ctx.member.id, now)
+          if (!open) return { ok: false, error: 'notOnShift' }
+          await closeShift(ctx.payload, open, 'staff', now)
+     } catch (error) {
+          ctx.payload.logger.error({ err: error, msg: 'Staff: closing a shift failed' })
+          return { ok: false, error: 'generic' }
+     }
+     return done(null)
+}

@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation'
 import {
      CircleCheck,
      ClipboardList,
@@ -9,39 +10,36 @@ import {
 } from 'lucide-react'
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import type { ReactNode } from 'react'
 
 import { getTranslations } from '@/i18n/server'
+import { LATE_AFTER_MINUTES } from '@/modules/ordering/rules'
+import { loadDashboard, type BestSeller } from '@/modules/reports'
 import { TableStatusGrid } from '@/modules/tables/rules'
 import { ChecklistCard } from '@/modules/tenancy'
+import { LiveRefresh } from '@/shared/components/live-refresh'
+import { CountUp } from '@/shared/components/motion/count-up'
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/shared/components/ui/card'
 import { Note } from '@/shared/components/ui/note'
-import { StatCard } from '@/shared/components/ui/stat-card'
-import { formatMoney, interpolate, localizeDigits } from '@/shared/i18n/format'
+import { StatCard, StatNote, TrendNote } from '@/shared/components/ui/stat-card'
+import { interpolate, localizeDigits } from '@/shared/i18n/format'
 
 import { APP_ROUTES } from '@/shared/config/app-routes'
 
 import { getWorkspaceContext } from '../server/context'
+import { DashboardTabs } from './dashboard-tabs'
 
 type KpiId = 'revenue' | 'orders' | 'pending' | 'completed' | 'customers' | 'avgTicket'
 
-/** Stat cards (guide p.8). Zero until the Orders module records sales. */
-const KPIS: { id: KpiId; icon: LucideIcon; money?: boolean }[] = [
-     { id: 'revenue', icon: Wallet, money: true },
-     { id: 'orders', icon: ClipboardList },
-     { id: 'pending', icon: Clock },
-     { id: 'completed', icon: CircleCheck },
-     { id: 'customers', icon: UserRound },
-     { id: 'avgTicket', icon: ReceiptText, money: true },
-]
-
 /**
- * Owner dashboard (guide p.8): the "Get <restaurant> live" checklist until setup is finished
- * (p.22), today's numbers, and the outlet's tables live. The app layout (AppShell) adds the
- * sidebar and top bar. Built from shared pieces:
- * ChecklistCard · StatCard · Card · TableStatusGrid · Note.
+ * Dashboard → Overview (guide p.8): the "Get <restaurant> live" checklist until setup is finished
+ * (p.22), today's numbers (from the reports module), best sellers, and the outlet's tables live.
+ * Re-read every 30 s. The app layout (AppShell) adds the sidebar and top bar. Built from shared
+ * pieces: ChecklistCard · StatCard · Card · TableStatusGrid · Note.
  */
 export async function DashboardPage() {
      const ctx = await getWorkspaceContext()
+     if (ctx.staffMode && !ctx.can.viewDashboard) redirect(APP_ROUTES.myShift)
      const { m, locale } = await getTranslations('workspace')
      const onboarding = (await getTranslations('onboarding', locale)).m
      const common = (await getTranslations('common', locale)).m
@@ -49,8 +47,98 @@ export async function DashboardPage() {
      const n = (value: number) => localizeDigits(value, locale)
      const setupDone = ctx.rows.every((r) => r.done)
 
+     const { sales, tableStatus } = await loadDashboard(
+          ctx.payload,
+          ctx.user,
+          ctx.outlet.id,
+          locale,
+     )
+     const tables = ctx.tables.map((t) => ({
+          id: t.id,
+          number: t.number,
+          label: t.label,
+          zone: t.zone,
+          status: tableStatus[t.id] ?? ('available' as const),
+     }))
+     const inUse = tables.filter((t) => t.status !== 'available').length
+
+     /** "↑ 12.4% vs this time yesterday" */
+     const trend = (change: number | null) => (
+          <TrendNote
+               change={change}
+               label={copy.trend.vsYesterday}
+               none={copy.trend.noCompare}
+               locale={locale}
+          />
+     )
+
+     const kpis: { id: KpiId; icon: LucideIcon; value: ReactNode; footer: ReactNode }[] = [
+          {
+               id: 'revenue',
+               icon: Wallet,
+               value: <CountUp value={sales.revenue.value} format="money" locale={locale} />,
+               footer: trend(sales.revenue.change),
+          },
+          {
+               id: 'orders',
+               icon: ClipboardList,
+               value: <CountUp value={sales.orders.value} locale={locale} />,
+               footer: trend(sales.orders.change),
+          },
+          {
+               id: 'pending',
+               icon: Clock,
+               value: <CountUp value={sales.pending.value} locale={locale} />,
+               footer: sales.pending.late ? (
+                    <StatNote tone="alert">
+                         {interpolate(copy.trend.late, {
+                              count: n(sales.pending.late),
+                              minutes: n(LATE_AFTER_MINUTES),
+                         })}
+                    </StatNote>
+               ) : (
+                    <StatNote>
+                         {sales.pending.value ? copy.trend.onTime : copy.trend.nothingWaiting}
+                    </StatNote>
+               ),
+          },
+          {
+               id: 'completed',
+               icon: CircleCheck,
+               value: <CountUp value={sales.completed.value} locale={locale} />,
+               footer:
+                    sales.completed.rate === null ? null : (
+                         <StatNote>
+                              {interpolate(copy.trend.served, { rate: n(sales.completed.rate) })}
+                         </StatNote>
+                    ),
+          },
+          // Customers arrive with the Customers module
+          {
+               id: 'customers',
+               icon: UserRound,
+               value: '—',
+               footer: <StatNote>{common.states.soon}</StatNote>,
+          },
+          {
+               id: 'avgTicket',
+               icon: ReceiptText,
+               value:
+                    sales.avgTicket.value === null ? (
+                         '—'
+                    ) : (
+                         <CountUp value={sales.avgTicket.value} format="money" locale={locale} />
+                    ),
+               footer: sales.avgTicket.value === null ? null : trend(sales.avgTicket.change),
+          },
+     ]
+     const quiet = sales.placedToday === 0 && sales.pending.value === 0
+
      return (
           <div className="mx-auto max-w-6xl space-y-5">
+               {/* Numbers, not tasks: every 30 s is fresh enough and spares the database */}
+               <LiveRefresh seconds={30} />
+               <DashboardTabs active="overview" />
                {!setupDone && (
                     <section className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
                          <ChecklistCard
@@ -68,55 +156,112 @@ export async function DashboardPage() {
 
                <section aria-label={m.nav.items.dashboard}>
                     <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-                         {KPIS.map(({ id, icon, money }) => (
-                              <li key={id}>
+                         {kpis.map(({ id, icon, value, footer }) => (
+                              <li key={id} data-kpi={id}>
                                    <StatCard
                                         label={copy.kpi[id]}
                                         icon={icon}
-                                        value={money ? formatMoney(0) : n(0)}
+                                        value={value}
+                                        footer={footer}
                                         className="h-full"
                                    />
                               </li>
                          ))}
                     </ul>
-                    <p className="mt-2 text-xs text-ink-3">{copy.noOrders}</p>
+                    <p className="mt-2 text-xs text-ink-3">
+                         {quiet ? copy.noOrders : copy.salesNote}
+                    </p>
                </section>
 
-               <Card className="gap-4 rounded-2xl py-5 ring-line">
-                    <CardHeader className="px-5">
-                         <CardTitle className="text-base font-semibold text-ink">
-                              {copy.liveTables}
-                         </CardTitle>
-                         <CardAction className="flex items-center gap-3 text-xs">
-                              <span className="text-ink-3">
-                                   {interpolate(copy.inUse, {
-                                        used: n(0),
-                                        total: n(ctx.tables.length),
-                                   })}
-                              </span>
-                              <Link
-                                   href={APP_ROUTES.tables}
-                                   className="font-semibold text-brand-700 hover:underline"
-                              >
-                                   {copy.editTables}
-                              </Link>
-                         </CardAction>
-                    </CardHeader>
-                    <CardContent className="px-5">
-                         <TableStatusGrid
-                              locale={locale}
-                              statusLabels={copy.legend}
-                              tables={ctx.tables.map((t) => ({
-                                   id: t.id,
-                                   number: t.number,
-                                   label: t.label,
-                                   zone: t.zone,
-                                   status: 'available',
-                              }))}
-                         />
-                    </CardContent>
-               </Card>
+               <section className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+                    <Card className="gap-4 rounded-2xl py-5 ring-line">
+                         <CardHeader className="px-5">
+                              <CardTitle className="text-base font-semibold text-ink">
+                                   {copy.liveTables}
+                              </CardTitle>
+                              <CardAction className="flex items-center gap-3 text-xs">
+                                   <span className="text-ink-3">
+                                        {interpolate(copy.inUse, {
+                                             used: n(inUse),
+                                             total: n(tables.length),
+                                        })}
+                                   </span>
+                                   <Link
+                                        href={APP_ROUTES.tables}
+                                        className="font-semibold text-brand-700 hover:underline"
+                                   >
+                                        {copy.editTables}
+                                   </Link>
+                              </CardAction>
+                         </CardHeader>
+                         <CardContent className="px-5">
+                              <TableStatusGrid
+                                   locale={locale}
+                                   statusLabels={copy.legend}
+                                   tables={tables}
+                              />
+                         </CardContent>
+                    </Card>
+
+                    <BestSellers
+                         dishes={sales.bestSellers}
+                         copy={copy.bestSellers}
+                         count={(q) => interpolate(copy.bestSellers.sold, { count: n(q) })}
+                    />
+               </section>
           </div>
+     )
+}
+
+/** Today's top dishes by quantity, each with a bar relative to the first (guide p.8) */
+function BestSellers({
+     dishes,
+     copy,
+     count,
+}: {
+     dishes: BestSeller[]
+     copy: { title: string; period: string; empty: string }
+     count: (quantity: number) => string
+}) {
+     const top = dishes[0]?.quantity ?? 0
+     return (
+          <Card className="h-fit gap-4 rounded-2xl py-5 ring-line">
+               <CardHeader className="px-5">
+                    <CardTitle className="text-base font-semibold text-ink">{copy.title}</CardTitle>
+                    <CardAction className="text-xs text-ink-3">{copy.period}</CardAction>
+               </CardHeader>
+               <CardContent className="px-5">
+                    {dishes.length === 0 ? (
+                         <p className="text-sm text-ink-3">{copy.empty}</p>
+                    ) : (
+                         <ol aria-label={copy.title} className="space-y-3">
+                              {dishes.map((dish) => (
+                                   <li key={dish.key}>
+                                        <div className="flex items-baseline justify-between gap-3 text-sm">
+                                             <span className="truncate font-medium text-ink">
+                                                  {dish.name}
+                                             </span>
+                                             <span className="tabular shrink-0 text-xs text-ink-3">
+                                                  {count(dish.quantity)}
+                                             </span>
+                                        </div>
+                                        <div
+                                             aria-hidden
+                                             className="mt-1.5 h-1.5 rounded-full bg-paper"
+                                        >
+                                             <div
+                                                  className="h-full rounded-full bg-brand-600"
+                                                  style={{
+                                                       width: `${Math.max(4, (dish.quantity / top) * 100)}%`,
+                                                  }}
+                                             />
+                                        </div>
+                                   </li>
+                              ))}
+                         </ol>
+                    )}
+               </CardContent>
+          </Card>
      )
 }
 

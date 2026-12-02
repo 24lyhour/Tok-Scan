@@ -4,7 +4,7 @@ import type { Payload } from 'payload'
 
 import type { Order, TableSession } from '@/payload-types'
 import type { Locale } from '@/shared/i18n/locales'
-import { pickText, type TranslatedText } from '@/shared/i18n/translated-text'
+import { isTranslatedText, pickText } from '@/shared/i18n/translated-text'
 import { relationId } from '@/shared/lib/payload'
 
 import type { OrderSource, OrderStatus } from '../collections/orders/constants'
@@ -37,15 +37,15 @@ export type StaffOrder = {
 /** An open visit: whether the bill was asked for, and its running total */
 export type StaffSession = { id: number; tableId: number; status: SessionStatus; total: number }
 
-const isText = (v: unknown): v is TranslatedText =>
-     typeof v === 'object' && v !== null && 'en' in v && typeof v.en === 'string'
-
 function toStaffOrder(o: Order, locale: Locale, now: number): StaffOrder {
      const items = (o.items ?? []).map((item) => ({
-          name: isText(item.name) ? pickText(item.name, locale) : '',
+          name: isTranslatedText(item.name) ? pickText(item.name, locale) : '',
           options: Array.isArray(item.options)
                ? item.options.flatMap((opt) =>
-                      typeof opt === 'object' && opt && 'choice' in opt && isText(opt.choice)
+                      typeof opt === 'object' &&
+                      opt &&
+                      'choice' in opt &&
+                      isTranslatedText(opt.choice)
                            ? [pickText(opt.choice, locale)]
                            : [],
                  )

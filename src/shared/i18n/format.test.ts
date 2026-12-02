@@ -40,6 +40,13 @@ describe('other formatters', () => {
           expect(formatMoney(6.5)).toBe('$6.50')
           expect(formatMoney(26700, 'KHR')).toMatch(/^KHR\s26,700$/)
      })
+
+     it('always shows cents for finance reports', () => {
+          expect(formatMoney(19, 'USD', { cents: true })).toBe('$19.00')
+          expect(formatMoney(0, 'USD', { cents: true })).toBe('$0.00')
+          expect(formatMoney(1234.5, 'USD', { cents: true })).toBe('$1,234.50')
+          expect(formatMoney(26700, 'KHR', { cents: true })).toMatch(/^KHR\s26,700$/)
+     })
 })
 
 describe('formatMonth', () => {

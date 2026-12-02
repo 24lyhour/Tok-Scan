@@ -1,0 +1,264 @@
+import { describe, expect, it } from 'vitest'
+
+import { ACCOUNT_DEFAULTS } from '@/modules/tenancy/rules'
+
+import {
+     buildSheets,
+     EXPORT_SHEETS,
+     shiftLabel,
+     shiftToken,
+     type SheetTexts,
+} from './export-sheets'
+import { salesSummaryReport, type SummaryOrder } from './sales-summary'
+
+const T: SheetTexts = {
+     sheets: {
+          summary: 'Summary by shift',
+          items: 'Item sales',
+          orders: 'Order list',
+          staff: 'Sales by staff',
+          shifts: 'Staff shifts',
+          journal: 'Journal',
+     },
+     columns: {
+          day: 'Business day',
+          branch: 'Branch',
+          shift: 'Shift',
+          orders: 'Orders',
+          gross: 'Gross sales',
+          discounts: 'Discounts',
+          refunds: 'Refunds',
+          net: 'Net sales',
+          serviceCharge: 'Service charge',
+          vat: 'VAT',
+          total: 'Total collected',
+          cancelled: 'Cancelled',
+          cancelledValue: 'Cancelled value',
+          staff: 'Served by',
+          item: 'Item',
+          category: 'Category',
+          qty: 'Qty',
+          order: 'Order',
+          time: 'Time',
+          table: 'Table',
+          status: 'Status',
+          code: 'Code',
+          account: 'Account',
+          debit: 'Debit',
+          credit: 'Credit',
+          memo: 'Memo',
+          member: 'Staff',
+          role: 'Role',
+          clockIn: 'Clock in',
+          clockOut: 'Clock out',
+          worked: 'Worked',
+          breaks: 'Breaks',
+          served: 'Orders served',
+     },
+     allDay: 'All day',
+     outside: 'Outside shifts',
+     dayTotal: 'Day total',
+     grandTotal: 'Total',
+     nobody: 'Not recorded',
+     noLongerOnMenu: 'No longer on the menu',
+     accounts: {
+          clearing: 'Payments clearing',
+          sales: 'Sales revenue',
+          serviceCharge: 'Service charge income',
+          vat: 'VAT payable',
+     },
+     memo: 'Sales {day} · {branch}',
+     status: {
+          pending: 'New',
+          confirmed: 'Accepted',
+          preparing: 'Preparing',
+          ready: 'Ready',
+          served: 'Served',
+          completed: 'Completed',
+          cancelled: 'Cancelled',
+     },
+}
+
+const order = (more: Partial<SummaryOrder>): SummaryOrder => ({
+     id: 1,
+     number: 'ORD-261202-0001',
+     outlet: { id: 1, name: 'Main' },
+     placedAt: 0,
+     businessDay: '2026-12-02',
+     shift: { key: 'm', name: 'Morning', position: 0 },
+     table: 'T01',
+     status: 'served',
+     subtotal: 20,
+     serviceCharge: 1,
+     vat: 2.1,
+     total: 23.1,
+     servedBy: 'Dara',
+     lines: [
+          {
+               key: 'p1',
+               name: 'Fish Amok',
+               category: { key: 'c1', name: 'Khmer' },
+               quantity: 2,
+               revenue: 20,
+          },
+     ],
+     ...more,
+})
+
+const report = salesSummaryReport(
+     [
+          order({}),
+          order({
+               id: 2,
+               number: 'ORD-261202-0002',
+               status: 'cancelled',
+               servedBy: null,
+               placedAt: 5,
+          }),
+     ],
+     ACCOUNT_DEFAULTS,
+)
+const options = { multiBranch: false, timeOf: () => '09:30' }
+
+describe('buildSheets', () => {
+     it('builds the chosen sheets in the usual order', () => {
+          expect(
+               buildSheets(report, ['journal', 'summary'], T, options).map((s) => s.name),
+          ).toEqual(['Summary by shift', 'Journal'])
+          expect(buildSheets(report, EXPORT_SHEETS, T, options)).toHaveLength(6)
+     })
+
+     it('summary: a row per shift, the day total, the grand total', () => {
+          const [summary] = buildSheets(report, ['summary'], T, options)
+          expect(summary?.columns.map((c) => c.header).slice(0, 4)).toEqual([
+               'Business day',
+               'Shift',
+               'Orders',
+               'Gross sales',
+          ])
+          expect(
+               summary?.rows.map((r) => [
+                    r.cells[0],
+                    r.cells[1],
+                    r.cells[2],
+                    r.cells[9],
+                    r.cells[10],
+                    r.style,
+               ]),
+          ).toEqual([
+               ['2026-12-02', 'Morning', 1, 23.1, 1, undefined],
+               ['2026-12-02', 'Day total', 1, 23.1, 1, 'subtotal'],
+               ['Total', '', 1, 23.1, 1, 'total'],
+          ])
+     })
+
+     it('adds a Branch column for all branches', () => {
+          const [summary] = buildSheets(report, ['summary'], T, { ...options, multiBranch: true })
+          expect(summary?.columns[1]?.header).toBe('Branch')
+          expect(summary?.rows[0]?.cells[1]).toBe('Main')
+     })
+
+     it('order list: every order, cancelled too, with status and time', () => {
+          const [orders] = buildSheets(report, ['orders'], T, options)
+          expect(orders?.rows.map((r) => [r.cells[0], r.cells[2], r.cells[5], r.cells[6]])).toEqual(
+               [
+                    ['ORD-261202-0001', '09:30', 'Served', 'Dara'],
+                    ['ORD-261202-0002', '09:30', 'Cancelled', ''],
+               ],
+          )
+     })
+
+     it('journal: codes, names, empty cells instead of 0, balanced totals', () => {
+          const [journal] = buildSheets(report, ['journal'], T, options)
+          expect(journal?.rows.map((r) => r.cells.slice(1, 5))).toEqual([
+               ['1200', 'Payments clearing', 23.1, null],
+               ['4000', 'Sales revenue', null, 20],
+               ['4100', 'Service charge income', null, 1],
+               ['2100', 'VAT payable', null, 2.1],
+               ['', '', 23.1, 23.1],
+          ])
+          expect(journal?.rows[0]?.cells[5]).toBe('Sales 2026-12-02 · Main')
+     })
+})
+
+describe('Staff shifts sheet', () => {
+     const line = {
+          day: '2026-12-02',
+          branch: 'Main',
+          staff: 'Dara',
+          role: 'Waiter',
+          shift: 'Morning',
+          clockIn: 0,
+          status: 'Closed by the staff member',
+     }
+     it('one row per shift (hours as h:mm), an open shift left blank, and the totals', () => {
+          const [sheet] = buildSheets(report, ['shifts'], T, {
+               ...options,
+               staffShifts: [
+                    {
+                         ...line,
+                         clockOut: 1,
+                         workedMinutes: 465,
+                         breakMinutes: 30,
+                         served: 4,
+                         net: 40,
+                         total: 46.2,
+                    },
+                    {
+                         ...line,
+                         staff: 'Sok',
+                         clockOut: null,
+                         status: 'Still open',
+                         workedMinutes: null,
+                         breakMinutes: null,
+                         served: null,
+                         net: null,
+                         total: null,
+                    },
+               ],
+          })
+          expect(sheet?.name).toBe('Staff shifts')
+          expect(sheet?.rows.map((r) => r.cells)).toEqual([
+               [
+                    '2026-12-02',
+                    'Dara',
+                    'Waiter',
+                    'Morning',
+                    '09:30',
+                    '09:30',
+                    '7:45',
+                    '0:30',
+                    4,
+                    40,
+                    46.2,
+                    'Closed by the staff member',
+               ],
+               [
+                    '2026-12-02',
+                    'Sok',
+                    'Waiter',
+                    'Morning',
+                    '09:30',
+                    '',
+                    '',
+                    '',
+                    null,
+                    null,
+                    null,
+                    'Still open',
+               ],
+               ['Total', '', '', '', '', '', '7:45', '0:30', 4, 40, 46.2, ''],
+          ])
+     })
+})
+
+describe('shiftLabel / shiftToken', () => {
+     it('names a shift for people and for the filter', () => {
+          expect(shiftLabel(null, T)).toBe('Outside shifts')
+          expect(shiftLabel({ key: 'all-day', name: '' }, T)).toBe('All day')
+          expect(shiftLabel({ key: 'x', name: 'Night' }, T)).toBe('Night')
+          expect(shiftToken(null)).toBe('outside')
+          expect(shiftToken({ key: 'all-day', name: '' })).toBe('all-day')
+          expect(shiftToken({ key: 'x', name: 'Night' })).toBe('Night')
+     })
+})
