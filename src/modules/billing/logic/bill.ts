@@ -8,6 +8,8 @@ import type { OrderStatus } from '@/modules/ordering/rules'
 /** What the bill needs of an order */
 export type BillOrder = {
      id: number
+     /** ORD-YYMMDD-NNNN */
+     number: string
      status: OrderStatus
      items: { name: string; options: string[]; quantity: number; lineTotal: number }[]
      subtotal: number
@@ -16,7 +18,15 @@ export type BillOrder = {
      total: number
 }
 
-export type BillLine = { name: string; options: string[]; quantity: number; amount: number }
+export type BillLine = {
+     name: string
+     options: string[]
+     /** Which orders it came from, by their last 4 digits ("0147", "0152") — guide p.14 ORDER */
+     orders: string[]
+     quantity: number
+     unitPrice: number
+     amount: number
+}
 export type BillTotals = {
      subtotal: number
      /** Off the subtotal (a % discount), before service charge and VAT */
@@ -43,21 +53,29 @@ export function payState(
      return billable > 0 ? 'ok' : 'empty'
 }
 
-/** The dishes of the bill: the same dish with the same choices is one line (2× + 1× = 3×) */
+/**
+ * The dishes of the bill: the same dish with the same choices and price is one line (2× + 1× = 3×),
+ * with the orders it came from
+ */
 export function billLines(orders: readonly BillOrder[]): BillLine[] {
      const lines = new Map<string, BillLine>()
      for (const order of orders) {
+          const short = order.number.slice(-4)
           for (const item of order.items) {
-               const key = JSON.stringify([item.name, item.options, item.lineTotal / item.quantity])
+               const unitPrice = cents(item.lineTotal / item.quantity)
+               const key = JSON.stringify([item.name, item.options, unitPrice])
                const line = lines.get(key)
                if (line) {
                     line.quantity += item.quantity
                     line.amount = cents(line.amount + item.lineTotal)
+                    if (!line.orders.includes(short)) line.orders.push(short)
                } else {
                     lines.set(key, {
                          name: item.name,
                          options: item.options,
+                         orders: [short],
                          quantity: item.quantity,
+                         unitPrice,
                          amount: item.lineTotal,
                     })
                }

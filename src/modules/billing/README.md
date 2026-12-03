@@ -15,8 +15,9 @@ Layout: docs/ARCHITECTURE.md. Depends on `ordering` (visits, orders); ordering o
 | `server/`                     | the bill, `payBill`, `adjust` (discount, void, refund), `approve` (PIN), the drawer, guest's link  |
 | `validation/`                 | error codes + Zod schemas (take payment, discount, void, refund, drawer, request bill)             |
 | `drawer/`                     | `/billing/drawer`: open (float), pay in / out, count and close, closed drawers                     |
-| `components/`                 | the Billing tabs (Take payment · Cash drawer)                                                      |
-| `desk/`                       | `/billing`: tables to pay, the bill (void, discount), payment methods, Paid today (refund)         |
+| `components/`                 | the counter tabs (POS · Orders · Paid today · Cash drawer)                                         |
+| `pos/`                        | `/pos` (Module 7): tables · bill · take payment, New order (table / takeaway); `/orders` with tabs |
+| `desk/`                       | `/billing` = Paid today (refund); the bill, payment panel (keypad), discount, void used by the POS |
 | `guest/`                      | `/r/{org}/t/{label}/bill?k=`: the guest's bill, Request bill, the receipt once paid                |
 
 Who: invoices and payments are written only by tok-scan's server (`overrideAccess`) after the

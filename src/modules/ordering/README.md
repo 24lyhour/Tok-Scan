@@ -12,6 +12,7 @@ Design: guide S01–S06 (guest), p.10 (Order management), p.19 (lifecycles). Out
 | `guest/`                      | `/r/{org}/t/{label}?k=` menu + cart (`CartProvider`, `AddToCart`, `DishSheet`, `CartBar`) · `/orders` = order placed + tracking                     |
 | `guest/order/actions.ts`      | **`placeOrder`**: checks table, menu now, sold out, choices; prices from the database; joins/starts the visit; rate-limited                         |
 | `orders/`                     | staff **`/orders`**: floor plan with markers (shared `SeatLayer`), order tasks, order detail · `setOrderStatus` · `closeTable`                      |
+| `staff-order/`                | POS order pad (`OrderPad`, `loadOrderPad`) + **`placeStaffOrder`**: a table of the branch or a takeaway (no table, no service charge)               |
 | `kitchen/`                    | **`/kitchen`** — kitchen display (Module 6, guide p.13): full screen, 3 columns, `kitchenStep` (Accept = Confirmed + Preparing in one tap)          |
 
 Rules (guide p.19): Pending → Confirmed → Preparing → Ready → Served → Completed; cancel only from Pending or Confirmed.
@@ -29,6 +30,7 @@ Demo data (local database only): `SEED_ORG=<slug> yarn seed:demo` — busy table
 (`SEED_DAYS`): closed visits in Morning / Afternoon / Night shifts served by demo staff (Sokha, Dara, Vanna, Sreypov,
 Rithy), a few cancelled. It gives the restaurant those three shifts when it has none (`SEED_SHIFTS=0` keeps them off).
 
-Both pages move orders through `server/move-order.ts` (one place writes the status, step times and activity). Billing voids a served order through `server/void-order.ts → voidOrder` (it checks nothing itself: billing asks for the approval first).
+Guest and staff orders are saved by one function, `server/create-order.ts → createOrder` (visit, number, totals; a
+takeaway gets its own visit with no table). Both pages move orders through `server/move-order.ts` (one place writes the status, step times and activity). Billing voids a served order through `server/void-order.ts → voidOrder` (it checks nothing itself: billing asks for the approval first).
 Next: Request bill → bill + cash (Module 3). Entry points: `index.ts` (pages) · `rules.ts`
 (browser-safe: statuses, logic, error codes) · `payload.ts` (collections, registry only).

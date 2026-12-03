@@ -28,8 +28,19 @@ export const placeOrderSchema = z.object({
      note: optionalText(ORDER_LIMITS.orderNote),
 })
 
+/**
+ * Staff "Send to kitchen" from the POS: which table of their branch (null = takeaway), and the
+ * lines (priced by the server)
+ */
+export const staffOrderSchema = z.object({
+     tableId: z.number().int().positive().nullable(),
+     lines: z.array(orderLineSchema).min(1).max(ORDER_LIMITS.lines),
+     note: optionalText(ORDER_LIMITS.orderNote),
+})
+
 export type OrderLineInput = z.output<typeof orderLineSchema>
 export type PlaceOrderInput = z.input<typeof placeOrderSchema>
+export type StaffOrderInput = z.input<typeof staffOrderSchema>
 
 /** Staff moving an order: which order, to which status */
 export const setStatusSchema = z.object({

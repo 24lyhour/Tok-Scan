@@ -7,6 +7,7 @@ import {
      ChefHat,
      CalendarClock,
      ChartColumn,
+     Calculator,
      ClipboardList,
      Clock3,
      LayoutDashboard,
@@ -39,6 +40,7 @@ export const NAV_ITEMS = [
      'design',
      'orders',
      'kitchen',
+     'pos',
      'billing',
      'payments',
      'tables',
@@ -96,7 +98,9 @@ export const NAV: { group: NavGroupId; items: NavItem[] }[] = [
                { id: 'orders', icon: ClipboardList, href: APP_ROUTES.orders, need: 'workOrders' },
                // Full screen, no sidebar: the dark ticket board for a kitchen tablet (Module 6)
                { id: 'kitchen', icon: ChefHat, href: APP_ROUTES.kitchen, need: 'workOrders' },
-               // Tables to pay, the bill, cash (Module 3)
+               // Cashier POS (Module 7, guide p.14): tables · bill · take payment, staff orders
+               { id: 'pos', icon: Calculator, href: APP_ROUTES.pos, need: 'processPayments' },
+               // Today's paid invoices, refunds, the cash drawer (Module 3)
                {
                     id: 'billing',
                     icon: ReceiptText,

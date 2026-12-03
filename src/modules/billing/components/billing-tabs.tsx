@@ -1,18 +1,49 @@
-import { ReceiptText, Wallet } from 'lucide-react'
+import { Calculator, ClipboardList, ReceiptText, Wallet } from 'lucide-react'
 
 import { getTranslations } from '@/i18n/server'
+import { getOrgContext } from '@/modules/tenancy'
 import { PageTabs } from '@/shared/components/ui/page-tabs'
 import { APP_ROUTES } from '@/shared/config/app-routes'
+import { localizeDigits } from '@/shared/i18n/format'
 
-/** Top of the Billing pages: Take payment · Cash drawer */
-export async function BillingTabs({ active }: { active: 'pay' | 'drawer' }) {
-     const { m } = await getTranslations('billing')
+import { loadCounterCounts } from '../server/counter-counts'
+
+/**
+ * Top of the counter pages: POS · Orders (the Orders page) · Paid today · Cash drawer, each with
+ * its count — tables with guests, orders in progress, invoices paid today.
+ */
+export async function BillingTabs({ active }: { active: 'pos' | 'orders' | 'pay' | 'drawer' }) {
+     const [{ m, locale }, counts] = await Promise.all([
+          getTranslations('billing'),
+          getOrgContext().then(loadCounterCounts),
+     ])
+     const count = (n: number) => localizeDigits(n, locale)
      return (
           <PageTabs
                label={m.tabs.label}
                active={active}
                tabs={[
-                    { id: 'pay', label: m.tabs.pay, href: APP_ROUTES.billing, icon: ReceiptText },
+                    {
+                         id: 'pos',
+                         label: m.tabs.pos,
+                         href: APP_ROUTES.pos,
+                         icon: Calculator,
+                         count: count(counts.pos),
+                    },
+                    {
+                         id: 'orders',
+                         label: m.tabs.orders,
+                         href: APP_ROUTES.orders,
+                         icon: ClipboardList,
+                         count: count(counts.orders),
+                    },
+                    {
+                         id: 'pay',
+                         label: m.tabs.pay,
+                         href: APP_ROUTES.billing,
+                         icon: ReceiptText,
+                         count: count(counts.pay),
+                    },
                     {
                          id: 'drawer',
                          label: m.tabs.drawer,

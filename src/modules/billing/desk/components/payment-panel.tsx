@@ -1,6 +1,6 @@
 'use client'
 
-import { Banknote, CreditCard, QrCode, Wallet, type LucideIcon } from 'lucide-react'
+import { Banknote, CreditCard, Delete, QrCode, Wallet, type LucideIcon } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
@@ -18,6 +18,7 @@ import {
      PAYMENT_LIMITS,
 } from '../../collections/payments/constants'
 import { cashChange, quickAmounts } from '../../logic/bill'
+import { KEYPAD_KEYS, pressKey } from '../../logic/keypad'
 import { takePayment } from '../actions'
 
 const ICON: Record<CounterMethod, LucideIcon> = {
@@ -29,8 +30,8 @@ const ICON: Record<CounterMethod, LucideIcon> = {
 
 /**
  * Take payment (guide p.14, right pane): the method tiles Cash / KHQR / Card / Other, then
- * - Cash: what the guest handed over (typed, or Exact / the next round amounts), the change in
- *   USD and ≈ Riel — only while the cash drawer is open;
+ * - Cash: what the guest handed over (typed, the keypad, or Exact / the next round amounts), the
+ *   change in USD and ≈ Riel — only while the cash drawer is open;
  * - KHQR / card / other: staff check the money arrived (bank app, terminal, wallet), note the
  *   reference if they like (Other: which wallet — required), and confirm.
  */
@@ -49,6 +50,7 @@ export function PaymentPanel({
 }) {
      const { m } = useTranslations('billing')
      const copy = m.desk
+     const posCopy = m.pos
      const router = useRouter()
      const [method, setMethod] = useState<CounterMethod>('cash')
      const [received, setReceived] = useState('')
@@ -150,6 +152,27 @@ export function PaymentPanel({
                               />
                               <div
                                    role="group"
+                                   aria-label={posCopy.keypad}
+                                   className="mt-2 grid grid-cols-3 gap-1.5"
+                              >
+                                   {KEYPAD_KEYS.map((key) => (
+                                        <button
+                                             key={key}
+                                             type="button"
+                                             aria-label={key === 'back' ? posCopy.backspace : key}
+                                             onClick={() => setReceived((v) => pressKey(v, key))}
+                                             className="tabular flex h-11 items-center justify-center rounded-xl border border-line bg-white text-lg font-semibold text-ink hover:bg-paper active:bg-brand-50"
+                                        >
+                                             {key === 'back' ? (
+                                                  <Delete aria-hidden className="size-5" />
+                                             ) : (
+                                                  key
+                                             )}
+                                        </button>
+                                   ))}
+                              </div>
+                              <div
+                                   role="group"
                                    aria-label={copy.quick}
                                    className="mt-2 flex flex-wrap gap-2"
                               >
@@ -227,6 +250,7 @@ export function PaymentPanel({
                          ? copy.saving
                          : interpolate(copy.confirm[method], { amount: money(total) })}
                </button>
+               <p className="text-center text-xs text-ink-2">{posCopy.closeHint}</p>
           </section>
      )
 }

@@ -139,7 +139,44 @@ export type BillingContent = {
           soon: string
      }
      /** Billing's two pages (tabs) */
-     tabs: { label: string; pay: string; drawer: string }
+     /** Cashier POS (Module 7, guide p.14): tables · bill · take payment, staff orders */
+     pos: {
+          metaTitle: string
+          intro: string
+          activeTables: string
+          /** `{count}` */
+          open: { one: string; other: string }
+          filter: { label: string; all: string; pay: string; dining: string }
+          newOrder: string
+          takeaway: string
+          /** `{number}` — the order's last 4 digits */
+          takeawayName: string
+          takeawayHint: string
+          /** On the table tile */
+          takeawayTag: string
+          newOrderTitle: string
+          newOrderBody: string
+          noFree: string
+          noneOpen: string
+          addItems: string
+          /** `{time}` */
+          since: string
+          order: string
+          price: string
+          keypad: string
+          backspace: string
+          /** `{table}` */
+          freeTitle: string
+          freeBody: string
+          startOrder: string
+          closeHint: string
+          /** `{name}` — nothing left to pay */
+          close: string
+          /** `{name}` */
+          closed: string
+          pick: string
+     }
+     tabs: { label: string; pos: string; orders: string; pay: string; drawer: string }
      /** /billing/drawer — open, pay in / out, count and close (Module 3 spec §4) */
      drawer: {
           metaTitle: string
@@ -236,7 +273,7 @@ export const billing: BillingContent = {
      },
      desk: {
           metaTitle: 'Billing',
-          intro: 'Take payment for a table: check the bill, enter the cash received, give the change. Paying closes the table.',
+          intro: 'Today’s paid invoices with their payment method. Refund here when a guest returns a dish or was charged too much.',
           tables: 'Tables to pay',
           none: 'No table to pay right now.',
           requested: 'Bill requested',
@@ -339,9 +376,41 @@ export const billing: BillingContent = {
           nonePaid: 'No payment yet today.',
           soon: 'KHQR with automatic bank confirmation, ABA PayWay and split bills come next.',
      },
+     pos: {
+          metaTitle: 'POS',
+          intro: 'Pick a table, check the bill, take payment. Add dishes for walk-ins or guests without a phone.',
+          activeTables: 'Active tables',
+          open: { one: '{count} open', other: '{count} open' },
+          filter: { label: 'Show tables', all: 'All', pay: 'To pay', dining: 'Dining' },
+          newOrder: 'New order',
+          takeaway: 'Takeaway',
+          takeawayName: 'Takeaway #{number}',
+          takeawayHint: 'No table · no service charge',
+          takeawayTag: 'TA',
+          newOrderTitle: 'New order',
+          newOrderBody: 'A takeaway, or a free table for walk-in guests.',
+          noFree: 'Every table has guests. Add dishes from a table’s bill instead.',
+          noneOpen: 'No table has guests right now.',
+          addItems: 'Add items',
+          since: 'Since {time}',
+          order: 'Order',
+          price: 'Price',
+          keypad: 'Keypad',
+          backspace: 'Delete one digit',
+          freeTitle: '{table} · free',
+          freeBody:
+               'Nobody at this table yet. Start an order for walk-in guests: it goes to the kitchen and opens the bill.',
+          startOrder: 'Start an order',
+          close: 'Close {name}',
+          closed: '{name} closed',
+          closeHint: 'The table closes by itself once paid (balance $0.00).',
+          pick: 'Choose a table to see its bill, or start a new order.',
+     },
      tabs: {
           label: 'Billing',
-          pay: 'Take payment',
+          pos: 'POS',
+          orders: 'Orders',
+          pay: 'Paid today',
           drawer: 'Cash drawer',
      },
      drawer: {

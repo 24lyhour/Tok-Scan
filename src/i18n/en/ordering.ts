@@ -62,6 +62,8 @@ export type OrderingContent = {
           status: Record<OrderStatus, string>
      }
      staff: {
+          /** An order with no table (POS takeaway) */
+          takeaway: string
           metaTitle: string
           tabs: {
                label: string
@@ -132,6 +134,8 @@ export type OrderingContent = {
           ticket: string
           /** Ticket's accessible name: `{number}`, `{table}` */
           ticketLabel: string
+          /** `{number}` */
+          ticketTakeaway: string
           source: { qr: string; waiter: string }
           /** `{time}` — "0:42 elapsed" */
           elapsed: string
@@ -156,6 +160,36 @@ export type OrderingContent = {
           back: { orders: string; myShift: string }
           /** Toast + flash on a new ticket: `{table}` */
           newTicket: string
+          /** `{number}` — "#0007" */
+          newTakeaway: string
+     }
+     /** Staff order pad on the POS (guide p.14 "Edit order"): walk-ins, guests without a phone */
+     pad: {
+          /** `{table}` */
+          title: string
+          intro: string
+          all: string
+          categories: string
+          search: string
+          soldOut: string
+          /** `{name}` */
+          add: string
+          noDishes: string
+          cart: string
+          cartEmpty: string
+          /** `{name}` */
+          fewer: string
+          /** `{name}` */
+          more: string
+          note: string
+          notePlaceholder: string
+          estimate: string
+          send: string
+          sending: string
+          /** `{number}` `{table}` */
+          sent: string
+          back: string
+          noTable: string
      }
      errors: Record<OrderingErrorCode, string>
 }
@@ -225,6 +259,7 @@ export const ordering: OrderingContent = {
           },
      },
      staff: {
+          takeaway: 'Takeaway',
           metaTitle: 'Orders',
           tabs: {
                label: 'Order status',
@@ -296,6 +331,7 @@ export const ordering: OrderingContent = {
                ready: 'Nothing waiting to be served.',
           },
           ticket: '{number} · {items} · {source}',
+          ticketTakeaway: 'Order {number} · Takeaway',
           ticketLabel: 'Order {number} · Table {table}',
           source: { qr: 'QR', waiter: 'Waiter' },
           elapsed: '{time} elapsed',
@@ -312,7 +348,30 @@ export const ordering: OrderingContent = {
           itemDoneHint: 'Tap a dish to tick it off (on this screen only).',
           sound: { on: 'Sound on', off: 'Sound off' },
           back: { orders: 'Orders', myShift: 'My shift' },
+          newTakeaway: 'New takeaway · {number}',
           newTicket: 'New order · Table {table}',
+     },
+     pad: {
+          title: 'New order · {table}',
+          intro: 'Tap dishes to add them, then send. The kitchen gets it like a guest’s order.',
+          all: 'All',
+          categories: 'Categories',
+          search: 'Search dishes',
+          soldOut: 'Sold out',
+          add: 'Add {name}',
+          noDishes: 'No dishes on this table’s menu right now.',
+          cart: 'Order',
+          cartEmpty: 'Nothing added yet.',
+          fewer: 'One fewer {name}',
+          more: 'One more {name}',
+          note: 'Note for the kitchen',
+          notePlaceholder: 'e.g. Allergies, serve together',
+          estimate: 'Total before service and VAT',
+          send: 'Send to kitchen',
+          sending: 'Sending…',
+          sent: 'Order #{number} sent · {table}',
+          back: 'Back to the bill',
+          noTable: 'This table isn’t taking orders. Pick another one.',
      },
      errors: {
           invalidTable:

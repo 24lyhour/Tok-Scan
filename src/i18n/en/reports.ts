@@ -184,6 +184,7 @@ export const reports = {
                order: 'Order',
                time: 'Time',
                table: 'Table',
+               takeaway: 'Takeaway',
                status: 'Status',
                code: 'Code',
                account: 'Account',

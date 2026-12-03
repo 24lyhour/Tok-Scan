@@ -27,7 +27,10 @@ export type SummaryOrder = {
      businessDay: string
      /** null = placed while no shift was on. `position` sorts a day's shifts */
      shift: { key: string; name: string; position: number } | null
+     /** The table's label; '' for a takeaway */
      table: string
+     /** No table: a takeaway taken on the POS */
+     takeaway: boolean
      status: OrderStatus
      subtotal: number
      serviceCharge: number

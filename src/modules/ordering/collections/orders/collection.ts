@@ -4,7 +4,7 @@ import { ADMIN_GROUPS, nobody, tenantManagers, tenantMembers } from '@/modules/c
 
 import { serverOnly } from '../server-write'
 
-import { ORDER_LIMITS, ORDER_SOURCES, ORDER_STATUSES } from './constants'
+import { ORDER_LIMITS, ORDER_SOURCES, ORDER_STATUSES, ORDER_TYPES } from './constants'
 import { stampShift } from './hooks/stamp-shift'
 
 /**
@@ -40,11 +40,19 @@ export const Orders: CollectionConfig = {
                access: serverOnly,
           },
           {
+               // None for a takeaway (`type`)
                name: 'table',
                type: 'relationship',
                relationTo: 'tables',
-               required: true,
                index: true,
+               access: serverOnly,
+          },
+          {
+               name: 'type',
+               type: 'select',
+               options: [...ORDER_TYPES],
+               // Not required: rows from before takeaway existed are dine-in
+               defaultValue: 'dine_in',
                access: serverOnly,
           },
           {

@@ -186,6 +186,7 @@ export const reports: ReportsContent = {
                order: 'ការកុម្ម៉ង់',
                time: 'ម៉ោង',
                table: 'តុ',
+               takeaway: 'ខ្ចប់យកទៅ',
                status: 'ស្ថានភាព',
                code: 'លេខកូដ',
                account: 'គណនី',

@@ -4,11 +4,13 @@ import { ADMIN_GROUPS, nobody, tenantManagers, tenantMembers } from '@/modules/c
 
 import { serverOnly } from '../server-write'
 
+import { ORDER_TYPES } from '../orders/constants'
 import { SESSION_STATUSES } from './constants'
 
 /**
  * Table sessions — one table's visit (guide p.19): it starts with the first order and ties every
- * order and payment to one table and one bill. Tenant- and outlet-scoped. Created only by the
+ * order and payment to one table and one bill. A takeaway is a visit with no table (one order, its
+ * own bill). Tenant- and outlet-scoped. Created only by the
  * server (guests have no account); never deleted (financial history).
  */
 export const TableSessions: CollectionConfig = {
@@ -35,11 +37,19 @@ export const TableSessions: CollectionConfig = {
                access: serverOnly,
           },
           {
+               // None for a takeaway (`type`)
                name: 'table',
                type: 'relationship',
                relationTo: 'tables',
-               required: true,
                index: true,
+               access: serverOnly,
+          },
+          {
+               name: 'type',
+               type: 'select',
+               options: [...ORDER_TYPES],
+               // Not required: rows from before takeaway existed are dine-in
+               defaultValue: 'dine_in',
                access: serverOnly,
           },
           {

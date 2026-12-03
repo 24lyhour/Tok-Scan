@@ -13,10 +13,15 @@ import type { BillLine, BillTotals } from '../logic/bill'
 import { refundableLeft } from '../logic/refund'
 import { loadVisitBill } from '../server/bill'
 
-/** A table with an open visit, in the "Tables to pay" list */
+/** A table with an open visit, in the POS "Active tables" list */
 export type DeskTable = {
      sessionId: number
+     /** 0 for a takeaway */
+     tableId: number
      label: string
+     /** No table: "Takeaway #0007" (its first order's last 4 digits) */
+     takeaway: boolean
+     short: string
      requested: boolean
      startedAt: string
      orders: number
@@ -24,11 +29,19 @@ export type DeskTable = {
      total: number
 }
 
+/** A table with nobody at it: staff can start a new order there (walk-ins) */
+export type FreeTable = { tableId: number; label: string }
+
 /** The chosen table's bill */
 export type DeskBill = {
      sessionId: number
+     /** 0 for a takeaway */
+     tableId: number
      label: string
+     takeaway: boolean
+     short: string
      requested: boolean
+     startedAt: string
      /** Its orders not paid yet (each can be voided) */
      orders: { id: number; number: string; status: OrderStatus; total: number }[]
      lines: BillLine[]
@@ -40,6 +53,7 @@ export type DeskBill = {
 
 export type PaidInvoice = {
      number: string
+     /** The table's label; '' for a takeaway */
      label: string
      total: number
      method: PaymentMethod | null
@@ -52,24 +66,51 @@ export type PaidInvoice = {
      refundable: number
 }
 
+type Ctx = Pick<OrgContext, 'payload' | 'user' | 'organization' | 'outlet'>
+
+const readAsOf = ({ user }: Ctx) => ({ user, overrideAccess: false }) as const
+const scopeOf = ({ organization, outlet }: Ctx) => ({
+     tenant: { equals: organization.id },
+     outlet: { equals: outlet.id },
+})
+
+/** The branch's tables by id → label (inactive ones too: old visits and invoices name them) */
+async function loadTables(ctx: Ctx) {
+     const { docs } = await ctx.payload.find({
+          collection: 'tables',
+          where: { outlet: { equals: ctx.outlet.id } },
+          select: { label: true, number: true, active: true },
+          sort: 'number',
+          pagination: false,
+          depth: 0,
+          ...readAsOf(ctx),
+     })
+     return docs
+}
+
 /**
- * The Billing page (Module 3): the branch's tables with an open visit — bill requested first, then
- * the longest seated — the chosen one's bill (`visit`, else the first bill requested), and today's
- * paid invoices. Read as the signed-in person (access rules apply).
+ * The POS (Module 7, guide p.14): the branch's tables with an open visit — bill requested first,
+ * then the longest seated — the free tables (for a new order), and the chosen table: `visit`, or
+ * `table` (its open visit, else the free table itself — no bill yet), else the first bill
+ * requested. Read as the signed-in person (access rules apply).
  */
-export async function loadDesk(
-     {
-          payload,
-          user,
-          organization,
-          outlet,
-     }: Pick<OrgContext, 'payload' | 'user' | 'organization' | 'outlet'>,
-     visit: number | null,
+export async function loadPos(
+     ctx: Ctx,
+     /** `none`: nothing chosen on purpose (the takeaway order pad) — no fallback bill */
+     pick: { visit: number | null; table: number | null; none?: boolean },
      locale: Locale,
-): Promise<{ tables: DeskTable[]; bill: DeskBill | null; paid: PaidInvoice[]; rate: number }> {
-     const readAs = { user, overrideAccess: false } as const
-     const scope = { tenant: { equals: organization.id }, outlet: { equals: outlet.id } }
-     const [sessions, tables, invoices] = await Promise.all([
+): Promise<{
+     tables: DeskTable[]
+     free: FreeTable[]
+     bill: DeskBill | null
+     /** The chosen table when it has no open visit */
+     freeTable: FreeTable | null
+     rate: number
+}> {
+     const { payload, organization, outlet } = ctx
+     const readAs = readAsOf(ctx)
+     const scope = scopeOf(ctx)
+     const [sessions, tables] = await Promise.all([
           payload.find({
                collection: 'table-sessions',
                where: { ...scope, status: { not_equals: 'closed' } },
@@ -78,14 +119,97 @@ export async function loadDesk(
                depth: 0,
                ...readAs,
           }),
-          payload.find({
-               collection: 'tables',
-               where: { outlet: { equals: outlet.id } },
-               select: { label: true },
-               pagination: false,
-               depth: 0,
-               ...readAs,
-          }),
+          loadTables(ctx),
+     ])
+     const labelOf = new Map(tables.map((t) => [t.id, t.label]))
+     const label = (table: Parameters<typeof relationId>[0]) =>
+          labelOf.get(relationId(table) ?? 0) ?? ''
+
+     const ids = sessions.docs.map((s) => s.id)
+     const orders = ids.length
+          ? await payload.find({
+                 collection: 'orders',
+                 where: {
+                      ...scope,
+                      session: { in: ids },
+                      status: { not_equals: 'cancelled' },
+                 },
+                 select: { session: true, total: true, number: true },
+                 sort: 'placedAt',
+                 pagination: false,
+                 depth: 0,
+                 ...readAs,
+            })
+          : null
+     const ofSession = (id: number) =>
+          (orders?.docs ?? []).filter((o) => relationId(o.session) === id)
+
+     const isTakeaway = (s: (typeof sessions.docs)[number]) =>
+          s.type === 'takeaway' || relationId(s.table) == null
+     const shortOf = (id: number) => ofSession(id)[0]?.number.slice(-4) ?? ''
+
+     const list: DeskTable[] = sessions.docs
+          .map((s) => ({
+               sessionId: s.id,
+               tableId: relationId(s.table) ?? 0,
+               label: label(s.table),
+               takeaway: isTakeaway(s),
+               short: shortOf(s.id),
+               requested: s.status === 'awaiting_payment',
+               startedAt: s.startedAt,
+               orders: ofSession(s.id).length,
+               total: Math.round(ofSession(s.id).reduce((sum, o) => sum + o.total, 0) * 100) / 100,
+          }))
+          .sort((a, b) => Number(b.requested) - Number(a.requested))
+     const busy = new Set(list.filter((t) => !t.takeaway).map((t) => t.tableId))
+     const free: FreeTable[] = tables
+          .filter((t) => t.active !== false && !busy.has(t.id))
+          .map((t) => ({ tableId: t.id, label: t.label }))
+
+     const chosen = pick.none
+          ? null
+          : (sessions.docs.find((s) => s.id === pick.visit) ??
+            (pick.table !== null
+                 ? sessions.docs.find((s) => relationId(s.table) === pick.table)
+                 : sessions.docs.find((s) => s.status === 'awaiting_payment')) ??
+            null)
+     const freeTable = chosen ? null : (free.find((t) => t.tableId === pick.table) ?? null)
+
+     let bill: DeskBill | null = null
+     if (chosen) {
+          const visitBill = await loadVisitBill(
+               payload,
+               { organizationId: organization.id, outletId: outlet.id },
+               chosen,
+               locale,
+               readAs,
+          )
+          bill = {
+               sessionId: chosen.id,
+               tableId: relationId(chosen.table) ?? 0,
+               label: label(chosen.table),
+               takeaway: isTakeaway(chosen),
+               short: visitBill.orders[0]?.number.slice(-4) ?? shortOf(chosen.id),
+               requested: chosen.status === 'awaiting_payment',
+               startedAt: chosen.startedAt,
+               orders: visitBill.orders
+                    .filter((o) => o.status !== 'cancelled' && o.status !== 'completed')
+                    .map((o) => ({ id: o.id, number: o.number, status: o.status, total: o.total })),
+               discount: visitBill.discount,
+               lines: visitBill.lines,
+               totals: visitBill.totals,
+               state: visitBill.state,
+          }
+     }
+     return { tables: list, free, bill, freeTable, rate: outlet.currency?.exchangeRate ?? 0 }
+}
+
+/** Billing (Module 3): today's paid invoices, newest first, with what can still be refunded */
+export async function loadPaidToday(ctx: Ctx): Promise<PaidInvoice[]> {
+     const { payload } = ctx
+     const readAs = readAsOf(ctx)
+     const scope = scopeOf(ctx)
+     const [invoices, tables] = await Promise.all([
           payload.find({
                collection: 'invoices',
                where: {
@@ -98,88 +222,28 @@ export async function loadDesk(
                depth: 0,
                ...readAs,
           }),
+          loadTables(ctx),
      ])
-     const labelOf = new Map(tables.docs.map((t) => [t.id, t.label]))
-     const label = (table: Parameters<typeof relationId>[0]) =>
-          labelOf.get(relationId(table) ?? 0) ?? ''
-
-     const ids = sessions.docs.map((s) => s.id)
-     const [orders, payments] = await Promise.all([
-          ids.length
-               ? payload.find({
-                      collection: 'orders',
-                      where: {
-                           ...scope,
-                           session: { in: ids },
-                           status: { not_equals: 'cancelled' },
-                      },
-                      select: { session: true, total: true },
-                      pagination: false,
-                      depth: 0,
-                      ...readAs,
-                 })
-               : null,
-          invoices.docs.length
-               ? payload.find({
-                      collection: 'payments',
-                      where: { ...scope, invoice: { in: invoices.docs.map((i) => i.id) } },
-                      select: { invoice: true, method: true, number: true, amount: true },
-                      pagination: false,
-                      depth: 0,
-                      ...readAs,
-                 })
-               : null,
-     ])
-     const ofSession = (id: number) =>
-          (orders?.docs ?? []).filter((o) => relationId(o.session) === id)
-
-     const list: DeskTable[] = sessions.docs
-          .map((s) => ({
-               sessionId: s.id,
-               label: label(s.table),
-               requested: s.status === 'awaiting_payment',
-               startedAt: s.startedAt,
-               orders: ofSession(s.id).length,
-               total: Math.round(ofSession(s.id).reduce((sum, o) => sum + o.total, 0) * 100) / 100,
-          }))
-          .sort((a, b) => Number(b.requested) - Number(a.requested))
-
-     const chosen =
-          sessions.docs.find((s) => s.id === visit) ??
-          sessions.docs.find((s) => s.status === 'awaiting_payment') ??
-          null
-     let bill: DeskBill | null = null
-     if (chosen) {
-          const visitBill = await loadVisitBill(
-               payload,
-               { organizationId: organization.id, outletId: outlet.id },
-               chosen,
-               locale,
-               readAs,
-          )
-          bill = {
-               sessionId: chosen.id,
-               label: label(chosen.table),
-               requested: chosen.status === 'awaiting_payment',
-               orders: visitBill.orders
-                    .filter((o) => o.status !== 'cancelled' && o.status !== 'completed')
-                    .map((o) => ({ id: o.id, number: o.number, status: o.status, total: o.total })),
-               discount: visitBill.discount,
-               lines: visitBill.lines,
-               totals: visitBill.totals,
-               state: visitBill.state,
-          }
-     }
-
+     const labelOf = new Map(tables.map((t) => [t.id, t.label]))
+     const payments = invoices.docs.length
+          ? await payload.find({
+                 collection: 'payments',
+                 where: { ...scope, invoice: { in: invoices.docs.map((i) => i.id) } },
+                 select: { invoice: true, method: true, number: true, amount: true },
+                 pagination: false,
+                 depth: 0,
+                 ...readAs,
+            })
+          : null
      const paymentOf = new Map(
           (payments?.docs ?? []).map((p) => [relationId(p.invoice), p] as const),
      )
-     const paid: PaidInvoice[] = invoices.docs.map((inv) => {
+     return invoices.docs.map((inv) => {
           const payment = paymentOf.get(inv.id)
           const refunded = inv.refunded ?? 0
           return {
                number: inv.number,
-               label: label(inv.table),
+               label: labelOf.get(relationId(inv.table) ?? 0) ?? '',
                total: inv.total,
                method: payment?.method ?? null,
                paidAt: inv.paidAt ?? inv.issuedAt,
@@ -191,6 +255,4 @@ export async function loadDesk(
                refundable: payment ? refundableLeft(payment.amount, refunded) : 0,
           }
      })
-
-     return { tables: list, bill, paid, rate: outlet.currency?.exchangeRate ?? 0 }
 }

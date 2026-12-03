@@ -46,10 +46,14 @@ export function TicketCard({
 
      return (
           <article
-               aria-label={interpolate(copy.ticketLabel, {
-                    number: ticket.short,
-                    table: ticket.table,
-               })}
+               aria-label={
+                    ticket.takeaway
+                         ? interpolate(copy.ticketTakeaway, { number: ticket.short })
+                         : interpolate(copy.ticketLabel, {
+                                number: ticket.short,
+                                table: ticket.table,
+                           })
+               }
                className={cn(
                     'overflow-hidden rounded-xl border-t-4 bg-white/[0.07]',
                     TONE[column].rule,
@@ -60,11 +64,12 @@ export function TicketCard({
                <header className="flex items-start gap-3 px-3 pt-3">
                     <span
                          className={cn(
-                              'rounded-lg px-3 py-1 text-3xl leading-none font-black',
+                              'rounded-lg px-3 py-1 leading-none font-black',
+                              ticket.takeaway ? 'py-2 text-lg' : 'text-3xl',
                               TONE[column].tag,
                          )}
                     >
-                         {ticket.table}
+                         {ticket.takeaway ? m.staff.takeaway : ticket.table}
                     </span>
                     <span className="min-w-0 flex-1 text-sm text-white/70">
                          {interpolate(copy.ticket, {

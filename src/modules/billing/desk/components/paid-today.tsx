@@ -15,12 +15,15 @@ export function PaidToday({
      staffMode,
      copy,
      methods,
+     takeaway,
 }: {
      paid: PaidInvoice[]
      locale: Locale
      staffMode: boolean
      copy: BillingContent['desk']
      methods: BillingContent['methods']
+     /** The Table cell of a takeaway (no table) */
+     takeaway: string
 }) {
      const cols = copy.columns
      return (
@@ -57,7 +60,7 @@ export function PaidToday({
                                              <td className="tabular px-4 py-2 font-medium text-ink">
                                                   {inv.number}
                                              </td>
-                                             <td className="px-4 py-2">{inv.label}</td>
+                                             <td className="px-4 py-2">{inv.label || takeaway}</td>
                                              <td className="tabular px-4 py-2 text-right">
                                                   {money(inv.total)}
                                                   {inv.refunded > 0 && (

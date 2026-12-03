@@ -72,7 +72,13 @@ export function KitchenBoard({
           const fresh = tickets.filter((t) => t.status === 'pending' && !seen.current?.has(t.id))
           if (seen.current && fresh.length) {
                if (sound && audio.current) chime(audio.current)
-               for (const t of fresh) toast.info(interpolate(copy.newTicket, { table: t.table }))
+               for (const t of fresh) {
+                    toast.info(
+                         t.takeaway
+                              ? interpolate(copy.newTakeaway, { number: t.short })
+                              : interpolate(copy.newTicket, { table: t.table }),
+                    )
+               }
           }
           seen.current = new Set([...(seen.current ?? []), ...tickets.map((t) => t.id)])
      }, [tickets, sound, copy])

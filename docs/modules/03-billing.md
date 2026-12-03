@@ -11,8 +11,11 @@ invoice status (#25), rounding (#26), Served → Completed when the bill is paid
    rate. **Request bill** tells the staff (the table turns _Awaiting payment_, "Bill requested").
    The guest's phone keeps a private link to this visit's bill: once paid it shows **Paid** and the
    **receipt** (invoice number, date, method, cash received and change).
-2. **Staff (Billing, `/billing`):** the branch's tables with an open visit — _Bill requested_ first
-   — and the chosen table's bill. **Cash**: amount due, **Received** (typed, or Exact / round
+2. **Staff (POS, `/pos` — Module 7, guide p.14; was `/billing`):** the branch's tables with an
+   open visit — _Bill requested_ first, filter All / To pay / Dining — the chosen table's bill
+   (ITEM · ORDER · QTY · PRICE · AMOUNT) and Take payment (with a keypad).
+   **`/billing`** is now _Paid today_ (refunds); tabs POS · Orders · Paid today · Cash drawer (the
+   Orders page keeps them for cashiers). **Cash**: amount due, **Received** (typed, or Exact / round
    amounts), **change in USD and ≈ KHR**, **Confirm cash**. Then, at once:
      - an **invoice** `INV-{CODE}-YYMM-NNNNN` (per organization, running number per month) is saved
        as **Paid**, with its orders and totals;
@@ -54,6 +57,17 @@ invoice status (#25), rounding (#26), Served → Completed when the bill is paid
    refund comes out of the open drawer (never more than it holds); KHQR / card refunds are paid back
    through the bank and only recorded here. The guest's receipt shows "Refunded −$x".
 
+9. **Staff orders (POS):** **Add items** on a table's bill, or **New order** → a free table
+   (walk-ins) or **Takeaway**. The order pad: categories, search, dishes (options open the dish
+   sheet), quantities, a note → **Send to kitchen**. Priced on the server from the table's menu now
+   (`placeStaffOrder`, the same `createOrder` as the guest's order), saved _Pending_ with source
+   _waiter_ and who took it; staff orders don't count in the guest anti-spam limit. Owner, or staff
+   who may work orders.
+10. **Takeaway (decision #28 revised 2026-12-03):** an order with no table — order and visit `type`
+    `takeaway`, its own visit and bill ("Takeaway #0007", tile "TA"), **no service charge** (guide
+    p.18 "Dine-in only"; VAT stays). The kitchen shows a _Takeaway_ ticket; Paid today shows
+    _Takeaway_ in the Table column. One order per takeaway (no "Add items").
+
 ## 2. Rules
 
 - **Who:** the owner, or staff with **Process payments** (Manager, Cashier — guide p.17). The guest
@@ -63,7 +77,7 @@ invoice status (#25), rounding (#26), Served → Completed when the bill is paid
   least one is served. Received must be ≥ the total. The branch's cash drawer must be open.
 - **Close table only at $0** (guide p.14 "Close unlocks when balance = $0.00", p.15 "Sessions
   cannot end with an unpaid balance"): staff close a table by hand only when nothing is in progress
-  and no served order is left to pay (e.g. every order cancelled). Paying closes it by itself.
+  and no served order is left to pay (e.g. every order cancelled). Paying closes it by itself. On the POS, a bill with nothing left to pay (every order cancelled or voided — also a takeaway) gets **🔒 Close** (`closeSettledVisit`).
 - **One open drawer per branch**, also when two devices tap "Open drawer" at once (`openKey`,
   unique while open).
 - **Totals = the sum of the served orders' own totals** (each order was priced, with service charge

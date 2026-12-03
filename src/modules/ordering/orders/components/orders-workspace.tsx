@@ -118,9 +118,11 @@ export function OrdersWorkspace({
                     if (o.status === 'pending' && !seen.current.has(o.id)) {
                          toast.info(
                               interpolate(copy.newOrder, {
-                                   table: interpolate(copy.table, {
-                                        label: labelOf.get(o.tableId) ?? '',
-                                   }),
+                                   table: o.takeaway
+                                        ? copy.takeaway
+                                        : interpolate(copy.table, {
+                                               label: labelOf.get(o.tableId) ?? '',
+                                          }),
                               }),
                          )
                     }
@@ -175,7 +177,9 @@ export function OrdersWorkspace({
           (tableId === null || o.tableId === tableId) &&
           (!search ||
                o.number.toLowerCase().includes(search) ||
-               (labelOf.get(o.tableId) ?? '').toLowerCase().includes(search) ||
+               (o.takeaway ? copy.takeaway : (labelOf.get(o.tableId) ?? ''))
+                    .toLowerCase()
+                    .includes(search) ||
                o.items.some((i) => i.name.toLowerCase().includes(search)))
      const counts = Object.fromEntries(
           TABS.map((t) => [t, orders.filter((o) => IN_TAB[t](o.status) && matches(o)).length]),
@@ -244,7 +248,9 @@ export function OrdersWorkspace({
           )
      }
 
-     const tableName = (id: number) => interpolate(copy.table, { label: labelOf.get(id) ?? '' })
+     // 0 = no table: a takeaway taken on the POS
+     const tableName = (id: number) =>
+          id === 0 ? copy.takeaway : interpolate(copy.table, { label: labelOf.get(id) ?? '' })
 
      return (
           <div>
@@ -354,7 +360,7 @@ export function OrdersWorkspace({
                                    </div>
                                    {canPay && (
                                         <Link
-                                             href={`${APP_ROUTES.billing}?visit=${visit.id}`}
+                                             href={`${APP_ROUTES.pos}?visit=${visit.id}`}
                                              className="flex h-9 items-center rounded-xl bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800"
                                         >
                                              {copy.takePayment}
@@ -478,7 +484,9 @@ export function OrdersWorkspace({
                                                                       {o.short}
                                                                  </span>
                                                                  <span className="rounded-full bg-paper px-2 py-0.5 text-xs font-semibold text-ink">
-                                                                      {labelOf.get(o.tableId)}
+                                                                      {o.takeaway
+                                                                           ? copy.takeaway
+                                                                           : labelOf.get(o.tableId)}
                                                                  </span>
                                                                  <span
                                                                       className={cn(

@@ -6,7 +6,7 @@ import type { Locale } from '@/shared/i18n/locales'
 import { columnOf } from '../logic/kitchen'
 import { loadOutletOrders, type StaffOrder } from '../orders/data'
 
-/** A ticket on the kitchen display: the order + its table's label ("T12") */
+/** A ticket on the kitchen display: the order + its table's label ("T12"; '' for a takeaway) */
 export type KitchenTicket = StaffOrder & { table: string }
 
 /**

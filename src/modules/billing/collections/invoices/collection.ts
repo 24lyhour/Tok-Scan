@@ -27,7 +27,8 @@ export const Invoices: CollectionConfig = {
                required: true,
                index: true,
           },
-          { name: 'table', type: 'relationship', relationTo: 'tables', required: true },
+          // None for a takeaway
+          { name: 'table', type: 'relationship', relationTo: 'tables' },
           {
                name: 'session',
                type: 'relationship',

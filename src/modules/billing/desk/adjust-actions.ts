@@ -34,6 +34,7 @@ function toState<F extends string>(
 ): BillingFormState<F> {
      if (result.ok) {
           revalidatePath(APP_ROUTES.billing)
+          revalidatePath(APP_ROUTES.pos)
           revalidatePath(APP_ROUTES.cashDrawer)
           revalidatePath(APP_ROUTES.orders)
           return { status: 'idle' }

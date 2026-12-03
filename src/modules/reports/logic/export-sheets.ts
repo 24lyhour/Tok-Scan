@@ -43,6 +43,7 @@ export type SheetTexts = {
           order: string
           time: string
           table: string
+          takeaway: string
           status: string
           code: string
           account: string
@@ -226,7 +227,7 @@ export function buildSheets(
                          timeOf(o.placedAt),
                          ...branch(o.outlet.name),
                          shiftLabel(o.shift, t),
-                         o.table,
+                         o.takeaway ? c.takeaway : o.table,
                          t.status[o.status],
                          o.servedBy ?? '',
                          o.subtotal,

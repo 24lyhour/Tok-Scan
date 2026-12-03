@@ -119,6 +119,29 @@ export function openVisit(payload: Payload, ref: TableRef, tableLabel: string, n
      })
 }
 
+/** Starts a takeaway's own visit: no table, one order, its own bill (paid on the POS) */
+export function openTakeaway(
+     payload: Payload,
+     where: { organizationId: number; outletId: number },
+     now = new Date(),
+) {
+     return payload.create({
+          collection: 'table-sessions',
+          data: {
+               tenant: where.organizationId,
+               outlet: where.outletId,
+               table: null,
+               type: 'takeaway',
+               number: sessionNumber('TA', now),
+               status: 'open',
+               startedAt: now.toISOString(),
+          },
+          depth: 0,
+          overrideAccess: true,
+          context: SERVER_WRITE,
+     })
+}
+
 /**
  * Ends a visit; 'busy' (and the visit stays open) when an order is still waiting, cooking or ready.
  * Race-safe with a guest's "Send order": the visit is closed FIRST, then its orders are checked

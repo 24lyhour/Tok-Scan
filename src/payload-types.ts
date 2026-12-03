@@ -545,7 +545,8 @@ export interface TableSession {
   tenant?: (number | null) | Organization;
   number: string;
   outlet: number | Outlet;
-  table: number | Table;
+  table?: (number | null) | Table;
+  type?: ('dine_in' | 'takeaway') | null;
   status: 'open' | 'awaiting_payment' | 'closed';
   startedAt: string;
   closedAt?: string | null;
@@ -561,7 +562,8 @@ export interface Order {
   tenant?: (number | null) | Organization;
   number: string;
   outlet: number | Outlet;
-  table: number | Table;
+  table?: (number | null) | Table;
+  type?: ('dine_in' | 'takeaway') | null;
   session: number | TableSession;
   status: 'pending' | 'confirmed' | 'preparing' | 'ready' | 'served' | 'completed' | 'cancelled';
   source: 'qr' | 'waiter';
@@ -694,7 +696,7 @@ export interface Invoice {
   tenant?: (number | null) | Organization;
   number: string;
   outlet: number | Outlet;
-  table: number | Table;
+  table?: (number | null) | Table;
   session: number | TableSession;
   orders?: (number | Order)[] | null;
   billKey: string;
@@ -1310,6 +1312,7 @@ export interface TableSessionsSelect<T extends boolean = true> {
   number?: T;
   outlet?: T;
   table?: T;
+  type?: T;
   status?: T;
   startedAt?: T;
   closedAt?: T;
@@ -1325,6 +1328,7 @@ export interface OrdersSelect<T extends boolean = true> {
   number?: T;
   outlet?: T;
   table?: T;
+  type?: T;
   session?: T;
   status?: T;
   source?: T;

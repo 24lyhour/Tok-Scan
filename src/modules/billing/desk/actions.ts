@@ -37,6 +37,7 @@ export async function takePayment(input: unknown): Promise<PayResult> {
      const result = await payBill(ctx, session, payment, defaultLocale)
      if (result.ok) {
           revalidatePath(APP_ROUTES.billing)
+          revalidatePath(APP_ROUTES.pos)
           revalidatePath(APP_ROUTES.orders)
      }
      return result

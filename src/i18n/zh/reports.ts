@@ -178,6 +178,7 @@ export const reports: ReportsContent = {
                order: '订单',
                time: '时间',
                table: '餐桌',
+               takeaway: '外带',
                status: '状态',
                code: '代码',
                account: '科目',

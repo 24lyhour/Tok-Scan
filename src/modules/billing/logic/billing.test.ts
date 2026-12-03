@@ -19,6 +19,7 @@ import {
 
 const order = (id: number, items: BillOrder['items'], total: number): BillOrder => ({
      id,
+     number: `ORD-261203-${String(id).padStart(4, '0')}`,
      status: 'served',
      items,
      subtotal: items.reduce((s, i) => s + i.lineTotal, 0),
@@ -36,7 +37,7 @@ describe('bill', () => {
           expect(payState(['completed'], 0)).toBe('empty')
      })
 
-     it('merges the same dish with the same choices across orders', () => {
+     it('merges the same dish with the same choices across orders, with the orders it came from', () => {
           const lines = billLines([
                order(1, [{ name: 'Fish Amok', options: [], quantity: 2, lineTotal: 13 }], 13),
                order(
@@ -55,9 +56,30 @@ describe('bill', () => {
                ),
           ])
           expect(lines).toEqual([
-               { name: 'Fish Amok', options: [], quantity: 3, amount: 19.5 },
-               { name: 'Iced Coffee', options: ['Less sugar'], quantity: 1, amount: 2 },
-               { name: 'Iced Coffee', options: [], quantity: 1, amount: 2 },
+               {
+                    name: 'Fish Amok',
+                    options: [],
+                    orders: ['0001', '0002'],
+                    quantity: 3,
+                    unitPrice: 6.5,
+                    amount: 19.5,
+               },
+               {
+                    name: 'Iced Coffee',
+                    options: ['Less sugar'],
+                    orders: ['0002'],
+                    quantity: 1,
+                    unitPrice: 2,
+                    amount: 2,
+               },
+               {
+                    name: 'Iced Coffee',
+                    options: [],
+                    orders: ['0002'],
+                    quantity: 1,
+                    unitPrice: 2,
+                    amount: 2,
+               },
           ])
      })
 

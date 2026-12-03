@@ -27,6 +27,7 @@ async function cashierContext() {
 function refresh() {
      revalidatePath(APP_ROUTES.cashDrawer)
      revalidatePath(APP_ROUTES.billing)
+     revalidatePath(APP_ROUTES.pos)
 }
 
 /** "Open drawer" with the float (Module 3 spec §4) */

@@ -45,6 +45,7 @@ export type VisitBill = {
 export function toBillOrder(o: Order, locale: Locale): BillOrder {
      return {
           id: o.id,
+          number: o.number,
           status: o.status,
           items: (o.items ?? []).map((item) => ({
                name: isTranslatedText(item.name) ? pickText(item.name, locale) : '',
