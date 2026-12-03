@@ -20,7 +20,7 @@ import type { OrderStatus } from '../../collections/orders/constants'
 import { canMove, nextTap } from '../../logic/lifecycle'
 import { tableStatusOf } from '../../logic/table-status'
 import { isLate, mostUrgent } from '../../logic/urgency'
-import { canCloseVisit } from '../../logic/visits'
+import { canCloseVisit, isSettled } from '../../logic/visits'
 import { closeTable, setOrderStatus } from '../actions'
 import type { StaffOrder, StaffSession } from '../data'
 
@@ -194,9 +194,11 @@ export function OrdersWorkspace({
 
      // The picked table's open visit: its running bill, and whether it can be closed now
      const visit = tableId === null ? null : (sessions.find((s) => s.tableId === tableId) ?? null)
-     const visitClosable =
-          visit !== null &&
-          canCloseVisit(orders.filter((o) => o.sessionId === visit.id).map((o) => o.status))
+     // Close table only at $0 (Module 3): nothing in progress, nothing served left to pay
+     const visitStatuses =
+          visit === null ? [] : orders.filter((o) => o.sessionId === visit.id).map((o) => o.status)
+     const visitClosable = visit !== null && isSettled(visitStatuses)
+     const closeBlocked = canCloseVisit(visitStatuses) ? copy.closeUnpaid : copy.closeBusy
 
      const endVisit = (target: StaffSession) =>
           startTransition(async () => {
@@ -379,7 +381,7 @@ export function OrdersWorkspace({
                                              id="close-table-busy"
                                              className="w-full text-xs text-ink-2"
                                         >
-                                             {copy.closeBusy}
+                                             {closeBlocked}
                                         </p>
                                    )}
                               </div>

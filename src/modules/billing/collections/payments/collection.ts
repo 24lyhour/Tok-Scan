@@ -33,6 +33,13 @@ export const Payments: CollectionConfig = {
                required: true,
                index: true,
           },
+          {
+               // Cash: the drawer it went into (Module 3 spec §4)
+               name: 'drawer',
+               type: 'relationship',
+               relationTo: 'cash-drawers',
+               index: true,
+          },
           { name: 'method', type: 'select', options: [...PAYMENT_METHODS], required: true },
           { name: 'status', type: 'select', options: [...PAYMENT_STATUSES], required: true },
           { name: 'amount', type: 'number', required: true, min: 0 },

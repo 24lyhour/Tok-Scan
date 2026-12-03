@@ -17,7 +17,8 @@ Design: guide S01–S06 (guest), p.10 (Order management), p.19 (lifecycles). Out
 Rules (guide p.19): Pending → Confirmed → Preparing → Ready → Served → Completed; cancel only from Pending or Confirmed.
 Who: guests place orders with the QR key; the owner, or staff whose role may work orders (Module 12), move them. Orders and visits are
 never deleted (financial history).
-Visits end with staff **Close table** (only when nothing is waiting, cooking or ready; served orders → Completed),
+Visits end when the bill is paid (Module 3: served orders → Completed), with staff **Close table** only at $0
+(nothing in progress, nothing served left to pay — `logic/visits.ts → isSettled`),
 or by themselves after `SESSION_STALE_HOURS` (4) without a new order — the next guests never see the previous guests'
 orders. `server/visits.ts → findCurrentVisit` is the one place that decides which visit is current. Live updates: the pages re-read every 10 s (`LiveRefresh`).
 Each new order is stamped with its **business day and shift** (`collections/orders/hooks/stamp-shift.ts`, from

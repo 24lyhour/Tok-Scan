@@ -1,4 +1,6 @@
 /** Billing error codes — translated in src/i18n/<lang>/billing.ts → errors. */
+import { createValidator, type FormState } from '@/shared/lib/validation'
+
 export type BillingErrorCode =
      | 'generic'
      /** An order is still waiting, cooking or ready to serve */
@@ -11,3 +13,21 @@ export type BillingErrorCode =
      | 'alreadyPaid'
      /** The guest's QR link no longer works */
      | 'invalidTable'
+     /** Cash: the branch's drawer isn't open */
+     | 'drawerClosed'
+     /** "Open drawer" while it is already open (another device) */
+     | 'drawerOpen'
+     /** Pay out more than the drawer should hold */
+     | 'notEnoughCash'
+     /** Forms */
+     | 'required'
+     | 'tooLong'
+     | 'amountInvalid'
+     /** Closing with a difference: say why */
+     | 'noteRequired'
+
+/** Validate any billing form schema → `{ ok, data }` or `{ ok: false, fieldErrors }`. */
+export const validate = createValidator<BillingErrorCode>()
+
+/** What every billing form action returns. */
+export type BillingFormState<F extends string> = FormState<F, BillingErrorCode>

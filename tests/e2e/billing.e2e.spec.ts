@@ -9,6 +9,7 @@ import { expect, type Page, test } from '@playwright/test'
 import { getPayload } from 'payload'
 
 import { apiLogin } from '../helpers/api-login'
+import { openCashDrawer } from '../helpers/billing'
 import {
      createTestRestaurant,
      resetTestOwner,
@@ -100,7 +101,13 @@ test('guest asks for the bill, staff take cash with change, the guest gets the r
      await expect(page.getByText('Serve or cancel the remaining orders first.')).toBeVisible()
 
      await serve(page)
+     // Cash needs the open drawer (Module 3 spec §4)
      await page.goto('/billing')
+     await expect(page.getByText('The cash drawer is closed. Open it first')).toBeVisible()
+     await expect(page.getByRole('region', { name: 'Cash' })).toHaveCount(0)
+     await openCashDrawer(page, '50')
+     await page.goto('/billing')
+     await expect(page.getByRole('link', { name: /^Drawer: \$50\.00 · open since / })).toBeVisible()
      const cash = page.getByRole('region', { name: 'Cash' })
      await expect(cash).toContainText('$11.55')
      await expect(cash.getByRole('button', { name: /^Confirm cash/ })).toBeDisabled()
@@ -124,6 +131,8 @@ test('guest asks for the bill, staff take cash with change, the guest gets the r
      await expect(paid).toContainText(/INV-E2EBST-\d{4}-00001/)
      await expect(paid).toContainText('$11.55')
      await expect(paid).toContainText('Cash')
+     // The cash is in the drawer
+     await expect(page.getByRole('link', { name: /^Drawer: \$61\.55 · / })).toBeVisible()
 
      // The guest's phone (its private link): paid, with the receipt
      await guest.reload()
@@ -185,4 +194,98 @@ test('the Orders page sends the table to Billing with "Take payment"', async ({
      await cash.getByRole('button', { name: 'Confirm cash · $11.55' }).click()
      // The month's running number goes on
      await expect(page.getByText(/^Paid · INV-E2EBST-\d{4}-00002$/)).toBeVisible()
+})
+
+test('Cash drawer: pay in and out, count and close — over or short needs a note', async ({
+     page,
+}) => {
+     await apiLogin(page, testOwner)
+     await page.goto('/billing')
+     await page.getByRole('link', { name: 'Cash drawer' }).click()
+     await expect(page).toHaveURL(/\/billing\/drawer$/)
+     const drawer = page.getByRole('region', { name: 'Cash drawer' })
+     // Float $50 + the two cash bills above
+     await expect(drawer).toContainText('2 payments')
+     await expect(drawer).toContainText(/Expected in drawer\s*\$73\.10/)
+
+     // Pay out: never more than the drawer holds; then $3.10 for ice
+     await page.getByRole('button', { name: 'Pay in / out' }).click()
+     let dialog = page.getByRole('dialog', { name: 'Pay in / pay out' })
+     await dialog.getByLabel('Amount (USD)').fill('1000')
+     await dialog.getByLabel('Reason').fill('Ice from the market')
+     await dialog.getByRole('button', { name: 'Save' }).click()
+     await expect(dialog.getByText('There isn’t that much cash in the drawer.')).toBeVisible()
+     await dialog.getByLabel('Amount (USD)').fill('3.10')
+     await dialog.getByRole('button', { name: 'Save' }).click()
+     await expect(dialog).toHaveCount(0)
+     await expect(drawer).toContainText(/Expected in drawer\s*\$70\.00/)
+
+     // Pay in $10 of change from the bank
+     await page.getByRole('button', { name: 'Pay in / out' }).click()
+     dialog = page.getByRole('dialog', { name: 'Pay in / pay out' })
+     await dialog.getByRole('radio', { name: 'Pay in' }).click()
+     await dialog.getByLabel('Amount (USD)').fill('10')
+     await dialog.getByLabel('Reason').fill('Change from the bank')
+     await dialog.getByRole('button', { name: 'Save' }).click()
+     await expect(dialog).toHaveCount(0)
+     await expect(drawer).toContainText(/Expected in drawer\s*\$80\.00/)
+     const moves = page.getByRole('table', { name: 'Pay ins and outs' })
+     await expect(moves).toContainText('Ice from the market')
+     await expect(moves).toContainText('−$3.10')
+     await expect(moves).toContainText('+$10.00')
+
+     // Close: $60 + 41,000 Riel (= $10 at 4,100) = $70 counted, $10 short → a note is required
+     await drawer.getByRole('button', { name: 'Close drawer' }).click()
+     dialog = page.getByRole('dialog', { name: 'Close the cash drawer' })
+     await dialog.getByLabel('Counted dollars (USD)').fill('60')
+     await dialog.getByLabel('Counted Riel (KHR)').fill('41000')
+     await expect(dialog).toContainText(/Counted\s*\$70\.00/)
+     await expect(dialog).toContainText(/Difference\s*−\$10\.00\s*Short/)
+     await dialog.getByRole('button', { name: 'Close drawer' }).click()
+     await expect(dialog.getByText('The count doesn’t match: say why in a note.')).toBeVisible()
+     await dialog.getByLabel('Note').fill('Paid the ice twice')
+     await dialog.getByRole('button', { name: 'Close drawer' }).click()
+     await expect(page.getByText('Cash drawer closed')).toBeVisible()
+
+     // Closed: the history keeps the count; cash can't be taken until it opens again
+     await expect(page.getByRole('heading', { name: 'The cash drawer is closed' })).toBeVisible()
+     const history = page.getByRole('table', { name: 'Closed drawers' })
+     await expect(history).toContainText('$80.00')
+     await expect(history).toContainText('$70.00')
+     await expect(history).toContainText('Short −$10.00')
+     await expect(history).toContainText('Paid the ice twice')
+})
+
+test('Close table by hand only at $0: a visit whose orders were all rejected', async ({
+     page,
+     browser,
+}) => {
+     const guest = await browser.newPage()
+     await guestOrders(guest)
+     await guest.close()
+
+     await apiLogin(page, testOwner)
+     await page.goto('/kitchen')
+     const fresh = page
+          .getByRole('region', { name: 'New orders' })
+          .getByRole('article', { name: /Table T01$/ })
+     await fresh.getByRole('button', { name: 'Reject' }).click()
+     await page
+          .getByRole('alertdialog', { name: /^Reject order #\d{4}\?$/ })
+          .getByRole('button', { name: 'Reject' })
+          .click()
+     await expect(page.getByRole('region', { name: 'New orders' })).toContainText('No new orders')
+
+     await page.goto('/orders')
+     await page.waitForLoadState('networkidle')
+     const floor = page.getByRole('application', { name: /^Floor plan of / })
+     await floor.focus()
+     await floor.press('ArrowRight')
+     await expect(page.getByText(/^Running bill · \$0(\.00)?$/)).toBeVisible()
+     await page.getByRole('button', { name: 'Close table' }).click()
+     await page
+          .getByRole('alertdialog', { name: 'Close Table T01?' })
+          .getByRole('button', { name: 'Close table' })
+          .click()
+     await expect(page.getByText('Table T01 is free again')).toBeVisible()
 })

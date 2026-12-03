@@ -8,10 +8,10 @@ invoice status (#25), rounding (#26), Served → Completed when the bill is paid
 
 1. **Guest:** on their orders page, **View bill** opens the table's bill: every dish of the visit
    (cancelled orders left out), subtotal, service charge, VAT, total and **≈ Riel** at the branch's
-   rate. **Request bill** tells the staff (the table turns *Awaiting payment*, "Bill requested").
+   rate. **Request bill** tells the staff (the table turns _Awaiting payment_, "Bill requested").
    The guest's phone keeps a private link to this visit's bill: once paid it shows **Paid** and the
    **receipt** (invoice number, date, method, cash received and change).
-2. **Staff (Billing, `/billing`):** the branch's tables with an open visit — *Bill requested* first
+2. **Staff (Billing, `/billing`):** the branch's tables with an open visit — _Bill requested_ first
    — and the chosen table's bill. **Cash**: amount due, **Received** (typed, or Exact / round
    amounts), **change in USD and ≈ KHR**, **Confirm cash**. Then, at once:
      - an **invoice** `INV-{CODE}-YYMM-NNNNN` (per organization, running number per month) is saved
@@ -20,8 +20,21 @@ invoice status (#25), rounding (#26), Served → Completed when the bill is paid
        are **never edited or deleted** (ledger, rule #8);
      - the visit is **closed**: its served orders become **Completed** (decision #19) and the table
        is free for the next guests.
-   Below: **Paid today** (invoice, table, total, method, time).
-3. **Orders page:** the chosen table's running bill gets **Take payment** → Billing with that table.
+       Below: **Paid today** (invoice, table, total, method, time).
+3. **Orders page:** the chosen table's running bill gets **Take payment** → Billing with that table,
+   and a **Bill requested** chip. **Close table** works only at $0 (§2).
+4. **Cash drawer (`/billing/drawer`, tab next to _Take payment_):** one drawer per branch.
+     - **Open drawer** with the cash already in it (the **float**, may be $0). Cash can be taken only
+       while the drawer is open; every cash payment is saved with its drawer. The Billing page shows
+       "Drawer: $X · open since 10:00 by Malis" (guide p.14), or a warning while it is closed.
+     - **Pay in / Pay out**: amount + reason (change from the bank, ice from the market), who, when.
+       Never more out than the drawer should hold. Ledger: never edited or deleted.
+     - **Expected in drawer** = float + cash sales + pay ins − pay outs.
+     - **Close drawer**: count the dollars and the Riel (Riel → USD at the branch's rate); the counted
+       total against the expected shows **Even / Over / Short**; a difference needs a **note**. The
+       totals are saved with the closed drawer, so it reads the same forever.
+     - Below: the last 20 **closed drawers** (opened, closed, by, float, expected, counted, difference,
+       note).
 
 ## 2. Rules
 
@@ -29,18 +42,25 @@ invoice status (#25), rounding (#26), Served → Completed when the bill is paid
   bill page is public, but only for the table's QR key; the paid receipt only through the signed link
   the guest's phone got when it asked for the bill.
 - **Pay only when every order is served or cancelled** (nothing waiting, cooking or ready) and at
-  least one is served — the same check as Close table. Received must be ≥ the total.
+  least one is served. Received must be ≥ the total. The branch's cash drawer must be open.
+- **Close table only at $0** (guide p.14 "Close unlocks when balance = $0.00", p.15 "Sessions
+  cannot end with an unpaid balance"): staff close a table by hand only when nothing is in progress
+  and no served order is left to pay (e.g. every order cancelled). Paying closes it by itself.
+- **One open drawer per branch**, also when two devices tap "Open drawer" at once (`openKey`,
+  unique while open).
 - **Totals = the sum of the served orders' own totals** (each order was priced, with service charge
   and VAT, when it was placed — the same numbers as Sales Reports). USD exact to the cent; only the
   Riel amount is rounded, to the nearest 100 (decision #26).
 - **No duplicate payment (rule #6):** an order is billed once — a second Confirm for the same orders
   is refused ("already paid"); orders that slip in afterwards are billed on their own.
-- **Tenant scoping:** invoices and payments carry `tenant` + `outlet` (Module 14 §5); every read and
+- **Tenant scoping:** invoices, payments, cash drawers and pay ins / outs carry `tenant` + `outlet` (Module 14 §5); every read and
   write names them; staff read as themselves (`overrideAccess: false`).
 
 ## 3. Not in this version (next steps)
 
 - Discounts (≤10% cashier, >10% manager PIN), voids and refunds with reason + audit (p.12).
 - KHQR / ABA PayWay / card (Module 4, after bank approval) — the payment `method` field is ready.
-- Split and partial payments (Growth plan), Invoice status *Partial*, cash drawer open/close.
+- Split and partial payments (Growth plan), Invoice status _Partial_.
+- Several drawers / counters per branch, the drawer per staff shift, a cash-up report in Sales
+  Reports.
 - Printed / PDF receipt, receipt verify QR.

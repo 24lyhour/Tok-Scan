@@ -107,6 +107,7 @@ export type OrderingContent = {
           closeBody: string
           /** Why Close table is off */
           closeBusy: string
+          closeUnpaid: string
           bill: string
           keepOpen: string
           /** `{table}` */
@@ -267,8 +268,9 @@ export const ordering: OrderingContent = {
           billRequested: 'Bill requested',
           closeTitle: 'Close {table}?',
           closeBody:
-               'The guests have left: their served orders become Completed and the table is free for the next guests, who won’t see these orders.',
+               'The guests have left with nothing to pay: the table is free for the next guests, who won’t see these orders.',
           closeBusy: 'Finish or cancel its waiting, cooking and ready orders first.',
+          closeUnpaid: 'Take payment first: the table closes by itself once its bill is paid.',
           bill: 'Running bill',
           keepOpen: 'Not yet',
           closed: '{table} is free again',
@@ -325,6 +327,7 @@ export const ordering: OrderingContent = {
           statusInvalid: 'This order can’t be changed like that any more.',
           tableBusy:
                'This table still has orders waiting, cooking or ready. Finish or cancel them first.',
+          unpaid: 'This table has served orders not paid yet. Take payment on Billing: the table closes by itself.',
           generic: 'Something went wrong. Please try again.',
      },
 }

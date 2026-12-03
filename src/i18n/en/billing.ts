@@ -74,10 +74,73 @@ export type BillingContent = {
           paid: string
           /** `{amount}` */
           giveBack: string
+          /** `{amount}` `{time}` `{name}` */
+          drawerOpen: string
+          drawerClosed: string
+          openDrawerLink: string
           paidToday: string
           columns: { invoice: string; table: string; total: string; method: string; time: string }
           nonePaid: string
           soon: string
+     }
+     /** Billing's two pages (tabs) */
+     tabs: { label: string; pay: string; drawer: string }
+     /** /billing/drawer — open, pay in / out, count and close (Module 3 spec §4) */
+     drawer: {
+          metaTitle: string
+          intro: string
+          closedTitle: string
+          closedBody: string
+          open: string
+          openTitle: string
+          float: string
+          floatHint: string
+          opening: string
+          opened: string
+          /** `{time}` `{name}` */
+          openSince: string
+          floatLabel: string
+          cashSales: string
+          salesCount: PluralForms
+          payIns: string
+          payOuts: string
+          expected: string
+          move: string
+          moveTitle: string
+          kind: string
+          kinds: { in: string; out: string }
+          amount: string
+          reason: string
+          reasonPlaceholder: string
+          saveMove: string
+          savingMove: string
+          moved: string
+          close: string
+          closeTitle: string
+          closeBody: string
+          countedUsd: string
+          countedKhr: string
+          counted: string
+          difference: string
+          diff: { even: string; over: string; short: string }
+          note: string
+          notePlaceholder: string
+          closing: string
+          closedToast: string
+          movements: string
+          noMovements: string
+          columns: { time: string; kind: string; amount: string; reason: string; by: string }
+          history: string
+          noHistory: string
+          historyColumns: {
+               opened: string
+               closed: string
+               by: string
+               float: string
+               expected: string
+               counted: string
+               difference: string
+          }
      }
      methods: { cash: string; khqr: string; aba: string; card: string; other: string }
      errors: Record<BillingErrorCode, string>
@@ -145,6 +208,9 @@ export const billing: BillingContent = {
           saving: 'Saving…',
           paid: 'Paid · {invoice}',
           giveBack: 'Give back {amount}',
+          drawerOpen: 'Drawer: {amount} · open since {time} by {name}',
+          drawerClosed: 'The cash drawer is closed: open it to take cash.',
+          openDrawerLink: 'Open the cash drawer',
           paidToday: 'Paid today',
           columns: {
                invoice: 'Invoice',
@@ -156,6 +222,84 @@ export const billing: BillingContent = {
           nonePaid: 'No payment yet today.',
           soon: 'Discounts, KHQR / ABA and split bills come next.',
      },
+     tabs: {
+          label: 'Billing',
+          pay: 'Take payment',
+          drawer: 'Cash drawer',
+     },
+     drawer: {
+          metaTitle: 'Cash drawer',
+          intro: 'Open the drawer with the cash already in it, note any cash put in or taken out, and count it when you close. Cash payments go into the open drawer.',
+          closedTitle: 'The cash drawer is closed',
+          closedBody:
+               'Open it with the cash already inside (the float) before taking cash payments.',
+          open: 'Open drawer',
+          openTitle: 'Open the cash drawer',
+          float: 'Starting cash (float, USD)',
+          floatHint: 'The cash in the drawer now, for change. 0 if it is empty.',
+          opening: 'Opening…',
+          opened: 'Cash drawer opened',
+          openSince: 'Open since {time} · {name}',
+          floatLabel: 'Float',
+          cashSales: 'Cash sales',
+          salesCount: {
+               one: '{count} payment',
+               other: '{count} payments',
+          },
+          payIns: 'Pay in',
+          payOuts: 'Pay out',
+          expected: 'Expected in drawer',
+          move: 'Pay in / out',
+          moveTitle: 'Pay in / pay out',
+          kind: 'Type',
+          kinds: {
+               in: 'Pay in',
+               out: 'Pay out',
+          },
+          amount: 'Amount (USD)',
+          reason: 'Reason',
+          reasonPlaceholder: 'e.g. Ice from the market',
+          saveMove: 'Save',
+          savingMove: 'Saving…',
+          moved: 'Saved',
+          close: 'Close drawer',
+          closeTitle: 'Close the cash drawer',
+          closeBody:
+               'Count the cash in the drawer. The count and any difference are saved with your name.',
+          countedUsd: 'Counted dollars (USD)',
+          countedKhr: 'Counted Riel (KHR)',
+          counted: 'Counted',
+          difference: 'Difference',
+          diff: {
+               even: 'Even',
+               over: 'Over',
+               short: 'Short',
+          },
+          note: 'Note',
+          notePlaceholder: 'Why is it over or short?',
+          closing: 'Closing…',
+          closedToast: 'Cash drawer closed',
+          movements: 'Pay ins and outs',
+          noMovements: 'No cash put in or taken out yet.',
+          columns: {
+               time: 'Time',
+               kind: 'Type',
+               amount: 'Amount',
+               reason: 'Reason',
+               by: 'By',
+          },
+          history: 'Closed drawers',
+          noHistory: 'No closed drawer yet.',
+          historyColumns: {
+               opened: 'Opened',
+               closed: 'Closed',
+               by: 'Closed by',
+               float: 'Float',
+               expected: 'Expected',
+               counted: 'Counted',
+               difference: 'Difference',
+          },
+     },
      methods: { cash: 'Cash', khqr: 'KHQR', aba: 'ABA Pay', card: 'Card', other: 'Other' },
      errors: {
           generic: 'Something went wrong. Please try again.',
@@ -166,5 +310,12 @@ export const billing: BillingContent = {
           alreadyPaid: 'This bill has just been paid.',
           invalidTable:
                'This QR code doesn’t work any more. Please scan the code on your table again.',
+          drawerClosed: 'The cash drawer is closed. Open it first (Billing → Cash drawer).',
+          drawerOpen: 'The cash drawer is already open.',
+          notEnoughCash: 'There isn’t that much cash in the drawer.',
+          required: 'Required.',
+          tooLong: 'Too long.',
+          amountInvalid: 'Enter a valid amount, e.g. 12.50.',
+          noteRequired: 'The count doesn’t match: say why in a note.',
      },
 }

@@ -108,9 +108,9 @@ export const ordering: OrderingContent = {
           takePayment: '收款',
           billRequested: '已请求结账',
           closeTitle: '关闭{table}？',
-          closeBody:
-               '客人已离开：已上菜的订单将标为“已完成”，餐桌空出给下一批客人，他们不会看到这些订单。',
+          closeBody: '客人已离开且无需付款：桌台将空出给下一批客人，他们看不到这些订单。',
           closeBusy: '请先完成或取消等待中、制作中和待上菜的订单。',
+          closeUnpaid: '请先收款：账单付清后，桌台会自动关闭。',
           bill: '当前账单',
           keepOpen: '暂不',
           closed: '{table}已空出',
@@ -163,6 +163,7 @@ export const ordering: OrderingContent = {
           emptyCart: '购物车是空的。',
           statusInvalid: '这个订单已无法这样修改。',
           tableBusy: '这张桌还有等待中、制作中或待上菜的订单。请先完成或取消。',
+          unpaid: '这张桌还有已上菜但未付款的订单。请在账单页面收款，桌台会自动关闭。',
           generic: '出了点问题，请重试。',
      },
 }

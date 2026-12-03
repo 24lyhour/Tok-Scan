@@ -18,6 +18,8 @@ export const ORDERING_ERROR_CODES = [
      'statusInvalid',
      /** Staff: "Close table" while an order is still waiting, cooking or ready to serve */
      'tableBusy',
+     /** Staff: "Close table" with served orders not paid yet — take payment (Module 3) */
+     'unpaid',
      'generic',
 ] as const
 export type OrderingErrorCode = (typeof ORDERING_ERROR_CODES)[number]

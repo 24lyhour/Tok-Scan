@@ -29,6 +29,7 @@ export const APP_ROUTES = {
      kitchen: '/kitchen',
      /** Billing (Module 3): tables to pay, the bill, cash payment (`?visit=` picks a table's visit) */
      billing: '/billing',
+     cashDrawer: '/billing/drawer',
      tables: '/tables',
      /** Sales Reports (Module 11) → Summary: the closing report per business day and shift
       *  (`?from=&to=&scope=all`; the other report tabs take the same query) */

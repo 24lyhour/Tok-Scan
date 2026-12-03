@@ -1,0 +1,89 @@
+'use server'
+
+import { revalidatePath } from 'next/cache'
+import { z } from 'zod'
+
+import { getOrgContext } from '@/modules/tenancy'
+import { APP_ROUTES } from '@/shared/config/app-routes'
+import { formValues } from '@/shared/lib/validation'
+
+import { addMovement, closeDrawer, openDrawer } from '../server/drawer'
+import {
+     type CloseDrawerField,
+     closeDrawerSchema,
+     type MovementField,
+     movementSchema,
+     type OpenDrawerField,
+     openDrawerSchema,
+} from '../validation/drawer.schema'
+import { type BillingFormState, validate } from '../validation/errors'
+
+/** The owner, or staff who may take payments (guide p.17: Manager, Cashier) */
+async function cashierContext() {
+     const ctx = await getOrgContext()
+     return ctx.can.processPayments ? ctx : null
+}
+
+function refresh() {
+     revalidatePath(APP_ROUTES.cashDrawer)
+     revalidatePath(APP_ROUTES.billing)
+}
+
+/** "Open drawer" with the float (Module 3 spec §4) */
+export async function openCashDrawer(
+     _prev: BillingFormState<OpenDrawerField>,
+     formData: FormData,
+): Promise<BillingFormState<OpenDrawerField>> {
+     const ctx = await cashierContext()
+     if (!ctx) return { status: 'error', formError: 'generic' }
+     const result = validate(openDrawerSchema, formValues(formData))
+     if (!result.ok) return { status: 'error', fieldErrors: result.fieldErrors }
+
+     const opened = await openDrawer(ctx, result.data.float)
+     if (!opened.ok) return { status: 'error', formError: opened.error }
+     refresh()
+     return { status: 'idle' }
+}
+
+/** Pay in / pay out on the open drawer */
+export async function addCashMovement(
+     _prev: BillingFormState<MovementField>,
+     formData: FormData,
+): Promise<BillingFormState<MovementField>> {
+     const ctx = await cashierContext()
+     if (!ctx) return { status: 'error', formError: 'generic' }
+     const result = validate(movementSchema, formValues(formData))
+     if (!result.ok) return { status: 'error', fieldErrors: result.fieldErrors }
+
+     const saved = await addMovement(ctx, result.data)
+     if (!saved.ok) {
+          return saved.error === 'notEnoughCash'
+               ? { status: 'error', fieldErrors: { amount: 'notEnoughCash' } }
+               : { status: 'error', formError: saved.error }
+     }
+     refresh()
+     return { status: 'idle' }
+}
+
+const drawerIdSchema = z.coerce.number().int().positive()
+
+/** "Close drawer" with the cash counted */
+export async function closeCashDrawer(
+     _prev: BillingFormState<CloseDrawerField>,
+     formData: FormData,
+): Promise<BillingFormState<CloseDrawerField>> {
+     const ctx = await cashierContext()
+     const drawerId = drawerIdSchema.safeParse(formData.get('drawerId'))
+     if (!ctx || !drawerId.success) return { status: 'error', formError: 'generic' }
+     const result = validate(closeDrawerSchema, formValues(formData))
+     if (!result.ok) return { status: 'error', fieldErrors: result.fieldErrors }
+
+     const closed = await closeDrawer(ctx, drawerId.data, result.data)
+     if (!closed.ok) {
+          return closed.field
+               ? { status: 'error', fieldErrors: { [closed.field]: closed.error } }
+               : { status: 'error', formError: closed.error }
+     }
+     refresh()
+     return { status: 'idle' }
+}

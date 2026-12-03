@@ -38,7 +38,7 @@ The owner (org `owner` / `admin`, signed in with email) is **Admin**. Staff have
 | Manage staff & roles 🛡     | ✓     | –       | –       | –       | –      | Staff, Settings, Tables, QR codes |
 
 - The matrix lives once in `core/staff-permissions.ts`; pages and actions ask `can.<permission>`.
-- A cashier can open the Orders page too (they close tables when guests pay), until Billing exists.
+- A cashier can open the Orders page too ("Take payment" there opens Billing with the table).
 - Settings, Tables and QR codes are the owner's, in their own browser only (`canSetUp`): a device in
   staff mode is sent to My shift, even for a manager.
 - Every staff member has **My shift**. The owner has no My shift (they are not a staff member).

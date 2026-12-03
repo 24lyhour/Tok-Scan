@@ -18,6 +18,7 @@ import {
 } from '../logic/numbers'
 import type { BillingErrorCode } from '../validation/errors'
 import { loadVisitBill } from './bill'
+import { findOpenDrawer } from './drawer'
 
 export type CashResult =
      { ok: true; invoice: string; change: number } | { ok: false; error: BillingErrorCode }
@@ -47,10 +48,11 @@ async function nextInvoiceNumber({ payload, organization }: Payer, now: Date) {
 
 /**
  * "Confirm cash" (Module 3 spec §1–2), for a payer already allowed to take payments: bills the
- * visit's served orders not paid yet — refused while an order is still in progress, or when too
- * little cash was received. Saves the invoice (Paid) and the payment (the ledger), then closes the
- * visit: its served orders become Completed and the table is free. The same orders are never
- * billed twice (`billKey` is unique): a second tap, or a second cashier, gets "already paid".
+ * visit's served orders not paid yet — refused while an order is still in progress, when too
+ * little cash was received, or when the branch's cash drawer isn't open (§4). Saves the invoice
+ * (Paid) and the payment (the ledger, into the open drawer), then closes the visit: its served
+ * orders become Completed and the table is free. The same orders are never billed twice
+ * (`billKey` is unique): a second tap, or a second cashier, gets "already paid".
  */
 export async function payCash(
      payer: Payer,
@@ -74,6 +76,13 @@ export async function payCash(
      const totals = billTotals(bill.billable)
      const change = cashChange(totals.total, received)
      if (change === null) return { ok: false, error: 'notEnough' }
+     // Cash goes into the branch's open drawer (Module 3 spec §4)
+     const drawer = await findOpenDrawer(
+          payload,
+          { organizationId: organization.id, outletId: outlet.id },
+          { overrideAccess: true },
+     )
+     if (!drawer) return { ok: false, error: 'drawerClosed' }
 
      const billKey = billKeyOf(bill.billable.map((o) => o.id))
      const alreadyBilled = async () =>
@@ -139,6 +148,7 @@ export async function payCash(
                     tenant: organization.id,
                     outlet: outlet.id,
                     invoice: invoice.id,
+                    drawer: drawer.id,
                     number: transactionNumber(randomBytes(8)),
                     method: 'cash',
                     status: 'paid',

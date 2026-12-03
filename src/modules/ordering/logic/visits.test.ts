@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { canCloseVisit, isStaleVisit, lastActivity } from './visits'
+import { canCloseVisit, isSettled, isStaleVisit, lastActivity } from './visits'
 
 const HOUR = 3600_000
 const t = new Date('2026-12-01T10:00:00Z').getTime()
@@ -12,6 +12,12 @@ describe('visits', () => {
           for (const busy of ['pending', 'confirmed', 'preparing', 'ready'] as const) {
                expect(canCloseVisit(['served', busy])).toBe(false)
           }
+     })
+     it('Close table by hand only at $0: nothing in progress, nothing served left to pay', () => {
+          expect(isSettled([])).toBe(true)
+          expect(isSettled(['cancelled', 'completed'])).toBe(true)
+          expect(isSettled(['served', 'cancelled'])).toBe(false)
+          expect(isSettled(['pending'])).toBe(false)
      })
      it('the last sign of life is the latest order change (or the start)', () => {
           expect(

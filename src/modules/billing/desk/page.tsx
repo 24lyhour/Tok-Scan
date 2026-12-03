@@ -13,7 +13,10 @@ import { formatMoney, formatTime, interpolate, plural, usdToKhr } from '@/shared
 import { clockAtRestaurant } from '@/shared/lib/time'
 import { cn } from '@/shared/lib/utils'
 
+import { BillingTabs } from '../components/billing-tabs'
+import { loadOpenDrawer } from '../drawer/data'
 import { CashPanel } from './components/cash-panel'
+import { DrawerBar } from './components/drawer-bar'
 import { loadDesk } from './data'
 
 export async function billingMetadata(): Promise<Metadata> {
@@ -24,7 +27,8 @@ export async function billingMetadata(): Promise<Metadata> {
 /**
  * /billing — take payment (Module 3, guide p.11 + p.14): the tables to pay (bill requested
  * first), the chosen table's bill, cash with change in USD and Riel; paying closes the table.
- * Today's paid invoices below. The owner, or staff who may take payments. Updates every 10 s.
+ * Today's paid invoices below; on top, the cash drawer (cash only while it is open). The owner, or
+ * staff who may take payments. Updates every 10 s.
  */
 export async function BillingPage({
      searchParams,
@@ -39,11 +43,10 @@ export async function BillingPage({
      const { m, locale } = await getTranslations('billing')
      const copy = m.desk
      const visit = Number((await searchParams).visit)
-     const { tables, bill, paid, rate } = await loadDesk(
-          ctx,
-          Number.isInteger(visit) && visit > 0 ? visit : null,
-          locale,
-     )
+     const [{ tables, bill, paid, rate }, drawer] = await Promise.all([
+          loadDesk(ctx, Number.isInteger(visit) && visit > 0 ? visit : null, locale),
+          loadOpenDrawer(ctx),
+     ])
      const money = (v: number) => formatMoney(v, 'USD', { cents: true })
      const time = (iso: string) => formatTime(clockAtRestaurant(new Date(iso)).time, locale)
      const tableName = (label: string) => interpolate(copy.table, { label })
@@ -52,7 +55,9 @@ export async function BillingPage({
           <TranslationsProvider namespaces={['billing']}>
                <LiveRefresh />
                <div className="space-y-5">
+                    <BillingTabs active="pay" />
                     <p className="max-w-3xl text-sm text-ink-2">{copy.intro}</p>
+                    <DrawerBar drawer={drawer} locale={locale} copy={copy} />
 
                     <div className="grid gap-5 lg:grid-cols-[18rem_minmax(0,1fr)]">
                          <section
@@ -235,7 +240,10 @@ export async function BillingPage({
                                                   </div>
                                              </dl>
                                         </div>
-                                        {bill.state === 'ok' ? (
+                                        {bill.state === 'ok' && !drawer ? (
+                                             // Cash goes into the open drawer (Module 3 spec §4)
+                                             <Note>{m.errors.drawerClosed}</Note>
+                                        ) : bill.state === 'ok' ? (
                                              <CashPanel
                                                   key={bill.sessionId}
                                                   sessionId={bill.sessionId}

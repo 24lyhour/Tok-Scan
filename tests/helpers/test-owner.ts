@@ -39,9 +39,11 @@ export async function resetTestOwner(): Promise<void> {
                // Orders before the tables and branches they point at; dishes before categories
                // (a category with dishes can't be deleted)
                for (const collection of [
-                    // Payments before their invoices, invoices before their orders
+                    // Payments before their invoices and drawers, invoices before their orders
                     'payments',
                     'invoices',
+                    'cash-movements',
+                    'cash-drawers',
                     'orders',
                     'table-sessions',
                     'staff-shifts',

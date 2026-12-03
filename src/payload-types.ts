@@ -82,6 +82,8 @@ export interface Config {
     'staff-shifts': StaffShift;
     invoices: Invoice;
     payments: Payment;
+    'cash-drawers': CashDrawer;
+    'cash-movements': CashMovement;
     media: Media;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
@@ -104,6 +106,8 @@ export interface Config {
     'staff-shifts': StaffShiftsSelect<false> | StaffShiftsSelect<true>;
     invoices: InvoicesSelect<false> | InvoicesSelect<true>;
     payments: PaymentsSelect<false> | PaymentsSelect<true>;
+    'cash-drawers': CashDrawersSelect<false> | CashDrawersSelect<true>;
+    'cash-movements': CashMovementsSelect<false> | CashMovementsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -715,11 +719,60 @@ export interface Payment {
   number: string;
   outlet: number | Outlet;
   invoice: number | Invoice;
+  drawer?: (number | null) | CashDrawer;
   method: 'cash' | 'khqr' | 'aba' | 'card' | 'other';
   status: 'pending' | 'paid' | 'failed' | 'refunded';
   amount: number;
   received?: number | null;
   change?: number | null;
+  at: string;
+  by: string;
+  staff?: (number | null) | StaffMember;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "cash-drawers".
+ */
+export interface CashDrawer {
+  id: number;
+  tenant?: (number | null) | Organization;
+  outlet: number | Outlet;
+  status: 'open' | 'closed';
+  openKey?: string | null;
+  float: number;
+  openedAt: string;
+  openedBy: string;
+  openedStaff?: (number | null) | StaffMember;
+  closedAt?: string | null;
+  closedBy?: string | null;
+  closedStaff?: (number | null) | StaffMember;
+  countedUsd?: number | null;
+  countedKhr?: number | null;
+  exchangeRate?: number | null;
+  counted?: number | null;
+  cashSales?: number | null;
+  payIns?: number | null;
+  payOuts?: number | null;
+  expected?: number | null;
+  difference?: number | null;
+  note?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "cash-movements".
+ */
+export interface CashMovement {
+  id: number;
+  tenant?: (number | null) | Organization;
+  outlet: number | Outlet;
+  drawer: number | CashDrawer;
+  kind: 'in' | 'out';
+  amount: number;
+  reason: string;
   at: string;
   by: string;
   staff?: (number | null) | StaffMember;
@@ -805,6 +858,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'payments';
         value: number | Payment;
+      } | null)
+    | ({
+        relationTo: 'cash-drawers';
+        value: number | CashDrawer;
+      } | null)
+    | ({
+        relationTo: 'cash-movements';
+        value: number | CashMovement;
       } | null)
     | ({
         relationTo: 'media';
@@ -1340,11 +1401,58 @@ export interface PaymentsSelect<T extends boolean = true> {
   number?: T;
   outlet?: T;
   invoice?: T;
+  drawer?: T;
   method?: T;
   status?: T;
   amount?: T;
   received?: T;
   change?: T;
+  at?: T;
+  by?: T;
+  staff?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "cash-drawers_select".
+ */
+export interface CashDrawersSelect<T extends boolean = true> {
+  tenant?: T;
+  outlet?: T;
+  status?: T;
+  openKey?: T;
+  float?: T;
+  openedAt?: T;
+  openedBy?: T;
+  openedStaff?: T;
+  closedAt?: T;
+  closedBy?: T;
+  closedStaff?: T;
+  countedUsd?: T;
+  countedKhr?: T;
+  exchangeRate?: T;
+  counted?: T;
+  cashSales?: T;
+  payIns?: T;
+  payOuts?: T;
+  expected?: T;
+  difference?: T;
+  note?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "cash-movements_select".
+ */
+export interface CashMovementsSelect<T extends boolean = true> {
+  tenant?: T;
+  outlet?: T;
+  drawer?: T;
+  kind?: T;
+  amount?: T;
+  reason?: T;
   at?: T;
   by?: T;
   staff?: T;
