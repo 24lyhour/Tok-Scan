@@ -23,7 +23,11 @@ import { type SchemaField, switchField } from '@/shared/lib/validation'
 
 export const SHIFT_GROUPS = ['org', 'own'] as const
 export type ShiftGroup = (typeof SHIFT_GROUPS)[number]
-export const SHIFT_SLOTS = [1, 2, 3] as const satisfies readonly number[]
+/** Slot numbers 1…MAX_SHIFTS (the form posts every slot; empty ones are not saved) */
+export const SHIFT_SLOTS = [1, 2, 3, 4, 5, 6] as const satisfies readonly number[]
+// One slot per allowed shift: fails to compile if MAX_SHIFTS changes without the slots
+const _oneSlotPerShift: (typeof SHIFT_SLOTS)['length'] extends typeof MAX_SHIFTS ? true : never =
+     true
 type Part = 'Id' | 'Name' | 'Starts' | 'Ends' | 'Active'
 
 type SlotKey = `${ShiftGroup}${(typeof SHIFT_SLOTS)[number]}${Part}`
@@ -31,12 +35,16 @@ type SlotKey = `${ShiftGroup}${(typeof SHIFT_SLOTS)[number]}${Part}`
 export const shiftField = (group: ShiftGroup, slot: number, part: Part) =>
      `${group}${slot}${part}` as SlotKey
 
-/** Times offered by default for empty slots: Morning · Afternoon · Night */
-export const DEFAULT_SLOT_TIMES = [
+/** Times offered by default for the first empty slots: Morning · Afternoon · Night */
+const DEFAULT_SLOT_TIMES = [
      { starts: '06:00', ends: '14:00' },
      { starts: '14:00', ends: '22:00' },
      { starts: '22:00', ends: '06:00' },
 ] as const
+
+/** An empty slot's times (slot 4 and later: "Add shift" sets them after the shift before) */
+export const defaultSlotTimes = (index: number) =>
+     DEFAULT_SLOT_TIMES[index] ?? { starts: '06:00', ends: '10:00' }
 
 const ACCOUNT_CODE = new RegExp(`^[A-Za-z0-9.-]{1,${ACCOUNT_CODE_MAX}}$`)
 

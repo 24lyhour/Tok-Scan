@@ -52,6 +52,8 @@ export async function guestEntry(params: GuestParams, searchParams: GuestSearchP
           placed: one(query.placed),
           menuHref: `${base}${search()}`,
           ordersHref: `${base}/orders${search()}`,
+          /** The table's bill (Module 3) */
+          billHref: `${base}/bill${search()}`,
           /** This page in another language */
           languageHref: (to: Locale) => `?${new URLSearchParams({ k: key ?? '', lang: to })}`,
      }

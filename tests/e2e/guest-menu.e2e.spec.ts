@@ -511,6 +511,15 @@ test('Settings → Shifts & accounting: three shifts a day; the Sales summary us
                .getByText('Ends after midnight (next day)'),
      ).toBeVisible()
 
+     // Up to 6 shifts: "Add shift" opens Shift 4, starting where Shift 3 ends; switched off
+     // and unnamed, it isn't saved
+     await expect(page.getByRole('group', { name: 'Shift 4', exact: true })).toBeHidden()
+     await page.getByRole('button', { name: 'Add shift' }).click()
+     const fourth = page.getByRole('group', { name: 'Shift 4', exact: true })
+     await expect(fourth.getByRole('switch', { name: 'Shift 4 · In use' })).toBeChecked()
+     await expect(fourth.getByRole('button', { name: 'Shift 4 · Starts' })).toContainText('6:00 AM')
+     await fourth.getByRole('switch', { name: 'Shift 4 · In use' }).click()
+
      // Overlapping shifts are refused, with the reason
      await pickTime('Shift 2 · Starts', '1:00 PM')
      await page.getByRole('button', { name: 'Save changes' }).click()

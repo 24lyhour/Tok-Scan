@@ -56,10 +56,11 @@ export const settings = {
                'Your work shifts and account codes for the Sales summary report. Each new order is filed in the shift it was placed in.',
           restaurant: 'Restaurant shifts',
           restaurantHint:
-               'Up to 3 shifts, used by every branch unless it sets its own. Turn a shift off to stop using it. The first shift starts the business day; a shift may end after midnight.',
+               'Up to 6 shifts, used by every branch unless it sets its own. Turn a shift off to stop using it. The first shift starts the business day; a shift may end after midnight.',
           shift: 'Shift {n}',
           name: 'Name',
-          placeholders: ['Morning', 'Afternoon', 'Night'],
+          placeholders: ['Morning', 'Afternoon', 'Night'] as string[],
+          addShift: 'Add shift',
           starts: 'Starts',
           ends: 'Ends',
           active: 'In use',

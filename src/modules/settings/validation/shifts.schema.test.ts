@@ -3,17 +3,17 @@ import { describe, expect, it } from 'vitest'
 import { ACCOUNT_DEFAULTS } from '@/modules/tenancy/rules'
 
 import { validate } from './errors'
-import { DEFAULT_SLOT_TIMES, shiftsSchema } from './shifts.schema'
+import { defaultSlotTimes, SHIFT_SLOTS, shiftsSchema } from './shifts.schema'
 
-/** What the form posts: three slots per group (times always set), switches as "on" / "off" */
+/** What the form posts: every slot per group (times always set), switches as "on" / "off" */
 function form(over: Record<string, string> = {}) {
      const values: Record<string, string> = { mode: 'restaurant', ...ACCOUNT_DEFAULTS }
      for (const g of ['org', 'own']) {
-          DEFAULT_SLOT_TIMES.forEach((t, i) => {
-               values[`${g}${i + 1}Name`] = ''
-               values[`${g}${i + 1}Starts`] = t.starts
-               values[`${g}${i + 1}Ends`] = t.ends
-               values[`${g}${i + 1}Active`] = 'off'
+          SHIFT_SLOTS.forEach((n, i) => {
+               values[`${g}${n}Name`] = ''
+               values[`${g}${n}Starts`] = defaultSlotTimes(i).starts
+               values[`${g}${n}Ends`] = defaultSlotTimes(i).ends
+               values[`${g}${n}Active`] = 'off'
           })
      }
      return { ...values, ...over }
@@ -42,6 +42,24 @@ describe('shiftsSchema', () => {
                { id: 'abc', name: 'Morning', starts: '06:00', ends: '14:00', active: true },
                { name: 'Night', starts: '22:00', ends: '06:00', active: false },
           ])
+     })
+
+     it('saves up to 6 shifts: six 4-hour shifts fill the day', () => {
+          const names = ['Breakfast', 'Lunch', 'Afternoon', 'Dinner', 'Late', 'Night']
+          const over: Record<string, string> = {}
+          names.forEach((name, i) => {
+               const at = (h: number) => `${String(h % 24).padStart(2, '0')}:00`
+               over[`org${i + 1}Name`] = name
+               over[`org${i + 1}Active`] = 'on'
+               over[`org${i + 1}Starts`] = at(6 + i * 4)
+               over[`org${i + 1}Ends`] = at(10 + i * 4)
+          })
+          const result = validate(shiftsSchema, form(over))
+          expect(result.ok && result.data.organization.shifts.map((s) => s.name)).toEqual(names)
+          expect(result.ok && result.data.organization.shifts[5]).toMatchObject({
+               starts: '02:00',
+               ends: '06:00',
+          })
      })
 
      it('a shift in use needs a name', () => {

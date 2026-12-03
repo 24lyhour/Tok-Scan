@@ -51,6 +51,7 @@ export const ordering: OrderingContent = {
           ordersTitle: '您的订单 · {table}',
           live: '实时',
           orderMore: '继续点餐',
+          viewBill: '查看账单',
           myOrders: '我的订单',
           noOrders: '还没有订单。',
           total: '合计',
@@ -104,6 +105,8 @@ export const ordering: OrderingContent = {
           newOrder: '新订单 · {table}',
           refresh: '每 10 秒自动更新',
           closeTable: '关台',
+          takePayment: '收款',
+          billRequested: '已请求结账',
           closeTitle: '关闭{table}？',
           closeBody:
                '客人已离开：已上菜的订单将标为“已完成”，餐桌空出给下一批客人，他们不会看到这些订单。',

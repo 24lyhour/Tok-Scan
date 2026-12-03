@@ -96,7 +96,13 @@ export const NAV: { group: NavGroupId; items: NavItem[] }[] = [
                { id: 'orders', icon: ClipboardList, href: APP_ROUTES.orders, need: 'workOrders' },
                // Full screen, no sidebar: the dark ticket board for a kitchen tablet (Module 6)
                { id: 'kitchen', icon: ChefHat, href: APP_ROUTES.kitchen, need: 'workOrders' },
-               { id: 'billing', icon: ReceiptText, need: 'processPayments' },
+               // Tables to pay, the bill, cash (Module 3)
+               {
+                    id: 'billing',
+                    icon: ReceiptText,
+                    href: APP_ROUTES.billing,
+                    need: 'processPayments',
+               },
                { id: 'payments', icon: Wallet, need: 'processPayments' },
                { id: 'tables', icon: UtensilsCrossed, href: APP_ROUTES.tables, need: 'owner' },
                {

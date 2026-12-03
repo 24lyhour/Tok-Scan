@@ -1,6 +1,7 @@
 'use client'
 
-import { Clock, Search, X } from 'lucide-react'
+import { BellRing, Clock, Search, X } from 'lucide-react'
+import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 
 import { useTranslations } from '@/i18n/client'
@@ -8,6 +9,7 @@ import { type FloorTable, TableStatusLegend, toSeatItem } from '@/modules/tables
 import { SeatLayer, type SeatMarker } from '@/shared/components/seat-layers'
 import { toast } from '@/shared/components/toast'
 import { ModalBody, ModalFooter, TokScanModal } from '@/shared/components/tok-scan-modal'
+import { APP_ROUTES } from '@/shared/config/app-routes'
 import { COLORS } from '@/shared/config/colors'
 import { formatMoney, interpolate, plural } from '@/shared/i18n/format'
 import { getLocaleConfig } from '@/shared/i18n/locales'
@@ -81,11 +83,14 @@ export function OrdersWorkspace({
      orders,
      sessions,
      canEdit,
+     canPay,
 }: {
      tables: FloorTable[]
      orders: StaffOrder[]
      sessions: StaffSession[]
      canEdit: boolean
+     /** May take payments: "Take payment" opens Billing with this table (Module 3) */
+     canPay: boolean
 }) {
      const { m, locale } = useTranslations('ordering')
      const tablesText = useTranslations('tables').m
@@ -332,13 +337,27 @@ export function OrdersWorkspace({
                          {visit && (
                               <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
                                    <div className="min-w-0 flex-1">
-                                        <p className="text-sm font-semibold text-ink">
+                                        <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">
                                              {tableName(visit.tableId)}
+                                             {visit.status === 'awaiting_payment' && (
+                                                  <span className="inline-flex items-center gap-1 rounded-full bg-saffron-100 px-2 py-0.5 text-xs font-semibold">
+                                                       <BellRing aria-hidden className="size-3" />
+                                                       {copy.billRequested}
+                                                  </span>
+                                             )}
                                         </p>
                                         <p className="tabular text-xs text-ink-2">
                                              {copy.bill} · {formatMoney(visit.total)}
                                         </p>
                                    </div>
+                                   {canPay && (
+                                        <Link
+                                             href={`${APP_ROUTES.billing}?visit=${visit.id}`}
+                                             className="flex h-9 items-center rounded-xl bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800"
+                                        >
+                                             {copy.takePayment}
+                                        </Link>
+                                   )}
                                    {canEdit && (
                                         <button
                                              type="button"

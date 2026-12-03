@@ -1,4 +1,4 @@
-import { Check, ChevronLeft, CircleCheck, Plus } from 'lucide-react'
+import { Check, ChevronLeft, CircleCheck, Plus, ReceiptText } from 'lucide-react'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 
@@ -41,7 +41,7 @@ export async function GuestOrdersPage({
      params: GuestParams
      searchParams: GuestSearchParams
 }) {
-     const { payload, entry, locale, placed, menuHref, languageHref } = await guestEntry(
+     const { payload, entry, locale, placed, menuHref, billHref, languageHref } = await guestEntry(
           params,
           searchParams,
      )
@@ -198,17 +198,29 @@ export async function GuestOrdersPage({
                </main>
 
                <div className="fixed inset-x-0 bottom-0 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-                    <a
-                         href={menuHref}
-                         className="mx-auto flex h-12 max-w-md items-center justify-center gap-2 rounded-2xl border border-line bg-white text-sm font-semibold text-ink shadow-popover hover:bg-paper"
-                    >
-                         {orders.length > 0 ? (
-                              <Plus aria-hidden className="size-4" />
-                         ) : (
-                              <Check aria-hidden className="size-4" />
+                    <div className="mx-auto flex max-w-md gap-2">
+                         <a
+                              href={menuHref}
+                              className="flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl border border-line bg-white text-sm font-semibold text-ink shadow-popover hover:bg-paper"
+                         >
+                              {orders.length > 0 ? (
+                                   <Plus aria-hidden className="size-4" />
+                              ) : (
+                                   <Check aria-hidden className="size-4" />
+                              )}
+                              {m.orderMore}
+                         </a>
+                         {/* The table's bill, Request bill, and the receipt once paid (Module 3) */}
+                         {orders.length > 0 && (
+                              <a
+                                   href={billHref}
+                                   className="flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-brand-700 text-sm font-semibold text-white shadow-popover hover:bg-brand-800"
+                              >
+                                   <ReceiptText aria-hidden className="size-4" />
+                                   {m.viewBill}
+                              </a>
                          )}
-                         {m.orderMore}
-                    </a>
+                    </div>
                </div>
           </div>
      )

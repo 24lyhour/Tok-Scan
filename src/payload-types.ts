@@ -80,6 +80,8 @@ export interface Config {
     orders: Order;
     'staff-members': StaffMember;
     'staff-shifts': StaffShift;
+    invoices: Invoice;
+    payments: Payment;
     media: Media;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
@@ -100,6 +102,8 @@ export interface Config {
     orders: OrdersSelect<false> | OrdersSelect<true>;
     'staff-members': StaffMembersSelect<false> | StaffMembersSelect<true>;
     'staff-shifts': StaffShiftsSelect<false> | StaffShiftsSelect<true>;
+    invoices: InvoicesSelect<false> | InvoicesSelect<true>;
+    payments: PaymentsSelect<false> | PaymentsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -674,6 +678,56 @@ export interface StaffShift {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "invoices".
+ */
+export interface Invoice {
+  id: number;
+  tenant?: (number | null) | Organization;
+  number: string;
+  outlet: number | Outlet;
+  table: number | Table;
+  session: number | TableSession;
+  orders?: (number | Order)[] | null;
+  billKey: string;
+  status: 'unpaid' | 'partial' | 'paid' | 'refunded';
+  subtotal: number;
+  discount: number;
+  serviceCharge: number;
+  vat: number;
+  total: number;
+  paid: number;
+  exchangeRate: number;
+  totalKhr: number;
+  issuedAt: string;
+  paidAt?: string | null;
+  by: string;
+  staff?: (number | null) | StaffMember;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payments".
+ */
+export interface Payment {
+  id: number;
+  tenant?: (number | null) | Organization;
+  number: string;
+  outlet: number | Outlet;
+  invoice: number | Invoice;
+  method: 'cash' | 'khqr' | 'aba' | 'card' | 'other';
+  status: 'pending' | 'paid' | 'failed' | 'refunded';
+  amount: number;
+  received?: number | null;
+  change?: number | null;
+  at: string;
+  by: string;
+  staff?: (number | null) | StaffMember;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -743,6 +797,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'staff-shifts';
         value: number | StaffShift;
+      } | null)
+    | ({
+        relationTo: 'invoices';
+        value: number | Invoice;
+      } | null)
+    | ({
+        relationTo: 'payments';
+        value: number | Payment;
       } | null)
     | ({
         relationTo: 'media';
@@ -1238,6 +1300,54 @@ export interface StaffShiftsSelect<T extends boolean = true> {
   closedAt?: T;
   closedBy?: T;
   report?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "invoices_select".
+ */
+export interface InvoicesSelect<T extends boolean = true> {
+  tenant?: T;
+  number?: T;
+  outlet?: T;
+  table?: T;
+  session?: T;
+  orders?: T;
+  billKey?: T;
+  status?: T;
+  subtotal?: T;
+  discount?: T;
+  serviceCharge?: T;
+  vat?: T;
+  total?: T;
+  paid?: T;
+  exchangeRate?: T;
+  totalKhr?: T;
+  issuedAt?: T;
+  paidAt?: T;
+  by?: T;
+  staff?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payments_select".
+ */
+export interface PaymentsSelect<T extends boolean = true> {
+  tenant?: T;
+  number?: T;
+  outlet?: T;
+  invoice?: T;
+  method?: T;
+  status?: T;
+  amount?: T;
+  received?: T;
+  change?: T;
+  at?: T;
+  by?: T;
+  staff?: T;
   updatedAt?: T;
   createdAt?: T;
 }

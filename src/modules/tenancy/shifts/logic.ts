@@ -1,5 +1,5 @@
 /**
- * Work shifts (Sales summary report), pure. A restaurant sets up to 3 shifts by clock time, each
+ * Work shifts (Sales summary report), pure. A restaurant sets up to 6 shifts by clock time, each
  * on or off (e.g. Morning 06:00–14:00 · Afternoon 14:00–22:00 · Night 22:00–06:00); a branch uses
  * them or sets its own. No shift on = one "All day" shift.
  *
@@ -10,7 +10,8 @@
  */
 import { TIME_PATTERN } from '@/shared/lib/time'
 
-export const MAX_SHIFTS = 3
+/** Enough for breakfast · lunch · afternoon · dinner · late night, and one more */
+export const MAX_SHIFTS = 6
 export const SHIFT_NAME_MAX = 30
 
 /** The reports' own buckets: their tokens ('all-day', 'outside') */

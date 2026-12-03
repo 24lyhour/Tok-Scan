@@ -37,6 +37,8 @@ export async function OrdersPage() {
                     sessions={sessions}
                     // Every order step: the owner, or staff who may work orders (guide p.17)
                     canEdit={can.workOrders}
+                    // Take payment → Billing (Module 3): the owner, Manager, Cashier
+                    canPay={can.processPayments}
                />
           </TranslationsProvider>
      )

@@ -27,6 +27,8 @@ export const APP_ROUTES = {
      orders: '/orders',
      /** Kitchen display (Module 6): the dark 3-column ticket board, full screen (no sidebar) */
      kitchen: '/kitchen',
+     /** Billing (Module 3): tables to pay, the bill, cash payment (`?visit=` picks a table's visit) */
+     billing: '/billing',
      tables: '/tables',
      /** Sales Reports (Module 11) → Summary: the closing report per business day and shift
       *  (`?from=&to=&scope=all`; the other report tabs take the same query) */

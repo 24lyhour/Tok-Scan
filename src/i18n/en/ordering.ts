@@ -53,6 +53,8 @@ export type OrderingContent = {
           ordersTitle: string
           live: string
           orderMore: string
+          /** The bill (Module 3) */
+          viewBill: string
           myOrders: string
           noOrders: string
           total: string
@@ -97,6 +99,9 @@ export type OrderingContent = {
           newOrder: string
           refresh: string
           closeTable: string
+          /** Opens Billing with this table (Module 3) */
+          takePayment: string
+          billRequested: string
           /** `{table}` */
           closeTitle: string
           closeBody: string
@@ -204,6 +209,7 @@ export const ordering: OrderingContent = {
           ordersTitle: 'Your orders · {table}',
           live: 'Live',
           orderMore: 'Order more',
+          viewBill: 'View bill',
           myOrders: 'My orders',
           noOrders: 'No orders yet.',
           total: 'Total',
@@ -257,6 +263,8 @@ export const ordering: OrderingContent = {
           newOrder: 'New order · {table}',
           refresh: 'Updates every 10 seconds',
           closeTable: 'Close table',
+          takePayment: 'Take payment',
+          billRequested: 'Bill requested',
           closeTitle: 'Close {table}?',
           closeBody:
                'The guests have left: their served orders become Completed and the table is free for the next guests, who won’t see these orders.',

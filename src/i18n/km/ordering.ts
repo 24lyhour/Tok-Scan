@@ -51,6 +51,7 @@ export const ordering: OrderingContent = {
           ordersTitle: 'ការកុម្ម៉ង់របស់អ្នក · {table}',
           live: 'ផ្ទាល់',
           orderMore: 'កុម្ម៉ង់បន្ថែម',
+          viewBill: 'មើលវិក្កយបត្រ',
           myOrders: 'ការកុម្ម៉ង់របស់ខ្ញុំ',
           noOrders: 'មិនទាន់មានការកុម្ម៉ង់។',
           total: 'សរុប',
@@ -104,6 +105,8 @@ export const ordering: OrderingContent = {
           newOrder: 'ការកុម្ម៉ង់ថ្មី · {table}',
           refresh: 'ធ្វើបច្ចុប្បន្នភាពរៀងរាល់ ១០ វិនាទី',
           closeTable: 'បិទតុ',
+          takePayment: 'គិតលុយ',
+          billRequested: 'សុំវិក្កយបត្រ',
           closeTitle: 'បិទ {table}?',
           closeBody:
                'ភ្ញៀវបានចាកចេញហើយ៖ ការកុម្ម៉ង់ដែលបានបម្រើរួច នឹងក្លាយជា “បានបញ្ចប់” ហើយតុនេះទំនេរសម្រាប់ភ្ញៀវបន្ទាប់ ដែលនឹងមិនឃើញការកុម្ម៉ង់ទាំងនេះទេ។',
