@@ -25,6 +25,8 @@ export const APP_ROUTES = {
                : '/menu/design/preview',
      /** Orders (Module 1): floor plan, order tasks, order detail */
      orders: '/orders',
+     /** Kitchen display (Module 6): the dark 3-column ticket board, full screen (no sidebar) */
+     kitchen: '/kitchen',
      tables: '/tables',
      /** Sales Reports (Module 11) → Summary: the closing report per business day and shift
       *  (`?from=&to=&scope=all`; the other report tabs take the same query) */

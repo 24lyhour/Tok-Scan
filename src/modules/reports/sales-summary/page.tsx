@@ -377,7 +377,8 @@ export async function SalesSummaryPage({
                     </ul>
                )}
 
-               {empty && section !== 'transactions' ? (
+               {/* By staff keeps its Staff shifts card: a shift can have no orders */}
+               {empty && section !== 'transactions' && section !== 'staff' ? (
                     <Note>{s.empty}</Note>
                ) : section === 'summary' ? (
                     <ReportCard title={s.shifts}>
@@ -401,12 +402,16 @@ export async function SalesSummaryPage({
                     />
                ) : section === 'staff' ? (
                     <div className="space-y-4">
-                         <ReportCard title={s.staff}>
-                              {sheet('staff') && (
-                                   <SheetTable sheet={sheet('staff')!} label={s.staff} />
-                              )}
-                              <p className="mt-3 text-xs text-ink-3">{s.staffNote}</p>
-                         </ReportCard>
+                         {empty ? (
+                              <Note>{s.empty}</Note>
+                         ) : (
+                              <ReportCard title={s.staff}>
+                                   {sheet('staff') && (
+                                        <SheetTable sheet={sheet('staff')!} label={s.staff} />
+                                   )}
+                                   <p className="mt-3 text-xs text-ink-3">{s.staffNote}</p>
+                              </ReportCard>
+                         )}
                          <ReportCard title={s.staffShifts}>
                               {sheet('shifts') && sheet('shifts')!.rows.length > 1 ? (
                                    <SheetTable sheet={sheet('shifts')!} label={s.staffShifts} />

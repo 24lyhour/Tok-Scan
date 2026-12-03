@@ -9,3 +9,4 @@
 export { GuestTablePage, guestTableMetadata } from './guest/page'
 export { GuestOrdersPage, guestOrdersMetadata } from './guest/orders-page'
 export { OrdersPage, ordersMetadata } from './orders/page'
+export { KitchenPage, kitchenMetadata } from './kitchen/page'

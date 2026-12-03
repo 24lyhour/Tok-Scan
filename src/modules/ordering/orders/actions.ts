@@ -5,13 +5,12 @@ import { revalidatePath } from 'next/cache'
 import { getOrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 
-import { SERVER_WRITE } from '../collections/server-write'
-import { canMove, STATUS_TIME_FIELD } from '../logic/lifecycle'
-import { closeVisit, keepActivity } from '../server/visits'
-import type { OrderingErrorCode } from '../validation/errors'
+import { canMove } from '../logic/lifecycle'
+import { moveOrder, type MoveOrderResult } from '../server/move-order'
+import { closeVisit } from '../server/visits'
 import { closeTableSchema, setStatusSchema } from '../validation/order.schema'
 
-export type SetStatusResult = { ok: true } | { ok: false; error: OrderingErrorCode }
+export type SetStatusResult = MoveOrderResult
 export type CloseTableResult = SetStatusResult
 
 /**
@@ -21,53 +20,14 @@ export type CloseTableResult = SetStatusResult
  * the order's activity log with who (name + staff id — their shift report counts it) and when.
  */
 export async function setOrderStatus(input: unknown): Promise<SetStatusResult> {
-     const { payload, user, outlet, can, member } = await getOrgContext()
+     const ctx = await getOrgContext()
      const parsed = setStatusSchema.safeParse(input)
-     if (!can.workOrders || !parsed.success) return { ok: false, error: 'generic' }
+     if (!ctx.can.workOrders || !parsed.success) return { ok: false, error: 'generic' }
      const { id, status } = parsed.data
 
-     try {
-          const { docs } = await payload.find({
-               collection: 'orders',
-               where: { id: { equals: id }, outlet: { equals: outlet.id } },
-               limit: 1,
-               depth: 0,
-               user,
-               overrideAccess: false,
-          })
-          const order = docs[0]
-          if (!order) return { ok: false, error: 'generic' }
-          if (!canMove(order.status, status)) return { ok: false, error: 'statusInvalid' }
-
-          const at = new Date().toISOString()
-          // As the staff member (their access rules apply); `serverWrite` lets this server code
-          // write the activity log and step times, which nobody can edit from outside
-          await payload.update({
-               collection: 'orders',
-               id: order.id,
-               data: {
-                    status,
-                    [STATUS_TIME_FIELD[status]]: at,
-                    activity: [
-                         ...keepActivity(order.activity),
-                         {
-                              at,
-                              status,
-                              by: member?.name ?? (user.name?.trim() || user.email),
-                              staff: member?.id ?? null,
-                         },
-                    ],
-               },
-               user,
-               overrideAccess: false,
-               context: SERVER_WRITE,
-          })
-     } catch (error) {
-          payload.logger.error({ err: error, msg: 'Ordering: changing an order status failed' })
-          return { ok: false, error: 'generic' }
-     }
-     revalidatePath(APP_ROUTES.orders)
-     return { ok: true }
+     const result = await moveOrder(ctx, id, (from) => (canMove(from, status) ? [status] : null))
+     if (result.ok) revalidatePath(APP_ROUTES.orders)
+     return result
 }
 
 /**

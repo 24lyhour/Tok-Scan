@@ -11,7 +11,7 @@ import { interpolate } from '@/shared/i18n/format'
 
 import { ExitStaffMode } from './components/exit-staff-mode'
 import { PinPad } from './components/pin-pad'
-import { RestaurantClock } from './components/restaurant-clock'
+import { RestaurantClock } from '@/shared/components/restaurant-clock'
 
 /** The branch and the time the pad opened */
 async function padData() {

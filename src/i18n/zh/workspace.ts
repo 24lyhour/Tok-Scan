@@ -20,6 +20,7 @@ export const workspace: WorkspaceContent = {
                products: '商品',
                design: '菜单设计',
                orders: '订单',
+               kitchen: '厨房显示屏',
                billing: '账单',
                payments: '付款',
                tables: '餐桌',

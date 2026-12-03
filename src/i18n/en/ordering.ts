@@ -109,6 +109,48 @@ export type OrderingContent = {
           /** Staff words for each status */
           status: Record<OrderStatus, string>
      }
+     /** Kitchen display (Module 6, guide p.13): /kitchen, full screen */
+     kitchen: {
+          metaTitle: string
+          /** Header: "Kitchen Display" */
+          title: string
+          /** `{org} · {branch}` */
+          branch: string
+          /** `{seconds}` — the green pill */
+          live: string
+          /** The three columns (region names) */
+          columns: { new: string; preparing: string; ready: string }
+          /** A column with no ticket */
+          empty: { new: string; preparing: string; ready: string }
+          /** `{number} · {items} · {source}` — "#0158 · 3 items · QR" (`{number}` has the #) */
+          ticket: string
+          /** Ticket's accessible name: `{number}`, `{table}` */
+          ticketLabel: string
+          source: { qr: string; waiter: string }
+          /** `{time}` — "0:42 elapsed" */
+          elapsed: string
+          /** `{time}` — "18:20 OVERDUE" */
+          overdue: string
+          /** The whole order's note */
+          orderNote: string
+          accept: string
+          reject: string
+          ready: string
+          served: string
+          /** Reject = cancel: `{number}` */
+          rejectTitle: string
+          rejectBody: string
+          keep: string
+          /** A dish line's done tick (accessible name): `{name}` */
+          itemDone: string
+          /** Ticks stay on this device only (first version) */
+          itemDoneHint: string
+          sound: { on: string; off: string }
+          /** Back to the app: the owner → Orders, a staff device → My shift */
+          back: { orders: string; myShift: string }
+          /** Toast + flash on a new ticket: `{table}` */
+          newTicket: string
+     }
      errors: Record<OrderingErrorCode, string>
 }
 
@@ -231,6 +273,36 @@ export const ordering: OrderingContent = {
                completed: 'Completed',
                cancelled: 'Cancelled',
           },
+     },
+     kitchen: {
+          metaTitle: 'Kitchen display',
+          title: 'Kitchen Display',
+          branch: '{org} · {branch}',
+          live: 'Live · synced {seconds}s ago',
+          columns: { new: 'New orders', preparing: 'Preparing', ready: 'Ready to serve' },
+          empty: {
+               new: 'No new orders. New ones appear here with a sound.',
+               preparing: 'Nothing cooking.',
+               ready: 'Nothing waiting to be served.',
+          },
+          ticket: '{number} · {items} · {source}',
+          ticketLabel: 'Order {number} · Table {table}',
+          source: { qr: 'QR', waiter: 'Waiter' },
+          elapsed: '{time} elapsed',
+          overdue: '{time} OVERDUE',
+          orderNote: 'Order note',
+          accept: 'Accept',
+          reject: 'Reject',
+          ready: 'Mark ready',
+          served: 'Served',
+          rejectTitle: 'Reject order {number}?',
+          rejectBody: 'The guest will see it as cancelled. This can’t be undone.',
+          keep: 'Keep order',
+          itemDone: '{name} done',
+          itemDoneHint: 'Tap a dish to tick it off (on this screen only).',
+          sound: { on: 'Sound on', off: 'Sound off' },
+          back: { orders: 'Orders', myShift: 'My shift' },
+          newTicket: 'New order · Table {table}',
      },
      errors: {
           invalidTable:

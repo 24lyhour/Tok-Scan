@@ -1,0 +1,48 @@
+/**
+ * Kitchen display (Module 6, guide p.13), pure: which column a ticket is in, and the steps one tap
+ * makes. Decided 2026-11-30 (design-guide §7): **Accept = start cooking** — one tap records both
+ * Confirmed and Preparing; the kitchen or a waiter taps **Served** (Completed comes with the bill).
+ */
+import type { OrderStatus } from '../collections/orders/constants'
+import { canMove, nextStatus } from './lifecycle'
+
+/** The board's three columns, left to right */
+export const KITCHEN_COLUMNS = ['new', 'preparing', 'ready'] as const
+export type KitchenColumn = (typeof KITCHEN_COLUMNS)[number]
+
+/** Where an order's ticket is (null = not on the board: served, completed or cancelled) */
+export function columnOf(status: OrderStatus): KitchenColumn | null {
+     if (status === 'pending') return 'new'
+     // An order accepted on the Orders page but not started yet is cooked next: same column
+     if (status === 'confirmed' || status === 'preparing') return 'preparing'
+     if (status === 'ready') return 'ready'
+     return null
+}
+
+/** What a kitchen button asks for: Accept, Mark ready, Served, or Reject */
+export const KITCHEN_TARGETS = ['preparing', 'ready', 'served', 'cancelled'] as const
+export type KitchenTarget = (typeof KITCHEN_TARGETS)[number]
+
+/**
+ * The statuses one tap goes through, in order, to reach `to` from `from` — each one is written
+ * with its time and in the activity log. Null = not allowed (already moved on by another device,
+ * or a jump the kitchen may not make). Reject = cancel, only before cooking starts (guide p.19).
+ */
+export function kitchenSteps(from: OrderStatus, to: KitchenTarget): OrderStatus[] | null {
+     if (to === 'cancelled') return canMove(from, 'cancelled') ? ['cancelled'] : null
+     const column = columnOf(from)
+     // Each button belongs to one column: Accept on New, Mark ready on Preparing, Served on Ready
+     const allowed =
+          (to === 'preparing' && column === 'new') ||
+          (to === 'ready' && column === 'preparing') ||
+          (to === 'served' && column === 'ready')
+     if (!allowed) return null
+     const steps: OrderStatus[] = []
+     for (let at = from; at !== to;) {
+          const next = nextStatus(at)
+          if (!next) return null
+          steps.push(next)
+          at = next
+     }
+     return steps
+}

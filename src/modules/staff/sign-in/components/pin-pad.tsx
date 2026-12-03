@@ -53,20 +53,20 @@ export function PinPad({ m }: { m: StaffContent['pad'] & { errors: StaffContent[
           [m.errors, router],
      )
 
+     // Sign in only from here, never inside a state update: React may replay an update, which
+     // would send the PIN again and again
      const press = useCallback(
           (key: (typeof KEYS)[number]) => {
                if (blocked) return
                setError(null)
                if (key === 'clear') return setDigits('')
-               if (key === 'back') return setDigits((d) => d.slice(0, -1))
-               setDigits((d) => {
-                    if (d.length >= PIN_LENGTH) return d
-                    const next = d + key
-                    if (next.length === PIN_LENGTH) submit(next)
-                    return next
-               })
+               if (key === 'back') return setDigits(digits.slice(0, -1))
+               if (digits.length >= PIN_LENGTH) return
+               const next = digits + key
+               setDigits(next)
+               if (next.length === PIN_LENGTH) submit(next)
           },
-          [blocked, submit],
+          [blocked, digits, submit],
      )
 
      // A keyboard works too (a PC at the cashier)

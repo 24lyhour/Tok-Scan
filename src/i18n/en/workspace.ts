@@ -23,6 +23,7 @@ export const workspace = {
                products: 'Products',
                design: 'Menu design',
                orders: 'Orders',
+               kitchen: 'Kitchen display',
                billing: 'Billing',
                payments: 'Payments',
                tables: 'Tables',

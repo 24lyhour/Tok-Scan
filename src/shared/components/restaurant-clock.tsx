@@ -4,8 +4,7 @@ import { useEffect, useState } from 'react'
 
 import { formatTime } from '@/shared/i18n/format'
 import type { Locale } from '@/shared/i18n/locales'
-
-import { clockOf } from '../../logic/clock'
+import { clockAtRestaurant } from '@/shared/lib/time'
 
 /** The restaurant's time, updated every 15 s (the server renders the first one) */
 export function RestaurantClock({ initial, locale }: { initial: number; locale: Locale }) {
@@ -14,5 +13,9 @@ export function RestaurantClock({ initial, locale }: { initial: number; locale: 
           const timer = setInterval(() => setNow(Date.now()), 15_000)
           return () => clearInterval(timer)
      }, [])
-     return <time className="tabular">{formatTime(clockOf(now), locale)}</time>
+     return (
+          <time className="tabular">
+               {formatTime(clockAtRestaurant(new Date(now)).time, locale)}
+          </time>
+     )
 }

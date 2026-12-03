@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { optionalText } from '@/shared/lib/validation'
 
 import { ORDER_LIMITS } from '../collections/orders/constants'
+import { KITCHEN_TARGETS } from '../logic/kitchen'
 
 const index = z.number().int().min(0).max(99)
 
@@ -46,3 +47,9 @@ export const setStatusSchema = z.object({
 
 /** Staff "Close table": which visit */
 export const closeTableSchema = z.object({ sessionId: z.number().int().positive() })
+
+/** A kitchen display button: which order, and Accept (preparing) / Mark ready / Served / Reject */
+export const kitchenStepSchema = z.object({
+     id: z.number().int().positive(),
+     to: z.enum(KITCHEN_TARGETS),
+})

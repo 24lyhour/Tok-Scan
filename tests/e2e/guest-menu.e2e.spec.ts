@@ -352,7 +352,11 @@ test('Sales Reports tabs: Summary, Transactions, By staff, By item, Journal — 
      await page.getByRole('link', { name: /^Cancelled/ }).click()
      await expect(page).toHaveURL(/tab=cancelled/)
      await expect(page.getByText('No transactions match these filters.')).toBeVisible()
-     await page.getByRole('link', { name: 'Clear filters' }).click()
+     // The filter bar's "Clear all" (the report card has one too)
+     await page
+          .getByRole('group', { name: 'Filters:' })
+          .getByRole('link', { name: 'Clear all' })
+          .click()
      await page.getByRole('combobox', { name: 'Served by' }).selectOption('E2E Owner')
      await page.getByRole('searchbox', { name: 'Search order, table or staff' }).fill('T01')
      await page.getByRole('button', { name: 'Filter', exact: true }).click()
@@ -405,14 +409,21 @@ test('Export to Excel: the preview shows each sheet; the .xlsx has the same shee
           .click()
      await expect(preview.getByRole('tab', { name: 'Journal' })).toHaveCount(0)
      // No sheet at all: nothing to download
-     for (const name of ['Summary by shift', 'Item sales', 'Order list', 'Sales by staff']) {
+     const others = [
+          'Summary by shift',
+          'Item sales',
+          'Order list',
+          'Sales by staff',
+          'Staff shifts',
+     ]
+     for (const name of others) {
           await dialog.getByRole('group', { name: 'Sheets' }).getByRole('button', { name }).click()
      }
      await expect(dialog.getByRole('alert')).toHaveText('Choose at least one sheet.')
-     for (const name of ['Summary by shift', 'Item sales', 'Order list', 'Sales by staff']) {
+     for (const name of others) {
           await dialog.getByRole('group', { name: 'Sheets' }).getByRole('button', { name }).click()
      }
-     await expect(preview.getByRole('tab')).toHaveCount(4)
+     await expect(preview.getByRole('tab')).toHaveCount(5)
 
      if (process.env.E2E_SCREENSHOTS) {
           await page.screenshot({ path: `${process.env.E2E_SCREENSHOTS}/sales-export.png` })
@@ -432,6 +443,7 @@ test('Export to Excel: the preview shows each sheet; the .xlsx has the same shee
           'Item sales',
           'Order list',
           'Sales by staff',
+          'Staff shifts',
      ])
 
      const summary = book.getWorksheet('Summary by shift')!
