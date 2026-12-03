@@ -21,6 +21,8 @@ import * as migration_20261203_041557_cash_drawer from './20261203_041557_cash_d
 import * as migration_20261203_043710_discounts_refunds from './20261203_043710_discounts_refunds';
 import * as migration_20261203_050937_takeaway from './20261203_050937_takeaway';
 import * as migration_20261203_064551_order_paid_at from './20261203_064551_order_paid_at';
+import * as migration_20261203_081843_cash_riel from './20261203_081843_cash_riel';
+import * as migration_20261203_082732_kitchen_display from './20261203_082732_kitchen_display';
 
 export const migrations = [
   {
@@ -136,6 +138,16 @@ export const migrations = [
   {
     up: migration_20261203_064551_order_paid_at.up,
     down: migration_20261203_064551_order_paid_at.down,
-    name: '20261203_064551_order_paid_at'
+    name: '20261203_064551_order_paid_at',
+  },
+  {
+    up: migration_20261203_081843_cash_riel.up,
+    down: migration_20261203_081843_cash_riel.down,
+    name: '20261203_081843_cash_riel',
+  },
+  {
+    up: migration_20261203_082732_kitchen_display.up,
+    down: migration_20261203_082732_kitchen_display.down,
+    name: '20261203_082732_kitchen_display'
   },
 ];

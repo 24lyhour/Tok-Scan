@@ -3,7 +3,7 @@ import 'server-only'
 import type { OrgContext } from '@/modules/tenancy'
 import type { CashDrawer } from '@/payload-types'
 
-import type { MovementKind } from '../collections/cash-movements/constants'
+import type { CashCurrency, MovementKind } from '../collections/cash-movements/constants'
 import type { DrawerTotals } from '../logic/drawer'
 import { findOpenDrawer, loadDrawerActivity } from '../server/drawer'
 
@@ -15,7 +15,25 @@ export type OpenDrawer = {
      totals: DrawerTotals
      /** Cash payments taken into it */
      sales: number
-     movements: { at: string; kind: MovementKind; amount: number; reason: string; by: string }[]
+     /** Those payments: the bill, what was handed over and the change given back (oldest first) */
+     payments: {
+          at: string
+          by: string
+          invoice: string
+          amount: number
+          received: number
+          change: number
+          receivedKhr: number
+          changeKhr: number
+     }[]
+     movements: {
+          at: string
+          kind: MovementKind
+          currency: CashCurrency
+          amount: number
+          reason: string
+          by: string
+     }[]
 }
 
 export type ClosedDrawer = Pick<
@@ -25,9 +43,13 @@ export type ClosedDrawer = Pick<
      | 'closedAt'
      | 'closedBy'
      | 'float'
+     | 'floatKhr'
      | 'expected'
      | 'counted'
      | 'difference'
+     | 'countedKhr'
+     | 'expectedKhr'
+     | 'differenceKhr'
      | 'note'
 >
 
@@ -44,16 +66,38 @@ export async function loadOpenDrawer({
      const readAs = { user, overrideAccess: false } as const
      const drawer = await findOpenDrawer(payload, scope, readAs)
      if (!drawer) return null
-     const { movements, sales, totals } = await loadDrawerActivity(payload, scope, drawer, readAs)
+     const { movements, payments, sales, totals } = await loadDrawerActivity(
+          payload,
+          scope,
+          drawer,
+          readAs,
+     )
+     const invoiceIds = payments.flatMap((p) => (p.invoiceId ? [p.invoiceId] : []))
+     const invoices = invoiceIds.length
+          ? await payload.find({
+                 collection: 'invoices',
+                 where: { tenant: { equals: organization.id }, id: { in: invoiceIds } },
+                 select: { number: true },
+                 pagination: false,
+                 depth: 0,
+                 ...readAs,
+            })
+          : null
+     const numberOf = new Map((invoices?.docs ?? []).map((i) => [i.id, i.number]))
      return {
           id: drawer.id,
           openedAt: drawer.openedAt,
           openedBy: drawer.openedBy,
           totals,
           sales,
+          payments: payments.map(({ invoiceId, ...p }) => ({
+               ...p,
+               invoice: (invoiceId && numberOf.get(invoiceId)) || '',
+          })),
           movements: movements.map((m) => ({
                at: m.at,
                kind: m.kind,
+               currency: m.currency ?? 'USD',
                amount: m.amount,
                reason: m.reason,
                by: m.by,
@@ -79,17 +123,20 @@ export async function loadClosedDrawers(
           user,
           overrideAccess: false,
      })
-     return docs.map(
-          ({ id, openedAt, closedAt, closedBy, float, expected, counted, difference, note }) => ({
-               id,
-               openedAt,
-               closedAt,
-               closedBy,
-               float,
-               expected,
-               counted,
-               difference,
-               note,
-          }),
-     )
+     return docs.map((d) => ({
+          id: d.id,
+          openedAt: d.openedAt,
+          closedAt: d.closedAt,
+          closedBy: d.closedBy,
+          float: d.float,
+          floatKhr: d.floatKhr,
+          expected: d.expected,
+          counted: d.counted,
+          difference: d.difference,
+          countedKhr: d.countedKhr,
+          // Empty on drawers closed before Riel was kept apart (one total then)
+          expectedKhr: d.expectedKhr,
+          differenceKhr: d.differenceKhr,
+          note: d.note,
+     }))
 }

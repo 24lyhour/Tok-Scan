@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { ORDER_STATUSES } from '../collections/orders/constants'
-import { columnOf, isOverdue, kitchenSteps, ticketClock } from './kitchen'
+import { columnOf, isOverdue, kitchenSteps, ticketClock, usesKitchen } from './kitchen'
 
 describe('kitchen display', () => {
      it('puts each active order in one column', () => {
@@ -61,5 +61,14 @@ describe('kitchen display', () => {
           expect(isOverdue('new', 15 * 60_000)).toBe(true)
           expect(isOverdue('preparing', 20 * 60_000)).toBe(true)
           expect(isOverdue('ready', 60 * 60_000)).toBe(false)
+     })
+})
+
+describe('usesKitchen', () => {
+     it('on unless the branch switched it off (counter service)', () => {
+          expect(usesKitchen({ kitchenDisplay: true })).toBe(true)
+          expect(usesKitchen({ kitchenDisplay: null })).toBe(true)
+          expect(usesKitchen({})).toBe(true)
+          expect(usesKitchen({ kitchenDisplay: false })).toBe(false)
      })
 })

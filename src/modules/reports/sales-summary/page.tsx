@@ -26,6 +26,7 @@ import { formatMoney, interpolate, localizeDigits } from '@/shared/i18n/format'
 import { cn } from '@/shared/lib/utils'
 
 import { ActiveFilters, type ReportChip } from '../components/active-filters'
+import { DrawersReport } from '../components/drawers-report'
 import { ReportCard } from '../components/report-card'
 import { ReportsTabs, SECTION_HREF, type ReportSection } from '../components/reports-tabs'
 import { shiftHours } from '../components/shift-hours'
@@ -33,6 +34,7 @@ import { daysBetween } from '../logic/day-range'
 import type { ExportSheetId } from '../logic/export-sheets'
 import { summaryQuery } from '../logic/summary-filters'
 import { parseTransactionsQuery } from '../logic/transactions'
+import { loadDrawerReport } from '../server/cash-drawers'
 import { ExportDialog } from './components/export-dialog'
 import { SheetTable } from './components/sheet-table'
 import { Transactions } from './components/transactions'
@@ -52,6 +54,7 @@ const money = (amount: number) => formatMoney(amount, 'USD', { cents: true })
  *   /reports              Summary: key figures + the summary by business day and shift
  *   /reports/transactions every order, filtered (status, search, shift, staff) with its totals
  *   /reports/staff        sales by staff · /reports/items  item sales · /reports/journal  the journal
+ *   /reports/drawers      the cash drawers of the days (dollars and Riel; read only)
  * Every tab shares the toolbar (business days, branch, quick picks, Export to Excel with a
  * preview) and keeps it in the address (?from=&to=&scope=). Owner / admin only.
  */
@@ -131,6 +134,16 @@ export async function SalesSummaryPage({
           { label: s.presets.month, from: addDays(today, -29), to: today },
      ]
      const empty = report.orders.length === 0
+     // Cash drawers (read only): the drawers opened on these days at these branches
+     const drawers =
+          section === 'drawers'
+               ? await loadDrawerReport(view.payload, view.user, {
+                      organizationId: view.organization.id,
+                      outletIds: outlets.map((o) => o.id),
+                      from: filters.from,
+                      to: filters.to,
+                 })
+               : []
      const total = report.total
 
      const kpis: { id: string; label: string; icon: LucideIcon; value: ReactNode; note: string }[] =
@@ -378,7 +391,15 @@ export async function SalesSummaryPage({
                )}
 
                {/* By staff keeps its Staff shifts card: a shift can have no orders */}
-               {empty && section !== 'transactions' && section !== 'staff' ? (
+               {section === 'drawers' ? (
+                    <DrawersReport
+                         drawers={drawers}
+                         branches={new Map(outlets.map((o) => [o.id, o.name]))}
+                         stampOf={view.stampOf}
+                         copy={m.drawers}
+                         locale={locale}
+                    />
+               ) : empty && section !== 'transactions' && section !== 'staff' ? (
                     <Note>{s.empty}</Note>
                ) : section === 'summary' ? (
                     <ReportCard title={s.shifts}>

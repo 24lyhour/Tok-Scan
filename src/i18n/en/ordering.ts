@@ -174,6 +174,11 @@ export type OrderingContent = {
           add: string
           /** The dish sheet's button on the POS — `{price}` */
           addToOrder: string
+          /** On a dish's photo: it has choices (opens its sheet) */
+          options: string
+          /** `{count}` of this dish on the ticket */
+          inTicket: string
+          badges: { signature: string; bestseller: string }
           noDishes: string
           cart: string
           /** Heading of the ticket's unsent lines */
@@ -185,12 +190,21 @@ export type OrderingContent = {
           more: string
           note: string
           notePlaceholder: string
-          estimate: string
-          /** No table: no service charge */
-          estimateNoService: string
           send: string
           /** No table: sent, then paid at once */
           sendCharge: string
+          subtotal: string
+          serviceCharge: string
+          vat: string
+          total: string
+          /** A table with a bill already: the new items' own total */
+          totalNew: string
+          /** No table, sent then paid: `{number}` `{table}` */
+          sentHeld: string
+          /** Counter service (no Kitchen Display): served at once */
+          addToBill: string
+          chargeNow: string
+          noteNoKitchen: string
           sending: string
           /** `{number}` `{table}` */
           sent: string
@@ -362,6 +376,9 @@ export const ordering: OrderingContent = {
           categories: 'Categories',
           search: 'Search dishes',
           soldOut: 'Sold out',
+          options: 'Options',
+          inTicket: '{count} on the ticket',
+          badges: { signature: 'Signature', bestseller: 'Best seller' },
           add: 'Add {name}',
           addToOrder: 'Add to order · {price}',
           noDishes: 'No dishes to sell yet: add them in Menu Management.',
@@ -372,10 +389,17 @@ export const ordering: OrderingContent = {
           more: 'One more {name}',
           note: 'Note for the kitchen',
           notePlaceholder: 'e.g. Allergies, serve together',
-          estimate: 'Total before service and VAT',
-          estimateNoService: 'Total before VAT',
           send: 'Send to kitchen',
           sendCharge: 'Send & charge',
+          subtotal: 'Subtotal',
+          serviceCharge: 'Service charge',
+          vat: 'VAT',
+          total: 'Total',
+          totalNew: 'New items total',
+          sentHeld: 'Order #{number} saved · the kitchen gets it once paid',
+          addToBill: 'Add to bill',
+          chargeNow: 'Charge',
+          noteNoKitchen: 'Note',
           sending: 'Sending…',
           sent: 'Order #{number} sent · {table}',
           noTable: 'This table isn’t taking orders. Pick another one.',

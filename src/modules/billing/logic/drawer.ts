@@ -92,8 +92,11 @@ export function drawerTotals(drawer: {
 }
 
 /** counted − expected: over (+), short (−) — dollars to the cent, Riel whole */
-export const cashDifference = (counted: number, expected: number, currency: CashCurrency = 'USD') =>
-     currency === 'USD' ? cents(counted - expected) : Math.round(counted - expected)
+export const cashDifference = (
+     counted: number,
+     expected: number,
+     currency: CashCurrency = 'USD',
+) => (currency === 'USD' ? cents(counted - expected) : Math.round(counted - expected))
 
 export type DifferenceKind = 'even' | 'over' | 'short'
 

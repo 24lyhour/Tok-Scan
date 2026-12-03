@@ -105,6 +105,7 @@ export async function salesSummaryFor(params: Params) {
      return {
           ...data,
           today,
+          payload,
           organization,
           outlet,
           user,

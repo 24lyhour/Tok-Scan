@@ -30,7 +30,7 @@ function refresh() {
      revalidatePath(APP_ROUTES.pos)
 }
 
-/** "Open drawer" with the float (Module 3 spec §4) */
+/** "Open drawer" with the float, dollars and Riel (Module 3 spec §4) */
 export async function openCashDrawer(
      _prev: BillingFormState<OpenDrawerField>,
      formData: FormData,
@@ -40,7 +40,7 @@ export async function openCashDrawer(
      const result = validate(openDrawerSchema, formValues(formData))
      if (!result.ok) return { status: 'error', fieldErrors: result.fieldErrors }
 
-     const opened = await openDrawer(ctx, result.data.float)
+     const opened = await openDrawer(ctx, result.data)
      if (!opened.ok) return { status: 'error', formError: opened.error }
      refresh()
      return { status: 'idle' }

@@ -27,19 +27,35 @@ invoice status (#25), rounding (#26), Served → Completed when the bill is paid
 3. **Orders page:** the chosen table's running bill gets **Take payment** → Billing with that table,
    and a **Bill requested** chip. **Close table** works only at $0 (§2).
 4. **Cash drawer (`/billing/drawer`, tab next to _Take payment_):** one drawer per branch.
-     - **Open drawer** with the cash already in it (the **float**, may be $0). Cash can be taken only
-       while the drawer is open; every cash payment is saved with its drawer. The Billing page shows
-       "Drawer: $X · open since 10:00 by Malis" (guide p.14), or a warning while it is closed.
-     - **Pay in / Pay out**: amount + reason (change from the bank, ice from the market), who, when.
-       Never more out than the drawer should hold. Ledger: never edited or deleted.
-     - **Expected in drawer** = float + cash sales + pay ins − pay outs − cash refunds.
-     - **Close drawer**: count the dollars and the Riel (Riel → USD at the branch's rate); the counted
-       total against the expected shows **Even / Over / Short**; a difference needs a **note**. The
-       totals are saved with the closed drawer, so it reads the same forever.
+     - **Dollars and Riel are kept apart** (decision 2026-12-03): each has its own float, cash
+       sales, pay ins / outs and expected amount — dollars to the cent, Riel whole.
+     - **Open drawer** with the cash already in it (the **float**, dollars and Riel, may be 0). Cash
+       can be taken only while the drawer is open; every cash payment is saved with its drawer, with
+       what was handed over and given back in each currency (`received` / `change` in dollars,
+       `receivedKhr` / `changeKhr` in Riel). The POS shows "Drawer: $X + KHR Y · open since 10:00
+       by Malis" (guide p.14), or a warning while it is closed.
+     - **Pay in / Pay out**: dollars or Riel, amount + reason (change from the bank, ice from the
+       market), who, when. Never more out than the drawer holds of that currency. Ledger: never
+       edited or deleted.
+     - **Expected in drawer**, per currency = float + cash sales (handed over − change given back in
+       it) + pay ins − pay outs; cash refunds come out of the dollars.
+     - **Close drawer**: count the dollars and the Riel; each is checked against its own expected
+       amount — **Even / Over / Short** per currency ("Dollars short −$1.00 · Riel even"); a
+       difference in either needs a **note**. The totals are saved with the closed drawer, so it
+       reads the same forever (drawers closed before 2026-12-03: one total, Riel at the rate).
      - Below: the last 20 **closed drawers** (opened, closed, by, float, expected, counted, difference,
        note).
+     - **Sales Reports → Cash drawers** (`/reports/drawers`, read only, owner / managers): every
+       drawer opened on the report's days at the chosen branch(es) — float, cash sales, pay in /
+       out, expected, counted and over / short per currency, with totals. Working the drawer stays
+       on the POS tabs.
 5. **Payment method (Billing, "Take payment"):** **Cash** · **KHQR** · **Card** · **Other**.
-     - Cash: Received, quick amounts and change, as above (needs the open drawer).
+     - Cash (needs the open drawer): what the guest handed over in **dollars and / or Riel** (typed,
+       the keypad — it fills the field last tapped — or Exact / round amounts in either), then the
+       change and how it goes back: **$ + ៛** (whole dollars, the cents in Riel; the default when
+       the drawer has that Riel), **dollars**, or **Riel** (to ៛100). Riel counts at the branch's
+       rate; within ±៛50 of the bill's Riel total is even. Change in Riel is refused when the
+       drawer hasn't that much Riel.
      - KHQR / Card: the staff take it on the bank's own terminal or app, then confirm here; an
        optional **reference** (the bank's transaction number). **Other** (voucher, bank transfer…)
        needs a reference. No drawer needed. Live KHQR / ABA PayWay comes with Module 4.
@@ -70,6 +86,12 @@ invoice status (#25), rounding (#26), Served → Completed when the bill is paid
     `takeaway`, its own visit and bill ("Takeaway #0007", tile "TA"), **no service charge** (guide
     p.18 "Dine-in only"; VAT stays). The kitchen shows a _Takeaway_ ticket; Paid today shows
     _Takeaway_ in the Table column. One order per takeaway (no "Add items").
+11. **Counter service (decision 2026-12-03):** _Settings → Kitchen & service_, per branch — _Send
+    orders to the Kitchen Display_ (on by default). Off (coffee shop, bakery): staff orders are
+    saved **Served at once** (`createOrder` `servedAtOnce`, both steps in the activity), so the bill
+    is charged straight away; the pad's buttons read **Add to bill** / **Charge**; _Kitchen
+    display_ leaves the sidebar. Guest QR orders are unchanged (Pending, accepted on the Orders
+    page). Logic: `usesKitchen(outlet)` (ordering rules).
 
 ## 2. Rules
 

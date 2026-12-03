@@ -388,6 +388,7 @@ export interface Outlet {
         id?: string | null;
       }[]
     | null;
+  kitchenDisplay?: boolean | null;
   /**
    * Staff devices (PIN sign-in) of this branch
    */
@@ -1173,6 +1174,7 @@ export interface OutletsSelect<T extends boolean = true> {
         active?: T;
         id?: T;
       };
+  kitchenDisplay?: T;
   staffDevices?:
     | T
     | {

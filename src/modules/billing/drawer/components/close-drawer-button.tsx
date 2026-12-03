@@ -11,7 +11,8 @@ import { formValues } from '@/shared/lib/validation'
 import { cn } from '@/shared/lib/utils'
 
 import { DRAWER_LIMITS } from '../../collections/cash-drawers/constants'
-import { cashDifference, countedTotal, differenceKind } from '../../logic/drawer'
+import type { CashCurrency } from '../../collections/cash-movements/constants'
+import { cashDifference, differenceKind } from '../../logic/drawer'
 import {
      CLOSE_DRAWER_FIELDS,
      type CloseDrawerField,
@@ -22,18 +23,17 @@ import { closeCashDrawer } from '../actions'
 import { DIFFERENCE_TONE, money, PRIMARY, signedMoney } from './drawer-ui'
 
 /**
- * "Close drawer": count the dollars and the Riel; the counted total (Riel at the branch's rate)
- * against what's expected shows live — Even, Over or Short. A difference needs a note.
+ * "Close drawer": count the dollars and the Riel. Each is checked against what that currency
+ * should be (decision 2026-12-03: never mixed at the rate) and shows live — Even, Over or Short,
+ * e.g. "Dollars short −$1.00 · Riel even". A difference in either needs a note.
  */
 export function CloseDrawerButton({
      drawerId,
      expected,
-     rate,
 }: {
      drawerId: number
-     expected: number
-     /** KHR per USD (0 = Riel can't be counted) */
-     rate: number
+     /** What should be in it: dollars, Riel */
+     expected: { usd: number; khr: number }
 }) {
      const { m } = useTranslations('billing')
      const copy = m.drawer
@@ -57,11 +57,14 @@ export function CloseDrawerButton({
                successMessage={copy.closedToast}
                errorText={(code) => m.errors[code]}
           >
-               {(form) => (
-                    <CountFields form={form} drawerId={drawerId} expected={expected} rate={rate} />
-               )}
+               {(form) => <CountFields form={form} drawerId={drawerId} expected={expected} />}
           </TokScanFormModal>
      )
+}
+
+const amountOf = (text: string) => {
+     const n = Number(text.replace(/,/g, ''))
+     return Number.isFinite(n) && n >= 0 ? n : 0
 }
 
 /** The count, inside the open modal: every opening starts from an empty count */
@@ -69,98 +72,83 @@ function CountFields({
      form,
      drawerId,
      expected,
-     rate,
 }: {
      form: ModalForm<CloseDrawerField, BillingErrorCode>
      drawerId: number
-     expected: number
-     rate: number
+     expected: { usd: number; khr: number }
 }) {
      const copy = useTranslations('billing').m.drawer
      const [usd, setUsd] = useState('')
-     const [khr, setKhr] = useState('0')
-     const amount = (text: string) => {
-          const n = Number(text.replace(/,/g, ''))
-          return Number.isFinite(n) && n >= 0 ? n : 0
-     }
-     const counted = countedTotal(amount(usd), amount(khr), rate)
-     const difference = cashDifference(counted, expected)
-     const kind = differenceKind(difference)
+     const [khr, setKhr] = useState('')
+     const difference = cashDifference(amountOf(usd), expected.usd)
+     const differenceKhr = cashDifference(amountOf(khr), expected.khr, 'KHR')
+     const counting = usd.trim() !== '' || khr.trim() !== ''
+
+     const countField = (
+          name: 'countedUsd' | 'countedKhr',
+          value: string,
+          set: (v: string) => void,
+     ) => (
+          <Field
+               id={form.id(name)}
+               label={name === 'countedUsd' ? copy.countedUsd : copy.countedKhr}
+               error={form.error(name)}
+               required={name === 'countedUsd'}
+          >
+               <input
+                    {...form.fieldProps(name)}
+                    inputMode={name === 'countedUsd' ? 'decimal' : 'numeric'}
+                    autoComplete="off"
+                    required={name === 'countedUsd'}
+                    placeholder="0"
+                    value={value}
+                    onChange={(e) => {
+                         set(e.target.value)
+                         form.clearError(name)
+                    }}
+                    className={`${inputClass} tabular`}
+               />
+          </Field>
+     )
 
      return (
           <div className="space-y-4">
                <input type="hidden" name="drawerId" value={drawerId} />
-               <p className="flex items-baseline justify-between text-sm text-ink-2">
-                    {copy.expected}
-                    <span className="tabular text-lg font-bold text-ink">{money(expected)}</span>
-               </p>
-               <Field
-                    id={form.id('countedUsd')}
-                    label={copy.countedUsd}
-                    error={form.error('countedUsd')}
-                    required
-               >
-                    <input
-                         {...form.fieldProps('countedUsd')}
-                         inputMode="decimal"
-                         autoComplete="off"
-                         required
-                         value={usd}
-                         onChange={(e) => {
-                              setUsd(e.target.value)
-                              form.clearError('countedUsd')
-                         }}
-                         className={`${inputClass} tabular`}
-                    />
-               </Field>
-               {rate > 0 && (
-                    <Field
-                         id={form.id('countedKhr')}
-                         label={copy.countedKhr}
-                         error={form.error('countedKhr')}
-                    >
-                         <input
-                              {...form.fieldProps('countedKhr')}
-                              inputMode="numeric"
-                              autoComplete="off"
-                              value={khr}
-                              onChange={(e) => {
-                                   setKhr(e.target.value)
-                                   form.clearError('countedKhr')
-                              }}
-                              className={`${inputClass} tabular`}
+               {countField('countedUsd', usd, setUsd)}
+               {countField('countedKhr', khr, setKhr)}
+               <table aria-label={copy.difference} className="tabular w-full text-sm">
+                    <thead>
+                         <tr className="text-left text-xs text-ink-3">
+                              <th className="py-1 font-medium">
+                                   <span className="sr-only">{copy.currency}</span>
+                              </th>
+                              <th className="py-1 text-right font-medium">{copy.expected}</th>
+                              <th className="py-1 text-right font-medium">{copy.counted}</th>
+                              <th className="py-1 pl-3 font-medium">{copy.difference}</th>
+                         </tr>
+                    </thead>
+                    <tbody aria-live="polite">
+                         <CountRow
+                              currency="USD"
+                              label={copy.dollars}
+                              expected={expected.usd}
+                              counted={amountOf(usd)}
+                              difference={difference}
                          />
-                    </Field>
-               )}
-               {rate === 0 && <input type="hidden" name="countedKhr" value="0" />}
-               <dl
-                    aria-live="polite"
-                    className="tabular space-y-1 rounded-xl bg-paper px-3 py-2 text-sm"
-               >
-                    <div className="flex justify-between text-ink-2">
-                         <dt>{copy.counted}</dt>
-                         <dd>{money(counted)}</dd>
-                    </div>
-                    <div className="flex items-center justify-between font-semibold text-ink">
-                         <dt>{copy.difference}</dt>
-                         <dd className="flex items-center gap-2">
-                              {signedMoney(difference)}
-                              <span
-                                   className={cn(
-                                        'rounded-full px-2 py-0.5 text-xs',
-                                        DIFFERENCE_TONE[kind],
-                                   )}
-                              >
-                                   {copy.diff[kind]}
-                              </span>
-                         </dd>
-                    </div>
-               </dl>
+                         <CountRow
+                              currency="KHR"
+                              label={copy.riel}
+                              expected={expected.khr}
+                              counted={amountOf(khr)}
+                              difference={differenceKhr}
+                         />
+                    </tbody>
+               </table>
                <Field
                     id={form.id('note')}
                     label={copy.note}
                     error={form.error('note')}
-                    required={usd.trim() !== '' && difference !== 0}
+                    required={counting && (difference !== 0 || differenceKhr !== 0)}
                >
                     <textarea
                          {...form.fieldProps('note')}
@@ -172,5 +160,43 @@ function CountFields({
                     />
                </Field>
           </div>
+     )
+}
+
+/** One currency: expected, counted, then Even / Over / Short with the difference */
+function CountRow({
+     currency,
+     label,
+     expected,
+     counted,
+     difference,
+}: {
+     currency: CashCurrency
+     label: string
+     expected: number
+     counted: number
+     difference: number
+}) {
+     const copy = useTranslations('billing').m.drawer
+     const kind = differenceKind(difference)
+     return (
+          <tr className="border-t border-line">
+               <th scope="row" className="py-2 text-left font-medium text-ink">
+                    {label}
+               </th>
+               <td className="py-2 text-right text-ink-2">{money(expected, currency)}</td>
+               <td className="py-2 text-right text-ink">{money(counted, currency)}</td>
+               <td className="py-2 pl-3">
+                    <span
+                         className={cn(
+                              'inline-block rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap',
+                              DIFFERENCE_TONE[kind],
+                         )}
+                    >
+                         {copy.diff[kind]}
+                         {difference !== 0 && ` ${signedMoney(difference, currency)}`}
+                    </span>
+               </td>
+          </tr>
      )
 }

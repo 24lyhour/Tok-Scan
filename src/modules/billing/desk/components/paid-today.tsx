@@ -3,12 +3,27 @@ import { formatMoney, formatTime, interpolate } from '@/shared/i18n/format'
 import type { Locale } from '@/shared/i18n/locales'
 import { clockAtRestaurant } from '@/shared/lib/time'
 
+import { cashPair } from '../../drawer/components/drawer-ui'
 import type { PaidInvoice } from '../data'
 import { RefundButton } from './refund-button'
 
 const money = (v: number) => formatMoney(v, 'USD', { cents: true })
 
-/** Today's paid invoices (guide p.11–12): number, table, total, method, time — and Refund 🛡 */
+/** "Received $20.00 · change $8.45" / "Received KHR 47,400 · no change" */
+export function cashLine(
+     cash: { received: number; receivedKhr: number; change: number; changeKhr: number },
+     copy: BillingContent['desk'],
+) {
+     const received = cashPair(cash.received, cash.receivedKhr)
+     return cash.change > 0 || cash.changeKhr > 0
+          ? interpolate(copy.cashLine, { received, change: cashPair(cash.change, cash.changeKhr) })
+          : interpolate(copy.cashExact, { received })
+}
+
+/**
+ * Today's paid invoices (guide p.11–12): number, table, total, method (cash: what was handed over
+ * and the change given back), time — and Refund 🛡
+ */
 export function PaidToday({
      paid,
      locale,
@@ -75,6 +90,11 @@ export function PaidToday({
                                              </td>
                                              <td className="px-4 py-2">
                                                   {inv.method ? methods[inv.method] : ''}
+                                                  {inv.cash && (
+                                                       <span className="tabular block text-xs text-ink-2">
+                                                            {cashLine(inv.cash, copy)}
+                                                       </span>
+                                                  )}
                                              </td>
                                              <td className="tabular px-4 py-2">
                                                   {formatTime(

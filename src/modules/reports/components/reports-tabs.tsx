@@ -4,6 +4,7 @@ import {
      Package,
      ReceiptText,
      Users,
+     Wallet,
      type LucideIcon,
 } from 'lucide-react'
 
@@ -11,7 +12,14 @@ import { getTranslations } from '@/i18n/server'
 import { PageTabs } from '@/shared/components/ui/page-tabs'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 
-export const REPORT_SECTIONS = ['summary', 'transactions', 'staff', 'items', 'journal'] as const
+export const REPORT_SECTIONS = [
+     'summary',
+     'transactions',
+     'staff',
+     'items',
+     'journal',
+     'drawers',
+] as const
 export type ReportSection = (typeof REPORT_SECTIONS)[number]
 
 export const SECTION_HREF: Record<ReportSection, string> = {
@@ -20,6 +28,7 @@ export const SECTION_HREF: Record<ReportSection, string> = {
      staff: APP_ROUTES.reportsStaff,
      items: APP_ROUTES.reportsItems,
      journal: APP_ROUTES.reportsJournal,
+     drawers: APP_ROUTES.reportsDrawers,
 }
 const ICON: Record<ReportSection, LucideIcon> = {
      summary: LayoutGrid,
@@ -27,10 +36,12 @@ const ICON: Record<ReportSection, LucideIcon> = {
      staff: Users,
      items: Package,
      journal: BookOpenCheck,
+     drawers: Wallet,
 }
 
 /**
- * Top of every Sales Reports page: Summary · Transactions · By staff · By item · Journal — the same
+ * Top of every Sales Reports page: Summary · Transactions · By staff · By item · Journal · Cash
+ * drawers — the same
  * days and branch (`query` keeps them from tab to tab). Charts and trends live on the Dashboard
  * (Dashboard → Analytics).
  */

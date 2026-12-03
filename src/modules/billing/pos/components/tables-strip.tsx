@@ -20,7 +20,6 @@ export function TablesStrip({
      tables,
      free,
      current,
-     locale,
      copy,
      desk,
 }: {
@@ -28,11 +27,9 @@ export function TablesStrip({
      free: FreeTable[]
      /** The chosen ticket: a visit, a free table, or the new sale */
      current: { visit: number } | { table: number } | 'new'
-     locale: Locale
      copy: BillingContent['pos']
      desk: BillingContent['desk']
 }) {
-     const toPay = tables.filter((t) => t.requested).length
      const isCurrent = (at: { visit: number } | { table: number }) =>
           current !== 'new' &&
           ('visit' in at
@@ -47,20 +44,7 @@ export function TablesStrip({
                     : 'border-line bg-white',
           )
      return (
-          <nav aria-label={copy.tables} className="space-y-2">
-               <p className="tabular text-xs text-ink-2">
-                    <span className="font-semibold text-ink">{copy.tables}</span> ·{' '}
-                    {plural(locale, tables.length, copy.open)}
-                    {toPay > 0 && (
-                         <>
-                              {' '}
-                              ·{' '}
-                              {interpolate(copy.toPay, {
-                                   count: localizeDigits(String(toPay), locale),
-                              })}
-                         </>
-                    )}
-               </p>
+          <nav aria-label={copy.tables}>
                <ul className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
                     <li>
                          <Link
@@ -105,7 +89,7 @@ export function TablesStrip({
                                                   : t.prepaid
                                                     ? copy.prepaid
                                                     : t.takeaway
-                                                      ? `#${t.short}`
+                                                      ? `#${t.short} · ${copy.unpaid}`
                                                       : desk.dining}
                                         </span>
                                    </span>
@@ -132,5 +116,33 @@ export function TablesStrip({
                     ))}
                </ul>
           </nav>
+     )
+}
+
+/** Above the strip (and all that's left of it when folded away): "Tables · 10 open · 1 to pay" */
+export function TablesSummary({
+     tables,
+     locale,
+     copy,
+}: {
+     tables: DeskTable[]
+     locale: Locale
+     copy: BillingContent['pos']
+}) {
+     const toPay = tables.filter((t) => t.requested).length
+     return (
+          <p className="tabular text-xs text-ink-2">
+               <span className="font-semibold text-ink">{copy.tables}</span> ·{' '}
+               {plural(locale, tables.length, copy.open)}
+               {toPay > 0 && (
+                    <>
+                         {' '}
+                         ·{' '}
+                         {interpolate(copy.toPay, {
+                              count: localizeDigits(String(toPay), locale),
+                         })}
+                    </>
+               )}
+          </p>
      )
 }

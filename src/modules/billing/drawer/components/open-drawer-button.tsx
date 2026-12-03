@@ -1,19 +1,29 @@
 'use client'
 
 import { LockOpen } from 'lucide-react'
+import { useState } from 'react'
 import { Button } from 'react-aria-components'
 
 import { useTranslations } from '@/i18n/client'
 import { Field, inputClass } from '@/shared/components/form'
-import { TokScanFormModal } from '@/shared/components/tok-scan-modal'
+import { type ModalForm, TokScanFormModal } from '@/shared/components/tok-scan-modal'
+import { Note } from '@/shared/components/ui/note'
 import { formValues } from '@/shared/lib/validation'
 
-import { OPEN_DRAWER_FIELDS, openDrawerSchema } from '../../validation/drawer.schema'
-import { validate } from '../../validation/errors'
+import { DRAWER_LIMITS } from '../../collections/cash-drawers/constants'
+import {
+     OPEN_DRAWER_FIELDS,
+     type OpenDrawerField,
+     openDrawerSchema,
+} from '../../validation/drawer.schema'
+import { type BillingErrorCode, validate } from '../../validation/errors'
 import { openCashDrawer } from '../actions'
 import { PRIMARY } from './drawer-ui'
 
-/** "Open drawer": the cash already in it (the float), then cash payments can be taken */
+/**
+ * "Open drawer": the cash already in it (the float) — dollars and Riel, each kept on its own — then
+ * cash payments can be taken
+ */
 export function OpenDrawerButton() {
      const { m } = useTranslations('billing')
      const copy = m.drawer
@@ -36,25 +46,52 @@ export function OpenDrawerButton() {
                successMessage={copy.opened}
                errorText={(code) => m.errors[code]}
           >
-               {(form) => (
-                    <Field
-                         id={form.id('float')}
-                         label={copy.float}
-                         hint={copy.floatHint}
-                         error={form.error('float')}
-                         required
-                    >
-                         <input
-                              {...form.fieldProps('float')}
-                              inputMode="decimal"
-                              autoComplete="off"
-                              defaultValue="0"
-                              required
-                              onChange={() => form.clearError('float')}
-                              className={`${inputClass} tabular`}
-                         />
-                    </Field>
-               )}
+               {(form) => <FloatFields form={form} />}
           </TokScanFormModal>
+     )
+}
+
+/**
+ * The float, inside the open modal: dollars and Riel. A big dollar amount gets a warning — Riel
+ * typed in the dollar field would make every count of the day wrong.
+ */
+function FloatFields({ form }: { form: ModalForm<OpenDrawerField, BillingErrorCode> }) {
+     const copy = useTranslations('billing').m.drawer
+     const [usd, setUsd] = useState('0')
+     const big = Number(usd.replace(/,/g, '')) > DRAWER_LIMITS.floatWarn
+     return (
+          <div className="space-y-4">
+               <Field
+                    id={form.id('float')}
+                    label={copy.float}
+                    hint={copy.floatHint}
+                    error={form.error('float')}
+                    required
+               >
+                    <input
+                         {...form.fieldProps('float')}
+                         inputMode="decimal"
+                         autoComplete="off"
+                         required
+                         value={usd}
+                         onChange={(e) => {
+                              setUsd(e.target.value)
+                              form.clearError('float')
+                         }}
+                         className={`${inputClass} tabular`}
+                    />
+               </Field>
+               {big && <Note>{copy.floatBig}</Note>}
+               <Field id={form.id('floatKhr')} label={copy.floatKhr} error={form.error('floatKhr')}>
+                    <input
+                         {...form.fieldProps('floatKhr')}
+                         inputMode="numeric"
+                         autoComplete="off"
+                         defaultValue="0"
+                         onChange={() => form.clearError('floatKhr')}
+                         className={`${inputClass} tabular`}
+                    />
+               </Field>
+          </div>
      )
 }

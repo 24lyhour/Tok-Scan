@@ -60,3 +60,11 @@ export function ticketClock(ms: number): string {
      const s = String(total % 60).padStart(2, '0')
      return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`
 }
+
+/**
+ * Does this branch use the Kitchen Display (Settings → Kitchen & service)? On unless switched
+ * off: a counter-service branch (coffee shop, bakery) has staff orders served at once, so they are
+ * charged straight away and never wait on a kitchen screen nobody watches.
+ */
+export const usesKitchen = (outlet: { kitchenDisplay?: boolean | null }) =>
+     outlet.kitchenDisplay !== false

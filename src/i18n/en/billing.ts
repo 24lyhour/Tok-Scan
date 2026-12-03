@@ -57,9 +57,14 @@ export type BillingContent = {
           cash: string
           due: string
           received: string
+          receivedKhr: string
           /** The round-amount chips */
           quick: string
           exact: string
+          exactKhr: string
+          changeWorth: string
+          changeIn: string
+          changeModes: { mixed: string; usd: string; khr: string }
           change: string
           notEnough: string
           /** By method, `{amount}` */
@@ -69,6 +74,9 @@ export type BillingContent = {
           paid: string
           /** `{amount}` */
           giveBack: string
+          /** Paid today, cash: `{received}` `{change}` */
+          cashLine: string
+          cashExact: string
           /** `{amount}` `{time}` `{name}` */
           drawerOpen: string
           drawerClosed: string
@@ -137,6 +145,13 @@ export type BillingContent = {
           tables: string
           /** `{count}` */
           toPay: string
+          /** No table, not paid yet (the kitchen waits for the payment) */
+          holdNote: string
+          unpaid: string
+          hideTables: string
+          showTables: string
+          fullScreen: string
+          exitFullScreen: string
           newSale: string
           newSaleHint: string
           /** A free table's chip */
@@ -182,7 +197,10 @@ export type BillingContent = {
           open: string
           openTitle: string
           float: string
+          floatKhr: string
           floatHint: string
+          /** Open drawer: a dollar float over the warning amount */
+          floatBig: string
           opening: string
           opened: string
           /** `{time}` `{name}` */
@@ -199,6 +217,11 @@ export type BillingContent = {
           kind: string
           kinds: { in: string; out: string }
           amount: string
+          amountKhr: string
+          currency: string
+          currencies: { USD: string; KHR: string }
+          dollars: string
+          riel: string
           reason: string
           reasonPlaceholder: string
           saveMove: string
@@ -218,6 +241,10 @@ export type BillingContent = {
           closedToast: string
           movements: string
           noMovements: string
+          payments: string
+          noPayments: string
+          noChange: string
+          paymentColumns: { invoice: string; total: string; received: string; change: string }
           columns: { time: string; kind: string; amount: string; reason: string; by: string }
           history: string
           noHistory: string
@@ -285,8 +312,13 @@ export const billing: BillingContent = {
           cash: 'Cash',
           due: 'Amount to pay',
           received: 'Received (USD)',
+          receivedKhr: 'Received (KHR)',
           quick: 'Quick amounts',
           exact: 'Exact',
+          exactKhr: 'Exact ៛',
+          changeWorth: '= {amount}',
+          changeIn: 'Change in',
+          changeModes: { mixed: '$ + ៛', usd: 'Dollars', khr: 'Riel' },
           change: 'Change to return',
           notEnough: 'Not enough received yet',
           confirm: {
@@ -298,6 +330,8 @@ export const billing: BillingContent = {
           saving: 'Saving…',
           paid: 'Paid · {invoice}',
           giveBack: 'Give back {amount}',
+          cashLine: 'Received {received} · change {change}',
+          cashExact: 'Received {received} · no change',
           drawerOpen: 'Drawer: {amount} · open since {time} by {name}',
           drawerClosed: 'The cash drawer is closed: open it to take cash.',
           openDrawerLink: 'Open the cash drawer',
@@ -369,6 +403,12 @@ export const billing: BillingContent = {
      pos: {
           tables: 'Tables',
           toPay: '{count} to pay',
+          holdNote: 'Not in the kitchen yet: it goes there once paid.',
+          unpaid: 'To pay',
+          hideTables: 'Hide tables',
+          showTables: 'Show tables',
+          fullScreen: 'Full screen',
+          exitFullScreen: 'Exit full screen',
           newSale: 'New sale',
           newSaleHint: 'No table · its own bill, no service charge, paid first',
           free: 'Free',
@@ -408,7 +448,9 @@ export const billing: BillingContent = {
           open: 'Open drawer',
           openTitle: 'Open the cash drawer',
           float: 'Starting cash (float, USD)',
+          floatKhr: 'Starting Riel (float, KHR)',
           floatHint: 'The cash in the drawer now, for change. 0 if it is empty.',
+          floatBig: 'That’s a lot of dollars. If it is Riel, put it in the Riel field below.',
           opening: 'Opening…',
           opened: 'Cash drawer opened',
           openSince: 'Open since {time} · {name}',
@@ -430,6 +472,11 @@ export const billing: BillingContent = {
                out: 'Pay out',
           },
           amount: 'Amount (USD)',
+          amountKhr: 'Amount (KHR)',
+          currency: 'Currency',
+          currencies: { USD: 'Dollars ($)', KHR: 'Riel (៛)' },
+          dollars: 'Dollars',
+          riel: 'Riel',
           reason: 'Reason',
           reasonPlaceholder: 'e.g. Ice from the market',
           saveMove: 'Save',
@@ -454,6 +501,15 @@ export const billing: BillingContent = {
           closedToast: 'Cash drawer closed',
           movements: 'Pay ins and outs',
           noMovements: 'No cash put in or taken out yet.',
+          payments: 'Cash payments',
+          noPayments: 'No cash payment yet.',
+          noChange: 'No change',
+          paymentColumns: {
+               invoice: 'Invoice',
+               total: 'Bill',
+               received: 'Received',
+               change: 'Change given',
+          },
           columns: {
                time: 'Time',
                kind: 'Type',
@@ -486,6 +542,7 @@ export const billing: BillingContent = {
           drawerClosed: 'The cash drawer is closed. Open it first (Billing → Cash drawer).',
           drawerOpen: 'The cash drawer is already open.',
           notEnoughCash: 'There isn’t that much cash in the drawer.',
+          notEnoughRiel: 'Not enough Riel in the drawer for this change: give it in dollars.',
           required: 'Required.',
           tooLong: 'Too long.',
           amountInvalid: 'Enter a valid amount, e.g. 12.50.',

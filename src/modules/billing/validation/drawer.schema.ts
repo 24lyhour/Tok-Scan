@@ -4,7 +4,11 @@ import { z } from 'zod'
 import { numberField, optionalText, requiredText, type SchemaField } from '@/shared/lib/validation'
 
 import { DRAWER_LIMITS } from '../collections/cash-drawers/constants'
-import { MOVEMENT_KINDS, MOVEMENT_LIMITS } from '../collections/cash-movements/constants'
+import {
+     CASH_CURRENCIES,
+     MOVEMENT_KINDS,
+     MOVEMENT_LIMITS,
+} from '../collections/cash-movements/constants'
 
 /** USD with at most 2 decimals */
 const usd = (min: number) =>
@@ -13,27 +17,44 @@ const usd = (min: number) =>
           'amountInvalid',
      )
 
-/** Open drawer: the cash it starts with (may be 0) */
-export const openDrawerSchema = z.object({ float: usd(0) })
+/** Whole Riel (left out — no rate set, so no Riel field — is 0) */
+const riel = (min: number) =>
+     z.preprocess(
+          (v) => v ?? '0',
+          numberField('amountInvalid', min, DRAWER_LIMITS.riel).refine(
+               Number.isInteger,
+               'amountInvalid',
+          ),
+     )
+
+/** Open drawer: the cash it starts with, dollars and Riel (either may be 0) */
+export const openDrawerSchema = z.object({ float: usd(0), floatKhr: riel(0) })
 export type OpenDrawerField = SchemaField<typeof openDrawerSchema>
-export const OPEN_DRAWER_FIELDS: readonly OpenDrawerField[] = ['float']
+export const OPEN_DRAWER_FIELDS: readonly OpenDrawerField[] = ['float', 'floatKhr']
 
-/** Pay in / pay out */
-export const movementSchema = z.object({
-     kind: z.enum(MOVEMENT_KINDS, 'required'),
-     amount: usd(0.01),
-     reason: requiredText(MOVEMENT_LIMITS.reason),
-})
+/** Pay in / pay out, in dollars (to the cent) or in Riel (whole) */
+export const movementSchema = z
+     .object({
+          kind: z.enum(MOVEMENT_KINDS, 'required'),
+          currency: z.enum(CASH_CURRENCIES, 'required').default('USD'),
+          amount: numberField('amountInvalid', 0.01, DRAWER_LIMITS.riel),
+          reason: requiredText(MOVEMENT_LIMITS.reason),
+     })
+     .superRefine((m, ctx) => {
+          const ok =
+               m.currency === 'KHR'
+                    ? Number.isInteger(m.amount) && m.amount >= 1
+                    : m.amount <= DRAWER_LIMITS.amount &&
+                      Math.abs(m.amount * 100 - Math.round(m.amount * 100)) < 1e-6
+          if (!ok) ctx.addIssue({ code: 'custom', path: ['amount'], message: 'amountInvalid' })
+     })
 export type MovementField = SchemaField<typeof movementSchema>
-export const MOVEMENT_FIELDS: readonly MovementField[] = ['kind', 'amount', 'reason']
+export const MOVEMENT_FIELDS: readonly MovementField[] = ['kind', 'currency', 'amount', 'reason']
 
-/** Close drawer: the cash counted, in dollars and in Riel; a note (required when it doesn't match) */
+/** Close drawer: the cash counted, in dollars and in Riel; a note (required when either doesn't match) */
 export const closeDrawerSchema = z.object({
      countedUsd: usd(0),
-     countedKhr: numberField('amountInvalid', 0, DRAWER_LIMITS.riel).refine(
-          Number.isInteger,
-          'amountInvalid',
-     ),
+     countedKhr: riel(0),
      note: optionalText(DRAWER_LIMITS.note),
 })
 export type CloseDrawerField = SchemaField<typeof closeDrawerSchema>

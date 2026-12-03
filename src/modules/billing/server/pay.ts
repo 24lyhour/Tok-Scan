@@ -9,7 +9,7 @@ import { usdToKhr } from '@/shared/i18n/format'
 import type { Locale } from '@/shared/i18n/locales'
 
 import type { CounterMethod } from '../collections/payments/constants'
-import { billKeyOf, cashChange } from '../logic/bill'
+import { billKeyOf, cashChange, type ChangeMode, splitChange } from '../logic/bill'
 import {
      invoiceMonth,
      invoiceNumber,
@@ -19,14 +19,23 @@ import {
 } from '../logic/numbers'
 import type { BillingErrorCode } from '../validation/errors'
 import { loadVisitBill } from './bill'
-import { findOpenDrawer } from './drawer'
+import { findOpenDrawer, loadDrawerActivity } from './drawer'
 
 export type PayResult =
-     { ok: true; invoice: string; change: number } | { ok: false; error: BillingErrorCode }
+     | {
+            ok: true
+            invoice: string
+            /** The change given back, in dollar notes and in Riel notes */
+            change: { usd: number; khr: number }
+       }
+     | { ok: false; error: BillingErrorCode }
 
-/** How the guest pays at the counter: cash (what they handed over) or KHQR / card / other */
+/**
+ * How the guest pays at the counter: cash (dollars and / or Riel handed over, and how the change
+ * goes back) or KHQR / card / other
+ */
 export type CounterPayment =
-     | { method: 'cash'; received: number }
+     | { method: 'cash'; received: number; receivedKhr: number; changeIn: ChangeMode }
      | { method: Exclude<CounterMethod, 'cash'>; reference: string }
 
 type Payer = Pick<OrgContext, 'payload' | 'user' | 'organization' | 'outlet' | 'member'>
@@ -85,21 +94,31 @@ export async function payBill(
      // Exactly the served orders (no table: every order not cancelled), with the visit's discount
      // (the shown running bill is the same once nothing is in progress)
      const totals = bill.payTotals
+     const rate = outlet.currency?.exchangeRate ?? 0
      const cash = payment.method === 'cash'
-     const change = cash ? cashChange(totals.total, payment.received) : 0
-     if (change === null) return { ok: false, error: 'notEnough' }
+     // No rate set: Riel can't be taken
+     if (cash && payment.receivedKhr > 0 && rate <= 0) return { ok: false, error: 'amountInvalid' }
+     const owed = cash
+          ? cashChange(totals.total, { usd: payment.received, khr: payment.receivedKhr }, rate)
+          : 0
+     if (owed === null) return { ok: false, error: 'notEnough' }
+     const change = cash ? splitChange(owed, rate, payment.changeIn) : { usd: 0, khr: 0 }
      if (payment.method === 'other' && !payment.reference) {
           return { ok: false, error: 'referenceRequired' }
      }
      // Cash goes into the branch's open drawer (Module 3 spec §4)
-     const drawer = cash
-          ? await findOpenDrawer(
-                 payload,
-                 { organizationId: organization.id, outletId: outlet.id },
-                 { overrideAccess: true },
-            )
-          : null
+     const scope = { organizationId: organization.id, outletId: outlet.id }
+     const drawer = cash ? await findOpenDrawer(payload, scope, { overrideAccess: true }) : null
      if (cash && !drawer) return { ok: false, error: 'drawerClosed' }
+     // Change in Riel: only the Riel the drawer holds (with what the guest just handed over)
+     if (drawer && change.khr > 0 && cash) {
+          const { totals: held } = await loadDrawerActivity(payload, scope, drawer, {
+               overrideAccess: true,
+          })
+          if (change.khr > held.khr.expected + payment.receivedKhr) {
+               return { ok: false, error: 'notEnoughRiel' }
+          }
+     }
 
      const billKey = billKeyOf(bill.billable.map((o) => o.id))
      const alreadyBilled = async () =>
@@ -116,7 +135,6 @@ export async function payBill(
      const at = now.toISOString()
      const by = member?.name ?? (user.name?.trim() || user.email)
      const staff = member?.id ?? null
-     const rate = outlet.currency?.exchangeRate ?? 0
 
      // Written by tok-scan's server (nobody can create invoices or payments through the API) —
      // after the caller checked that this person may take payments
@@ -173,8 +191,14 @@ export async function payBill(
                     method: payment.method,
                     status: 'paid',
                     amount: totals.total,
+                    // Cash: the notes in and out, per currency (change = dollars given back)
                     ...(payment.method === 'cash'
-                         ? { received: payment.received, change }
+                         ? {
+                                received: payment.received,
+                                change: change.usd,
+                                receivedKhr: payment.receivedKhr,
+                                changeKhr: change.khr,
+                           }
                          : { reference: payment.reference || null }),
                     at,
                     by,

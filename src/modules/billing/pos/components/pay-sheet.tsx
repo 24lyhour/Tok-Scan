@@ -10,7 +10,7 @@ import { posHref } from '../href'
 
 /**
  * "Charge" on the POS ticket (guide p.14 Take payment, decision #43): the payment over the
- * register — Cash (keypad, change in USD + Riel) / KHQR / Card / Other. Open while the address
+ * register — Cash (dollars and / or Riel, keypad, change in $ / ៛ / both) / KHQR / Card / Other. Open while the address
  * has `pay=1`; once paid, the POS goes back to a new sale (the next customer).
  */
 export function PaySheet({
@@ -20,6 +20,7 @@ export function PaySheet({
      total,
      rate,
      drawerOpen,
+     rielInDrawer,
      note,
 }: {
      open: boolean
@@ -29,6 +30,8 @@ export function PaySheet({
      total: number
      rate: number
      drawerOpen: boolean
+     /** Riel the drawer should hold (for change in Riel) */
+     rielInDrawer: number
      /** No table: "Pay first: …" */
      note?: string
 }) {
@@ -51,6 +54,7 @@ export function PaySheet({
                          total={total}
                          rate={rate}
                          drawerOpen={drawerOpen}
+                         rielInDrawer={rielInDrawer}
                          onPaid={() => router.replace(posHref(), { scroll: false })}
                     />
                </ModalBody>

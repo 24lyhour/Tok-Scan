@@ -6,9 +6,12 @@ import {
      billLines,
      billTotals,
      cashChange,
+     defaultChangeMode,
      isBillable,
      payState,
      quickAmounts,
+     quickRiel,
+     splitChange,
 } from './bill'
 import {
      invoiceMonth,
@@ -120,9 +123,42 @@ describe('bill', () => {
      })
 
      it('gives change, or none when too little was received', () => {
-          expect(cashChange(30.67, 50)).toBe(19.33)
-          expect(cashChange(30.67, 30.67)).toBe(0)
-          expect(cashChange(30.67, 30)).toBeNull()
+          expect(cashChange(30.67, { usd: 50, khr: 0 }, 4100)).toBe(19.33)
+          expect(cashChange(30.67, { usd: 30.67, khr: 0 }, 4100)).toBe(0)
+          expect(cashChange(30.67, { usd: 30, khr: 0 }, 4100)).toBeNull()
+     })
+
+     it('counts Riel at the rate, ៛50 rounding short is even', () => {
+          // $30 + ៛2,700 ≈ $30.66: short by ៛47 → even
+          expect(cashChange(30.67, { usd: 30, khr: 2_700 }, 4100)).toBe(0)
+          expect(cashChange(30.67, { usd: 30, khr: 2_600 }, 4100)).toBeNull()
+          // All in Riel: ៛125,700 for $30.67 (= ៛125,747)
+          expect(cashChange(30.67, { usd: 0, khr: 125_700 }, 4100)).toBe(0)
+          // ៛47,400 for $11.55 (= ៛47,355): over by ៛45 → even, not $0.01
+          expect(cashChange(11.55, { usd: 0, khr: 47_400 }, 4100)).toBe(0)
+          expect(cashChange(30.67, { usd: 0, khr: 200_000 }, 4100)).toBe(18.11)
+          // No rate: Riel isn't counted
+          expect(cashChange(10, { usd: 5, khr: 41_000 }, 0)).toBeNull()
+     })
+
+     it('splits the change into notes', () => {
+          expect(splitChange(4.56, 4100, 'mixed')).toEqual({ usd: 4, khr: 2_300 })
+          expect(splitChange(4.56, 4100, 'usd')).toEqual({ usd: 4.56, khr: 0 })
+          expect(splitChange(4.56, 4100, 'khr')).toEqual({ usd: 0, khr: 18_700 })
+          expect(splitChange(5, 4100, 'mixed')).toEqual({ usd: 5, khr: 0 })
+          expect(splitChange(4.56, 0, 'khr')).toEqual({ usd: 4.56, khr: 0 })
+          expect(splitChange(0, 4100, 'khr')).toEqual({ usd: 0, khr: 0 })
+     })
+
+     it('starts with dollars + Riel when the drawer has the Riel', () => {
+          expect(defaultChangeMode(4.56, 4100, 10_000)).toBe('mixed')
+          expect(defaultChangeMode(4.56, 4100, 1_000)).toBe('usd')
+          expect(defaultChangeMode(4.56, 0, 10_000)).toBe('usd')
+     })
+
+     it('quick Riel amounts', () => {
+          expect(quickRiel(22.53, 4100)).toEqual([92_400, 95_000, 100_000, 200_000])
+          expect(quickRiel(22.53, 0)).toEqual([])
      })
 
      it('offers the exact total and the next round amounts', () => {

@@ -76,7 +76,8 @@ const NUMBER_ATTEMPTS = 3
 
 /**
  * Saves a new Pending order — the guest's "Send order" and the staff's POS order alike, so both
- * reach the kitchen, the bill and Sales Reports the same way. The caller has checked who may order
+ * reach the kitchen, the bill and Sales Reports the same way. `servedAtOnce` (a staff order at a
+ * branch without the Kitchen Display): saved as Served — placed and handed over in one step. The caller has checked who may order
  * and priced the lines from the database.
  * - At a table: joins the table's current visit, or starts one; a visit left abandoned for hours
  *   (staff forgot "Close table") is closed first, so new guests never see the previous guests'
@@ -95,6 +96,8 @@ export async function createOrder(
           by: string
           /** The staff member signed in with their PIN (Module 12), else none */
           staff?: number | null
+          /** No kitchen step: Served at once (counter service) */
+          servedAtOnce?: boolean
      },
 ): Promise<{ id: number; number: string; sessionId: number }> {
      const { organization, outlet, table } = where
@@ -149,20 +152,22 @@ export async function createOrder(
                          type: table ? 'dine_in' : 'takeaway',
                          session: session.id,
                          number,
-                         status: 'pending',
+                         status: order.servedAtOnce ? 'served' : 'pending',
                          source: order.source,
                          note: order.note,
                          items: order.lines,
                          ...totals,
                          placedAt: now.toISOString(),
-                         activity: [
-                              {
-                                   at: now.toISOString(),
-                                   status: 'pending',
-                                   by: order.by,
-                                   staff: order.staff ?? null,
-                              },
-                         ],
+                         ...(order.servedAtOnce ? { servedAt: now.toISOString() } : {}),
+                         activity: (order.servedAtOnce
+                              ? (['pending', 'served'] as const)
+                              : (['pending'] as const)
+                         ).map((status) => ({
+                              at: now.toISOString(),
+                              status,
+                              by: order.by,
+                              staff: order.staff ?? null,
+                         })),
                     },
                     // Written by tok-scan's server: the caller checked the QR key or the staff
                     // member's permission

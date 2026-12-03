@@ -16,7 +16,9 @@ import { cn } from '@/shared/lib/utils'
 import { BillingTabs } from '../components/billing-tabs'
 import { differenceKind } from '../logic/drawer'
 import { CloseDrawerButton } from './components/close-drawer-button'
-import { DIFFERENCE_TONE, money, signedMoney } from './components/drawer-ui'
+import type { CashCurrency } from '../collections/cash-movements/constants'
+import type { CurrencyTotals } from '../logic/drawer'
+import { cashPair, DIFFERENCE_TONE, money, signedMoney } from './components/drawer-ui'
 import { MovementButton } from './components/movement-button'
 import { OpenDrawerButton } from './components/open-drawer-button'
 import { type ClosedDrawer, loadClosedDrawers, loadOpenDrawer, type OpenDrawer } from './data'
@@ -32,8 +34,9 @@ const timeOf = (iso: string, locale: Locale) =>
 /**
  * /billing/drawer — the branch's cash drawer (Module 3 spec §4, guide p.14 "Drawer: $412.50"):
  * open it with a float; while open, what should be in it (float + cash sales + pay ins − pay
- * outs), Pay in / out, Close (count → Even / Over / Short); below, the last closed drawers. The
- * owner, or staff who may take payments. Updates every 10 s.
+ * outs) — dollars and Riel each on their own — Pay in / out, Close (count → Even / Over / Short
+ * per currency); below, the last closed drawers. The owner, or staff who may take payments.
+ * Updates every 10 s.
  */
 export async function CashDrawerPage() {
      const ctx = await getOrgContext()
@@ -44,7 +47,6 @@ export async function CashDrawerPage() {
      const { m, locale } = await getTranslations('billing')
      const copy = m.drawer
      const [open, closed] = await Promise.all([loadOpenDrawer(ctx), loadClosedDrawers(ctx)])
-     const rate = ctx.outlet.currency?.exchangeRate ?? 0
 
      return (
           <TranslationsProvider namespaces={['billing']}>
@@ -53,7 +55,7 @@ export async function CashDrawerPage() {
                     <BillingTabs active="drawer" />
                     <p className="max-w-3xl text-sm text-ink-2">{copy.intro}</p>
                     {open ? (
-                         <OpenDrawerCard drawer={open} rate={rate} locale={locale} copy={copy} />
+                         <OpenDrawerCard drawer={open} locale={locale} copy={copy} />
                     ) : (
                          <section
                               aria-labelledby="drawer-closed"
@@ -79,26 +81,71 @@ export async function CashDrawerPage() {
 
 type DrawerCopy = BillingContent['drawer']
 
-/** The open drawer: totals, Pay in / out, Close, and its pay ins and outs */
+/** One currency's totals: float, cash sales, pay ins / outs, (refunds), then what it should hold */
+function Ledger({
+     currency,
+     totals,
+     sub,
+     copy,
+}: {
+     currency: CashCurrency
+     totals: CurrencyTotals
+     /** Under the cash sales: how many payments */
+     sub?: string
+     copy: DrawerCopy
+}) {
+     const stats: [string, number, string | undefined][] = [
+          [copy.floatLabel, totals.float, undefined],
+          [copy.cashSales, totals.cashSales, sub],
+          [copy.payIns, totals.payIns, undefined],
+          [copy.payOuts, totals.payOuts, undefined],
+     ]
+     // Cash refunds are given in dollars
+     if (currency === 'USD') stats.push([copy.refunds, totals.refunds, undefined])
+     const label = currency === 'USD' ? copy.dollars : copy.riel
+     return (
+          <div>
+               <h3 className="mb-2 text-sm font-semibold text-ink">{label}</h3>
+               <dl
+                    aria-label={label}
+                    className={cn(
+                         'tabular grid gap-3 sm:grid-cols-2',
+                         currency === 'USD' ? 'lg:grid-cols-6' : 'lg:grid-cols-5',
+                    )}
+               >
+                    {stats.map(([name, value, note]) => (
+                         <div key={name} className="rounded-2xl border border-line px-4 py-3">
+                              <dt className="text-xs text-ink-3">{name}</dt>
+                              <dd className="text-lg font-semibold text-ink">
+                                   {money(value, currency)}
+                                   {note && (
+                                        <span className="block text-xs font-normal text-ink-2">
+                                             {note}
+                                        </span>
+                                   )}
+                              </dd>
+                         </div>
+                    ))}
+                    <div className="rounded-2xl bg-brand-700 px-4 py-3 text-white">
+                         <dt className="text-xs text-white/80">{copy.expected}</dt>
+                         <dd className="text-2xl font-bold">{money(totals.expected, currency)}</dd>
+                    </div>
+               </dl>
+          </div>
+     )
+}
+
+/** The open drawer: totals (dollars, Riel), Pay in / out, Close, and its pay ins and outs */
 function OpenDrawerCard({
      drawer,
-     rate,
      locale,
      copy,
 }: {
      drawer: OpenDrawer
-     rate: number
      locale: Locale
      copy: DrawerCopy
 }) {
      const { totals } = drawer
-     const stats = [
-          [copy.floatLabel, totals.float, null],
-          [copy.cashSales, totals.cashSales, plural(locale, drawer.sales, copy.salesCount)],
-          [copy.payIns, totals.payIns, null],
-          [copy.payOuts, totals.payOuts, null],
-          [copy.refunds, totals.refunds, null],
-     ] as const
      return (
           <section
                aria-labelledby="drawer-open"
@@ -119,30 +166,74 @@ function OpenDrawerCard({
                     <MovementButton />
                     <CloseDrawerButton
                          drawerId={drawer.id}
-                         expected={totals.expected}
-                         rate={rate}
+                         expected={{ usd: totals.expected, khr: totals.khr.expected }}
                     />
                </div>
 
-               <dl className="tabular grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-                    {stats.map(([label, value, sub]) => (
-                         <div key={label} className="rounded-2xl border border-line px-4 py-3">
-                              <dt className="text-xs text-ink-3">{label}</dt>
-                              <dd className="text-lg font-semibold text-ink">
-                                   {money(value)}
-                                   {sub && (
-                                        <span className="block text-xs font-normal text-ink-2">
-                                             {sub}
-                                        </span>
-                                   )}
-                              </dd>
+               <Ledger
+                    currency="USD"
+                    totals={totals}
+                    sub={plural(locale, drawer.sales, copy.salesCount)}
+                    copy={copy}
+               />
+               <Ledger currency="KHR" totals={totals.khr} copy={copy} />
+
+               <div>
+                    <h3 className="mb-2 text-sm font-semibold text-ink">{copy.payments}</h3>
+                    {drawer.payments.length ? (
+                         <div className="overflow-x-auto">
+                              <table aria-label={copy.payments} className="tabular w-full text-sm">
+                                   <thead>
+                                        <tr className="border-b border-line text-left text-xs text-ink-3">
+                                             <th className="py-2 font-medium">
+                                                  {copy.columns.time}
+                                             </th>
+                                             <th className="py-2 font-medium">
+                                                  {copy.paymentColumns.invoice}
+                                             </th>
+                                             <th className="py-2 text-right font-medium">
+                                                  {copy.paymentColumns.total}
+                                             </th>
+                                             <th className="py-2 text-right font-medium">
+                                                  {copy.paymentColumns.received}
+                                             </th>
+                                             <th className="py-2 text-right font-medium">
+                                                  {copy.paymentColumns.change}
+                                             </th>
+                                             <th className="py-2 pl-4 font-medium">
+                                                  {copy.columns.by}
+                                             </th>
+                                        </tr>
+                                   </thead>
+                                   <tbody>
+                                        {drawer.payments.map((p, i) => (
+                                             <tr
+                                                  key={i}
+                                                  className="border-b border-line last:border-0"
+                                             >
+                                                  <td className="py-2">{timeOf(p.at, locale)}</td>
+                                                  <td className="py-2">{p.invoice}</td>
+                                                  <td className="py-2 text-right">
+                                                       {money(p.amount)}
+                                                  </td>
+                                                  <td className="py-2 text-right text-brand-700">
+                                                       +{cashPair(p.received, p.receivedKhr)}
+                                                  </td>
+                                                  <td className="py-2 text-right text-error">
+                                                       {p.change > 0 || p.changeKhr > 0
+                                                            ? `−${cashPair(p.change, p.changeKhr)}`
+                                                            : copy.noChange}
+                                                  </td>
+                                                  <td className="py-2 pl-4 text-ink-2">{p.by}</td>
+                                             </tr>
+                                        ))}
+                                   </tbody>
+                              </table>
                          </div>
-                    ))}
-                    <div className="rounded-2xl bg-brand-700 px-4 py-3 text-white">
-                         <dt className="text-xs text-white/80">{copy.expected}</dt>
-                         <dd className="text-2xl font-bold">{money(totals.expected)}</dd>
-                    </div>
-               </dl>
+                    ) : (
+                         <p className="text-sm text-ink-2">{copy.noPayments}</p>
+                    )}
+               </div>
 
                <div>
                     <h3 className="mb-2 text-sm font-semibold text-ink">{copy.movements}</h3>
@@ -188,6 +279,7 @@ function OpenDrawerCard({
                                                             mv.kind === 'out'
                                                                  ? -mv.amount
                                                                  : mv.amount,
+                                                            mv.currency,
                                                        )}
                                                   </td>
                                                   <td className="py-2 pl-4 text-ink">
@@ -207,7 +299,10 @@ function OpenDrawerCard({
      )
 }
 
-/** The last closed drawers: when, who, float, expected, counted, Even / Over / Short */
+/**
+ * The last closed drawers: when, who, float, expected, counted, Even / Over / Short — per currency
+ * (closed before Riel was kept apart: one total)
+ */
 function History({
      drawers,
      locale,
@@ -251,8 +346,13 @@ function History({
                               </thead>
                               <tbody>
                                    {drawers.map((d) => {
-                                        const difference = d.difference ?? 0
-                                        const kind = differenceKind(difference)
+                                        const split = d.expectedKhr != null
+                                        const chips: [CashCurrency, number][] = split
+                                             ? [
+                                                    ['USD', d.difference ?? 0],
+                                                    ['KHR', d.differenceKhr ?? 0],
+                                               ]
+                                             : [['USD', d.difference ?? 0]]
                                         return (
                                              <tr
                                                   key={d.id}
@@ -269,24 +369,39 @@ function History({
                                                   </td>
                                                   <td className="px-4 py-2">{d.closedBy}</td>
                                                   <td className="tabular px-4 py-2 text-right">
-                                                       {money(d.float)}
+                                                       {cashPair(d.float, d.floatKhr)}
                                                   </td>
                                                   <td className="tabular px-4 py-2 text-right">
-                                                       {money(d.expected ?? 0)}
+                                                       {cashPair(d.expected ?? 0, d.expectedKhr)}
                                                   </td>
                                                   <td className="tabular px-4 py-2 text-right">
-                                                       {money(d.counted ?? 0)}
+                                                       {split
+                                                            ? cashPair(d.counted ?? 0, d.countedKhr)
+                                                            : money(d.counted ?? 0)}
                                                   </td>
                                                   <td className="px-4 py-2">
-                                                       <span
-                                                            className={cn(
-                                                                 'tabular inline-block rounded-full px-2 py-0.5 text-xs font-semibold',
-                                                                 DIFFERENCE_TONE[kind],
-                                                            )}
-                                                       >
-                                                            {copy.diff[kind]}
-                                                            {difference !== 0 &&
-                                                                 ` ${signedMoney(difference)}`}
+                                                       <span className="flex flex-wrap gap-1">
+                                                            {chips.map(([currency, difference]) => {
+                                                                 const kind =
+                                                                      differenceKind(difference)
+                                                                 return (
+                                                                      <span
+                                                                           key={currency}
+                                                                           className={cn(
+                                                                                'tabular inline-block rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap',
+                                                                                DIFFERENCE_TONE[
+                                                                                     kind
+                                                                                ],
+                                                                           )}
+                                                                      >
+                                                                           {split &&
+                                                                                `${currency === 'USD' ? copy.dollars : copy.riel} · `}
+                                                                           {copy.diff[kind]}
+                                                                           {difference !== 0 &&
+                                                                                ` ${signedMoney(difference, currency)}`}
+                                                                      </span>
+                                                                 )
+                                                            })}
                                                        </span>
                                                        {d.note && (
                                                             <span className="block text-xs text-ink-2">

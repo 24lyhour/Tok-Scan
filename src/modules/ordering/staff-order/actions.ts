@@ -6,6 +6,7 @@ import { getOrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 
 import { priceLines } from '../logic/price-lines'
+import { usesKitchen } from '../logic/kitchen'
 import { createOrder } from '../server/create-order'
 import { loadStaffMenu } from '../server/table-menu'
 import type { OrderingErrorCode } from '../validation/errors'
@@ -54,6 +55,8 @@ export async function placeStaffOrder(input: unknown): Promise<StaffOrderResult>
                     source: 'waiter',
                     by: member?.name ?? (user.name?.trim() || user.email),
                     staff: member?.id ?? null,
+                    // Counter service: no kitchen step, charged straight away
+                    servedAtOnce: !usesKitchen(outlet),
                },
           )
           revalidatePath(APP_ROUTES.orders)

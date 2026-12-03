@@ -45,6 +45,8 @@ export const APP_ROUTES = {
      reportsItems: '/reports/items',
      /** Sales Reports → Journal (accounting) */
      reportsJournal: '/reports/journal',
+     /** Sales Reports → Cash drawers: every drawer of the days, dollars and Riel (read only) */
+     reportsDrawers: '/reports/drawers',
      /** The Sales summary as an .xlsx file (same query as the page, plus `sheet=`) */
      reportsExport: '/reports/export',
      /** Tables page, "QR codes" tab: how many tables + their QR codes */
@@ -57,6 +59,8 @@ export const APP_ROUTES = {
      settingsMenu: '/settings/menu',
      /** Work shifts (restaurant + this branch) and journal account codes — the Sales summary */
      settingsShifts: '/settings/shifts',
+     /** This branch's Kitchen display on / off (off = counter service: POS orders served at once) */
+     settingsService: '/settings/service',
      /** Staff (Module 12): the team, Add staff, roles & permissions, staff mode for a device */
      staff: '/staff',
      /** A device in staff mode: the PIN pad (no sidebar) */

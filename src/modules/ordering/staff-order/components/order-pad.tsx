@@ -1,6 +1,6 @@
 'use client'
 
-import { Banknote, ImageIcon, Minus, Plus, Search, Send } from 'lucide-react'
+import { Banknote, ImageIcon, Minus, Plus, Search, Send, SlidersHorizontal } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { type ReactNode, useState, useTransition } from 'react'
 
@@ -13,6 +13,7 @@ import { pickText } from '@/shared/i18n/translated-text'
 import { cn } from '@/shared/lib/utils'
 
 import { ORDER_LIMITS } from '../../collections/orders/constants'
+import { orderTotals } from '../../logic/totals'
 import { CartProvider, useCart } from '../../guest/components/cart'
 import { DishSheet } from '../../guest/components/dish-sheet'
 import { placeStaffOrder } from '../actions'
@@ -24,7 +25,8 @@ const money = (v: number) => formatMoney(v, 'USD', { cents: true })
  * The POS register (guide p.14, decision #43): the menu on the left — category chips, search, the
  * dishes (a dish with options opens its sheet first) — and the ticket on the right: what the POS
  * puts on top (`ticketTop`: which table, what was sent already), the new items with quantities and
- * a note, then "Send to kitchen" — or, with no table, "Send & charge" (paid first). With nothing
+ * a note, then "Send to kitchen" — or, with no table, "Send & charge" (paid first); a branch
+ * without the Kitchen Display: "Add to bill" / "Charge" (served at once). With nothing
  * new, the ticket shows `ticketIdle` (the bill's totals, Charge). The new items stay in this
  * browser per ticket until sent; the server prices them. Search, categories and the ticket stick
  * under `--register-top` (the height of the page's own sticky header, 0 without one).
@@ -99,7 +101,14 @@ function Pad({
           .filter((c) => category === null || c.id === category)
           .flatMap((c) => c.dishes)
           .filter((d) => !q || pickText(d.name, locale).toLowerCase().includes(q))
-     const estimate = lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0)
+     // The new items' totals as the server will price them (service charge at a table only, VAT)
+     const totals = orderTotals(
+          lines.map((l) => ({ lineTotal: l.unitPrice * l.quantity })),
+          pad.taxes,
+     )
+     // How many of each dish are on the ticket's new items (every option mix together)
+     const inTicket = new Map<number, number>()
+     for (const l of lines) inTicket.set(l.dish, (inTicket.get(l.dish) ?? 0) + l.quantity)
 
      const add = (dish: MenuDish) => {
           if (dish.optionGroups.length > 0) return setSheet(dish)
@@ -133,8 +142,12 @@ function Pad({
                     return
                }
                cart.clear()
+               // Paid first (no table): the kitchen gets it once paid
                toast.success(
-                    interpolate(copy.sent, { number: result.number.slice(-4), table: sentTo }),
+                    interpolate(charge && pad.kitchen ? copy.sentHeld : copy.sent, {
+                         number: result.number.slice(-4),
+                         table: sentTo,
+                    }),
                )
                router.push(doneHref.replace('{visit}', String(result.sessionId)))
                router.refresh()
@@ -208,6 +221,7 @@ function Pad({
                               {dishes.map((dish) => {
                                    const name = pickText(dish.name, locale)
                                    const soldOut = !dish.available
+                                   const count = inTicket.get(dish.id) ?? 0
                                    return (
                                         <li key={dish.id}>
                                              <button
@@ -217,7 +231,7 @@ function Pad({
                                                   onClick={() => add(dish)}
                                                   className="flex h-full w-full flex-col overflow-hidden rounded-2xl border border-line bg-white text-left hover:border-brand-700 hover:bg-brand-50 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
                                              >
-                                                  <span className="flex aspect-[4/3] w-full items-center justify-center overflow-hidden bg-paper text-ink-3">
+                                                  <span className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden bg-paper text-ink-3">
                                                        {dish.photo ? (
                                                             // eslint-disable-next-line @next/next/no-img-element -- stored photo (local or blob storage)
                                                             <img
@@ -231,6 +245,37 @@ function Pad({
                                                                  aria-hidden
                                                                  className="size-6"
                                                             />
+                                                       )}
+                                                       {dish.badge !== 'none' && (
+                                                            <span className="absolute top-2 left-2 rounded-full bg-saffron-500 px-2 py-0.5 text-xs font-semibold text-ink shadow-sm">
+                                                                 {copy.badges[dish.badge]}
+                                                            </span>
+                                                       )}
+                                                       {count > 0 && (
+                                                            <span
+                                                                 title={interpolate(copy.inTicket, {
+                                                                      count: String(count),
+                                                                 })}
+                                                                 className="tabular absolute top-2 right-2 flex size-7 items-center justify-center rounded-full bg-brand-700 text-xs font-bold text-white ring-2 ring-white"
+                                                            >
+                                                                 {count}
+                                                            </span>
+                                                       )}
+                                                       {dish.optionGroups.length > 0 && (
+                                                            <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-white/90 px-2 py-0.5 text-xs font-semibold text-ink shadow-sm">
+                                                                 <SlidersHorizontal
+                                                                      aria-hidden
+                                                                      className="size-3"
+                                                                 />
+                                                                 {copy.options}
+                                                            </span>
+                                                       )}
+                                                       {soldOut && (
+                                                            <span className="absolute inset-0 flex items-center justify-center bg-white/60">
+                                                                 <span className="rounded-full bg-ink px-3 py-1 text-xs font-semibold text-white">
+                                                                      {copy.soldOut}
+                                                                 </span>
+                                                            </span>
                                                        )}
                                                   </span>
                                                   <span className="flex flex-1 flex-col gap-1 p-2.5">
@@ -346,7 +391,7 @@ function Pad({
                                    })}
                               </ul>
                               <label className="block text-sm font-medium text-ink">
-                                   {copy.note}
+                                   {pad.kitchen ? copy.note : copy.noteNoKitchen}
                                    <textarea
                                         value={cart.note}
                                         onChange={(e) => cart.setNote(e.target.value)}
@@ -356,12 +401,28 @@ function Pad({
                                         className={cn(inputClass, 'mt-1.5 h-auto py-2 font-normal')}
                                    />
                               </label>
-                              <p className="flex items-baseline justify-between border-t border-line pt-3 text-sm text-ink-2">
-                                   {charge ? copy.estimateNoService : copy.estimate}
-                                   <span className="tabular text-lg font-bold text-ink">
-                                        {money(estimate)}
-                                   </span>
-                              </p>
+                              <dl className="tabular space-y-1 border-t border-line pt-3 text-sm">
+                                   <div className="flex justify-between text-ink-2">
+                                        <dt>{copy.subtotal}</dt>
+                                        <dd>{money(totals.subtotal)}</dd>
+                                   </div>
+                                   {totals.serviceCharge > 0 && (
+                                        <div className="flex justify-between text-ink-2">
+                                             <dt>{copy.serviceCharge}</dt>
+                                             <dd>{money(totals.serviceCharge)}</dd>
+                                        </div>
+                                   )}
+                                   {totals.vat > 0 && (
+                                        <div className="flex justify-between text-ink-2">
+                                             <dt>{copy.vat}</dt>
+                                             <dd>{money(totals.vat)}</dd>
+                                        </div>
+                                   )}
+                                   <div className="flex items-baseline justify-between pt-1 font-bold text-ink">
+                                        <dt>{ticketTop ? copy.totalNew : copy.total}</dt>
+                                        <dd className="text-lg">{money(totals.total)}</dd>
+                                   </div>
+                              </dl>
                               <button
                                    type="button"
                                    disabled={pending}
@@ -373,7 +434,15 @@ function Pad({
                                    ) : (
                                         <Send aria-hidden className="size-4" />
                                    )}
-                                   {pending ? copy.sending : charge ? copy.sendCharge : copy.send}
+                                   {pending
+                                        ? copy.sending
+                                        : charge
+                                          ? pad.kitchen
+                                               ? copy.sendCharge
+                                               : copy.chargeNow
+                                          : pad.kitchen
+                                            ? copy.send
+                                            : copy.addToBill}
                               </button>
                          </div>
                     )}

@@ -5,11 +5,11 @@ import type { Payload } from 'payload'
 import type { OrgContext } from '@/modules/tenancy'
 import type { CashDrawer, CashMovement } from '@/payload-types'
 
-import type { MovementKind } from '../collections/cash-movements/constants'
+import type { CashCurrency, MovementKind } from '../collections/cash-movements/constants'
 import {
      canPayOut,
      cashDifference,
-     countedTotal,
+     cashFlowOf,
      type DrawerTotals,
      drawerTotals,
 } from '../logic/drawer'
@@ -20,6 +20,18 @@ import type { ReadAs } from './bill'
 export type Cashier = Pick<OrgContext, 'payload' | 'user' | 'organization' | 'outlet' | 'member'>
 
 type Scope = { organizationId: number; outletId: number }
+
+/** A cash payment into the drawer (rows from before Riel: received = the amount, no Riel) */
+export type DrawerPayment = {
+     at: string
+     by: string
+     invoiceId: number | null
+     amount: number
+     received: number
+     change: number
+     receivedKhr: number
+     changeKhr: number
+}
 
 const whoIs = ({ member, user }: Pick<Cashier, 'member' | 'user'>) => ({
      by: member?.name ?? (user.name?.trim() || user.email),
@@ -53,7 +65,13 @@ export async function loadDrawerActivity(
      scope: Scope,
      drawer: CashDrawer,
      readAs: ReadAs,
-): Promise<{ movements: CashMovement[]; sales: number; totals: DrawerTotals }> {
+): Promise<{
+     movements: CashMovement[]
+     /** Its cash payments, oldest first: what was handed over and given back, per currency */
+     payments: DrawerPayment[]
+     sales: number
+     totals: DrawerTotals
+}> {
      const where = {
           tenant: { equals: scope.organizationId },
           outlet: { equals: scope.outletId },
@@ -63,7 +81,17 @@ export async function loadDrawerActivity(
           payload.find({
                collection: 'payments',
                where: { ...where, method: { equals: 'cash' }, status: { equals: 'paid' } },
-               select: { amount: true },
+               select: {
+                    amount: true,
+                    received: true,
+                    change: true,
+                    receivedKhr: true,
+                    changeKhr: true,
+                    invoice: true,
+                    at: true,
+                    by: true,
+               },
+               sort: 'at',
                pagination: false,
                depth: 0,
                ...readAs,
@@ -87,13 +115,24 @@ export async function loadDrawerActivity(
      ])
      return {
           movements: movements.docs,
+          payments: payments.docs.map((p) => ({
+               at: p.at,
+               by: p.by,
+               invoiceId: typeof p.invoice === 'number' ? p.invoice : (p.invoice?.id ?? null),
+               amount: p.amount,
+               received: p.received ?? p.amount,
+               change: p.change ?? 0,
+               receivedKhr: p.receivedKhr ?? 0,
+               changeKhr: p.changeKhr ?? 0,
+          })),
           sales: payments.docs.length,
-          totals: drawerTotals(
-               drawer.float,
-               payments.docs.map((p) => p.amount),
-               movements.docs,
-               refunds.docs.map((r) => r.amount),
-          ),
+          totals: drawerTotals({
+               float: drawer.float,
+               floatKhr: drawer.floatKhr,
+               sales: payments.docs.map(cashFlowOf),
+               movements: movements.docs,
+               refunds: refunds.docs.map((r) => r.amount),
+          }),
      }
 }
 
@@ -103,12 +142,12 @@ const scopeOf = ({ organization, outlet }: Pick<Cashier, 'organization' | 'outle
 })
 
 /**
- * "Open drawer" with its float. Refused when the branch's drawer is already open — also when two
+ * "Open drawer" with its float, in dollars and in Riel. Refused when the branch's drawer is already open — also when two
  * devices tap at once (`openKey` is unique per branch while open).
  */
 export async function openDrawer(
      cashier: Cashier,
-     float: number,
+     float: { float: number; floatKhr: number },
 ): Promise<{ ok: true } | { ok: false; error: BillingErrorCode }> {
      const { payload, organization, outlet } = cashier
      if (await findOpenDrawer(payload, scopeOf(cashier), { overrideAccess: true })) {
@@ -123,7 +162,7 @@ export async function openDrawer(
                     outlet: outlet.id,
                     status: 'open',
                     openKey: String(outlet.id),
-                    float,
+                    ...float,
                     openedAt: new Date().toISOString(),
                     openedBy: by,
                     openedStaff: staff,
@@ -141,10 +180,10 @@ export async function openDrawer(
      return { ok: true }
 }
 
-/** Pay in / pay out on the open drawer; never more out than it should hold */
+/** Pay in / pay out (dollars or Riel) on the open drawer; never more out than it holds of it */
 export async function addMovement(
      cashier: Cashier,
-     movement: { kind: MovementKind; amount: number; reason: string },
+     movement: { kind: MovementKind; currency: CashCurrency; amount: number; reason: string },
 ): Promise<{ ok: true } | { ok: false; error: BillingErrorCode }> {
      const { payload, organization, outlet } = cashier
      const scope = scopeOf(cashier)
@@ -154,7 +193,8 @@ export async function addMovement(
           const { totals } = await loadDrawerActivity(payload, scope, drawer, {
                overrideAccess: true,
           })
-          if (!canPayOut(movement.amount, totals.expected)) {
+          const held = movement.currency === 'KHR' ? totals.khr.expected : totals.expected
+          if (!canPayOut(movement.amount, held)) {
                return { ok: false, error: 'notEnoughCash' }
           }
      }
@@ -182,12 +222,13 @@ export async function addMovement(
 }
 
 export type CloseResult =
-     { ok: true; difference: number } | { ok: false; error: BillingErrorCode; field?: 'note' }
+     | { ok: true; difference: number; differenceKhr: number }
+     | { ok: false; error: BillingErrorCode; field?: 'note' }
 
 /**
- * "Close drawer": the cash counted (USD + Riel at the branch's rate) against what's expected.
- * The totals are saved with it, so the closed drawer reads the same forever. A difference needs a
- * note (why the drawer is over or short).
+ * "Close drawer": the dollars counted against the dollars expected, the Riel against the Riel
+ * (decision 2026-12-03 — never one mixed at the rate). The totals are saved with it, so the closed
+ * drawer reads the same forever. A difference in either needs a note (why it is over or short).
  */
 export async function closeDrawer(
      cashier: Cashier,
@@ -202,9 +243,9 @@ export async function closeDrawer(
 
      const { totals } = await loadDrawerActivity(payload, scope, drawer, { overrideAccess: true })
      const rate = outlet.currency?.exchangeRate ?? 0
-     const counted = countedTotal(count.countedUsd, count.countedKhr, rate)
-     const difference = cashDifference(counted, totals.expected)
-     if (difference !== 0 && !count.note) {
+     const difference = cashDifference(count.countedUsd, totals.expected)
+     const differenceKhr = cashDifference(count.countedKhr, totals.khr.expected, 'KHR')
+     if ((difference !== 0 || differenceKhr !== 0) && !count.note) {
           return { ok: false, error: 'noteRequired', field: 'note' }
      }
      const { by, staff } = whoIs(cashier)
@@ -221,13 +262,18 @@ export async function closeDrawer(
                     countedUsd: count.countedUsd,
                     countedKhr: count.countedKhr,
                     exchangeRate: rate,
-                    counted,
+                    counted: count.countedUsd,
                     cashSales: totals.cashSales,
                     payIns: totals.payIns,
                     payOuts: totals.payOuts,
                     refunds: totals.refunds,
                     expected: totals.expected,
                     difference,
+                    cashSalesKhr: totals.khr.cashSales,
+                    payInsKhr: totals.khr.payIns,
+                    payOutsKhr: totals.khr.payOuts,
+                    expectedKhr: totals.khr.expected,
+                    differenceKhr,
                     note: count.note || null,
                },
                depth: 0,
@@ -237,5 +283,5 @@ export async function closeDrawer(
           payload.logger.error({ err: error, msg: 'Billing: closing the cash drawer failed' })
           return { ok: false, error: 'generic' }
      }
-     return { ok: true, difference }
+     return { ok: true, difference, differenceKhr }
 }

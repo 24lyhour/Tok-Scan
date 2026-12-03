@@ -11,5 +11,7 @@ export const DRAWER_LIMITS = {
      amount: 100_000,
      /** The most Riel counted */
      riel: 1_000_000_000,
+     /** A dollar float above this gets a "is this Riel?" warning (still allowed) */
+     floatWarn: 500,
      note: 200,
 } as const

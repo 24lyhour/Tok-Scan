@@ -48,6 +48,7 @@ export const CashDrawers: CollectionConfig = {
           { name: 'countedUsd', type: 'number', min: 0 },
           { name: 'countedKhr', type: 'number', min: 0 },
           { name: 'exchangeRate', type: 'number', min: 0 },
+          // Dollars counted (rows closed before 2026-12-03: dollars + Riel at the rate)
           { name: 'counted', type: 'number', min: 0 },
           { name: 'cashSales', type: 'number' },
           { name: 'payIns', type: 'number' },

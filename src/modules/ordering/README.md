@@ -31,6 +31,6 @@ Demo data (local database only): `SEED_ORG=<slug> yarn seed:demo` — busy table
 Rithy), a few cancelled. It gives the restaurant those three shifts when it has none (`SEED_SHIFTS=0` keeps them off).
 
 Guest and staff orders are saved by one function, `server/create-order.ts → createOrder` (visit, number, totals; a
-takeaway gets its own visit with no table). Both pages move orders through `server/move-order.ts` (one place writes the status, step times and activity). Billing voids a served order through `server/void-order.ts → voidOrder` (it checks nothing itself: billing asks for the approval first).
+takeaway gets its own visit with no table; a staff order at a branch without the Kitchen Display — `usesKitchen` — is saved Served at once). Both pages move orders through `server/move-order.ts` (one place writes the status, step times and activity). Billing voids a served order through `server/void-order.ts → voidOrder` (it checks nothing itself: billing asks for the approval first).
 Next: Request bill → bill + cash (Module 3). Entry points: `index.ts` (pages) · `rules.ts`
 (browser-safe: statuses, logic, error codes) · `payload.ts` (collections, registry only).

@@ -19,6 +19,8 @@ export type BillingErrorCode =
      | 'drawerOpen'
      /** Pay out more than the drawer should hold */
      | 'notEnoughCash'
+     /** Change in Riel: the drawer hasn't that much Riel */
+     | 'notEnoughRiel'
      /** Forms */
      | 'required'
      | 'tooLong'

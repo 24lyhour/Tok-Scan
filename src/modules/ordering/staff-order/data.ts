@@ -4,6 +4,8 @@ import type { GuestMenuCategory } from '@/modules/catalog'
 import type { OrgContext } from '@/modules/tenancy'
 import type { Table } from '@/payload-types'
 
+import { usesKitchen } from '../logic/kitchen'
+import { type TaxSettings, taxSettingsOf } from '../logic/totals'
 import { loadStaffMenu } from '../server/table-menu'
 
 type Ctx = Pick<OrgContext, 'payload' | 'user' | 'organization' | 'outlet'>
@@ -29,8 +31,17 @@ export async function findStaffTable(
      return docs[0] ?? null
 }
 
-/** What the POS order pad shows: the table (null = no table), and every dish staff can sell */
-export type OrderPadData = { tableId: number | null; categories: GuestMenuCategory[] }
+/**
+ * What the POS order pad shows: the table (null = no table), every dish staff can sell, and
+ * whether orders go to the kitchen (else they are served at once: "Add to bill" / "Charge")
+ */
+export type OrderPadData = {
+     tableId: number | null
+     categories: GuestMenuCategory[]
+     kitchen: boolean
+     /** The branch's service charge (a table only) and VAT: the ticket's live totals */
+     taxes: TaxSettings
+}
 
 /**
  * The order pad (staff, POS) of a table, or with no table (`null`): every dish on any of the
@@ -41,8 +52,11 @@ export async function loadOrderPad(ctx: Ctx, tableId: number | null): Promise<Or
      const table = tableId === null ? null : await findStaffTable(ctx, tableId)
      if (tableId !== null && !table) return null
      const { categories } = await loadStaffMenu(ctx.payload, ctx.organization.id)
+     const taxes = taxSettingsOf(ctx.outlet.taxes)
      return {
           tableId: table?.id ?? null,
           categories: categories.filter((c) => c.dishes.length > 0),
+          kitchen: usesKitchen(ctx.outlet),
+          taxes: table ? taxes : { ...taxes, serviceChargePercent: 0 },
      }
 }

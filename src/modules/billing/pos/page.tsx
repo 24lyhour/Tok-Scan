@@ -7,6 +7,7 @@ import { TranslationsProvider } from '@/i18n/provider'
 import { getNamespace } from '@/i18n/messages'
 import { getTranslations } from '@/i18n/server'
 import { loadOrderPad, OrderPad } from '@/modules/ordering'
+import { usesKitchen } from '@/modules/ordering/rules'
 import { getOrgContext } from '@/modules/tenancy'
 import { LiveRefresh } from '@/shared/components/live-refresh'
 import { Note } from '@/shared/components/ui/note'
@@ -21,7 +22,7 @@ import { loadOpenDrawer } from '../drawer/data'
 import { CloseVisitButton } from './components/close-visit-button'
 import { PaySheet } from './components/pay-sheet'
 import { PosFrame } from './components/pos-frame'
-import { TablesStrip } from './components/tables-strip'
+import { TablesStrip, TablesSummary } from './components/tables-strip'
 import { TicketDiscount, TicketHeader, TicketSent, TicketTotals } from './components/ticket'
 import { posHref } from './href'
 import { visitName } from './name'
@@ -121,16 +122,22 @@ export async function PosPage({
      const ticketIdle = bill ? (
           <TicketTotals bill={bill} rate={rate} copy={m.desk}>
                {bill.state === 'ok' ? (
-                    <Link
-                         href={posHref({ visit: bill.sessionId, pay: true })}
-                         scroll={false}
-                         className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-700 px-4 text-[0.9375rem] font-semibold text-white hover:bg-brand-800"
-                    >
-                         <Banknote aria-hidden className="size-4" />
-                         {interpolate(copy.charge, {
-                              amount: formatMoney(bill.totals.total, 'USD', { cents: true }),
-                         })}
-                    </Link>
+                    <>
+                         {/* No table, not paid yet: the kitchen gets it once it is paid */}
+                         {bill.takeaway && !bill.prepaid && usesKitchen(ctx.outlet) && (
+                              <Note>{copy.holdNote}</Note>
+                         )}
+                         <Link
+                              href={posHref({ visit: bill.sessionId, pay: true })}
+                              scroll={false}
+                              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-700 px-4 text-[0.9375rem] font-semibold text-white hover:bg-brand-800"
+                         >
+                              <Banknote aria-hidden className="size-4" />
+                              {interpolate(copy.charge, {
+                                   amount: formatMoney(bill.totals.total, 'USD', { cents: true }),
+                              })}
+                         </Link>
+                    </>
                ) : (
                     <>
                          <Note>
@@ -155,9 +162,10 @@ export async function PosPage({
           <TranslationsProvider namespaces={['billing', 'ordering']}>
                <LiveRefresh />
                <PosFrame
-                    head={
+                    tabs={<BillingTabs active="pos" />}
+                    summary={<TablesSummary tables={tables} locale={locale} copy={copy} />}
+                    panel={
                          <>
-                              <BillingTabs active="pos" />
                               <DrawerBar drawer={drawer} locale={locale} copy={m.desk} />
                               <TablesStrip
                                    tables={tables}
@@ -169,7 +177,6 @@ export async function PosPage({
                                                ? { table: freeTable.tableId }
                                                : 'new'
                                    }
-                                   locale={locale}
                                    copy={copy}
                                    desk={m.desk}
                               />
@@ -208,6 +215,7 @@ export async function PosPage({
                          total={bill.totals.total}
                          rate={rate}
                          drawerOpen={drawer !== null}
+                         rielInDrawer={drawer?.totals.khr.expected ?? 0}
                          note={bill.takeaway ? copy.payFirst : undefined}
                     />
                )}

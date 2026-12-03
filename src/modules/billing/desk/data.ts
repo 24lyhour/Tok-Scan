@@ -68,6 +68,8 @@ export type PaidInvoice = {
      paymentId: number | null
      paymentNumber: string | null
      refundable: number
+     /** Cash: what was handed over and the change given back, dollars and Riel */
+     cash: { received: number; receivedKhr: number; change: number; changeKhr: number } | null
 }
 
 type Ctx = Pick<OrgContext, 'payload' | 'user' | 'organization' | 'outlet'>
@@ -245,7 +247,16 @@ export async function loadPaidToday(ctx: Ctx): Promise<PaidInvoice[]> {
           ? await payload.find({
                  collection: 'payments',
                  where: { ...scope, invoice: { in: invoices.docs.map((i) => i.id) } },
-                 select: { invoice: true, method: true, number: true, amount: true },
+                 select: {
+                      invoice: true,
+                      method: true,
+                      number: true,
+                      amount: true,
+                      received: true,
+                      change: true,
+                      receivedKhr: true,
+                      changeKhr: true,
+                 },
                  pagination: false,
                  depth: 0,
                  ...readAs,
@@ -269,6 +280,15 @@ export async function loadPaidToday(ctx: Ctx): Promise<PaidInvoice[]> {
                paymentNumber: payment?.number ?? null,
                // One payment per invoice in this version: its refunds are the invoice's
                refundable: payment ? refundableLeft(payment.amount, refunded) : 0,
+               cash:
+                    payment?.method === 'cash'
+                         ? {
+                                received: payment.received ?? payment.amount,
+                                receivedKhr: payment.receivedKhr ?? 0,
+                                change: payment.change ?? 0,
+                                changeKhr: payment.changeKhr ?? 0,
+                           }
+                         : null,
           }
      })
 }

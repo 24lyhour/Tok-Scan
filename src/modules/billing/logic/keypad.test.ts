@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { type KeypadKey, pressKey } from './keypad'
+import { type KeypadKey, pressKey, pressRielKey } from './keypad'
 
 const type = (keys: KeypadKey[], start = '') => keys.reduce(pressKey, start)
 
@@ -23,5 +23,16 @@ describe('POS keypad', () => {
           expect(type(['0', '7'])).toBe('7')
           expect(type(['back'], '12.5')).toBe('12.')
           expect(type(['back'], '')).toBe('')
+     })
+})
+
+describe('pressRielKey', () => {
+     it('whole Riel only', () => {
+          expect(pressRielKey('', '5')).toBe('5')
+          expect(pressRielKey('5000', '0')).toBe('50000')
+          expect(pressRielKey('500', '.')).toBe('500')
+          expect(pressRielKey('0', '4')).toBe('4')
+          expect(pressRielKey('41000', 'back')).toBe('4100')
+          expect(pressRielKey('123456789', '1')).toBe('123456789')
      })
 })

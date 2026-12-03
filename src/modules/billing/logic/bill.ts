@@ -4,6 +4,7 @@
  * Reports. USD exact to the cent; only Riel is rounded (decision #26).
  */
 import type { OrderStatus } from '@/modules/ordering/rules'
+import { usdToKhr } from '@/shared/i18n/format'
 
 /** What the bill needs of an order */
 export type BillOrder = {
@@ -123,10 +124,58 @@ export function withDiscount(totals: BillTotals, percent: number): BillTotals {
      }
 }
 
-/** Cash: the change to give back (USD), or null when not enough was received */
-export function cashChange(total: number, received: number): number | null {
-     const change = cents(received - total)
+/** Cash handed over: dollar notes and Riel notes (decision 2026-12-03: the drawer keeps both) */
+export type CashReceived = { usd: number; khr: number }
+
+/** How the change is given back: dollars, Riel, or whole dollars + the cents in Riel */
+export const CHANGE_MODES = ['mixed', 'usd', 'khr'] as const
+export type ChangeMode = (typeof CHANGE_MODES)[number]
+
+/** Riel moves in 100s: a guest paying the bill's Riel total, rounded, is up to ៛50 off */
+const RIEL_SLACK = 50
+
+/**
+ * Cash: the change owed (its value in USD), or null when not enough was received. Riel counts at
+ * the branch's rate (none set: Riel can't be taken).
+ */
+export function cashChange(total: number, received: CashReceived, rate: number): number | null {
+     const khr = rate > 0 ? received.khr : 0
+     // Paid partly in Riel, off by less than its rounding (either way): even
+     if (khr > 0 && Math.abs((received.usd - total) * rate + khr) <= RIEL_SLACK) return 0
+     const change = cents(received.usd + (khr > 0 ? khr / rate : 0) - total)
      return change < 0 ? null : change
+}
+
+/**
+ * The change in notes: all dollars, all Riel (to ៛100), or whole dollars + the rest in Riel
+ * ($4.56 → $4 + ៛2,300 at 4,100). No rate: dollars.
+ */
+export function splitChange(change: number, rate: number, mode: ChangeMode): CashReceived {
+     if (rate <= 0 || mode === 'usd' || change <= 0)
+          return { usd: cents(Math.max(change, 0)), khr: 0 }
+     if (mode === 'khr') return { usd: 0, khr: usdToKhr(change, rate) }
+     const dollars = Math.floor(change + 1e-9)
+     return { usd: dollars, khr: usdToKhr(change - dollars, rate) }
+}
+
+/**
+ * The change mode a cashier starts with: dollars + Riel when the drawer has the Riel for it (the
+ * usual way in Cambodia), else dollars.
+ */
+export function defaultChangeMode(change: number, rate: number, rielAvailable: number): ChangeMode {
+     if (rate <= 0) return 'usd'
+     return splitChange(change, rate, 'mixed').khr <= rielAvailable ? 'mixed' : 'usd'
+}
+
+/** Riel the cashier taps: the bill in Riel, then the next round amounts above it — at most five */
+export function quickRiel(total: number, rate: number): number[] {
+     if (rate <= 0) return []
+     const exact = usdToKhr(total, rate)
+     const amounts = new Set<number>([exact])
+     for (const step of [5_000, 10_000, 50_000, 100_000, 200_000]) {
+          amounts.add((Math.floor(exact / step) + 1) * step)
+     }
+     return [...amounts].sort((a, b) => a - b).slice(0, 5)
 }
 
 /**

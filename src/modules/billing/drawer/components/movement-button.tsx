@@ -10,6 +10,8 @@ import { TokScanFormModal } from '@/shared/components/tok-scan-modal'
 import { formValues } from '@/shared/lib/validation'
 
 import {
+     CASH_CURRENCIES,
+     type CashCurrency,
      MOVEMENT_KINDS,
      MOVEMENT_LIMITS,
      type MovementKind,
@@ -19,11 +21,12 @@ import { validate } from '../../validation/errors'
 import { addCashMovement } from '../actions'
 import { SECONDARY } from './drawer-ui'
 
-/** "Pay in / out": cash put into the drawer or taken out, with the reason */
+/** "Pay in / out": cash put into the drawer or taken out — dollars or Riel — with the reason */
 export function MovementButton() {
      const { m } = useTranslations('billing')
      const copy = m.drawer
      const [kind, setKind] = useState<MovementKind>('out')
+     const [currency, setCurrency] = useState<CashCurrency>('USD')
      return (
           <TokScanFormModal
                title={copy.moveTitle}
@@ -59,15 +62,32 @@ export function MovementButton() {
                                    required
                               />
                          </Field>
+                         <Field id={form.id('currency')} label={copy.currency} required>
+                              <ChoiceChips
+                                   id={form.id('currency')}
+                                   name="currency"
+                                   label={copy.currency}
+                                   options={CASH_CURRENCIES.map((c) => ({
+                                        value: c,
+                                        label: copy.currencies[c],
+                                   }))}
+                                   value={currency}
+                                   onChange={(c) => {
+                                        setCurrency(c)
+                                        form.clearError('amount')
+                                   }}
+                                   required
+                              />
+                         </Field>
                          <Field
                               id={form.id('amount')}
-                              label={copy.amount}
+                              label={currency === 'KHR' ? copy.amountKhr : copy.amount}
                               error={form.error('amount')}
                               required
                          >
                               <input
                                    {...form.fieldProps('amount')}
-                                   inputMode="decimal"
+                                   inputMode={currency === 'KHR' ? 'numeric' : 'decimal'}
                                    autoComplete="off"
                                    required
                                    onChange={() => form.clearError('amount')}

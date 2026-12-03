@@ -2,9 +2,19 @@
 import type { SettingsErrorCode } from '@/modules/settings'
 
 export const settings = {
-     meta: { profile: 'Restaurant profile', menu: 'Guest menu', shifts: 'Shifts & accounting' },
+     meta: {
+          profile: 'Restaurant profile',
+          menu: 'Guest menu',
+          service: 'Kitchen & service',
+          shifts: 'Shifts & accounting',
+     },
      nav: 'Settings sections',
-     tabs: { profile: 'Restaurant profile', menu: 'Guest menu', shifts: 'Shifts & accounting' },
+     tabs: {
+          profile: 'Restaurant profile',
+          menu: 'Guest menu',
+          service: 'Kitchen & service',
+          shifts: 'Shifts & accounting',
+     },
      preview: 'See it on your menu',
      save: 'Save changes',
      saving: 'Saving…',
@@ -49,6 +59,17 @@ export const settings = {
           prices: 'Prices',
           showKhr: 'Show prices in Riel too',
           showKhrHint: 'e.g. {example} (this branch: 1 USD = {rate} KHR)',
+     },
+     service: {
+          title: 'Kitchen & service',
+          subtitle: 'How orders reach the kitchen at this branch.',
+          kitchen: 'Kitchen Display',
+          kitchenNote: 'For this branch ({branch}) only: each branch sets its own.',
+          kitchenLabel: 'Send orders to the Kitchen Display',
+          kitchenOn:
+               'On: the kitchen accepts each order, cooks it and marks it ready, then it is served. A table’s bill can be charged once everything is served.',
+          kitchenOff:
+               'Off, counter service (coffee shop, bakery): orders taken on the POS are served at once and charged straight away. QR orders still wait on the Orders page for staff to accept. Kitchen display leaves the menu.',
      },
      shifts: {
           title: 'Shifts & accounting',
