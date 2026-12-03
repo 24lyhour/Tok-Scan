@@ -57,8 +57,8 @@ invoice status (#25), rounding (#26), Served → Completed when the bill is paid
    refund comes out of the open drawer (never more than it holds); KHQR / card refunds are paid back
    through the bank and only recorded here. The guest's receipt shows "Refunded −$x".
 
-9. **Staff orders (POS):** **Add items** on a table's bill, or **New order** → a free table
-   (walk-ins) or **Takeaway**. The order pad: categories, search, dishes (options open the dish
+9. **Staff orders (POS):** **Add items** on a table's bill, or **New order** (top right) → the
+   order pad with **Table (optional)**: a free table, a table with guests, or **No table**. The order pad: categories, search, dishes (options open the dish
    sheet), quantities, a note → **Send to kitchen**. Priced on the server from the table's menu now
    (`placeStaffOrder`, the same `createOrder` as the guest's order), saved _Pending_ with source
    _waiter_ and who took it; staff orders don't count in the guest anti-spam limit. Owner, or staff
@@ -75,6 +75,10 @@ invoice status (#25), rounding (#26), Served → Completed when the bill is paid
   the guest's phone got when it asked for the bill.
 - **Pay only when every order is served or cancelled** (nothing waiting, cooking or ready) and at
   least one is served. Received must be ≥ the total. The branch's cash drawer must be open.
+  **Exception — no table (counter), decided 2026-12-03: pay first.** Its orders can be paid as soon as
+  they are sent; the orders get `paidAt`; when the kitchen marks a paid order Served it goes on to
+  Completed and the visit closes by itself (the POS shows "Paid · in the kitchen" until then). A
+  paid order is off the bill (no Void): if the kitchen rejects it, refund it from Paid today.
 - **Close table only at $0** (guide p.14 "Close unlocks when balance = $0.00", p.15 "Sessions
   cannot end with an unpaid balance"): staff close a table by hand only when nothing is in progress
   and no served order is left to pay (e.g. every order cancelled). Paying closes it by itself. On the POS, a bill with nothing left to pay (every order cancelled or voided — also a takeaway) gets **🔒 Close** (`closeSettledVisit`).

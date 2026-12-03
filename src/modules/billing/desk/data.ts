@@ -22,6 +22,8 @@ export type DeskTable = {
      /** No table: "Takeaway #0007" (its first order's last 4 digits) */
      takeaway: boolean
      short: string
+     /** No table, paid first: the kitchen is still on it (it closes once served) */
+     prepaid: boolean
      requested: boolean
      startedAt: string
      orders: number
@@ -40,6 +42,8 @@ export type DeskBill = {
      label: string
      takeaway: boolean
      short: string
+     /** No table, paid first: the kitchen is still on it (it closes once served) */
+     prepaid: boolean
      requested: boolean
      startedAt: string
      /** Its orders not paid yet (each can be voided) */
@@ -134,7 +138,7 @@ export async function loadPos(
                       session: { in: ids },
                       status: { not_equals: 'cancelled' },
                  },
-                 select: { session: true, total: true, number: true },
+                 select: { session: true, total: true, number: true, paidAt: true },
                  sort: 'placedAt',
                  pagination: false,
                  depth: 0,
@@ -155,6 +159,10 @@ export async function loadPos(
                label: label(s.table),
                takeaway: isTakeaway(s),
                short: shortOf(s.id),
+               prepaid:
+                    isTakeaway(s) &&
+                    ofSession(s.id).length > 0 &&
+                    ofSession(s.id).every((o) => Boolean(o.paidAt)),
                requested: s.status === 'awaiting_payment',
                startedAt: s.startedAt,
                orders: ofSession(s.id).length,
@@ -190,10 +198,17 @@ export async function loadPos(
                label: label(chosen.table),
                takeaway: isTakeaway(chosen),
                short: visitBill.orders[0]?.number.slice(-4) ?? shortOf(chosen.id),
+               prepaid: visitBill.prepaid,
                requested: chosen.status === 'awaiting_payment',
                startedAt: chosen.startedAt,
+               // Paid ones are off the bill (paid first, still cooking: a refund, not a void)
                orders: visitBill.orders
-                    .filter((o) => o.status !== 'cancelled' && o.status !== 'completed')
+                    .filter(
+                         (o) =>
+                              o.status !== 'cancelled' &&
+                              o.status !== 'completed' &&
+                              !visitBill.paidOrders.has(o.id),
+                    )
                     .map((o) => ({ id: o.id, number: o.number, status: o.status, total: o.total })),
                discount: visitBill.discount,
                lines: visitBill.lines,

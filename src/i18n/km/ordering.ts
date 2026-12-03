@@ -160,6 +160,13 @@ export const ordering: OrderingContent = {
      },
      pad: {
           title: 'ការកុម្ម៉ង់ថ្មី · {table}',
+          newTitle: 'ការកុម្ម៉ង់ថ្មី',
+          tableLabel: 'តុ (ស្រេចចិត្ត)',
+          tableNone: 'គ្មានតុ',
+          tableNoneHint: 'វិក្កយបត្រដាច់ដោយឡែក គ្មានថ្លៃសេវា។',
+          tableHint: 'បញ្ចូលទៅវិក្កយបត្ររបស់តុ។',
+          tablesFree: 'តុទំនេរ',
+          tablesBusy: 'តុមានភ្ញៀវ',
           intro: 'ចុចលើម្ហូបដើម្បីបន្ថែម រួចផ្ញើ។ ផ្ទះបាយទទួលបានដូចការកុម្ម៉ង់របស់ភ្ញៀវ។',
           all: 'ទាំងអស់',
           categories: 'ប្រភេទ',

@@ -167,6 +167,14 @@ export type OrderingContent = {
      pad: {
           /** `{table}` */
           title: string
+          /** "New order" (table optional) */
+          newTitle: string
+          tableLabel: string
+          tableNone: string
+          tableNoneHint: string
+          tableHint: string
+          tablesFree: string
+          tablesBusy: string
           intro: string
           all: string
           categories: string
@@ -353,6 +361,13 @@ export const ordering: OrderingContent = {
      },
      pad: {
           title: 'New order · {table}',
+          newTitle: 'New order',
+          tableLabel: 'Table (optional)',
+          tableNone: 'No table',
+          tableNoneHint: 'Its own bill, no service charge.',
+          tableHint: 'Joins the table’s bill.',
+          tablesFree: 'Free tables',
+          tablesBusy: 'Tables with guests',
           intro: 'Tap dishes to add them, then send. The kitchen gets it like a guest’s order.',
           all: 'All',
           categories: 'Categories',

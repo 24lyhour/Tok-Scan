@@ -151,12 +151,8 @@ export type BillingContent = {
           takeaway: string
           /** `{number}` — the order's last 4 digits */
           takeawayName: string
-          takeawayHint: string
           /** On the table tile */
           takeawayTag: string
-          newOrderTitle: string
-          newOrderBody: string
-          noFree: string
           noneOpen: string
           addItems: string
           /** `{time}` */
@@ -170,6 +166,10 @@ export type BillingContent = {
           freeBody: string
           startOrder: string
           closeHint: string
+          /** A paid order with no table, still cooking */
+          prepaid: string
+          prepaidNote: string
+          payFirst: string
           /** `{name}` — nothing left to pay */
           close: string
           /** `{name}` */
@@ -385,11 +385,7 @@ export const billing: BillingContent = {
           newOrder: 'New order',
           takeaway: 'Takeaway',
           takeawayName: 'Takeaway #{number}',
-          takeawayHint: 'No table · no service charge',
           takeawayTag: 'TA',
-          newOrderTitle: 'New order',
-          newOrderBody: 'A takeaway, or a free table for walk-in guests.',
-          noFree: 'Every table has guests. Add dishes from a table’s bill instead.',
           noneOpen: 'No table has guests right now.',
           addItems: 'Add items',
           since: 'Since {time}',
@@ -403,6 +399,9 @@ export const billing: BillingContent = {
           startOrder: 'Start an order',
           close: 'Close {name}',
           closed: '{name} closed',
+          prepaid: 'Paid · in the kitchen',
+          prepaidNote: 'Paid. It closes by itself once the kitchen marks it served.',
+          payFirst: 'Pay first: no table, so the customer pays now, while it cooks.',
           closeHint: 'The table closes by itself once paid (balance $0.00).',
           pick: 'Choose a table to see its bill, or start a new order.',
      },

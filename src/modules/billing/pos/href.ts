@@ -13,15 +13,15 @@ export const isPosFilter = (v: unknown): v is PosFilter => POS_FILTERS.includes(
 export function posHref(at: {
      visit?: number
      table?: number
-     /** The order pad for a takeaway (no table) */
-     takeaway?: boolean
+     /** "New order": the order pad with the table optional */
+     newOrder?: boolean
      add?: boolean
      show?: PosFilter
 }): string {
      const query = new URLSearchParams()
      if (at.visit) query.set('visit', String(at.visit))
      if (at.table) query.set('table', String(at.table))
-     if (at.takeaway) query.set('takeaway', '1')
+     if (at.newOrder) query.set('new', '1')
      if (at.add) query.set('add', '1')
      if (at.show && at.show !== 'all') query.set('show', at.show)
      const q = query.toString()

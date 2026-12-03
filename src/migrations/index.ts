@@ -20,6 +20,7 @@ import * as migration_20261203_035122_billing from './20261203_035122_billing';
 import * as migration_20261203_041557_cash_drawer from './20261203_041557_cash_drawer';
 import * as migration_20261203_043710_discounts_refunds from './20261203_043710_discounts_refunds';
 import * as migration_20261203_050937_takeaway from './20261203_050937_takeaway';
+import * as migration_20261203_064551_order_paid_at from './20261203_064551_order_paid_at';
 
 export const migrations = [
   {
@@ -130,6 +131,11 @@ export const migrations = [
   {
     up: migration_20261203_050937_takeaway.up,
     down: migration_20261203_050937_takeaway.down,
-    name: '20261203_050937_takeaway'
+    name: '20261203_050937_takeaway',
+  },
+  {
+    up: migration_20261203_064551_order_paid_at.up,
+    down: migration_20261203_064551_order_paid_at.down,
+    name: '20261203_064551_order_paid_at'
   },
 ];

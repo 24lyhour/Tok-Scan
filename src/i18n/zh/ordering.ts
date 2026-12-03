@@ -159,6 +159,13 @@ export const ordering: OrderingContent = {
      },
      pad: {
           title: '新订单 · {table}',
+          newTitle: '新订单',
+          tableLabel: '桌台（可选）',
+          tableNone: '无桌台',
+          tableNoneHint: '单独结账，不收服务费。',
+          tableHint: '计入该桌台的账单。',
+          tablesFree: '空闲桌台',
+          tablesBusy: '有客人的桌台',
           intro: '点选菜品加入，然后发送。厨房收到的方式与客人下单相同。',
           all: '全部',
           categories: '分类',

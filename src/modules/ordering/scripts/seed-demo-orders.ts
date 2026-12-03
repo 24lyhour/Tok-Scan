@@ -383,8 +383,26 @@ if (DAYS && !organization.shifts?.length && process.env.SEED_SHIFTS !== '0') {
 }
 let created = 0
 
-// Now: every table busy with a different story (the Orders page)
+// Now: every table busy with a different story (the Orders page) — but never a second open visit
+// at a table that already has one (running the seed twice must not seat two parties at once)
+const { docs: openVisits } = await payload.find({
+     collection: 'table-sessions',
+     where: {
+          tenant: { equals: organization.id },
+          outlet: { equals: outlet.id },
+          status: { not_equals: 'closed' },
+     },
+     select: { table: true },
+     pagination: false,
+     depth: 0,
+     ...ctx,
+})
+const seated = new Set(openVisits.map((v) => relationId(v.table)))
 for (const [t, table] of tables.entries()) {
+     if (seated.has(table.id)) {
+          console.log(`${table.label} already has an open visit: left as it is.`)
+          continue
+     }
      const story = STORIES[t % STORIES.length]!
      const startedAt = new Date(now - Math.max(...story.map((s) => s.minutes)) * 60_000)
      const session = await payload.create({

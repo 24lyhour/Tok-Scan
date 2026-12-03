@@ -605,6 +605,7 @@ export interface Order {
   servedAt?: string | null;
   completedAt?: string | null;
   cancelledAt?: string | null;
+  paidAt?: string | null;
   businessDay?: string | null;
   shift?: {
     key?: string | null;
@@ -1356,6 +1357,7 @@ export interface OrdersSelect<T extends boolean = true> {
   servedAt?: T;
   completedAt?: T;
   cancelledAt?: T;
+  paidAt?: T;
   businessDay?: T;
   shift?:
     | T

@@ -96,7 +96,11 @@ export function PosTables({
                                                        {visitName(t, { pos: copy, desk })}
                                                   </span>
                                                   <span className="block text-xs text-ink-2">
-                                                       {t.requested ? desk.requested : desk.dining}{' '}
+                                                       {t.requested
+                                                            ? desk.requested
+                                                            : t.prepaid
+                                                              ? copy.prepaid
+                                                              : desk.dining}{' '}
                                                        · {plural(locale, t.orders, desk.orders)}
                                                   </span>
                                              </span>

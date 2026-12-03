@@ -535,19 +535,19 @@ test('POS: a walk-in order at a free table goes to the kitchen, then is paid; Ad
      await page.goto('/pos')
      await page.waitForLoadState('networkidle')
 
-     // + New order → a free table → the order pad
-     await page.getByRole('button', { name: 'New order' }).click()
-     await page
-          .getByRole('dialog', { name: 'New order' })
-          .getByRole('link', { name: 'Table T02' })
-          .click()
-     await expect(page).toHaveURL(/\/pos\?table=\d+&add=1$/)
-     await expect(page.getByRole('heading', { name: 'New order · Table T02' })).toBeVisible()
+     // + New order → the order pad, the table optional: T02 (free) for walk-ins
+     await page.getByRole('link', { name: 'New order' }).click()
+     await expect(page).toHaveURL(/\/pos\?new=1$/)
+     await expect(page.getByRole('heading', { name: 'New order', exact: true })).toBeVisible()
      await page.waitForLoadState('networkidle')
      const add = page.getByRole('button', { name: 'Add Fish Amok' })
      await add.click()
      await add.click()
      const order = page.getByRole('region', { name: 'Order', exact: true })
+     const table = order.getByLabel('Table (optional)')
+     await expect(table).toHaveValue('')
+     await table.selectOption({ label: 'Table T02' })
+     await expect(order).toContainText('Joins the table’s bill.')
      await expect(order).toContainText('Fish Amok')
      await expect(order).toContainText('$20.00')
      await order.getByLabel('Note for the kitchen').fill('No chili')
@@ -600,34 +600,46 @@ test('POS: a walk-in order at a free table goes to the kitchen, then is paid; Ad
      await expect(page.getByText('Serve or cancel the remaining orders first.')).toBeVisible()
 })
 
-test('POS: a takeaway — no table, no service charge — through the kitchen, then paid', async ({
+test('POS: an order with no table pays first, then the kitchen hands it over and it closes', async ({
      page,
 }) => {
      await apiLogin(page, testOwner)
      await page.goto('/pos')
      await page.waitForLoadState('networkidle')
-     await page.getByRole('button', { name: 'New order' }).click()
-     await page
-          .getByRole('dialog', { name: 'New order' })
-          .getByRole('link', { name: /^Takeaway/ })
-          .click()
-     await expect(page).toHaveURL(/\/pos\?takeaway=1&add=1$/)
-     await expect(page.getByRole('heading', { name: 'New order · Takeaway' })).toBeVisible()
+     // + New order, no table chosen: a customer with no table
+     await page.getByRole('link', { name: 'New order' }).click()
+     await expect(page.getByRole('heading', { name: 'New order', exact: true })).toBeVisible()
      await page.waitForLoadState('networkidle')
+     await expect(page.getByLabel('Table (optional)')).toHaveValue('')
+     await expect(page.getByText('Its own bill, no service charge.')).toBeVisible()
      await page.getByRole('button', { name: 'Add Fish Amok' }).click()
      await page.getByRole('button', { name: 'Send to kitchen' }).click()
      await expect(page.getByText(/^Order #\d{4} sent · Takeaway$/)).toBeVisible()
 
-     // Its own bill: $10 + VAT 10% = $11.00, no service charge
+     // Its own bill: $10 + VAT 10% = $11.00, no service charge — paid FIRST, while it cooks
      const title = page.getByRole('heading', { name: /^Bill · Takeaway #\d{4}$/ })
      await expect(title).toBeVisible()
      const short = (await title.textContent())!.slice(-4)
-     await expect(page.getByText('Serve or cancel the remaining orders first.')).toBeVisible()
      await expect(page.getByRole('link', { name: 'Add items' })).toHaveCount(0)
+     const bill = page.getByRole('region', { name: `Bill · Takeaway #${short}` })
+     await expect(bill).toContainText(/Service charge\s*\$0\.00/)
+     await expect(page.getByText(/^Pay first: no table/)).toBeVisible()
+     await page.waitForLoadState('networkidle')
+     const pay = page.getByRole('region', { name: 'Take payment' })
+     await pay.getByRole('radio', { name: 'KHQR' }).click()
+     await pay.getByRole('button', { name: 'Confirm KHQR · $11.00' }).click()
+     await expect(page.getByText(/^Paid · INV-/)).toBeVisible()
+     // Still on the list until the kitchen hands it over
      const tables = page.getByRole('region', { name: 'Active tables' })
-     await expect(tables.getByRole('link', { name: `Takeaway #${short}` })).toContainText('TA')
+     const entry = tables.getByRole('link', { name: `Takeaway #${short}` })
+     await expect(entry).toContainText('TA')
+     await expect(entry).toContainText('Paid · in the kitchen')
+     await entry.click()
+     await expect(
+          page.getByText('Paid. It closes by itself once the kitchen marks it served.'),
+     ).toBeVisible()
 
-     // The kitchen: a Takeaway ticket
+     // The kitchen: a Takeaway ticket; Served = handed over → Completed, and the visit closes
      await page.goto('/kitchen')
      const ticket = (column: string) =>
           page
@@ -639,15 +651,16 @@ test('POS: a takeaway — no table, no service charge — through the kitchen, t
      await expect(ticket('Ready to serve')).toHaveCount(0)
 
      await page.goto('/pos')
-     await tables.getByRole('link', { name: `Takeaway #${short}` }).click()
-     await page.waitForLoadState('networkidle')
-     const bill = page.getByRole('region', { name: `Bill · Takeaway #${short}` })
-     await expect(bill).toContainText(/Service charge\s*\$0\.00/)
-     const pay = page.getByRole('region', { name: 'Take payment' })
-     await pay.getByRole('radio', { name: 'KHQR' }).click()
-     await pay.getByRole('button', { name: 'Confirm KHQR · $11.00' }).click()
-     await expect(page.getByText(/^Paid · INV-/)).toBeVisible()
      await expect(tables.getByRole('link', { name: `Takeaway #${short}` })).toHaveCount(0)
+     const payload = await getPayload({ config })
+     const { docs } = await payload.find({
+          collection: 'orders',
+          where: { 'tenant.slug': { equals: testRestaurant.slug }, number: { like: short } },
+          limit: 1,
+          overrideAccess: true,
+     })
+     expect(docs[0]?.status).toBe('completed')
+     expect(docs[0]?.paidAt).toBeTruthy()
 
      // Paid today names it
      await page.getByRole('link', { name: 'Paid today' }).click()

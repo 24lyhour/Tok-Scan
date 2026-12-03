@@ -43,15 +43,22 @@ const IN_PROGRESS: readonly OrderStatus[] = ['pending', 'confirmed', 'preparing'
 
 /**
  * Can the bill be paid now? 'inProgress' = an order is still waiting, cooking or ready to serve;
- * 'empty' = nothing to bill (no served order not billed yet).
+ * 'empty' = nothing to bill (no order left to pay). `payFirst` (an order with no table, at the
+ * counter): its orders are paid as soon as they are sent — in progress or not.
  */
 export function payState(
      statuses: readonly OrderStatus[],
      billable: number,
+     payFirst = false,
 ): 'ok' | 'inProgress' | 'empty' {
+     if (payFirst && billable > 0) return 'ok'
      if (statuses.some((s) => IN_PROGRESS.includes(s))) return 'inProgress'
      return billable > 0 ? 'ok' : 'empty'
 }
+
+/** Orders a bill charges: served ones — or, paying first (no table), every one not cancelled */
+export const isBillable = (status: OrderStatus, payFirst: boolean) =>
+     payFirst ? status !== 'cancelled' && status !== 'completed' : status === 'served'
 
 /**
  * The dishes of the bill: the same dish with the same choices and price is one line (2× + 1× = 3×),

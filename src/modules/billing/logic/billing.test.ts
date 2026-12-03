@@ -6,6 +6,7 @@ import {
      billLines,
      billTotals,
      cashChange,
+     isBillable,
      payState,
      quickAmounts,
 } from './bill'
@@ -35,6 +36,17 @@ describe('bill', () => {
           expect(payState(['served', 'pending'], 1)).toBe('inProgress')
           expect(payState(['cancelled'], 0)).toBe('empty')
           expect(payState(['completed'], 0)).toBe('empty')
+     })
+
+     it('an order with no table pays first: while it is still waiting or cooking', () => {
+          expect(payState(['pending'], 1, true)).toBe('ok')
+          expect(payState(['preparing', 'served'], 2, true)).toBe('ok')
+          // Paid already, still cooking: nothing to pay, not closable yet
+          expect(payState(['preparing'], 0, true)).toBe('inProgress')
+          expect(isBillable('pending', true)).toBe(true)
+          expect(isBillable('pending', false)).toBe(false)
+          expect(isBillable('cancelled', true)).toBe(false)
+          expect(isBillable('served', false)).toBe(true)
      })
 
      it('merges the same dish with the same choices across orders, with the orders it came from', () => {

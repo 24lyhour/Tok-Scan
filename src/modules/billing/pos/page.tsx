@@ -66,29 +66,39 @@ export async function PosPage({
                {
                     visit: idParam(params.visit),
                     table: idParam(params.table),
-                    // The takeaway pad: no table chosen, none highlighted
-                    none: params.takeaway === '1',
+                    // "New order": no table chosen, none highlighted
+                    none: params.new === '1',
                },
                locale,
           ),
           loadOpenDrawer(ctx),
      ])
-     // A takeaway's order pad (no table), else the chosen table's
-     const takeaway = params.takeaway === '1'
-     const tableId = takeaway
+     // "New order" (the table optional), else the chosen table's order pad
+     const newOrder = params.new === '1'
+     const tableId = newOrder
           ? null
           : bill && !bill.takeaway
             ? bill.tableId
             : (freeTable?.tableId ?? null)
-     const tableName = takeaway
-          ? copy.takeaway
+     const tableName = newOrder
+          ? copy.newOrder
           : bill
             ? visitName(bill, m)
             : interpolate(m.desk.table, { label: freeTable?.label ?? '' })
      const pad =
-          params.add === '1' && ctx.can.workOrders && (takeaway || tableId !== null)
-               ? await loadOrderPad(ctx, takeaway ? null : tableId)
+          ctx.can.workOrders && (newOrder || (params.add === '1' && tableId !== null))
+               ? await loadOrderPad(ctx, newOrder ? null : tableId)
                : null
+     // "New order" chooses among the active tables: free ones, then those with guests
+     const choose = newOrder
+          ? [
+                 ...free.map((t) => ({ id: t.tableId, label: t.label, busy: false })),
+                 ...tables
+                      .filter((t) => !t.takeaway)
+                      .filter((t, i, all) => all.findIndex((o) => o.tableId === t.tableId) === i)
+                      .map((t) => ({ id: t.tableId, label: t.label, busy: true })),
+            ]
+          : undefined
      const here = bill
           ? posHref({ visit: bill.sessionId, show })
           : posHref({ table: tableId ?? undefined, show })
@@ -103,13 +113,10 @@ export async function PosPage({
                <div className="space-y-5">
                     <BillingTabs active="pos" />
                     <div className="flex flex-wrap items-center gap-3">
-                         <p className="max-w-3xl min-w-0 flex-1 text-sm text-ink-2">{copy.intro}</p>
+                         <p className="max-w-3xl min-w-0 text-sm text-ink-2">{copy.intro}</p>
                          <NewOrderButton
-                              takeawayHref={posHref({ takeaway: true, add: true, show })}
-                              free={free.map((t) => ({
-                                   ...t,
-                                   href: posHref({ table: t.tableId, add: true, show }),
-                              }))}
+                              href={posHref({ newOrder: true, show })}
+                              label={copy.newOrder}
                          />
                     </div>
                     <DrawerBar drawer={drawer} locale={locale} copy={m.desk} />
@@ -131,6 +138,7 @@ export async function PosPage({
                                    <OrderPad
                                         pad={pad}
                                         tableName={tableName}
+                                        tables={choose}
                                         backHref={here}
                                         doneHref={doneHref}
                                    />
@@ -189,19 +197,27 @@ export async function PosPage({
                                    {bill && (
                                         <div className="self-start lg:col-start-2 xl:col-start-3">
                                              {bill.state === 'ok' ? (
-                                                  <PaymentPanel
-                                                       key={`${bill.sessionId}-${bill.totals.total}`}
-                                                       sessionId={bill.sessionId}
-                                                       total={bill.totals.total}
-                                                       rate={rate}
-                                                       drawerOpen={drawer !== null}
-                                                  />
+                                                  <div className="space-y-3">
+                                                       {/* No table: the customer pays first */}
+                                                       {bill.takeaway && (
+                                                            <Note>{copy.payFirst}</Note>
+                                                       )}
+                                                       <PaymentPanel
+                                                            key={`${bill.sessionId}-${bill.totals.total}`}
+                                                            sessionId={bill.sessionId}
+                                                            total={bill.totals.total}
+                                                            rate={rate}
+                                                            drawerOpen={drawer !== null}
+                                                       />
+                                                  </div>
                                              ) : (
                                                   <div className="space-y-3">
                                                        <Note>
-                                                            {bill.state === 'inProgress'
-                                                                 ? m.desk.notReady
-                                                                 : m.desk.nothing}
+                                                            {bill.prepaid
+                                                                 ? copy.prepaidNote
+                                                                 : bill.state === 'inProgress'
+                                                                   ? m.desk.notReady
+                                                                   : m.desk.nothing}
                                                        </Note>
                                                        {/* Nothing left to pay (all cancelled /
                                                            voided / paid): Close unlocks */}

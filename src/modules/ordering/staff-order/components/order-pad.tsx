@@ -30,20 +30,32 @@ const money = (v: number) => formatMoney(v, 'USD', { cents: true })
 export function OrderPad({
      pad,
      tableName,
+     tables,
      backHref,
      doneHref,
 }: {
      pad: OrderPadData
-     /** "Table 07" */
+     /** "Table 07" (a fixed table) */
      tableName: string
+     /**
+      * "New order": the table is optional — these tables to choose from (free ones first), or none
+      * (a customer with no table: its own bill, no service charge)
+      */
+     tables?: { id: number; label: string; busy: boolean }[]
      /** "Back to the bill" */
      backHref: string
      /** Where to go once sent — its bill: `{visit}` is replaced by the order's visit */
      doneHref: string
 }) {
      return (
-          <CartProvider storageKey={`tok-scan:pos:${pad.tableId ?? 'takeaway'}`}>
-               <Pad pad={pad} tableName={tableName} backHref={backHref} doneHref={doneHref} />
+          <CartProvider storageKey={`tok-scan:pos:${tables ? 'new' : (pad.tableId ?? 'takeaway')}`}>
+               <Pad
+                    pad={pad}
+                    tableName={tableName}
+                    tables={tables}
+                    backHref={backHref}
+                    doneHref={doneHref}
+               />
           </CartProvider>
      )
 }
@@ -51,11 +63,13 @@ export function OrderPad({
 function Pad({
      pad,
      tableName,
+     tables,
      backHref,
      doneHref,
 }: {
      pad: OrderPadData
      tableName: string
+     tables?: { id: number; label: string; busy: boolean }[]
      backHref: string
      doneHref: string
 }) {
@@ -67,6 +81,16 @@ function Pad({
      const [query, setQuery] = useState('')
      const [sheet, setSheet] = useState<MenuDish | null>(null)
      const [pending, startTransition] = useTransition()
+     // "New order": no table until one is chosen
+     const [chosen, setChosen] = useState<number | null>(null)
+     const tableId = tables ? chosen : pad.tableId
+     const sentTo = tables
+          ? chosen === null
+               ? m.staff.takeaway
+               : interpolate(m.staff.table, {
+                      label: tables.find((t) => t.id === chosen)?.label ?? '',
+                 })
+          : tableName
 
      const q = query.trim().toLowerCase()
      const dishes = pad.categories
@@ -91,7 +115,7 @@ function Pad({
      const send = () =>
           startTransition(async () => {
                const result = await placeStaffOrder({
-                    tableId: pad.tableId,
+                    tableId,
                     lines: cart.lines.map(({ dish, quantity, choices, note }) => ({
                          dish,
                          quantity,
@@ -108,7 +132,7 @@ function Pad({
                }
                cart.clear()
                toast.success(
-                    interpolate(copy.sent, { number: result.number.slice(-4), table: tableName }),
+                    interpolate(copy.sent, { number: result.number.slice(-4), table: sentTo }),
                )
                router.push(doneHref.replace('{visit}', String(result.sessionId)))
                router.refresh()
@@ -134,7 +158,9 @@ function Pad({
                               {copy.back}
                          </Link>
                          <h2 id="pad-title" className="text-lg font-bold text-ink">
-                              {interpolate(copy.title, { table: tableName })}
+                              {tables
+                                   ? copy.newTitle
+                                   : interpolate(copy.title, { table: tableName })}
                          </h2>
                     </div>
                     <p className="text-sm text-ink-2">{copy.intro}</p>
@@ -216,6 +242,49 @@ function Pad({
                     <h3 id="pad-cart" className="font-semibold text-ink">
                          {copy.cart}
                     </h3>
+                    {tables && (
+                         <label className="block text-sm font-medium text-ink">
+                              {copy.tableLabel}
+                              <select
+                                   value={chosen ?? ''}
+                                   onChange={(e) =>
+                                        setChosen(e.target.value ? Number(e.target.value) : null)
+                                   }
+                                   className={cn(inputClass, 'mt-1.5 font-normal')}
+                              >
+                                   <option value="">{copy.tableNone}</option>
+                                   {tables.some((t) => !t.busy) && (
+                                        <optgroup label={copy.tablesFree}>
+                                             {tables
+                                                  .filter((t) => !t.busy)
+                                                  .map((t) => (
+                                                       <option key={t.id} value={t.id}>
+                                                            {interpolate(m.staff.table, {
+                                                                 label: t.label,
+                                                            })}
+                                                       </option>
+                                                  ))}
+                                        </optgroup>
+                                   )}
+                                   {tables.some((t) => t.busy) && (
+                                        <optgroup label={copy.tablesBusy}>
+                                             {tables
+                                                  .filter((t) => t.busy)
+                                                  .map((t) => (
+                                                       <option key={t.id} value={t.id}>
+                                                            {interpolate(m.staff.table, {
+                                                                 label: t.label,
+                                                            })}
+                                                       </option>
+                                                  ))}
+                                        </optgroup>
+                                   )}
+                              </select>
+                              <span className="mt-1 block text-xs font-normal text-ink-2">
+                                   {chosen === null ? copy.tableNoneHint : copy.tableHint}
+                              </span>
+                         </label>
+                    )}
                     {cart.lines.length ? (
                          <ul className="divide-y divide-line rounded-xl border border-line bg-white">
                               {cart.lines.map((line) => {

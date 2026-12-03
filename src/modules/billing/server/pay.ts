@@ -2,7 +2,7 @@ import 'server-only'
 
 import { randomBytes } from 'node:crypto'
 
-import { closeVisit } from '@/modules/ordering'
+import { closeVisit, markOrdersPaid } from '@/modules/ordering'
 import type { OrgContext } from '@/modules/tenancy'
 import type { Invoice, TableSession } from '@/payload-types'
 import { usdToKhr } from '@/shared/i18n/format'
@@ -58,8 +58,10 @@ async function nextInvoiceNumber({ payload, organization }: Payer, now: Date) {
  * while an order is still in progress, when too little cash was received, or when cash is taken
  * with the branch's drawer closed (§4). KHQR, card and other are confirmed by staff (they checked
  * the bank app or terminal; bank callbacks come with Module 4). Saves the invoice (Paid) and the
- * payment (the ledger; cash into the open drawer), then closes the visit: its served orders
- * become Completed and the table is free. The same orders are never billed twice
+ * payment (the ledger; cash into the open drawer), marks the orders paid, then closes the visit:
+ * its served orders become Completed and the table is free. An order with no table (counter) pays
+ * first: billed while still in the kitchen, its visit stays open and closes by itself once it is
+ * served (ordering's moveOrder). The same orders are never billed twice
  * (`billKey` is unique): a second tap, or a second cashier, gets "already paid".
  */
 export async function payBill(
@@ -80,8 +82,8 @@ export async function payBill(
      if (bill.state === 'empty') {
           return { ok: false, error: bill.invoices.length ? 'alreadyPaid' : 'nothingToPay' }
      }
-     // Exactly the served orders, with the visit's discount (the shown running bill is the same
-     // once nothing is in progress)
+     // Exactly the served orders (no table: every order not cancelled), with the visit's discount
+     // (the shown running bill is the same once nothing is in progress)
      const totals = bill.payTotals
      const cash = payment.method === 'cash'
      const change = cash ? cashChange(totals.total, payment.received) : 0
@@ -181,8 +183,13 @@ export async function payBill(
                depth: 0,
                overrideAccess: true,
           })
+          await markOrdersPaid(
+               payload,
+               bill.billable.map((o) => o.id),
+               at,
+          )
           // Paid in full: the visit ends (a new order that slipped in keeps it open — it is billed
-          // on its own next)
+          // on its own next; paid first, still in the kitchen: it ends once served)
           await closeVisit(payload, session, { by, staff, user, overrideAccess: false })
      } catch (error) {
           payload.logger.error({ err: error, msg: 'Billing: recording a payment failed' })
