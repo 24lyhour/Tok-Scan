@@ -59,8 +59,11 @@ invoice status (#25), rounding (#26), Served → Completed when the bill is paid
 
 9. **Staff orders (POS):** **Add items** on a table's bill, or **New order** (top right) → the
    order pad with **Table (optional)**: a free table, a table with guests, or **No table**. The order pad: categories, search, dishes (options open the dish
-   sheet), quantities, a note → **Send to kitchen**. Priced on the server from the table's menu now
-   (`placeStaffOrder`, the same `createOrder` as the guest's order), saved _Pending_ with source
+   sheet), quantities, a note → **Send to kitchen**. The pad shows **every dish on any of
+   the restaurant's menus**, whatever the time or the table's own menu (staff sell what the
+   customer asks for; schedules and table menus only shape the guest's QR page); hidden categories
+   and sold-out dishes stay out. Priced on the server from that same list (`loadStaffMenu`,
+   `placeStaffOrder`, the same `createOrder` as the guest's order), saved _Pending_ with source
    _waiter_ and who took it; staff orders don't count in the guest anti-spam limit. Owner, or staff
    who may work orders.
 10. **Takeaway (decision #28 revised 2026-12-03):** an order with no table — order and visit `type`

@@ -1,4 +1,4 @@
-import { UtensilsCrossed } from 'lucide-react'
+import { Banknote, Plus } from 'lucide-react'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
@@ -11,18 +11,19 @@ import { getOrgContext } from '@/modules/tenancy'
 import { LiveRefresh } from '@/shared/components/live-refresh'
 import { Note } from '@/shared/components/ui/note'
 import { APP_ROUTES } from '@/shared/config/app-routes'
-import { interpolate } from '@/shared/i18n/format'
+import { formatMoney, formatTime, interpolate } from '@/shared/i18n/format'
+import { clockAtRestaurant } from '@/shared/lib/time'
 
 import { BillingTabs } from '../components/billing-tabs'
-import { BillView } from '../desk/components/bill-view'
 import { DrawerBar } from '../desk/components/drawer-bar'
-import { PaymentPanel } from '../desk/components/payment-panel'
 import { loadPos } from '../desk/data'
 import { loadOpenDrawer } from '../drawer/data'
 import { CloseVisitButton } from './components/close-visit-button'
-import { NewOrderButton } from './components/new-order-button'
-import { PosTables } from './components/pos-tables'
-import { isPosFilter, posHref } from './href'
+import { PaySheet } from './components/pay-sheet'
+import { PosFrame } from './components/pos-frame'
+import { TablesStrip } from './components/tables-strip'
+import { TicketDiscount, TicketHeader, TicketSent, TicketTotals } from './components/ticket'
+import { posHref } from './href'
 import { visitName } from './name'
 
 export async function posMetadata(): Promise<Metadata> {
@@ -36,14 +37,16 @@ const idParam = (v: string | string[] | undefined) => {
 }
 
 /**
- * /pos — the Cashier POS (Module 7, guide p.14), three panes:
- *   1. Active tables (All / To pay / Dining), "+ New order" at a free table (walk-ins);
- *   2. the chosen table's bill — ITEM · ORDER · QTY · PRICE · AMOUNT, Void 🛡, % Discount, "Add
- *      items" (the staff order pad, sent to the kitchen like a guest's order);
- *   3. Take payment: Cash (keypad, quick amounts, change in USD + Riel) / KHQR / Card / Other —
- *      paying closes the table ("Close unlocks when balance = $0.00").
- * On top, the cash drawer. The owner, or staff who may take payments (Manager, Cashier); 🛡
- * actions ask a manager's PIN on a staff device. Updates every 10 s.
+ * /pos — the Cashier POS as a register (Module 7, guide p.14, decision #43):
+ *   - top: the tabs, the cash drawer, then the tables strip — New sale (no table), the open
+ *     visits (bill requested first), the free tables;
+ *   - left: the menu (categories, search, dishes); right: the ticket — whose it is, what was sent
+ *     (each order can be voided 🛡, % Discount), the new items → "Send to kitchen"; with no table
+ *     "Send & charge" (paid first); nothing new → the totals and "Charge $x";
+ *   - Charge opens Take payment over it (`pay=1`): Cash (keypad, change in USD + Riel) / KHQR /
+ *     Card / Other; paid → the next sale.
+ * The owner, or staff who may take payments (Manager, Cashier); the menu and Send only for those
+ * who may work orders. 🛡 actions ask a manager's PIN on a staff device. Updates every 10 s.
  */
 export async function PosPage({
      searchParams,
@@ -57,184 +60,157 @@ export async function PosPage({
      }
      const { m, locale } = await getTranslations('billing')
      const copy = m.pos
-     const status = getNamespace(locale, 'ordering').staff.status
+     const ordering = getNamespace(locale, 'ordering')
      const params = await searchParams
-     const show = isPosFilter(params.show) ? params.show : 'all'
+     const visit = idParam(params.visit)
+     const table = visit === null ? idParam(params.table) : null
      const [{ tables, free, bill, freeTable, rate }, drawer] = await Promise.all([
-          loadPos(
-               ctx,
-               {
-                    visit: idParam(params.visit),
-                    table: idParam(params.table),
-                    // "New order": no table chosen, none highlighted
-                    none: params.new === '1',
-               },
-               locale,
-          ),
+          loadPos(ctx, { visit, table }, locale),
           loadOpenDrawer(ctx),
      ])
-     // "New order" (the table optional), else the chosen table's order pad
-     const newOrder = params.new === '1'
-     const tableId = newOrder
-          ? null
-          : bill && !bill.takeaway
-            ? bill.tableId
-            : (freeTable?.tableId ?? null)
-     const tableName = newOrder
-          ? copy.newOrder
-          : bill
-            ? visitName(bill, m)
-            : interpolate(m.desk.table, { label: freeTable?.label ?? '' })
-     const pad =
-          ctx.can.workOrders && (newOrder || (params.add === '1' && tableId !== null))
-               ? await loadOrderPad(ctx, newOrder ? null : tableId)
-               : null
-     // "New order" chooses among the active tables: free ones, then those with guests
-     const choose = newOrder
-          ? [
-                 ...free.map((t) => ({ id: t.tableId, label: t.label, busy: false })),
-                 ...tables
-                      .filter((t) => !t.takeaway)
-                      .filter((t, i, all) => all.findIndex((o) => o.tableId === t.tableId) === i)
-                      .map((t) => ({ id: t.tableId, label: t.label, busy: true })),
-            ]
-          : undefined
-     const here = bill
-          ? posHref({ visit: bill.sessionId, show })
-          : posHref({ table: tableId ?? undefined, show })
-     // A takeaway is one order: more dishes are a new takeaway
-     const addHref = tableId !== null ? posHref({ table: tableId, add: true, show }) : null
-     // Once sent: the order's bill (OrderPad puts its visit in)
-     const doneHref = `${APP_ROUTES.pos}?visit={visit}${show === 'all' ? '' : `&show=${show}`}`
+     // The ticket: a bill, a free table, or a new sale with no table
+     const tableId = bill ? (bill.takeaway ? null : bill.tableId) : (freeTable?.tableId ?? null)
+     const newSale = !bill && !freeTable
+     const pad = ctx.can.workOrders ? await loadOrderPad(ctx, tableId) : null
+     const name = bill
+          ? visitName(bill, m)
+          : freeTable
+            ? interpolate(m.desk.table, { label: freeTable.label })
+            : copy.newSale
+     const since = (iso: string) =>
+          interpolate(copy.since, {
+               time: formatTime(clockAtRestaurant(new Date(iso)).time, locale),
+          })
+
+     const header = bill ? (
+          <TicketHeader
+               tag={bill.takeaway ? copy.takeawayTag : bill.label}
+               name={name}
+               sub={since(bill.startedAt)}
+               requested={bill.requested}
+               requestedLabel={m.desk.requested}
+               discount={
+                    bill.state !== 'empty' && !bill.prepaid ? (
+                         <TicketDiscount bill={bill} staffMode={ctx.staffMode} />
+                    ) : undefined
+               }
+          />
+     ) : freeTable ? (
+          <TicketHeader tag={freeTable.label} name={name} sub={copy.freeHint} tone="free" />
+     ) : (
+          <TicketHeader
+               tag={<Plus aria-hidden className="size-5" />}
+               name={name}
+               sub={copy.newSaleHint}
+          />
+     )
+     const ticketTop = (
+          <>
+               {header}
+               {bill && (
+                    <TicketSent
+                         bill={bill}
+                         staffMode={ctx.staffMode}
+                         copy={m.desk}
+                         statusName={(s) => ordering.staff.status[s]}
+                    />
+               )}
+          </>
+     )
+     // Nothing new on the ticket: what can be done with the bill now
+     const ticketIdle = bill ? (
+          <TicketTotals bill={bill} rate={rate} copy={m.desk}>
+               {bill.state === 'ok' ? (
+                    <Link
+                         href={posHref({ visit: bill.sessionId, pay: true })}
+                         scroll={false}
+                         className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-700 px-4 text-[0.9375rem] font-semibold text-white hover:bg-brand-800"
+                    >
+                         <Banknote aria-hidden className="size-4" />
+                         {interpolate(copy.charge, {
+                              amount: formatMoney(bill.totals.total, 'USD', { cents: true }),
+                         })}
+                    </Link>
+               ) : (
+                    <>
+                         <Note>
+                              {bill.prepaid
+                                   ? copy.prepaidNote
+                                   : bill.state === 'inProgress'
+                                     ? m.desk.notReady
+                                     : m.desk.nothing}
+                         </Note>
+                         {/* Nothing left to pay (all cancelled / voided / paid): Close unlocks */}
+                         {bill.state === 'empty' && (
+                              <CloseVisitButton sessionId={bill.sessionId} name={name} />
+                         )}
+                    </>
+               )}
+          </TicketTotals>
+     ) : undefined
+     // Once sent: its bill — with no table, straight to Take payment (paid first)
+     const doneHref = `${APP_ROUTES.pos}?visit={visit}${newSale ? '&pay=1' : ''}`
 
      return (
           <TranslationsProvider namespaces={['billing', 'ordering']}>
                <LiveRefresh />
-               <div className="space-y-5">
-                    <BillingTabs active="pos" />
-                    <div className="flex flex-wrap items-center gap-3">
-                         <p className="max-w-3xl min-w-0 text-sm text-ink-2">{copy.intro}</p>
-                         <NewOrderButton
-                              href={posHref({ newOrder: true, show })}
-                              label={copy.newOrder}
+               <PosFrame
+                    head={
+                         <>
+                              <BillingTabs active="pos" />
+                              <DrawerBar drawer={drawer} locale={locale} copy={m.desk} />
+                              <TablesStrip
+                                   tables={tables}
+                                   free={free}
+                                   current={
+                                        bill
+                                             ? { visit: bill.sessionId }
+                                             : freeTable
+                                               ? { table: freeTable.tableId }
+                                               : 'new'
+                                   }
+                                   locale={locale}
+                                   copy={copy}
+                                   desk={m.desk}
+                              />
+                         </>
+                    }
+               >
+                    {pad ? (
+                         <OrderPad
+                              key={bill?.sessionId ?? `t${tableId ?? 'new'}`}
+                              pad={pad}
+                              cartKey={tableId !== null ? `table-${tableId}` : 'new'}
+                              sentTo={tableId !== null ? name : ordering.staff.takeaway}
+                              ticketLabel={name}
+                              ticketTop={ticketTop}
+                              ticketIdle={ticketIdle}
+                              charge={newSale}
+                              // A sale with no table is one order (it is paid on its own)
+                              locked={bill?.takeaway ? copy.locked : undefined}
+                              doneHref={doneHref}
                          />
-                    </div>
-                    <DrawerBar drawer={drawer} locale={locale} copy={m.desk} />
-
-                    <div className="grid gap-5 lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[17rem_minmax(0,1fr)_21rem]">
-                         <PosTables
-                              tables={tables}
-                              currentVisit={bill?.sessionId ?? null}
-                              show={show}
-                              locale={locale}
-                              copy={copy}
-                              desk={m.desk}
-                         />
-                         {pad ? (
-                              <section
-                                   aria-label={tableName}
-                                   className="rounded-3xl border border-line bg-white p-5 xl:col-span-2"
-                              >
-                                   <OrderPad
-                                        pad={pad}
-                                        tableName={tableName}
-                                        tables={choose}
-                                        backHref={here}
-                                        doneHref={doneHref}
-                                   />
-                              </section>
-                         ) : (
-                              <>
-                                   <section
-                                        aria-labelledby="pay-bill"
-                                        className="rounded-3xl border border-line bg-white p-5"
-                                   >
-                                        {bill ? (
-                                             <BillView
-                                                  bill={bill}
-                                                  rate={rate}
-                                                  staffMode={ctx.staffMode}
-                                                  locale={locale}
-                                                  name={tableName}
-                                                  addHref={addHref}
-                                                  copy={m.desk}
-                                                  posCopy={copy}
-                                                  statusName={(s) => status[s]}
-                                             />
-                                        ) : freeTable ? (
-                                             <div className="space-y-3">
-                                                  <h2
-                                                       id="pay-bill"
-                                                       className="text-lg font-bold text-ink"
-                                                  >
-                                                       {interpolate(copy.freeTitle, {
-                                                            table: tableName,
-                                                       })}
-                                                  </h2>
-                                                  <p className="max-w-md text-sm text-ink-2">
-                                                       {copy.freeBody}
-                                                  </p>
-                                                  <Link
-                                                       href={addHref ?? here}
-                                                       className="inline-flex h-11 items-center gap-2 rounded-xl bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800"
-                                                  >
-                                                       <UtensilsCrossed
-                                                            aria-hidden
-                                                            className="size-4"
-                                                       />
-                                                       {copy.startOrder}
-                                                  </Link>
-                                             </div>
-                                        ) : (
-                                             <>
-                                                  <h2 id="pay-bill" className="sr-only">
-                                                       {copy.metaTitle}
-                                                  </h2>
-                                                  <p className="text-sm text-ink-2">{copy.pick}</p>
-                                             </>
-                                        )}
-                                   </section>
-                                   {bill && (
-                                        <div className="self-start lg:col-start-2 xl:col-start-3">
-                                             {bill.state === 'ok' ? (
-                                                  <div className="space-y-3">
-                                                       {/* No table: the customer pays first */}
-                                                       {bill.takeaway && (
-                                                            <Note>{copy.payFirst}</Note>
-                                                       )}
-                                                       <PaymentPanel
-                                                            key={`${bill.sessionId}-${bill.totals.total}`}
-                                                            sessionId={bill.sessionId}
-                                                            total={bill.totals.total}
-                                                            rate={rate}
-                                                            drawerOpen={drawer !== null}
-                                                       />
-                                                  </div>
-                                             ) : (
-                                                  <div className="space-y-3">
-                                                       <Note>
-                                                            {bill.prepaid
-                                                                 ? copy.prepaidNote
-                                                                 : bill.state === 'inProgress'
-                                                                   ? m.desk.notReady
-                                                                   : m.desk.nothing}
-                                                       </Note>
-                                                       {/* Nothing left to pay (all cancelled /
-                                                           voided / paid): Close unlocks */}
-                                                       {bill.state === 'empty' && (
-                                                            <CloseVisitButton
-                                                                 sessionId={bill.sessionId}
-                                                                 name={tableName}
-                                                            />
-                                                       )}
-                                                  </div>
-                                             )}
-                                        </div>
-                                   )}
-                              </>
-                         )}
-                    </div>
-               </div>
+                    ) : (
+                         <section
+                              aria-labelledby="pos-ticket"
+                              className="max-w-md space-y-4 rounded-3xl border border-line bg-white p-4"
+                         >
+                              {ticketTop}
+                              {ticketIdle ?? <p className="text-sm text-ink-2">{copy.pickTable}</p>}
+                         </section>
+                    )}
+               </PosFrame>
+               {bill?.state === 'ok' && (
+                    <PaySheet
+                         open={params.pay === '1'}
+                         title={interpolate(copy.payTitle, { name })}
+                         sessionId={bill.sessionId}
+                         total={bill.totals.total}
+                         rate={rate}
+                         drawerOpen={drawer !== null}
+                         note={bill.takeaway ? copy.payFirst : undefined}
+                    />
+               )}
           </TranslationsProvider>
      )
 }

@@ -93,15 +93,14 @@ async function loadTables(ctx: Ctx) {
 }
 
 /**
- * The POS (Module 7, guide p.14): the branch's tables with an open visit — bill requested first,
- * then the longest seated — the free tables (for a new order), and the chosen table: `visit`, or
- * `table` (its open visit, else the free table itself — no bill yet), else the first bill
- * requested. Read as the signed-in person (access rules apply).
+ * The POS register (Module 7, guide p.14, decision #43): the branch's open visits — bill
+ * requested first, then the longest seated — the free tables, and the chosen ticket: `visit`, or
+ * `table` (its open visit, else the free table itself — no bill yet); nothing chosen = a new sale
+ * with no table. Read as the signed-in person (access rules apply).
  */
 export async function loadPos(
      ctx: Ctx,
-     /** `none`: nothing chosen on purpose (the takeaway order pad) — no fallback bill */
-     pick: { visit: number | null; table: number | null; none?: boolean },
+     pick: { visit: number | null; table: number | null },
      locale: Locale,
 ): Promise<{
      tables: DeskTable[]
@@ -174,14 +173,16 @@ export async function loadPos(
           .filter((t) => t.active !== false && !busy.has(t.id))
           .map((t) => ({ tableId: t.id, label: t.label }))
 
-     const chosen = pick.none
-          ? null
-          : (sessions.docs.find((s) => s.id === pick.visit) ??
-            (pick.table !== null
-                 ? sessions.docs.find((s) => relationId(s.table) === pick.table)
-                 : sessions.docs.find((s) => s.status === 'awaiting_payment')) ??
-            null)
-     const freeTable = chosen ? null : (free.find((t) => t.tableId === pick.table) ?? null)
+     const chosen =
+          sessions.docs.find((s) => s.id === pick.visit) ??
+          (pick.visit === null && pick.table !== null
+               ? sessions.docs.find((s) => relationId(s.table) === pick.table)
+               : undefined) ??
+          null
+     const freeTable =
+          chosen || pick.visit !== null
+               ? null
+               : (free.find((t) => t.tableId === pick.table) ?? null)
 
      let bill: DeskBill | null = null
      if (chosen) {

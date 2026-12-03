@@ -1,57 +1,104 @@
 /**
- * Cash drawer arithmetic (Module 3 spec §4), pure. Everything in USD, exact to the cent; Riel
- * counted at closing is turned into USD at the branch's rate.
+ * Cash drawer arithmetic (Module 3 spec §4), pure. Dollars and Riel are kept apart (decision
+ * 2026-12-03): each has its float, cash sales (what was handed over less the change given back in
+ * it), pay ins / outs and expected amount — dollars exact to the cent, Riel whole. Cash refunds
+ * are given back in dollars.
  */
-import type { MovementKind } from '../collections/cash-movements/constants'
+import type { CashCurrency, MovementKind } from '../collections/cash-movements/constants'
 
 const cents = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100
 
-export type DrawerTotals = {
+/** One currency of the drawer */
+export type CurrencyTotals = {
      float: number
-     /** Cash payments taken into this drawer (what the bills cost, not what was handed over) */
+     /** Cash taken in this currency for bills, less the change given back in it */
      cashSales: number
      payIns: number
      payOuts: number
-     /** Cash given back to guests (refunds) */
+     /** Cash given back to guests (refunds — dollars only) */
      refunds: number
      /** What should be in the drawer now */
      expected: number
 }
 
-/** float + cash sales + pay ins − pay outs − cash refunds */
-export function drawerTotals(
-     float: number,
-     sales: readonly number[],
-     movements: readonly { kind: MovementKind; amount: number }[],
-     refunded: readonly number[] = [],
-): DrawerTotals {
-     const sum = (values: readonly number[]) => cents(values.reduce((t, v) => t + v, 0))
-     const cashSales = sum(sales)
-     const payIns = sum(movements.filter((m) => m.kind === 'in').map((m) => m.amount))
-     const payOuts = sum(movements.filter((m) => m.kind === 'out').map((m) => m.amount))
-     const refunds = sum(refunded)
+/** The dollars (top level, as before) and the Riel of a drawer */
+export type DrawerTotals = CurrencyTotals & { khr: CurrencyTotals }
+
+/** A cash payment's effect on the drawer: dollars and Riel in, less the change in each */
+export type CashFlow = { usd: number; khr: number }
+
+/** A pay in / out (no currency: dollars, rows from before Riel) */
+export type Movement = { kind: MovementKind; amount: number; currency?: CashCurrency | null }
+
+/** What a cash payment leaves in the drawer, per currency (old rows: no Riel, change in dollars) */
+export function cashFlowOf(payment: {
+     amount: number
+     received?: number | null
+     change?: number | null
+     receivedKhr?: number | null
+     changeKhr?: number | null
+}): CashFlow {
      return {
-          float: cents(float),
-          cashSales,
-          payIns,
-          payOuts,
-          refunds,
-          expected: cents(float + cashSales + payIns - payOuts - refunds),
+          usd: cents((payment.received ?? payment.amount) - (payment.change ?? 0)),
+          khr: Math.round((payment.receivedKhr ?? 0) - (payment.changeKhr ?? 0)),
      }
 }
 
-/** The counted cash in USD: dollars + Riel at the rate (no rate → Riel can't be counted) */
-export function countedTotal(usd: number, khr: number, rate: number): number {
-     return cents(usd + (rate > 0 ? khr / rate : 0))
+/** float + cash sales + pay ins − pay outs − cash refunds, for dollars and for Riel */
+export function drawerTotals(drawer: {
+     float: number
+     floatKhr?: number | null
+     sales: readonly CashFlow[]
+     movements: readonly Movement[]
+     /** Cash refunds (dollars) */
+     refunds?: readonly number[]
+}): DrawerTotals {
+     const ledger = (
+          currency: CashCurrency,
+          float: number,
+          sales: readonly number[],
+          refunded: readonly number[],
+     ): CurrencyTotals => {
+          const round = currency === 'USD' ? cents : Math.round
+          const sum = (values: readonly number[]) => round(values.reduce((t, v) => t + v, 0))
+          const mine = drawer.movements.filter((m) => (m.currency ?? 'USD') === currency)
+          const cashSales = sum(sales)
+          const payIns = sum(mine.filter((m) => m.kind === 'in').map((m) => m.amount))
+          const payOuts = sum(mine.filter((m) => m.kind === 'out').map((m) => m.amount))
+          const refunds = sum(refunded)
+          return {
+               float: round(float),
+               cashSales,
+               payIns,
+               payOuts,
+               refunds,
+               expected: round(float + cashSales + payIns - payOuts - refunds),
+          }
+     }
+     return {
+          ...ledger(
+               'USD',
+               drawer.float,
+               drawer.sales.map((s) => s.usd),
+               drawer.refunds ?? [],
+          ),
+          khr: ledger(
+               'KHR',
+               drawer.floatKhr ?? 0,
+               drawer.sales.map((s) => s.khr),
+               [],
+          ),
+     }
 }
 
-/** counted − expected: over (+), short (−) */
-export const cashDifference = (counted: number, expected: number) => cents(counted - expected)
+/** counted − expected: over (+), short (−) — dollars to the cent, Riel whole */
+export const cashDifference = (counted: number, expected: number, currency: CashCurrency = 'USD') =>
+     currency === 'USD' ? cents(counted - expected) : Math.round(counted - expected)
 
 export type DifferenceKind = 'even' | 'over' | 'short'
 
 export const differenceKind = (difference: number): DifferenceKind =>
      difference > 0 ? 'over' : difference < 0 ? 'short' : 'even'
 
-/** Can this much be paid out? Never more than the cash that should be in the drawer */
+/** Can this much be paid out? Never more than the cash (of that currency) that should be in it */
 export const canPayOut = (amount: number, expected: number) => cents(amount) <= cents(expected)

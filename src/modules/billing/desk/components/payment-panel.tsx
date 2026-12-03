@@ -29,7 +29,7 @@ const ICON: Record<CounterMethod, LucideIcon> = {
 }
 
 /**
- * Take payment (guide p.14, right pane): the method tiles Cash / KHQR / Card / Other, then
+ * Take payment (guide p.14; on the POS in the Charge sheet): the method tiles Cash / KHQR / Card / Other, then
  * - Cash: what the guest handed over (typed, the keypad, or Exact / the next round amounts), the
  *   change in USD and ≈ Riel — only while the cash drawer is open;
  * - KHQR / card / other: staff check the money arrived (bank app, terminal, wallet), note the
@@ -40,6 +40,7 @@ export function PaymentPanel({
      total,
      rate,
      drawerOpen,
+     onPaid,
 }: {
      sessionId: number
      total: number
@@ -47,6 +48,8 @@ export function PaymentPanel({
      rate: number
      /** Cash only goes into an open drawer */
      drawerOpen: boolean
+     /** Once paid (the POS moves on to a new sale); else the page reloads */
+     onPaid?: () => void
 }) {
      const { m } = useTranslations('billing')
      const copy = m.desk
@@ -81,15 +84,14 @@ export function PaymentPanel({
                               ? interpolate(copy.giveBack, { amount: money(result.change) })
                               : undefined,
                })
+               onPaid?.()
                router.refresh()
           })
 
      return (
-          <section
-               aria-labelledby="pay-title"
-               className="space-y-4 rounded-2xl border border-line bg-paper/60 p-4"
-          >
-               <h3 id="pay-title" className="font-semibold text-ink">
+          <section aria-labelledby="pay-title" className="space-y-4">
+               {/* The sheet's title says it already */}
+               <h3 id="pay-title" className="sr-only">
                     {copy.pay}
                </h3>
                <div role="radiogroup" aria-label={copy.method} className="grid grid-cols-4 gap-2">

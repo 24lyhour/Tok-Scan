@@ -165,25 +165,19 @@ export type OrderingContent = {
      }
      /** Staff order pad on the POS (guide p.14 "Edit order"): walk-ins, guests without a phone */
      pad: {
-          /** `{table}` */
-          title: string
-          /** "New order" (table optional) */
-          newTitle: string
-          tableLabel: string
-          tableNone: string
-          tableNoneHint: string
-          tableHint: string
-          tablesFree: string
-          tablesBusy: string
-          intro: string
+          menu: string
           all: string
           categories: string
           search: string
           soldOut: string
           /** `{name}` */
           add: string
+          /** The dish sheet's button on the POS — `{price}` */
+          addToOrder: string
           noDishes: string
           cart: string
+          /** Heading of the ticket's unsent lines */
+          newItems: string
           cartEmpty: string
           /** `{name}` */
           fewer: string
@@ -192,11 +186,14 @@ export type OrderingContent = {
           note: string
           notePlaceholder: string
           estimate: string
+          /** No table: no service charge */
+          estimateNoService: string
           send: string
+          /** No table: sent, then paid at once */
+          sendCharge: string
           sending: string
           /** `{number}` `{table}` */
           sent: string
-          back: string
           noTable: string
      }
      errors: Record<OrderingErrorCode, string>
@@ -360,32 +357,27 @@ export const ordering: OrderingContent = {
           newTicket: 'New order · Table {table}',
      },
      pad: {
-          title: 'New order · {table}',
-          newTitle: 'New order',
-          tableLabel: 'Table (optional)',
-          tableNone: 'No table',
-          tableNoneHint: 'Its own bill, no service charge.',
-          tableHint: 'Joins the table’s bill.',
-          tablesFree: 'Free tables',
-          tablesBusy: 'Tables with guests',
-          intro: 'Tap dishes to add them, then send. The kitchen gets it like a guest’s order.',
+          menu: 'Menu',
           all: 'All',
           categories: 'Categories',
           search: 'Search dishes',
           soldOut: 'Sold out',
           add: 'Add {name}',
-          noDishes: 'No dishes on this table’s menu right now.',
+          addToOrder: 'Add to order · {price}',
+          noDishes: 'No dishes to sell yet: add them in Menu Management.',
           cart: 'Order',
+          newItems: 'New items',
           cartEmpty: 'Nothing added yet.',
           fewer: 'One fewer {name}',
           more: 'One more {name}',
           note: 'Note for the kitchen',
           notePlaceholder: 'e.g. Allergies, serve together',
           estimate: 'Total before service and VAT',
+          estimateNoService: 'Total before VAT',
           send: 'Send to kitchen',
+          sendCharge: 'Send & charge',
           sending: 'Sending…',
           sent: 'Order #{number} sent · {table}',
-          back: 'Back to the bill',
           noTable: 'This table isn’t taking orders. Pick another one.',
      },
      errors: {

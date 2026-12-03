@@ -738,6 +738,8 @@ export interface Payment {
   received?: number | null;
   reference?: string | null;
   change?: number | null;
+  receivedKhr?: number | null;
+  changeKhr?: number | null;
   at: string;
   by: string;
   staff?: (number | null) | StaffMember;
@@ -755,6 +757,7 @@ export interface CashDrawer {
   status: 'open' | 'closed';
   openKey?: string | null;
   float: number;
+  floatKhr?: number | null;
   openedAt: string;
   openedBy: string;
   openedStaff?: (number | null) | StaffMember;
@@ -771,6 +774,11 @@ export interface CashDrawer {
   refunds?: number | null;
   expected?: number | null;
   difference?: number | null;
+  cashSalesKhr?: number | null;
+  payInsKhr?: number | null;
+  payOutsKhr?: number | null;
+  expectedKhr?: number | null;
+  differenceKhr?: number | null;
   note?: string | null;
   updatedAt: string;
   createdAt: string;
@@ -785,6 +793,7 @@ export interface CashMovement {
   outlet: number | Outlet;
   drawer: number | CashDrawer;
   kind: 'in' | 'out';
+  currency?: ('USD' | 'KHR') | null;
   amount: number;
   reason: string;
   at: string;
@@ -1481,6 +1490,8 @@ export interface PaymentsSelect<T extends boolean = true> {
   received?: T;
   reference?: T;
   change?: T;
+  receivedKhr?: T;
+  changeKhr?: T;
   at?: T;
   by?: T;
   staff?: T;
@@ -1497,6 +1508,7 @@ export interface CashDrawersSelect<T extends boolean = true> {
   status?: T;
   openKey?: T;
   float?: T;
+  floatKhr?: T;
   openedAt?: T;
   openedBy?: T;
   openedStaff?: T;
@@ -1513,6 +1525,11 @@ export interface CashDrawersSelect<T extends boolean = true> {
   refunds?: T;
   expected?: T;
   difference?: T;
+  cashSalesKhr?: T;
+  payInsKhr?: T;
+  payOutsKhr?: T;
+  expectedKhr?: T;
+  differenceKhr?: T;
   note?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -1526,6 +1543,7 @@ export interface CashMovementsSelect<T extends boolean = true> {
   outlet?: T;
   drawer?: T;
   kind?: T;
+  currency?: T;
   amount?: T;
   reason?: T;
   at?: T;

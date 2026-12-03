@@ -9,10 +9,12 @@ import { switchStaff } from '@/modules/staff'
 import { authRoutes, LogoutButton } from '@/modules/tenancy'
 import { initials, ShellLayout } from '@/shared/components/shell'
 import { sidebarCollapsed } from '@/shared/components/shell/server'
+import { APP_ROUTES } from '@/shared/config/app-routes'
 import { SUPPORT } from '@/shared/config/contact'
 import { formatDate, interpolate, localizeDigits } from '@/shared/i18n/format'
 
 import { getWorkspaceContext } from '../server/context'
+import { HideOn } from './hide-on'
 import { Sidebar } from './sidebar'
 import { Switcher } from './switcher'
 import { Topbar } from './topbar'
@@ -199,11 +201,14 @@ export async function AppShell({ children }: { children: ReactNode }) {
                >
                     {children}
                </ShellLayout>
-               <AssistantWidget
-                    audience="owner"
-                    name={name.split(/[\s@]/)[0]}
-                    links={{ contact: SUPPORT.telegram }}
-               />
+               {/* Not over the POS register: its Charge / Send sit bottom right */}
+               <HideOn paths={[APP_ROUTES.pos]}>
+                    <AssistantWidget
+                         audience="owner"
+                         name={name.split(/[\s@]/)[0]}
+                         links={{ contact: SUPPORT.telegram }}
+                    />
+               </HideOn>
           </TranslationsProvider>
      )
 }

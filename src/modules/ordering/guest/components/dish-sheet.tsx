@@ -16,15 +16,19 @@ import { type CartChoice, useCart } from './cart'
 
 /**
  * A dish's options before adding it (guide S03): portion (choose 1), add-ons (choose any),
- * special instructions, quantity — "Add to cart · $14.00" with the live price.
+ * special instructions, quantity — "Add to cart · $14.00" with the live price. On the POS
+ * (`staff`): a centred dialog, "Add to order · $14.00".
  */
 export function DishSheet({
      dish,
      isOpen,
      onOpenChange,
      onAdded,
+     staff = false,
 }: {
      dish: MenuDish
+     /** The POS order pad (a desktop dialog, staff wording) */
+     staff?: boolean
      isOpen: boolean
      onOpenChange: (open: boolean) => void
      onAdded: () => void
@@ -85,7 +89,8 @@ export function DishSheet({
           <TokScanModal
                title={name}
                description={pickText(dish.description, locale) || undefined}
-               placement="bottom"
+               placement={staff ? 'center' : 'bottom'}
+               size={staff ? 'md' : undefined}
                height="auto"
                isOpen={isOpen}
                onOpenChange={onOpenChange}
@@ -187,7 +192,7 @@ export function DishSheet({
                                         onClick={() => add(close)}
                                         className="h-11 flex-1 rounded-xl bg-saffron-500 px-4 text-sm font-semibold text-ink hover:bg-saffron-600"
                                    >
-                                        {interpolate(copy.addToCart, {
+                                        {interpolate(staff ? m.pad.addToOrder : copy.addToCart, {
                                              price: formatMoney(unitPrice * quantity),
                                         })}
                                    </button>

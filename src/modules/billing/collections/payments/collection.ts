@@ -48,6 +48,10 @@ export const Payments: CollectionConfig = {
           /** KHQR / card / other: the bank reference, card's last digits or wallet, if noted */
           { name: 'reference', type: 'text' },
           { name: 'change', type: 'number', min: 0 },
+          // Cash in Riel (whole): handed over, and given back — `received` / `change` are the
+          // dollars (decision 2026-12-03: the drawer keeps each currency apart)
+          { name: 'receivedKhr', type: 'number', min: 0 },
+          { name: 'changeKhr', type: 'number', min: 0 },
           { name: 'at', type: 'date', required: true, index: true },
           { name: 'by', type: 'text', required: true },
           { name: 'staff', type: 'relationship', relationTo: 'staff-members' },

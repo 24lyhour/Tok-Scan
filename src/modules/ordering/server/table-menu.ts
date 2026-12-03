@@ -42,3 +42,24 @@ export async function loadTableMenu(
      const dishes = new Map(categories.flatMap((c) => c.dishes.map((d) => [d.id, d] as const)))
      return { menus, now, categories, dishes }
 }
+
+/**
+ * What staff can sell at the POS (staff order pad, "Send to kitchen"): every dish on any of the
+ * restaurant's menus, whatever the time or the table's own menu — the cashier sells what the
+ * customer asks for (a breakfast dish after 11:00, a counter order with no table). Hidden
+ * categories and sold-out dishes stay out. The SAME list for what the pad shows and what it
+ * accepts.
+ */
+export async function loadStaffMenu(
+     payload: Payload,
+     organizationId: number,
+): Promise<Pick<TableMenu, 'categories' | 'dishes'>> {
+     const menus = await loadMenus(payload, organizationId)
+     const categories = await loadGuestMenu(
+          payload,
+          organizationId,
+          menus.length > 0 ? menus.map((m) => m.id) : null,
+     )
+     const dishes = new Map(categories.flatMap((c) => c.dishes.map((d) => [d.id, d] as const)))
+     return { categories, dishes }
+}

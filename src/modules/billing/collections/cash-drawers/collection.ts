@@ -6,8 +6,9 @@ import { DRAWER_STATUSES } from './constants'
 
 /**
  * Cash drawers (Module 3 spec §4): each opening of a branch's drawer — the float it started with,
- * who opened it and when; once closed, the cash counted (USD + Riel at the day's rate), what was
- * expected (float + cash sales + pay ins − pay outs) and the difference. Outlet-scoped. Written
+ * who opened it and when; once closed, the cash counted and what was expected (float + cash sales
+ * + pay ins − pay outs − cash refunds) with the difference — dollars and Riel each on their own
+ * (rows closed before 2026-12-03: one total, Riel counted at the day's rate). Outlet-scoped. Written
  * only by tok-scan's server after it checked who may take payments; never deleted.
  */
 export const CashDrawers: CollectionConfig = {
@@ -35,6 +36,8 @@ export const CashDrawers: CollectionConfig = {
                unique: true,
           },
           { name: 'float', type: 'number', required: true, min: 0 },
+          // Riel kept apart from the dollars (whole Riel): the float, and at closing its totals
+          { name: 'floatKhr', type: 'number', min: 0 },
           { name: 'openedAt', type: 'date', required: true, index: true },
           { name: 'openedBy', type: 'text', required: true },
           { name: 'openedStaff', type: 'relationship', relationTo: 'staff-members' },
@@ -53,6 +56,11 @@ export const CashDrawers: CollectionConfig = {
           { name: 'expected', type: 'number' },
           /** counted − expected: over (+) or short (−) */
           { name: 'difference', type: 'number' },
+          { name: 'cashSalesKhr', type: 'number' },
+          { name: 'payInsKhr', type: 'number' },
+          { name: 'payOutsKhr', type: 'number' },
+          { name: 'expectedKhr', type: 'number' },
+          { name: 'differenceKhr', type: 'number' },
           { name: 'note', type: 'textarea' },
      ],
 }

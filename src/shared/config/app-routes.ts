@@ -28,7 +28,7 @@ export const APP_ROUTES = {
      /** Kitchen display (Module 6): the dark 3-column ticket board, full screen (no sidebar) */
      kitchen: '/kitchen',
      /** Cashier POS (Module 7, guide p.14): tables · bill · take payment; staff orders
-      *  (`?table=` picks a table, `?visit=` a table's visit, `&add=1` opens the order pad, `&show=pay|dining`) */
+      *  (`?visit=` a visit, `?table=` a free table, none = a new sale with no table; `&pay=1` opens Take payment) */
      pos: '/pos',
      /** Billing (Module 3): today's paid invoices (refunds) */
      billing: '/billing',

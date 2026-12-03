@@ -4,7 +4,7 @@ import type { GuestMenuCategory } from '@/modules/catalog'
 import type { OrgContext } from '@/modules/tenancy'
 import type { Table } from '@/payload-types'
 
-import { loadTableMenu } from '../server/table-menu'
+import { loadStaffMenu } from '../server/table-menu'
 
 type Ctx = Pick<OrgContext, 'payload' | 'user' | 'organization' | 'outlet'>
 
@@ -29,25 +29,18 @@ export async function findStaffTable(
      return docs[0] ?? null
 }
 
-/**
- * What the POS order pad shows: the table (null = takeaway), and the menu its guests could order
- * from right now
- */
+/** What the POS order pad shows: the table (null = no table), and every dish staff can sell */
 export type OrderPadData = { tableId: number | null; categories: GuestMenuCategory[] }
 
 /**
- * The order pad of a table (staff, POS): the same menu as the table's QR page right now — the
- * same rules "Send to kitchen" checks; a takeaway (`null`): the menus on now. Null when the table
- * isn't one of this branch's.
+ * The order pad (staff, POS) of a table, or with no table (`null`): every dish on any of the
+ * restaurant's menus (loadStaffMenu — the same list "Send to kitchen" checks, whichever table is
+ * chosen). Null when the table isn't one of this branch's.
  */
 export async function loadOrderPad(ctx: Ctx, tableId: number | null): Promise<OrderPadData | null> {
      const table = tableId === null ? null : await findStaffTable(ctx, tableId)
      if (tableId !== null && !table) return null
-     const { categories } = await loadTableMenu(
-          ctx.payload,
-          ctx.organization.id,
-          table ?? { menu: null },
-     )
+     const { categories } = await loadStaffMenu(ctx.payload, ctx.organization.id)
      return {
           tableId: table?.id ?? null,
           categories: categories.filter((c) => c.dishes.length > 0),

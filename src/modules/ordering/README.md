@@ -2,18 +2,18 @@
 
 Design: guide S01–S06 (guest), p.10 (Order management), p.19 (lifecycles). Outlet-scoped; guests have no account.
 
-| Folder / file                 | What                                                                                                                                                |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `collections/table-sessions/` | a table's **visit** (S-T07-1143): every order of one sitting belongs to it — `open` → `awaiting_payment` → `closed`                                 |
-| `collections/orders/`         | **orders** (ORD-YYMMDD-NNNN per branch per day): lines with copies of dish name + price, totals, step times, activity log                           |
-| `collections/server-write.ts` | fields only our server writes (`context: { serverWrite: true }`) — nobody can edit them through the API or the admin                                |
-| `logic/`                      | pure + tested: lifecycle (`canMove`), numbers, totals (subtotal → service → VAT), line pricing, table status, urgency (markers), visits             |
-| `server/`                     | `findTableEntry` (QR code → table, tenant-safe), `loadTableMenu` (what the table may order now), `loadTableOrders`, `visits` (current visit, close) |
-| `guest/`                      | `/r/{org}/t/{label}?k=` menu + cart (`CartProvider`, `AddToCart`, `DishSheet`, `CartBar`) · `/orders` = order placed + tracking                     |
-| `guest/order/actions.ts`      | **`placeOrder`**: checks table, menu now, sold out, choices; prices from the database; joins/starts the visit; rate-limited                         |
-| `orders/`                     | staff **`/orders`**: floor plan with markers (shared `SeatLayer`), order tasks, order detail · `setOrderStatus` · `closeTable`                      |
-| `staff-order/`                | POS order pad (`OrderPad`, `loadOrderPad`) + **`placeStaffOrder`**: a table of the branch or a takeaway (no table, no service charge)               |
-| `kitchen/`                    | **`/kitchen`** — kitchen display (Module 6, guide p.13): full screen, 3 columns, `kitchenStep` (Accept = Confirmed + Preparing in one tap)          |
+| Folder / file                 | What                                                                                                                                                                                                                        |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `collections/table-sessions/` | a table's **visit** (S-T07-1143): every order of one sitting belongs to it — `open` → `awaiting_payment` → `closed`                                                                                                         |
+| `collections/orders/`         | **orders** (ORD-YYMMDD-NNNN per branch per day): lines with copies of dish name + price, totals, step times, activity log                                                                                                   |
+| `collections/server-write.ts` | fields only our server writes (`context: { serverWrite: true }`) — nobody can edit them through the API or the admin                                                                                                        |
+| `logic/`                      | pure + tested: lifecycle (`canMove`), numbers, totals (subtotal → service → VAT), line pricing, table status, urgency (markers), visits                                                                                     |
+| `server/`                     | `findTableEntry` (QR code → table, tenant-safe), `loadTableMenu` (what the table may order now), `loadStaffMenu` (what staff can sell on the POS: every menu, any time), `loadTableOrders`, `visits` (current visit, close) |
+| `guest/`                      | `/r/{org}/t/{label}?k=` menu + cart (`CartProvider`, `AddToCart`, `DishSheet`, `CartBar`) · `/orders` = order placed + tracking                                                                                             |
+| `guest/order/actions.ts`      | **`placeOrder`**: checks table, menu now, sold out, choices; prices from the database; joins/starts the visit; rate-limited                                                                                                 |
+| `orders/`                     | staff **`/orders`**: floor plan with markers (shared `SeatLayer`), order tasks, order detail · `setOrderStatus` · `closeTable`                                                                                              |
+| `staff-order/`                | POS order pad (`OrderPad`, `loadOrderPad`) + **`placeStaffOrder`**: a table of the branch or a takeaway (no table, no service charge)                                                                                       |
+| `kitchen/`                    | **`/kitchen`** — kitchen display (Module 6, guide p.13): full screen, 3 columns, `kitchenStep` (Accept = Confirmed + Preparing in one tap)                                                                                  |
 
 Rules (guide p.19): Pending → Confirmed → Preparing → Ready → Served → Completed; cancel only from Pending or Confirmed.
 Who: guests place orders with the QR key; the owner, or staff whose role may work orders (Module 12), move them. Orders and visits are
