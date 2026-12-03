@@ -4,7 +4,7 @@
  */
 export * from './collections/orders/constants'
 export * from './collections/table-sessions/constants'
-export { canMove, isActive, nextStatus } from './logic/lifecycle'
+export { canMove, isActive, nextStatus, nextTap } from './logic/lifecycle'
 export { shortOrderNumber, startOfRestaurantDay } from './logic/numbers'
 export { tableStatusOf } from './logic/table-status'
 export { lineTotal, orderTotals, type TaxSettings, type Totals } from './logic/totals'

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { canMove, isActive, nextStatus } from './lifecycle'
+import { canMove, isActive, nextStatus, nextTap, tapSteps } from './lifecycle'
 import {
      nextSequence,
      orderDay,
@@ -20,6 +20,17 @@ describe('lifecycle', () => {
           expect(canMove('pending', 'confirmed')).toBe(true)
           expect(canMove('pending', 'ready')).toBe(false)
           expect(canMove('served', 'preparing')).toBe(false)
+     })
+     it('Accept = start cooking: one tap from New to Preparing, Accepted recorded on the way', () => {
+          expect(nextTap('pending')).toBe('preparing')
+          expect(nextTap('preparing')).toBe('ready')
+          expect(nextTap('completed')).toBeNull()
+          expect(tapSteps('pending', 'preparing')).toEqual(['confirmed', 'preparing'])
+          expect(tapSteps('confirmed', 'preparing')).toEqual(['preparing'])
+          expect(tapSteps('ready', 'served')).toEqual(['served'])
+          expect(tapSteps('pending', 'ready')).toBeNull()
+          expect(tapSteps('pending', 'cancelled')).toEqual(['cancelled'])
+          expect(tapSteps('preparing', 'cancelled')).toBeNull()
      })
      it('cancel only before cooking starts', () => {
           expect(canMove('pending', 'cancelled')).toBe(true)

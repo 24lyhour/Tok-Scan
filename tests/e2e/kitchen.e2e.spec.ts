@@ -1,7 +1,8 @@
 /**
  * Kitchen display (Module 6, guide p.13). A guest orders by QR; the ticket lands in "New orders"
  * with its note in amber; Accept starts cooking at once (decided 2026-11-30), Mark ready, Served —
- * the guest's phone follows each step. Reject cancels a new order. Owner pages link to it.
+ * the guest's phone follows each step. Reject cancels a new order. Owner pages link to it; a cook
+ * on shift lands on it after the PIN pad.
  */
 import config from '@payload-config'
 import { expect, type Page, test } from '@playwright/test'
@@ -140,4 +141,43 @@ test('Reject asks first, then cancels the new order', async ({ page, browser }) 
      await guest.goto(guestOrdersUrl)
      await expect(guest.getByText('Cancelled', { exact: true }).first()).toBeVisible()
      await guest.close()
+})
+
+test('a cook signs in with their PIN: My shift to clock in, then straight to the kitchen display', async ({
+     page,
+}) => {
+     await apiLogin(page, testOwner)
+     await page.goto('/staff')
+     await page.getByRole('button', { name: 'Add staff' }).click()
+     const drawer = page.getByRole('dialog', { name: 'Add staff' })
+     await drawer.getByLabel('Name').fill('Chef Dara')
+     await drawer.getByRole('radio', { name: 'Kitchen' }).click()
+     await drawer.getByLabel('4-digit PIN').fill('5678')
+     await drawer.getByRole('button', { name: 'Save' }).click()
+     await expect(drawer).toBeHidden()
+
+     await page.getByRole('button', { name: 'Use this device for staff sign-in' }).click()
+     await page
+          .getByRole('alertdialog')
+          .getByRole('button', { name: 'Use this device for staff sign-in' })
+          .click()
+     await expect(page).toHaveURL(/\/staff-sign-in/)
+     const typePin = async (pin: string) => {
+          for (const digit of pin) {
+               await page.getByRole('button', { name: digit, exact: true }).click()
+          }
+     }
+
+     // Off shift: My shift first, to clock in
+     await typePin('5678')
+     await expect(page).toHaveURL(/\/my-shift/)
+     await page.getByRole('button', { name: 'Clock in' }).click()
+     await expect(page.getByText(/^On shift since/)).toBeVisible()
+
+     // On shift: the next sign-in opens the kitchen display, with a way back to My shift
+     await page.getByRole('button', { name: 'Switch staff' }).click()
+     await typePin('5678')
+     await expect(page).toHaveURL(/\/kitchen$/)
+     await expect(page.getByRole('heading', { name: /^Kitchen Display/ })).toBeVisible()
+     await expect(page.getByRole('link', { name: 'My shift' })).toHaveAttribute('href', '/my-shift')
 })

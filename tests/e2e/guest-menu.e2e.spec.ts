@@ -148,8 +148,8 @@ test('the restaurant works the order: marker on the floor plan, Accept → Ready
      await expect(guest.getByText('Sent — waiting for the kitchen')).toBeVisible()
 
      for (const [button, staff, guestText] of [
-          ['Accept', 'Accepted', 'Accepted by the kitchen'],
-          ['Start preparing', 'Preparing', 'Being prepared'],
+          // Accept = start cooking (decided 2026-11-30): straight to Preparing
+          ['Accept', 'Preparing', 'Being prepared'],
           ['Mark ready', 'Ready', 'Ready — on its way to you'],
           ['Mark served', 'Served', 'Served'],
      ] as const) {
@@ -161,6 +161,9 @@ test('the restaurant works the order: marker on the floor plan, Accept → Ready
      }
      // Each step is in the activity log, by the owner
      await expect(detail.getByText(/Served · /)).toBeVisible()
+     // Accept recorded both steps: accepted and started preparing
+     await expect(detail.getByText(/Accepted · /)).toBeVisible()
+     await expect(detail.getByText(/Preparing · /)).toBeVisible()
      await expect(detail.getByText(/New · Guest · T01/)).toBeVisible()
      // Served: cooking is over, so it can't be cancelled any more
      await expect(detail.getByRole('button', { name: 'Cancel order' })).toHaveCount(0)

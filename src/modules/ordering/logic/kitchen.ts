@@ -5,6 +5,7 @@
  */
 import type { OrderStatus } from '../collections/orders/constants'
 import { canMove, nextStatus } from './lifecycle'
+import { LATE_AFTER_MINUTES } from './urgency'
 
 /** The board's three columns, left to right */
 export const KITCHEN_COLUMNS = ['new', 'preparing', 'ready'] as const
@@ -45,4 +46,17 @@ export function kitchenSteps(from: OrderStatus, to: KitchenTarget): OrderStatus[
           at = next
      }
      return steps
+}
+
+/** Overdue: still waiting or cooking after 15 min (guide p.28 default) — red outline + OVERDUE */
+export const isOverdue = (column: KitchenColumn, ageMs: number) =>
+     column !== 'ready' && ageMs >= LATE_AFTER_MINUTES * 60_000
+
+/** A ticket's timer: "0:42", "18:20", "1:05:09" */
+export function ticketClock(ms: number): string {
+     const total = Math.max(0, Math.floor(ms / 1000))
+     const h = Math.floor(total / 3600)
+     const m = Math.floor((total % 3600) / 60)
+     const s = String(total % 60).padStart(2, '0')
+     return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`
 }

@@ -20,16 +20,19 @@ import { formValues } from '@/shared/lib/validation'
 
 import { lockedFor, rightPin, wrongPin } from '../server/attempts'
 import { staffByPin } from '../server/pin'
-import { openAutoShift } from '../server/shifts'
+import { openAutoShift, openShiftOf } from '../server/shifts'
 import type { StaffErrorCode } from '../validation/errors'
 import { exitStaffModeSchema, pinSchema } from '../validation/staff-member.schema'
 
-export type PinResult = { ok: true } | { ok: false; error: StaffErrorCode; seconds?: number }
+/** `home`: where the signed-in person starts (My shift, or the kitchen display) */
+export type PinResult =
+     { ok: true; home: string } | { ok: false; error: StaffErrorCode; seconds?: number }
 
 /**
  * The PIN pad (Module 12 spec §3): a device in staff mode, an active staff member of its branch
  * with this PIN → signed in on this device (12 h); an Auto staff member's shift opens by itself.
- * 5 wrong PINs lock the pad for 60 s. Same answer for "no such PIN" and "switched off".
+ * 5 wrong PINs lock the pad for 60 s. Same answer for "no such PIN" and "switched off". A cook on
+ * shift starts on the kitchen display (Module 6); everyone else on My shift.
  */
 export async function pinSignIn(rawPin: unknown): Promise<PinResult> {
      const device = await getStaffDevice()
@@ -49,6 +52,7 @@ export async function pinSignIn(rawPin: unknown): Promise<PinResult> {
      rightPin(device.deviceId)
 
      const now = Date.now()
+     let home: string = APP_ROUTES.myShift
      try {
           await signInStaff(payload, device, member.id)
           await payload.update({
@@ -59,12 +63,16 @@ export async function pinSignIn(rawPin: unknown): Promise<PinResult> {
                overrideAccess: true,
           })
           const { organization, outlet } = await getOrgContext()
-          await openAutoShift(payload, { organization, outlet }, member, now)
+          const shift =
+               (await openAutoShift(payload, { organization, outlet }, member, now)) ??
+               (await openShiftOf(payload, member.id, now))
+          // A cook on shift starts on the kitchen display; off shift → My shift, to clock in first
+          if (member.role === 'kitchen' && shift) home = APP_ROUTES.kitchen
      } catch (error) {
           payload.logger.error({ err: error, msg: 'Staff: PIN sign-in failed' })
           return { ok: false, error: 'generic' }
      }
-     return { ok: true }
+     return { ok: true, home }
 }
 
 /** "Switch staff": the person signs out, the device stays in staff mode (→ PIN pad) */

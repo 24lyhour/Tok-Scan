@@ -4,8 +4,10 @@ import type { OrgContext } from '@/modules/tenancy'
 import type { Locale } from '@/shared/i18n/locales'
 
 import { columnOf } from '../logic/kitchen'
-import { loadOutletOrders } from '../orders/data'
-import type { KitchenTicket } from './components/kitchen-board'
+import { loadOutletOrders, type StaffOrder } from '../orders/data'
+
+/** A ticket on the kitchen display: the order + its table's label ("T12") */
+export type KitchenTicket = StaffOrder & { table: string }
 
 /**
  * The branch's tickets for the kitchen display: every order still in a column (new, cooking,

@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useState, useTransition } from 'react'
 
 import type { StaffContent } from '@/i18n/messages'
-import { APP_ROUTES } from '@/shared/config/app-routes'
 import { interpolate } from '@/shared/i18n/format'
 import { cn } from '@/shared/lib/utils'
 
@@ -40,7 +39,7 @@ export function PinPad({ m }: { m: StaffContent['pad'] & { errors: StaffContent[
                startSigning(async () => {
                     const result = await pinSignIn(pin)
                     if (result.ok) {
-                         router.replace(APP_ROUTES.myShift)
+                         router.replace(result.home)
                          return
                     }
                     setDigits('')

@@ -15,7 +15,7 @@ import { RESTAURANT_TIME_ZONE } from '@/shared/lib/time'
 import { cn } from '@/shared/lib/utils'
 
 import type { OrderStatus } from '../../collections/orders/constants'
-import { canMove, nextStatus } from '../../logic/lifecycle'
+import { canMove, nextTap } from '../../logic/lifecycle'
 import { tableStatusOf } from '../../logic/table-status'
 import { isLate, mostUrgent } from '../../logic/urgency'
 import { canCloseVisit } from '../../logic/visits'
@@ -214,7 +214,7 @@ export function OrdersWorkspace({
           }).format(new Date(iso))
 
      const nextButton = (order: StaffOrder, size: 'sm' | 'lg') => {
-          const next = nextStatus(order.status)
+          const next = nextTap(order.status)
           if (!canEdit || !isOneTap(next)) return null
           return (
                <button
@@ -231,7 +231,8 @@ export function OrdersWorkspace({
                               : 'h-12 px-6 text-[0.9375rem] sm:flex-1',
                     )}
                >
-                    {copy.next[next]}
+                    {/* A new order's tap is Accept (it starts cooking at once) */}
+                    {order.status === 'pending' ? copy.next.confirmed : copy.next[next]}
                </button>
           )
      }
@@ -647,7 +648,7 @@ export function OrdersWorkspace({
 
                               {/* The actions, always at the bottom */}
                               {canEdit &&
-                                   (isOneTap(nextStatus(chosen.status)) ||
+                                   (isOneTap(nextTap(chosen.status)) ||
                                         canMove(chosen.status, 'cancelled')) && (
                                         <ModalFooter className="mt-0 bg-card">
                                              {canMove(chosen.status, 'cancelled') && (

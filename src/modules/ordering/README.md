@@ -15,7 +15,7 @@ Design: guide S01–S06 (guest), p.10 (Order management), p.19 (lifecycles). Out
 | `kitchen/`                    | **`/kitchen`** — kitchen display (Module 6, guide p.13): full screen, 3 columns, `kitchenStep` (Accept = Confirmed + Preparing in one tap)          |
 
 Rules (guide p.19): Pending → Confirmed → Preparing → Ready → Served → Completed; cancel only from Pending or Confirmed.
-Who: guests place orders with the QR key; owner / admin move them (staff roles come with Module 12). Orders and visits are
+Who: guests place orders with the QR key; the owner, or staff whose role may work orders (Module 12), move them. Orders and visits are
 never deleted (financial history).
 Visits end with staff **Close table** (only when nothing is waiting, cooking or ready; served orders → Completed),
 or by themselves after `SESSION_STALE_HOURS` (4) without a new order — the next guests never see the previous guests'

@@ -15,6 +15,23 @@ const NEXT: Partial<Record<OrderStatus, OrderStatus>> = {
 /** The one step forward from here (null = the end) */
 export const nextStatus = (from: OrderStatus): OrderStatus | null => NEXT[from] ?? null
 
+/**
+ * What one staff tap goes to from here. **Accept = start cooking** (decided 2026-11-30, design-guide
+ * §7 #18): a new order goes straight to Preparing, with Confirmed recorded on the way.
+ */
+export const nextTap = (from: OrderStatus): OrderStatus | null =>
+     from === 'pending' ? 'preparing' : nextStatus(from)
+
+/**
+ * The statuses one staff tap goes through to reach `to` (each written with its time and in the
+ * activity log), or null when not allowed now (e.g. another device moved the order first).
+ */
+export function tapSteps(from: OrderStatus, to: OrderStatus): OrderStatus[] | null {
+     if (to === 'cancelled') return canMove(from, 'cancelled') ? ['cancelled'] : null
+     if (from === 'pending' && to === 'preparing') return ['confirmed', 'preparing']
+     return canMove(from, to) ? [to] : null
+}
+
 /** May an order go from `from` to `to`? */
 export function canMove(from: OrderStatus, to: OrderStatus): boolean {
      if (to === 'cancelled') return from === 'pending' || from === 'confirmed'

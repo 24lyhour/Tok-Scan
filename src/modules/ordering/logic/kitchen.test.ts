@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { ORDER_STATUSES } from '../collections/orders/constants'
-import { columnOf, kitchenSteps } from './kitchen'
+import { columnOf, isOverdue, kitchenSteps, ticketClock } from './kitchen'
 
 describe('kitchen display', () => {
      it('puts each active order in one column', () => {
@@ -47,5 +47,19 @@ describe('kitchen display', () => {
                     }
                }
           }
+     })
+
+     it('shows the timer as m:ss, or h:mm:ss after an hour', () => {
+          expect(ticketClock(42_000)).toBe('0:42')
+          expect(ticketClock(18 * 60_000 + 20_000)).toBe('18:20')
+          expect(ticketClock(3_909_000)).toBe('1:05:09')
+          expect(ticketClock(-5_000)).toBe('0:00')
+     })
+
+     it('is overdue after 15 min, except once ready', () => {
+          expect(isOverdue('new', 14 * 60_000 + 59_000)).toBe(false)
+          expect(isOverdue('new', 15 * 60_000)).toBe(true)
+          expect(isOverdue('preparing', 20 * 60_000)).toBe(true)
+          expect(isOverdue('ready', 60 * 60_000)).toBe(false)
      })
 })
