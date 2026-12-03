@@ -2,7 +2,7 @@ import 'server-only'
 
 import type { Payload } from 'payload'
 
-import type { Invoice, Order, TableSession, User } from '@/payload-types'
+import type { Discount, Invoice, Order, TableSession, User } from '@/payload-types'
 import type { Locale } from '@/shared/i18n/locales'
 import { isTranslatedText, pickText } from '@/shared/i18n/translated-text'
 import { relationId } from '@/shared/lib/payload'
@@ -14,6 +14,7 @@ import {
      type BillTotals,
      billTotals,
      payState,
+     withDiscount,
 } from '../logic/bill'
 
 /** Read as a staff member (their access rules apply), or as tok-scan's server (guest pages) */
@@ -32,8 +33,12 @@ export type VisitBill = {
      totals: BillTotals
      /** Can it be paid now? */
      state: ReturnType<typeof payState>
-     /** Its paid invoices, newest first */
+     /** Its paid (or refunded) invoices, newest first */
      invoices: Invoice[]
+     /** The visit's discount, if any (0 % = none) */
+     discount: Pick<Discount, 'percent' | 'reason' | 'approvedBy'> | null
+     /** The served orders' totals, with the discount: what paying now charges */
+     payTotals: BillTotals
 }
 
 /** An order as the bill needs it, dish names in the reader's language */
@@ -80,7 +85,7 @@ export async function loadVisitBill(
           outlet: { equals: scope.outletId },
           session: { equals: session.id },
      }
-     const [orders, invoices] = await Promise.all([
+     const [orders, invoices, discounts] = await Promise.all([
           payload.find({
                collection: 'orders',
                where,
@@ -91,13 +96,26 @@ export async function loadVisitBill(
           }),
           payload.find({
                collection: 'invoices',
-               where: { ...where, status: { equals: 'paid' } },
+               where: { ...where, status: { in: ['paid', 'refunded'] } },
                sort: '-paidAt',
                pagination: false,
                depth: 0,
                ...readAs,
           }),
+          payload.find({
+               collection: 'discounts',
+               where,
+               limit: 1,
+               depth: 0,
+               ...readAs,
+          }),
      ])
+     const found = discounts.docs[0]
+     const discount =
+          found && found.percent > 0
+               ? { percent: found.percent, reason: found.reason, approvedBy: found.approvedBy }
+               : null
+     const percent = discount?.percent ?? 0
      const paidOrders = new Set(
           invoices.docs.flatMap((inv) => (inv.orders ?? []).map((o) => relationId(o))),
      )
@@ -112,11 +130,13 @@ export async function loadVisitBill(
           orders: orders.docs,
           billable,
           lines: billLines(unpaid),
-          totals: billTotals(unpaid),
+          totals: withDiscount(billTotals(unpaid), percent),
           state: payState(
                orders.docs.map((o) => o.status),
                billable.length,
           ),
           invoices: invoices.docs,
+          discount,
+          payTotals: withDiscount(billTotals(billable), percent),
      }
 }

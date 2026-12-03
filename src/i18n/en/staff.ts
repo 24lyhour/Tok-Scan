@@ -69,7 +69,7 @@ export const staff = {
           role: 'Role',
           roleHints: {
                manager: 'Dashboard, menu, orders and sales reports',
-               cashier: 'Orders now; payments and discounts up to 10% come with Billing',
+               cashier: 'Orders, payments, cash drawer and discounts up to 10%',
                kitchen: 'Orders: accept and cook',
                waiter: 'Orders: accept and serve',
           } satisfies Record<StaffRole, string>,
@@ -108,7 +108,7 @@ export const staff = {
           } satisfies Record<Permission, string>,
           yes: 'Allowed',
           no: 'Not allowed',
-          soon: 'Discounts, payments and refunds arrive with Billing.',
+          soon: '🛡 On a staff device, these ask for a Manager’s PIN at the counter (the owner approves by themselves).',
      },
      device: {
           title: 'Staff sign-in on this device',

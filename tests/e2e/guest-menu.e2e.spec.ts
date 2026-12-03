@@ -611,7 +611,7 @@ test('Close table only at $0: paying ends the visit, the next guests see none of
      await openCashDrawer(page, '20')
      await pickT01(page)
      await page.getByRole('link', { name: 'Take payment' }).click()
-     const cash = page.getByRole('region', { name: 'Cash' })
+     const cash = page.getByRole('region', { name: 'Take payment' })
      await cash
           .getByRole('group', { name: 'Quick amounts' })
           .getByRole('button', { name: 'Exact' })

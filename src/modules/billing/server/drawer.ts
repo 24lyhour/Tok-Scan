@@ -47,7 +47,7 @@ export async function findOpenDrawer(
      return docs[0] ?? null
 }
 
-/** A drawer's pay ins / outs (oldest first) and its running totals */
+/** A drawer's pay ins / outs (oldest first) and its running totals (cash sales, refunds…) */
 export async function loadDrawerActivity(
      payload: Payload,
      scope: Scope,
@@ -59,7 +59,7 @@ export async function loadDrawerActivity(
           outlet: { equals: scope.outletId },
           drawer: { equals: drawer.id },
      }
-     const [payments, movements] = await Promise.all([
+     const [payments, movements, refunds] = await Promise.all([
           payload.find({
                collection: 'payments',
                where: { ...where, method: { equals: 'cash' }, status: { equals: 'paid' } },
@@ -76,6 +76,14 @@ export async function loadDrawerActivity(
                depth: 0,
                ...readAs,
           }),
+          payload.find({
+               collection: 'refunds',
+               where: { ...where, method: { equals: 'cash' } },
+               select: { amount: true },
+               pagination: false,
+               depth: 0,
+               ...readAs,
+          }),
      ])
      return {
           movements: movements.docs,
@@ -84,6 +92,7 @@ export async function loadDrawerActivity(
                drawer.float,
                payments.docs.map((p) => p.amount),
                movements.docs,
+               refunds.docs.map((r) => r.amount),
           ),
      }
 }
@@ -216,6 +225,7 @@ export async function closeDrawer(
                     cashSales: totals.cashSales,
                     payIns: totals.payIns,
                     payOuts: totals.payOuts,
+                    refunds: totals.refunds,
                     expected: totals.expected,
                     difference,
                     note: count.note || null,

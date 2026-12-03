@@ -35,6 +35,11 @@ export function nextInvoiceSequence(numbers: readonly string[], prefix: string):
 /** No 0/O or 1/I: easy to read out over the phone */
 const TXN_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
 
+const code8 = (random: Uint8Array) =>
+     [...random.slice(0, 8)].map((b) => TXN_ALPHABET[b % TXN_ALPHABET.length]).join('')
+
+/** A ledger number from 8 random bytes: TXN-8F3K29QX (payment), RFD-8F3K29QX (refund) */
+export const numberOf = (prefix: 'TXN' | 'RFD', random: Uint8Array) => `${prefix}-${code8(random)}`
+
 /** TXN-8F3K29QX from 8 random bytes */
-export const transactionNumber = (random: Uint8Array) =>
-     `TXN-${[...random.slice(0, 8)].map((b) => TXN_ALPHABET[b % TXN_ALPHABET.length]).join('')}`
+export const transactionNumber = (random: Uint8Array) => numberOf('TXN', random)

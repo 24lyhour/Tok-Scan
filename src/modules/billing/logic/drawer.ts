@@ -12,26 +12,31 @@ export type DrawerTotals = {
      cashSales: number
      payIns: number
      payOuts: number
+     /** Cash given back to guests (refunds) */
+     refunds: number
      /** What should be in the drawer now */
      expected: number
 }
 
-/** float + cash sales + pay ins − pay outs */
+/** float + cash sales + pay ins − pay outs − cash refunds */
 export function drawerTotals(
      float: number,
      sales: readonly number[],
      movements: readonly { kind: MovementKind; amount: number }[],
+     refunded: readonly number[] = [],
 ): DrawerTotals {
      const sum = (values: readonly number[]) => cents(values.reduce((t, v) => t + v, 0))
      const cashSales = sum(sales)
      const payIns = sum(movements.filter((m) => m.kind === 'in').map((m) => m.amount))
      const payOuts = sum(movements.filter((m) => m.kind === 'out').map((m) => m.amount))
+     const refunds = sum(refunded)
      return {
           float: cents(float),
           cashSales,
           payIns,
           payOuts,
-          expected: cents(float + cashSales + payIns - payOuts),
+          refunds,
+          expected: cents(float + cashSales + payIns - payOuts - refunds),
      }
 }
 

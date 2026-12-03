@@ -1,7 +1,7 @@
-# Module 3 — Bill & cash payment (first version)
+# Module 3 — Bill & payment
 
 Guide p.5 (S07 bill), p.6 (S10–S11 paid + receipt), p.11 (Billing), p.14 (POS: cash and change),
-p.19 (lifecycles, rules #1–#8). Decisions in `design-guide.md` §7: invoice numbers (#1, #2),
+p.12 (discounts, voids, refunds), p.19 (lifecycles, rules #1–#8). Decisions in `design-guide.md` §7: invoice numbers (#1, #2),
 invoice status (#25), rounding (#26), Served → Completed when the bill is paid (#19).
 
 ## 1. What it does
@@ -29,12 +29,30 @@ invoice status (#25), rounding (#26), Served → Completed when the bill is paid
        "Drawer: $X · open since 10:00 by Malis" (guide p.14), or a warning while it is closed.
      - **Pay in / Pay out**: amount + reason (change from the bank, ice from the market), who, when.
        Never more out than the drawer should hold. Ledger: never edited or deleted.
-     - **Expected in drawer** = float + cash sales + pay ins − pay outs.
+     - **Expected in drawer** = float + cash sales + pay ins − pay outs − cash refunds.
      - **Close drawer**: count the dollars and the Riel (Riel → USD at the branch's rate); the counted
        total against the expected shows **Even / Over / Short**; a difference needs a **note**. The
        totals are saved with the closed drawer, so it reads the same forever.
      - Below: the last 20 **closed drawers** (opened, closed, by, float, expected, counted, difference,
        note).
+5. **Payment method (Billing, "Take payment"):** **Cash** · **KHQR** · **Card** · **Other**.
+     - Cash: Received, quick amounts and change, as above (needs the open drawer).
+     - KHQR / Card: the staff take it on the bank's own terminal or app, then confirm here; an
+       optional **reference** (the bank's transaction number). **Other** (voucher, bank transfer…)
+       needs a reference. No drawer needed. Live KHQR / ABA PayWay comes with Module 4.
+     - The receipt and Paid today show the method.
+6. **Discount (on the bill, before payment):** a percent of the bill (quick 5 / 10 / 15 / 20 % or
+   typed) + a reason. One per visit, changed or removed until paid. Order of the maths (guide p.12):
+   subtotal → **discount** → service charge → VAT, so service and VAT shrink with it
+   ($29.50 at 10 % → $30.67). The guest's bill and receipt show the discount line; the invoice keeps
+   percent, reason and who approved it.
+7. **Void an order (on the bill):** a served order that is not paid yet → **Cancelled**, with a
+   reason. Its activity line keeps "reason · ✓ approver"; the bill drops it.
+8. **Refund (Paid today):** part or all of a paid invoice: amount (≤ what is left to refund), reason
+   (Wrong order · Quality · Overcharged · Other) + note. Saves a **refund** `RFD-XXXXXXXX` (ledger,
+   never edited) and the invoice's _refunded_ amount; fully refunded → invoice **Refunded**. A cash
+   refund comes out of the open drawer (never more than it holds); KHQR / card refunds are paid back
+   through the bank and only recorded here. The guest's receipt shows "Refunded −$x".
 
 ## 2. Rules
 
@@ -53,13 +71,22 @@ invoice status (#25), rounding (#26), Served → Completed when the bill is paid
   Riel amount is rounded, to the nearest 100 (decision #26).
 - **No duplicate payment (rule #6):** an order is billed once — a second Confirm for the same orders
   is refused ("already paid"); orders that slip in afterwards are billed on their own.
-- **Tenant scoping:** invoices, payments, cash drawers and pay ins / outs carry `tenant` + `outlet` (Module 14 §5); every read and
+- **Approvals (guide p.12, p.17):**
+     - the owner approves by themselves;
+     - on a staff device, a discount up to **10 %** needs **Apply discount** (Cashier, Manager);
+     - above 10 %, a **void** and a **refund** need the **PIN of a staff member whose role allows it**
+       (Manager: _Big discounts_, _Void paid orders_, _Issue refunds_). A Cashier's own PIN is refused.
+       Wrong PINs are throttled like the staff login.
+     - The approver's name is saved on the discount, the void line and the refund.
+- **Tenant scoping:** invoices, payments, discounts, refunds, cash drawers and pay ins / outs carry `tenant` + `outlet` (Module 14 §5); every read and
   write names them; staff read as themselves (`overrideAccess: false`).
 
 ## 3. Not in this version (next steps)
 
-- Discounts (≤10% cashier, >10% manager PIN), voids and refunds with reason + audit (p.12).
-- KHQR / ABA PayWay / card (Module 4, after bank approval) — the payment `method` field is ready.
+- Live KHQR / ABA PayWay (Module 4, after bank approval): today the staff confirm a bank payment
+  by hand.
+- Fixed-amount and per-item discounts; a central audit log page.
+- Payment methods, discounts and refunds in Sales Reports (they still read the orders).
 - Split and partial payments (Growth plan), Invoice status _Partial_.
 - Several drawers / counters per branch, the drawer per staff shift, a cash-up report in Sales
   Reports.

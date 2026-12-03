@@ -17,7 +17,14 @@ export type BillOrder = {
 }
 
 export type BillLine = { name: string; options: string[]; quantity: number; amount: number }
-export type BillTotals = { subtotal: number; serviceCharge: number; vat: number; total: number }
+export type BillTotals = {
+     subtotal: number
+     /** Off the subtotal (a % discount), before service charge and VAT */
+     discount: number
+     serviceCharge: number
+     vat: number
+     total: number
+}
 
 const cents = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100
 
@@ -64,9 +71,30 @@ export function billTotals(orders: readonly BillOrder[]): BillTotals {
      const sum = (pick: (o: BillOrder) => number) => cents(orders.reduce((t, o) => t + pick(o), 0))
      return {
           subtotal: sum((o) => o.subtotal),
+          discount: 0,
           serviceCharge: sum((o) => o.serviceCharge),
           vat: sum((o) => o.vat),
           total: sum((o) => o.total),
+     }
+}
+
+/**
+ * The bill with a % discount (guide p.18 order: Subtotal → Discount → Service → VAT): the discount
+ * comes off the subtotal, and service charge and VAT — each a % of what is before it — shrink by
+ * the same share. USD to the cent.
+ */
+export function withDiscount(totals: BillTotals, percent: number): BillTotals {
+     if (percent <= 0) return { ...totals, discount: 0 }
+     const keep = 1 - Math.min(percent, 100) / 100
+     const discount = cents((totals.subtotal * Math.min(percent, 100)) / 100)
+     const serviceCharge = cents(totals.serviceCharge * keep)
+     const vat = cents(totals.vat * keep)
+     return {
+          subtotal: totals.subtotal,
+          discount,
+          serviceCharge,
+          vat,
+          total: cents(totals.subtotal - discount + serviceCharge + vat),
      }
 }
 

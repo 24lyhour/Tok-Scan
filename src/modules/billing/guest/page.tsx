@@ -269,18 +269,24 @@ function BillBody({
                     ))}
                </ul>
                <dl className="tabular mt-4 space-y-1.5 border-t border-line pt-3 text-sm">
-                    {(
-                         [
-                              [m.subtotal, totals.subtotal],
-                              [m.serviceCharge, totals.serviceCharge],
-                              [m.vat, totals.vat],
-                         ] as const
-                    ).map(([label, value]) => (
-                         <div key={label} className="flex justify-between text-ink-2">
-                              <dt>{label}</dt>
-                              <dd>{money(value)}</dd>
+                    <div className="flex justify-between text-ink-2">
+                         <dt>{m.subtotal}</dt>
+                         <dd>{money(totals.subtotal)}</dd>
+                    </div>
+                    {totals.discount > 0 && (
+                         <div className="flex justify-between text-brand-700">
+                              <dt>{m.discount}</dt>
+                              <dd>−{money(totals.discount)}</dd>
                          </div>
-                    ))}
+                    )}
+                    <div className="flex justify-between text-ink-2">
+                         <dt>{m.serviceCharge}</dt>
+                         <dd>{money(totals.serviceCharge)}</dd>
+                    </div>
+                    <div className="flex justify-between text-ink-2">
+                         <dt>{m.vat}</dt>
+                         <dd>{money(totals.vat)}</dd>
+                    </div>
                </dl>
                <div className="mt-3 rounded-2xl bg-brand-700 px-4 py-3 text-white">
                     <p className="flex items-baseline justify-between font-semibold">
@@ -376,6 +382,12 @@ function Receipt({
                                    <div className="flex justify-between text-ink-2">
                                         <dt>{m.change}</dt>
                                         <dd>{money(payment.change)}</dd>
+                                   </div>
+                              )}
+                              {(invoice.refunded ?? 0) > 0 && (
+                                   <div className="flex justify-between font-semibold text-error">
+                                        <dt>{m.refunded}</dt>
+                                        <dd>−{money(invoice.refunded ?? 0)}</dd>
                                    </div>
                               )}
                          </dl>

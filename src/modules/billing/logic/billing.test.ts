@@ -78,6 +78,7 @@ describe('bill', () => {
           }
           expect(billTotals([a, b])).toEqual({
                subtotal: 19.6,
+               discount: 0,
                serviceCharge: 0.99,
                vat: 2.06,
                total: 22.65,

@@ -45,8 +45,32 @@ test.beforeAll(async () => {
      })
 })
 
+/**
+ * Earlier orders placed 5 minutes ago: the guest anti-spam limit (3 orders per table in 2 minutes)
+ * doesn't stop the next test order. The adapter writes the time as given.
+ */
+async function olderOrders() {
+     const payload = await getPayload({ config })
+     const { docs } = await payload.find({
+          collection: 'orders',
+          where: { 'tenant.slug': { equals: testRestaurant.slug } },
+          pagination: false,
+          depth: 0,
+          overrideAccess: true,
+     })
+     const earlier = new Date(Date.now() - 5 * 60_000).toISOString()
+     for (const o of docs) {
+          await payload.db.updateOne({
+               collection: 'orders',
+               id: o.id,
+               data: { placedAt: earlier },
+          })
+     }
+}
+
 /** A guest at T01 sends one Fish Amok and lands on their orders */
 async function guestOrders(page: Page) {
+     await olderOrders()
      await page.goto(tableUrl)
      await page.getByRole('button', { name: 'Add Fish Amok' }).click()
      await page.getByRole('button', { name: /View cart/ }).click()
@@ -103,12 +127,14 @@ test('guest asks for the bill, staff take cash with change, the guest gets the r
      await serve(page)
      // Cash needs the open drawer (Module 3 spec §4)
      await page.goto('/billing')
-     await expect(page.getByText('The cash drawer is closed. Open it first')).toBeVisible()
-     await expect(page.getByRole('region', { name: 'Cash' })).toHaveCount(0)
+     const pay = page.getByRole('region', { name: 'Take payment' })
+     await expect(pay).toContainText('The cash drawer is closed. Open it first')
+     await expect(pay.getByRole('button', { name: /^Confirm cash/ })).toBeDisabled()
      await openCashDrawer(page, '50')
      await page.goto('/billing')
      await expect(page.getByRole('link', { name: /^Drawer: \$50\.00 · open since / })).toBeVisible()
-     const cash = page.getByRole('region', { name: 'Cash' })
+     const cash = page.getByRole('region', { name: 'Take payment' })
+     await expect(cash.getByRole('radio', { name: 'Cash' })).toHaveAttribute('aria-checked', 'true')
      await expect(cash).toContainText('$11.55')
      await expect(cash.getByRole('button', { name: /^Confirm cash/ })).toBeDisabled()
 
@@ -183,7 +209,7 @@ test('the Orders page sends the table to Billing with "Take payment"', async ({
      await page.getByRole('link', { name: 'Take payment' }).click()
      await expect(page).toHaveURL(/\/billing\?visit=\d+$/)
      await expect(page.getByRole('heading', { name: 'Bill · Table T01' })).toBeVisible()
-     const cash = page.getByRole('region', { name: 'Cash' })
+     const cash = page.getByRole('region', { name: 'Take payment' })
      await cash
           .getByRole('group', { name: 'Quick amounts' })
           .getByRole('button', {
@@ -288,4 +314,160 @@ test('Close table by hand only at $0: a visit whose orders were all rejected', a
           .getByRole('button', { name: 'Close table' })
           .click()
      await expect(page.getByText('Table T01 is free again')).toBeVisible()
+})
+
+/** Billing with the only table to pay chosen */
+async function openBill(page: Page) {
+     await page.goto('/billing')
+     await page
+          .getByRole('region', { name: 'Tables to pay' })
+          .getByRole('link', { name: /Table T01/ })
+          .click()
+     await expect(page.getByRole('heading', { name: 'Bill · Table T01' })).toBeVisible()
+     await page.waitForLoadState('networkidle')
+}
+
+test('a 10% discount (who authorised it), then paid by KHQR', async ({ page, browser }) => {
+     const guest = await browser.newPage()
+     await guestOrders(guest)
+     await guest.close()
+     await apiLogin(page, testOwner)
+     await serve(page)
+     await openBill(page)
+
+     // $10 − 10% = $9 → service $0.45, VAT $0.95 → $10.40
+     await page.getByRole('button', { name: 'Discount', exact: true }).click()
+     const dialog = page.getByRole('dialog', { name: 'Discount' })
+     await dialog.getByRole('button', { name: '10%' }).click()
+     await dialog.getByLabel('Reason').fill('Member')
+     // The owner approves by themselves: no PIN on their own browser
+     await expect(dialog.getByLabel('Manager PIN')).toHaveCount(0)
+     await dialog.getByRole('button', { name: 'Apply discount' }).click()
+     await expect(page.getByText('Discount applied')).toBeVisible()
+     await expect(page.getByText('Discount · Member 10%')).toBeVisible()
+     await expect(page.getByText(`Authorised · ${testOwner.name}`)).toBeVisible()
+     await expect(page.getByText('−$1.00')).toBeVisible()
+
+     // KHQR: no cash, no drawer — staff checked their bank app
+     const pay = page.getByRole('region', { name: 'Take payment' })
+     await pay.getByRole('radio', { name: 'KHQR' }).click()
+     await expect(pay).toContainText('check the money arrived in your bank app')
+     await pay.getByLabel('Bank reference (optional)').fill('ABA-778812')
+     await pay.getByRole('button', { name: 'Confirm KHQR · $10.40' }).click()
+     await expect(page.getByText(/^Paid · INV-E2EBST-\d{4}-00003$/)).toBeVisible()
+     const paid = page.getByRole('table', { name: 'Paid today' })
+     await expect(paid.getByRole('row', { name: /00003/ })).toContainText('KHQR')
+     await expect(paid.getByRole('row', { name: /00003/ })).toContainText('$10.40')
+})
+
+test('Void an order on the bill: off the bill, with the reason', async ({ page, browser }) => {
+     const guest = await browser.newPage()
+     await guestOrders(guest)
+     await guest.close()
+     await apiLogin(page, testOwner)
+     await openBill(page)
+
+     await page.getByRole('button', { name: /^Void order #\d{4}$/ }).click()
+     const dialog = page.getByRole('dialog', { name: /^Void order #\d{4}\?$/ })
+     await dialog.getByLabel('Reason').fill('Guest changed their mind')
+     await dialog.getByRole('button', { name: 'Void' }).click()
+     await expect(page.getByText('Order voided')).toBeVisible()
+     await expect(page.getByText('Nothing to pay at this table yet.')).toBeVisible()
+
+     // The order's activity keeps why, and who approved it
+     const payload = await getPayload({ config })
+     const { docs } = await payload.find({
+          collection: 'orders',
+          where: {
+               'tenant.slug': { equals: testRestaurant.slug },
+               status: { equals: 'cancelled' },
+          },
+          sort: '-createdAt',
+          limit: 1,
+          overrideAccess: true,
+     })
+     expect(docs[0]?.activity?.at(-1)?.note).toBe(`Guest changed their mind · ✓ ${testOwner.name}`)
+})
+
+test('Refund part of a cash payment: out of the drawer, never more than is left', async ({
+     page,
+}) => {
+     await apiLogin(page, testOwner)
+     await openCashDrawer(page, '20')
+     await page.goto('/billing')
+     const paid = page.getByRole('table', { name: 'Paid today' })
+     const first = paid.getByRole('row', { name: /00001/ })
+     await first.getByRole('button', { name: /^Refund INV-/ }).click()
+     let dialog = page.getByRole('dialog', { name: /^Refund INV-E2EBST-\d{4}-00001$/ })
+     await expect(dialog).toContainText('max $11.55')
+     await dialog.getByLabel('Refund amount (USD)').fill('5')
+     await dialog.getByRole('radio', { name: 'Quality complaint' }).click()
+     await dialog.getByRole('button', { name: 'Confirm refund' }).click()
+     await expect(page.getByText('Refund recorded')).toBeVisible()
+     await expect(first).toContainText('Refunded $5.00')
+     // $20 float − $5 back to the guest
+     await expect(page.getByRole('link', { name: /^Drawer: \$15\.00 · / })).toBeVisible()
+
+     // $6.55 is left: more is refused
+     await first.getByRole('button', { name: /^Refund INV-/ }).click()
+     dialog = page.getByRole('dialog', { name: /^Refund INV-E2EBST-\d{4}-00001$/ })
+     await expect(dialog).toContainText('max $6.55')
+     await dialog.getByLabel('Refund amount (USD)').fill('7')
+     await dialog.getByRole('button', { name: 'Confirm refund' }).click()
+     await expect(dialog.getByText('More than what is left to refund.')).toBeVisible()
+})
+
+test('on a staff device, a cashier needs a manager’s PIN for more than 10%', async ({
+     page,
+     browser,
+}) => {
+     const guest = await browser.newPage()
+     await guestOrders(guest)
+     await guest.close()
+     await apiLogin(page, testOwner)
+     await serve(page)
+
+     // A cashier and a manager; this browser becomes the counter device
+     await page.goto('/staff')
+     for (const [name, role, pin] of [
+          ['Malis', 'Cashier', '1111'],
+          ['Sokha', 'Manager', '2222'],
+     ] as const) {
+          await page.getByRole('button', { name: 'Add staff' }).click()
+          const drawer = page.getByRole('dialog', { name: 'Add staff' })
+          await drawer.getByLabel('Name').fill(name)
+          await drawer.getByRole('radio', { name: role }).click()
+          await drawer.getByLabel('4-digit PIN').fill(pin)
+          await drawer.getByRole('button', { name: 'Save' }).click()
+          await expect(drawer).toBeHidden()
+     }
+     await page.getByRole('button', { name: 'Use this device for staff sign-in' }).click()
+     await page
+          .getByRole('alertdialog')
+          .getByRole('button', { name: 'Use this device for staff sign-in' })
+          .click()
+     await expect(page).toHaveURL(/\/staff-sign-in/)
+     for (const digit of '1111') {
+          await page.getByRole('button', { name: digit, exact: true }).click()
+     }
+     await expect(page).toHaveURL(/\/my-shift/)
+
+     await openBill(page)
+     await page.getByRole('button', { name: 'Discount', exact: true }).click()
+     const dialog = page.getByRole('dialog', { name: 'Discount' })
+     await dialog.getByLabel('Discount (%)').fill('15')
+     await dialog.getByLabel('Reason').fill('Friend of the owner')
+     const pin = dialog.getByLabel('Manager PIN')
+     await pin.fill('9999')
+     await dialog.getByRole('button', { name: 'Apply discount' }).click()
+     await expect(dialog.getByText('Wrong PIN.')).toBeVisible()
+     // The cashier's own PIN can't approve more than 10%
+     await pin.fill('1111')
+     await dialog.getByRole('button', { name: 'Apply discount' }).click()
+     await expect(dialog.getByText('This person may not approve this.')).toBeVisible()
+     await pin.fill('2222')
+     await dialog.getByRole('button', { name: 'Apply discount' }).click()
+     await expect(page.getByText('Discount applied')).toBeVisible()
+     await expect(page.getByText('Discount · Friend of the owner 15%')).toBeVisible()
+     await expect(page.getByText('Authorised · Sokha')).toBeVisible()
 })

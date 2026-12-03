@@ -24,11 +24,12 @@ import { canCloseVisit, isStaleVisit, lastActivity } from '../logic/visits'
 
 /** An order's activity log as it is, to append a step (keeps who did each one, and their id) */
 export const keepActivity = (activity: Order['activity']) =>
-     (activity ?? []).map(({ at, status, by, staff }) => ({
+     (activity ?? []).map(({ at, status, by, staff, note }) => ({
           at,
           status,
           by,
           staff: relationId(staff) ?? null,
+          note: note ?? null,
      }))
 
 /** Which table: its restaurant, branch and id */

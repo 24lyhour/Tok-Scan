@@ -45,6 +45,8 @@ export const Payments: CollectionConfig = {
           { name: 'amount', type: 'number', required: true, min: 0 },
           /** Cash: what the guest handed over, and the change given back (USD) */
           { name: 'received', type: 'number', min: 0 },
+          /** KHQR / card / other: the bank reference, card's last digits or wallet, if noted */
+          { name: 'reference', type: 'text' },
           { name: 'change', type: 'number', min: 0 },
           { name: 'at', type: 'date', required: true, index: true },
           { name: 'by', type: 'text', required: true },

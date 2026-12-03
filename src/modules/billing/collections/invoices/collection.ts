@@ -53,10 +53,16 @@ export const Invoices: CollectionConfig = {
           },
           { name: 'subtotal', type: 'number', required: true, min: 0 },
           { name: 'discount', type: 'number', required: true, min: 0, defaultValue: 0 },
+          /** The discount as given: %, why, who approved it ("Authorised · Sokha") */
+          { name: 'discountPercent', type: 'number', min: 0, max: 100 },
+          { name: 'discountReason', type: 'text' },
+          { name: 'discountApprovedBy', type: 'text' },
           { name: 'serviceCharge', type: 'number', required: true, min: 0 },
           { name: 'vat', type: 'number', required: true, min: 0 },
           { name: 'total', type: 'number', required: true, min: 0 },
           { name: 'paid', type: 'number', required: true, min: 0 },
+          /** Refunded so far (refunds are their own entries); all of it → status Refunded */
+          { name: 'refunded', type: 'number', min: 0, defaultValue: 0 },
           /** KHR per USD that day, and the total in Riel (nearest 100) */
           { name: 'exchangeRate', type: 'number', required: true, min: 0 },
           { name: 'totalKhr', type: 'number', required: true, min: 0 },

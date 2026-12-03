@@ -19,8 +19,13 @@ describe('drawerTotals', () => {
                cashSales: 42.52,
                payIns: 20,
                payOuts: 4.75,
+               refunds: 0,
                expected: 107.77,
           })
+     })
+
+     it('cash refunds come out of the drawer', () => {
+          expect(drawerTotals(50, [30], [], [10, 2.5]).expected).toBe(67.5)
      })
 
      it('a fresh drawer expects its float', () => {

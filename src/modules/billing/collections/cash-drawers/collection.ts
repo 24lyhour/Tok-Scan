@@ -49,6 +49,7 @@ export const CashDrawers: CollectionConfig = {
           { name: 'cashSales', type: 'number' },
           { name: 'payIns', type: 'number' },
           { name: 'payOuts', type: 'number' },
+          { name: 'refunds', type: 'number' },
           { name: 'expected', type: 'number' },
           /** counted − expected: over (+) or short (−) */
           { name: 'difference', type: 'number' },

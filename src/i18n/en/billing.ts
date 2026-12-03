@@ -32,6 +32,8 @@ export type BillingContent = {
           method: string
           received: string
           change: string
+          discount: string
+          refunded: string
           paid: string
      }
      /** Staff: /billing (guide p.11 + p.14) */
@@ -67,8 +69,8 @@ export type BillingContent = {
           exact: string
           change: string
           notEnough: string
-          /** `{amount}` */
-          confirm: string
+          /** By method, `{amount}` */
+          confirm: { cash: string; khqr: string; card: string; other: string }
           saving: string
           /** `{invoice}` */
           paid: string
@@ -78,8 +80,61 @@ export type BillingContent = {
           drawerOpen: string
           drawerClosed: string
           openDrawerLink: string
+          pay: string
+          /** The method tiles' group */
+          method: string
+          methodHint: { khqr: string; card: string; other: string }
+          reference: { khqr: string; card: string; other: string }
+          pin: string
+          pinHint: string
+          addDiscount: string
+          discountTitle: string
+          percent: string
+          percentHint: string
+          discountReason: string
+          discountReasonPlaceholder: string
+          saveDiscount: string
+          discountSaved: string
+          /** `{reason}` `{percent}` */
+          discountLine: string
+          /** `{name}` */
+          authorised: string
+          ordersTitle: string
+          void: string
+          /** `{number}` */
+          voidLabel: string
+          /** `{number}` */
+          voidTitle: string
+          voidBody: string
+          voidReason: string
+          voidReasonPlaceholder: string
+          voided: string
+          refund: string
+          /** `{invoice}` */
+          refundLabel: string
+          /** `{invoice}` */
+          refundTitle: string
+          /** `{amount}` */
+          refundMax: string
+          refundAmount: string
+          refundReason: string
+          refundReasons: { wrongOrder: string; quality: string; overcharged: string; other: string }
+          refundNote: string
+          confirmRefund: string
+          refundSaved: string
+          refundNotice: string
+          refundedAll: string
+          /** `{amount}` */
+          refundedPart: string
           paidToday: string
-          columns: { invoice: string; table: string; total: string; method: string; time: string }
+          columns: {
+               invoice: string
+               table: string
+               total: string
+               method: string
+               time: string
+               actions: string
+          }
           nonePaid: string
           soon: string
      }
@@ -104,6 +159,7 @@ export type BillingContent = {
           salesCount: PluralForms
           payIns: string
           payOuts: string
+          refunds: string
           expected: string
           move: string
           moveTitle: string
@@ -174,6 +230,8 @@ export const billing: BillingContent = {
           method: 'Method',
           received: 'Received',
           change: 'Change',
+          discount: 'Discount',
+          refunded: 'Refunded',
           paid: 'Paid',
      },
      desk: {
@@ -204,13 +262,71 @@ export const billing: BillingContent = {
           exact: 'Exact',
           change: 'Change to return',
           notEnough: 'Not enough received yet',
-          confirm: 'Confirm cash · {amount}',
+          confirm: {
+               cash: 'Confirm cash · {amount}',
+               khqr: 'Confirm KHQR · {amount}',
+               card: 'Confirm card · {amount}',
+               other: 'Confirm payment · {amount}',
+          },
           saving: 'Saving…',
           paid: 'Paid · {invoice}',
           giveBack: 'Give back {amount}',
           drawerOpen: 'Drawer: {amount} · open since {time} by {name}',
           drawerClosed: 'The cash drawer is closed: open it to take cash.',
           openDrawerLink: 'Open the cash drawer',
+          pay: 'Take payment',
+          method: 'Payment method',
+          methodHint: {
+               khqr: 'Ask the guest to scan your KHQR, then check the money arrived in your bank app.',
+               card: 'Charge the card on your terminal, then confirm here.',
+               other: 'Wing, Alipay, WeChat Pay…: check the money arrived, then confirm.',
+          },
+          reference: {
+               khqr: 'Bank reference (optional)',
+               card: 'Card’s last 4 digits (optional)',
+               other: 'Wallet and reference',
+          },
+          pin: 'Manager PIN',
+          pinHint: 'A manager (or you, if your role may) enters their 4-digit PIN.',
+          addDiscount: 'Discount',
+          discountTitle: 'Discount',
+          percent: 'Discount (%)',
+          percentHint:
+               'Up to 10% anyone taking payments may give; more needs a manager. 0 removes it.',
+          discountReason: 'Reason',
+          discountReasonPlaceholder: 'e.g. Member, staff meal',
+          saveDiscount: 'Apply discount',
+          discountSaved: 'Discount applied',
+          discountLine: 'Discount · {reason} {percent}%',
+          authorised: 'Authorised · {name}',
+          ordersTitle: 'Orders on this bill',
+          void: 'Void',
+          voidLabel: 'Void order {number}',
+          voidTitle: 'Void order {number}?',
+          voidBody:
+               'It comes off the bill and the kitchen board. A manager approves it; the reason is kept in its activity.',
+          voidReason: 'Reason',
+          voidReasonPlaceholder: 'e.g. Guest changed their mind',
+          voided: 'Order voided',
+          refund: 'Refund',
+          refundLabel: 'Refund {invoice}',
+          refundTitle: 'Refund {invoice}',
+          refundMax: 'max {amount}',
+          refundAmount: 'Refund amount (USD)',
+          refundReason: 'Reason',
+          refundReasons: {
+               wrongOrder: 'Dish returned — wrong order',
+               quality: 'Quality complaint',
+               overcharged: 'Charged too much',
+               other: 'Other',
+          },
+          refundNote: 'Note',
+          confirmRefund: 'Confirm refund',
+          refundSaved: 'Refund recorded',
+          refundNotice:
+               'Refunds need a Manager or the owner and are kept in the ledger. Cash comes out of the drawer.',
+          refundedAll: 'Refunded',
+          refundedPart: 'Refunded {amount}',
           paidToday: 'Paid today',
           columns: {
                invoice: 'Invoice',
@@ -218,9 +334,10 @@ export const billing: BillingContent = {
                total: 'Total',
                method: 'Method',
                time: 'Time',
+               actions: 'Actions',
           },
           nonePaid: 'No payment yet today.',
-          soon: 'Discounts, KHQR / ABA and split bills come next.',
+          soon: 'KHQR with automatic bank confirmation, ABA PayWay and split bills come next.',
      },
      tabs: {
           label: 'Billing',
@@ -248,6 +365,7 @@ export const billing: BillingContent = {
           },
           payIns: 'Pay in',
           payOuts: 'Pay out',
+          refunds: 'Cash refunds',
           expected: 'Expected in drawer',
           move: 'Pay in / out',
           moveTitle: 'Pay in / pay out',
@@ -317,5 +435,13 @@ export const billing: BillingContent = {
           tooLong: 'Too long.',
           amountInvalid: 'Enter a valid amount, e.g. 12.50.',
           noteRequired: 'The count doesn’t match: say why in a note.',
+          pinRequired: 'Enter the manager’s PIN.',
+          pinWrong: 'Wrong PIN.',
+          pinLocked: 'Too many wrong PINs. Wait a minute and try again.',
+          notAllowed: 'This person may not approve this.',
+          discountInvalid: 'Enter a percentage from 0 to 100.',
+          notVoidable: 'This order is already finished or cancelled.',
+          tooMuch: 'More than what is left to refund.',
+          referenceRequired: 'Say which wallet, and its reference.',
      },
 }

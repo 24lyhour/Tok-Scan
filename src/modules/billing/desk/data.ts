@@ -5,8 +5,12 @@ import type { OrgContext } from '@/modules/tenancy'
 import type { Locale } from '@/shared/i18n/locales'
 import { relationId } from '@/shared/lib/payload'
 
+import type { OrderStatus } from '@/modules/ordering/rules'
+
+import type { InvoiceStatus } from '../collections/invoices/constants'
 import type { PaymentMethod } from '../collections/payments/constants'
 import type { BillLine, BillTotals } from '../logic/bill'
+import { refundableLeft } from '../logic/refund'
 import { loadVisitBill } from '../server/bill'
 
 /** A table with an open visit, in the "Tables to pay" list */
@@ -25,9 +29,12 @@ export type DeskBill = {
      sessionId: number
      label: string
      requested: boolean
-     orderNumbers: string[]
+     /** Its orders not paid yet (each can be voided) */
+     orders: { id: number; number: string; status: OrderStatus; total: number }[]
      lines: BillLine[]
      totals: BillTotals
+     /** The visit's discount: %, why, who approved it */
+     discount: { percent: number; reason: string; approvedBy: string } | null
      state: 'ok' | 'inProgress' | 'empty'
 }
 
@@ -37,6 +44,12 @@ export type PaidInvoice = {
      total: number
      method: PaymentMethod | null
      paidAt: string
+     status: InvoiceStatus
+     refunded: number
+     /** Its payment, and what can still be refunded on it */
+     paymentId: number | null
+     paymentNumber: string | null
+     refundable: number
 }
 
 /**
@@ -77,7 +90,7 @@ export async function loadDesk(
                collection: 'invoices',
                where: {
                     ...scope,
-                    status: { equals: 'paid' },
+                    status: { in: ['paid', 'refunded'] },
                     paidAt: { greater_than_equal: startOfRestaurantDay().toISOString() },
                },
                sort: '-paidAt',
@@ -110,7 +123,7 @@ export async function loadDesk(
                ? payload.find({
                       collection: 'payments',
                       where: { ...scope, invoice: { in: invoices.docs.map((i) => i.id) } },
-                      select: { invoice: true, method: true },
+                      select: { invoice: true, method: true, number: true, amount: true },
                       pagination: false,
                       depth: 0,
                       ...readAs,
@@ -148,25 +161,36 @@ export async function loadDesk(
                sessionId: chosen.id,
                label: label(chosen.table),
                requested: chosen.status === 'awaiting_payment',
-               orderNumbers: visitBill.orders
-                    .filter((o) => o.status !== 'cancelled')
-                    .map((o) => o.number),
+               orders: visitBill.orders
+                    .filter((o) => o.status !== 'cancelled' && o.status !== 'completed')
+                    .map((o) => ({ id: o.id, number: o.number, status: o.status, total: o.total })),
+               discount: visitBill.discount,
                lines: visitBill.lines,
                totals: visitBill.totals,
                state: visitBill.state,
           }
      }
 
-     const methodOf = new Map(
-          (payments?.docs ?? []).map((p) => [relationId(p.invoice), p.method] as const),
+     const paymentOf = new Map(
+          (payments?.docs ?? []).map((p) => [relationId(p.invoice), p] as const),
      )
-     const paid: PaidInvoice[] = invoices.docs.map((inv) => ({
-          number: inv.number,
-          label: label(inv.table),
-          total: inv.total,
-          method: methodOf.get(inv.id) ?? null,
-          paidAt: inv.paidAt ?? inv.issuedAt,
-     }))
+     const paid: PaidInvoice[] = invoices.docs.map((inv) => {
+          const payment = paymentOf.get(inv.id)
+          const refunded = inv.refunded ?? 0
+          return {
+               number: inv.number,
+               label: label(inv.table),
+               total: inv.total,
+               method: payment?.method ?? null,
+               paidAt: inv.paidAt ?? inv.issuedAt,
+               status: inv.status,
+               refunded,
+               paymentId: payment?.id ?? null,
+               paymentNumber: payment?.number ?? null,
+               // One payment per invoice in this version: its refunds are the invoice's
+               refundable: payment ? refundableLeft(payment.amount, refunded) : 0,
+          }
+     })
 
      return { tables: list, bill, paid, rate: outlet.currency?.exchangeRate ?? 0 }
 }

@@ -25,6 +25,19 @@ export type BillingErrorCode =
      | 'amountInvalid'
      /** Closing with a difference: say why */
      | 'noteRequired'
+     /** Approval (🛡): a PIN is needed / wrong / too many wrong tries / that person may not */
+     | 'pinRequired'
+     | 'pinWrong'
+     | 'pinLocked'
+     | 'notAllowed'
+     /** Discount: not 0–100 % */
+     | 'discountInvalid'
+     /** Void: the order is already finished or cancelled */
+     | 'notVoidable'
+     /** Refund: more than what is left of the payment */
+     | 'tooMuch'
+     /** KHQR / card / other: the wallet or reference is needed (Other) */
+     | 'referenceRequired'
 
 /** Validate any billing form schema → `{ ok, data }` or `{ ok: false, fieldErrors }`. */
 export const validate = createValidator<BillingErrorCode>()

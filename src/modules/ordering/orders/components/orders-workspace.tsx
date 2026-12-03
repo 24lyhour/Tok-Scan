@@ -658,6 +658,11 @@ export function OrdersWorkspace({
                                                             </span>{' '}
                                                             · {a.by}
                                                        </p>
+                                                       {a.note && (
+                                                            <p className="text-xs text-ink-2">
+                                                                 {a.note}
+                                                            </p>
+                                                       )}
                                                        <p className="tabular text-xs text-ink-2">
                                                             {time(a.at)}
                                                        </p>

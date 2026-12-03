@@ -29,7 +29,7 @@ export type Permission = (typeof PERMISSIONS)[number]
 export const PERMISSION_MATRIX: Record<Permission, readonly WorkRole[]> = {
      viewDashboard: ['admin', 'manager'],
      editMenu: ['admin', 'manager'],
-     // + cashier: they close tables when guests pay, until Billing (Module 3) exists
+     // + cashier: they see the tables and open Billing from them ("Take payment")
      workOrders: ['admin', 'manager', 'cashier', 'kitchen', 'waiter'],
      applyDiscount: ['admin', 'manager', 'cashier'],
      applyBigDiscount: ['admin', 'manager'],
@@ -40,7 +40,10 @@ export const PERMISSION_MATRIX: Record<Permission, readonly WorkRole[]> = {
      manageStaff: ['admin'],
 }
 
-/** 🛡 Sensitive: PIN re-entry once Billing / Payments exist (refused to other roles today) */
+/**
+ * 🛡 Sensitive: on a staff device, a PIN of someone whose role may (Billing asks it for big
+ * discounts, voids and refunds — `billing/server/approve.ts`); the owner approves by themselves.
+ */
 export const SENSITIVE_PERMISSIONS: readonly Permission[] = [
      'editMenu',
      'applyBigDiscount',

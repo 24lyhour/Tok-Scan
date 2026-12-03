@@ -63,7 +63,7 @@ export const staff: StaffContent = {
           role: '角色',
           roleHints: {
                manager: '仪表板、菜单、订单和销售报表',
-               cashier: '目前可处理订单；收款和 10% 以内的折扣将随结账功能推出',
+               cashier: '订单、收款、钱箱和 10% 以内的折扣',
                kitchen: '订单：接单和烹制',
                waiter: '订单：接单和上菜',
           },
@@ -101,7 +101,7 @@ export const staff: StaffContent = {
           },
           yes: '允许',
           no: '不允许',
-          soon: '折扣、收款和退款将随结账功能推出。',
+          soon: '🛡 在员工设备上，这些操作需在收银台输入经理 PIN（店主本人可直接批准）。',
      },
      device: {
           title: '在此设备上进行员工登录',

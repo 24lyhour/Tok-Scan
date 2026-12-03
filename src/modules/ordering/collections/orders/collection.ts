@@ -148,6 +148,8 @@ export const Orders: CollectionConfig = {
                     { name: 'by', type: 'text', required: true },
                     /** The staff member (PIN sign-in, Module 12) — their shift report counts it */
                     { name: 'staff', type: 'relationship', relationTo: 'staff-members' },
+                    /** Why, when it matters: a void's reason and who approved it (Module 3) */
+                    { name: 'note', type: 'text' },
                ],
           },
      ],

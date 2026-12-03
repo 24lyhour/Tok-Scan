@@ -97,6 +97,7 @@ function OpenDrawerCard({
           [copy.cashSales, totals.cashSales, plural(locale, drawer.sales, copy.salesCount)],
           [copy.payIns, totals.payIns, null],
           [copy.payOuts, totals.payOuts, null],
+          [copy.refunds, totals.refunds, null],
      ] as const
      return (
           <section
@@ -123,7 +124,7 @@ function OpenDrawerCard({
                     />
                </div>
 
-               <dl className="tabular grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+               <dl className="tabular grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
                     {stats.map(([label, value, sub]) => (
                          <div key={label} className="rounded-2xl border border-line px-4 py-3">
                               <dt className="text-xs text-ink-3">{label}</dt>

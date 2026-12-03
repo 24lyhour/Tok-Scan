@@ -31,7 +31,7 @@ export type StaffOrder = {
      placedAt: string
      /** Minutes since it was placed (worked out on the server, so pages agree) */
      waitMinutes: number
-     activity: { at: string; status: OrderStatus; by: string }[]
+     activity: { at: string; status: OrderStatus; by: string; note: string | null }[]
 }
 
 /** An open visit: whether the bill was asked for, and its running total */
@@ -71,7 +71,12 @@ function toStaffOrder(o: Order, locale: Locale, now: number): StaffOrder {
           total: o.total,
           placedAt: o.placedAt,
           waitMinutes: Math.max(0, Math.floor((now - new Date(o.placedAt).getTime()) / 60_000)),
-          activity: (o.activity ?? []).map((a) => ({ at: a.at, status: a.status, by: a.by })),
+          activity: (o.activity ?? []).map((a) => ({
+               at: a.at,
+               status: a.status,
+               by: a.by,
+               note: a.note ?? null,
+          })),
      }
 }
 

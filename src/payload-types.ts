@@ -84,6 +84,8 @@ export interface Config {
     payments: Payment;
     'cash-drawers': CashDrawer;
     'cash-movements': CashMovement;
+    discounts: Discount;
+    refunds: Refund;
     media: Media;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
@@ -108,6 +110,8 @@ export interface Config {
     payments: PaymentsSelect<false> | PaymentsSelect<true>;
     'cash-drawers': CashDrawersSelect<false> | CashDrawersSelect<true>;
     'cash-movements': CashMovementsSelect<false> | CashMovementsSelect<true>;
+    discounts: DiscountsSelect<false> | DiscountsSelect<true>;
+    refunds: RefundsSelect<false> | RefundsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -610,6 +614,7 @@ export interface Order {
         status: 'pending' | 'confirmed' | 'preparing' | 'ready' | 'served' | 'completed' | 'cancelled';
         by: string;
         staff?: (number | null) | StaffMember;
+        note?: string | null;
         id?: string | null;
       }[]
     | null;
@@ -696,10 +701,14 @@ export interface Invoice {
   status: 'unpaid' | 'partial' | 'paid' | 'refunded';
   subtotal: number;
   discount: number;
+  discountPercent?: number | null;
+  discountReason?: string | null;
+  discountApprovedBy?: string | null;
   serviceCharge: number;
   vat: number;
   total: number;
   paid: number;
+  refunded?: number | null;
   exchangeRate: number;
   totalKhr: number;
   issuedAt: string;
@@ -724,6 +733,7 @@ export interface Payment {
   status: 'pending' | 'paid' | 'failed' | 'refunded';
   amount: number;
   received?: number | null;
+  reference?: string | null;
   change?: number | null;
   at: string;
   by: string;
@@ -755,6 +765,7 @@ export interface CashDrawer {
   cashSales?: number | null;
   payIns?: number | null;
   payOuts?: number | null;
+  refunds?: number | null;
   expected?: number | null;
   difference?: number | null;
   note?: string | null;
@@ -776,6 +787,49 @@ export interface CashMovement {
   at: string;
   by: string;
   staff?: (number | null) | StaffMember;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "discounts".
+ */
+export interface Discount {
+  id: number;
+  tenant?: (number | null) | Organization;
+  outlet: number | Outlet;
+  session: number | TableSession;
+  percent: number;
+  reason: string;
+  at: string;
+  by: string;
+  staff?: (number | null) | StaffMember;
+  approvedBy: string;
+  approvedStaff?: (number | null) | StaffMember;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "refunds".
+ */
+export interface Refund {
+  id: number;
+  tenant?: (number | null) | Organization;
+  number: string;
+  outlet: number | Outlet;
+  invoice: number | Invoice;
+  payment: number | Payment;
+  method: 'cash' | 'khqr' | 'aba' | 'card' | 'other';
+  amount: number;
+  reason: 'wrongOrder' | 'quality' | 'overcharged' | 'other';
+  note?: string | null;
+  drawer?: (number | null) | CashDrawer;
+  at: string;
+  by: string;
+  staff?: (number | null) | StaffMember;
+  approvedBy: string;
+  approvedStaff?: (number | null) | StaffMember;
   updatedAt: string;
   createdAt: string;
 }
@@ -866,6 +920,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'cash-movements';
         value: number | CashMovement;
+      } | null)
+    | ({
+        relationTo: 'discounts';
+        value: number | Discount;
+      } | null)
+    | ({
+        relationTo: 'refunds';
+        value: number | Refund;
       } | null)
     | ({
         relationTo: 'media';
@@ -1304,6 +1366,7 @@ export interface OrdersSelect<T extends boolean = true> {
         status?: T;
         by?: T;
         staff?: T;
+        note?: T;
         id?: T;
       };
   updatedAt?: T;
@@ -1379,10 +1442,14 @@ export interface InvoicesSelect<T extends boolean = true> {
   status?: T;
   subtotal?: T;
   discount?: T;
+  discountPercent?: T;
+  discountReason?: T;
+  discountApprovedBy?: T;
   serviceCharge?: T;
   vat?: T;
   total?: T;
   paid?: T;
+  refunded?: T;
   exchangeRate?: T;
   totalKhr?: T;
   issuedAt?: T;
@@ -1406,6 +1473,7 @@ export interface PaymentsSelect<T extends boolean = true> {
   status?: T;
   amount?: T;
   received?: T;
+  reference?: T;
   change?: T;
   at?: T;
   by?: T;
@@ -1436,6 +1504,7 @@ export interface CashDrawersSelect<T extends boolean = true> {
   cashSales?: T;
   payIns?: T;
   payOuts?: T;
+  refunds?: T;
   expected?: T;
   difference?: T;
   note?: T;
@@ -1456,6 +1525,47 @@ export interface CashMovementsSelect<T extends boolean = true> {
   at?: T;
   by?: T;
   staff?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "discounts_select".
+ */
+export interface DiscountsSelect<T extends boolean = true> {
+  tenant?: T;
+  outlet?: T;
+  session?: T;
+  percent?: T;
+  reason?: T;
+  at?: T;
+  by?: T;
+  staff?: T;
+  approvedBy?: T;
+  approvedStaff?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "refunds_select".
+ */
+export interface RefundsSelect<T extends boolean = true> {
+  tenant?: T;
+  number?: T;
+  outlet?: T;
+  invoice?: T;
+  payment?: T;
+  method?: T;
+  amount?: T;
+  reason?: T;
+  note?: T;
+  drawer?: T;
+  at?: T;
+  by?: T;
+  staff?: T;
+  approvedBy?: T;
+  approvedStaff?: T;
   updatedAt?: T;
   createdAt?: T;
 }

@@ -29,6 +29,6 @@ Demo data (local database only): `SEED_ORG=<slug> yarn seed:demo` — busy table
 (`SEED_DAYS`): closed visits in Morning / Afternoon / Night shifts served by demo staff (Sokha, Dara, Vanna, Sreypov,
 Rithy), a few cancelled. It gives the restaurant those three shifts when it has none (`SEED_SHIFTS=0` keeps them off).
 
-Both pages move orders through `server/move-order.ts` (one place writes the status, step times and activity).
+Both pages move orders through `server/move-order.ts` (one place writes the status, step times and activity). Billing voids a served order through `server/void-order.ts → voidOrder` (it checks nothing itself: billing asks for the approval first).
 Next: Request bill → bill + cash (Module 3). Entry points: `index.ts` (pages) · `rules.ts`
 (browser-safe: statuses, logic, error codes) · `payload.ts` (collections, registry only).

@@ -8,7 +8,8 @@ import type { Invoice, TableSession } from '@/payload-types'
 import { usdToKhr } from '@/shared/i18n/format'
 import type { Locale } from '@/shared/i18n/locales'
 
-import { billKeyOf, billTotals, cashChange } from '../logic/bill'
+import type { CounterMethod } from '../collections/payments/constants'
+import { billKeyOf, cashChange } from '../logic/bill'
 import {
      invoiceMonth,
      invoiceNumber,
@@ -20,8 +21,13 @@ import type { BillingErrorCode } from '../validation/errors'
 import { loadVisitBill } from './bill'
 import { findOpenDrawer } from './drawer'
 
-export type CashResult =
+export type PayResult =
      { ok: true; invoice: string; change: number } | { ok: false; error: BillingErrorCode }
+
+/** How the guest pays at the counter: cash (what they handed over) or KHQR / card / other */
+export type CounterPayment =
+     | { method: 'cash'; received: number }
+     | { method: Exclude<CounterMethod, 'cash'>; reference: string }
 
 type Payer = Pick<OrgContext, 'payload' | 'user' | 'organization' | 'outlet' | 'member'>
 
@@ -47,19 +53,21 @@ async function nextInvoiceNumber({ payload, organization }: Payer, now: Date) {
 }
 
 /**
- * "Confirm cash" (Module 3 spec §1–2), for a payer already allowed to take payments: bills the
- * visit's served orders not paid yet — refused while an order is still in progress, when too
- * little cash was received, or when the branch's cash drawer isn't open (§4). Saves the invoice
- * (Paid) and the payment (the ledger, into the open drawer), then closes the visit: its served
- * orders become Completed and the table is free. The same orders are never billed twice
+ * "Confirm cash / KHQR / card / other" (Module 3 spec §1–2, §6), for a payer already allowed to
+ * take payments: bills the visit's served orders not paid yet, less the visit's discount — refused
+ * while an order is still in progress, when too little cash was received, or when cash is taken
+ * with the branch's drawer closed (§4). KHQR, card and other are confirmed by staff (they checked
+ * the bank app or terminal; bank callbacks come with Module 4). Saves the invoice (Paid) and the
+ * payment (the ledger; cash into the open drawer), then closes the visit: its served orders
+ * become Completed and the table is free. The same orders are never billed twice
  * (`billKey` is unique): a second tap, or a second cashier, gets "already paid".
  */
-export async function payCash(
+export async function payBill(
      payer: Payer,
      session: TableSession,
-     received: number,
+     payment: CounterPayment,
      locale: Locale,
-): Promise<CashResult> {
+): Promise<PayResult> {
      const { payload, user, organization, outlet, member } = payer
      const bill = await loadVisitBill(
           payload,
@@ -72,17 +80,24 @@ export async function payCash(
      if (bill.state === 'empty') {
           return { ok: false, error: bill.invoices.length ? 'alreadyPaid' : 'nothingToPay' }
      }
-     // Exactly the served orders (the shown running bill is the same once nothing is in progress)
-     const totals = billTotals(bill.billable)
-     const change = cashChange(totals.total, received)
+     // Exactly the served orders, with the visit's discount (the shown running bill is the same
+     // once nothing is in progress)
+     const totals = bill.payTotals
+     const cash = payment.method === 'cash'
+     const change = cash ? cashChange(totals.total, payment.received) : 0
      if (change === null) return { ok: false, error: 'notEnough' }
+     if (payment.method === 'other' && !payment.reference) {
+          return { ok: false, error: 'referenceRequired' }
+     }
      // Cash goes into the branch's open drawer (Module 3 spec §4)
-     const drawer = await findOpenDrawer(
-          payload,
-          { organizationId: organization.id, outletId: outlet.id },
-          { overrideAccess: true },
-     )
-     if (!drawer) return { ok: false, error: 'drawerClosed' }
+     const drawer = cash
+          ? await findOpenDrawer(
+                 payload,
+                 { organizationId: organization.id, outletId: outlet.id },
+                 { overrideAccess: true },
+            )
+          : null
+     if (cash && !drawer) return { ok: false, error: 'drawerClosed' }
 
      const billKey = billKeyOf(bill.billable.map((o) => o.id))
      const alreadyBilled = async () =>
@@ -117,8 +132,11 @@ export async function payCash(
                          billKey,
                          status: 'paid',
                          ...totals,
-                         discount: 0,
+                         discountPercent: bill.discount?.percent ?? 0,
+                         discountReason: bill.discount?.reason ?? null,
+                         discountApprovedBy: bill.discount?.approvedBy ?? null,
                          paid: totals.total,
+                         refunded: 0,
                          exchangeRate: rate,
                          totalKhr: rate ? usdToKhr(totals.total, rate) : 0,
                          number: await nextInvoiceNumber(payer, now),
@@ -148,13 +166,14 @@ export async function payCash(
                     tenant: organization.id,
                     outlet: outlet.id,
                     invoice: invoice.id,
-                    drawer: drawer.id,
+                    drawer: drawer?.id ?? null,
                     number: transactionNumber(randomBytes(8)),
-                    method: 'cash',
+                    method: payment.method,
                     status: 'paid',
                     amount: totals.total,
-                    received,
-                    change,
+                    ...(payment.method === 'cash'
+                         ? { received: payment.received, change }
+                         : { reference: payment.reference || null }),
                     at,
                     by,
                     staff,
@@ -166,7 +185,7 @@ export async function payCash(
           // on its own next)
           await closeVisit(payload, session, { by, staff, user, overrideAccess: false })
      } catch (error) {
-          payload.logger.error({ err: error, msg: 'Billing: recording a cash payment failed' })
+          payload.logger.error({ err: error, msg: 'Billing: recording a payment failed' })
           return { ok: false, error: 'generic' }
      }
      return { ok: true, invoice: invoice.number, change }

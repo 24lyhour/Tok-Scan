@@ -18,6 +18,7 @@ import * as migration_20261202_052405_shifts_accounting from './20261202_052405_
 import * as migration_20261202_093142_staff from './20261202_093142_staff';
 import * as migration_20261203_035122_billing from './20261203_035122_billing';
 import * as migration_20261203_041557_cash_drawer from './20261203_041557_cash_drawer';
+import * as migration_20261203_043710_discounts_refunds from './20261203_043710_discounts_refunds';
 
 export const migrations = [
   {
@@ -118,6 +119,11 @@ export const migrations = [
   {
     up: migration_20261203_041557_cash_drawer.up,
     down: migration_20261203_041557_cash_drawer.down,
-    name: '20261203_041557_cash_drawer'
+    name: '20261203_041557_cash_drawer',
+  },
+  {
+    up: migration_20261203_043710_discounts_refunds.up,
+    down: migration_20261203_043710_discounts_refunds.down,
+    name: '20261203_043710_discounts_refunds'
   },
 ];
