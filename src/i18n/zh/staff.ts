@@ -244,6 +244,7 @@ export const staff: StaffContent = {
      report: {
           title: '交班报告',
           print: '打印',
+          view: '查看报告',
           staff: '员工',
           day: '营业日',
           shift: '班次',

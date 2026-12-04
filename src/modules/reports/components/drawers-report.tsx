@@ -4,6 +4,7 @@ import Link from 'next/link'
 import type { ReportsContent } from '@/i18n/en/reports'
 import { Note } from '@/shared/components/ui/note'
 import { StatCard } from '@/shared/components/ui/stat-card'
+import { PagedTable } from '@/shared/components/tok-scan-table'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formatMoney, interpolate, localizeDigits } from '@/shared/i18n/format'
 import type { Locale } from '@/shared/i18n/locales'
@@ -125,8 +126,10 @@ export function DrawersReport({
                               </Link>
                          }
                     >
-                         <div className="overflow-x-auto">
-                              <table aria-label={copy.title} className="tabular w-full text-sm">
+                         <PagedTable
+                              ariaLabel={copy.title}
+                              tableClassName="tabular"
+                              head={
                                    <thead>
                                         <tr className="border-b border-line text-left text-xs text-ink-3">
                                              {multi && (
@@ -158,140 +161,134 @@ export function DrawersReport({
                                              <th className="py-2 font-medium">{cols.difference}</th>
                                         </tr>
                                    </thead>
-                                   <tbody>
-                                        {drawers.map((d) => {
-                                             const riel = split(d)
-                                             const chips: [Currency, number][] =
-                                                  d.status !== 'closed'
-                                                       ? []
-                                                       : riel
-                                                         ? [
-                                                                ['USD', d.difference ?? 0],
-                                                                ['KHR', d.differenceKhr ?? 0],
-                                                           ]
-                                                         : [['USD', d.difference ?? 0]]
-                                             return (
-                                                  <tr
-                                                       key={d.id}
-                                                       className="border-b border-line align-top last:border-0"
-                                                  >
-                                                       {multi && (
-                                                            <td className="py-2 pr-3">
-                                                                 {branches.get(d.outletId) ?? ''}
-                                                            </td>
-                                                       )}
-                                                       <td className="py-2 pr-3 whitespace-nowrap">
+                              }
+                              rows={drawers.map((d) => {
+                                   const riel = split(d)
+                                   const chips: [Currency, number][] =
+                                        d.status !== 'closed'
+                                             ? []
+                                             : riel
+                                               ? [
+                                                      ['USD', d.difference ?? 0],
+                                                      ['KHR', d.differenceKhr ?? 0],
+                                                 ]
+                                               : [['USD', d.difference ?? 0]]
+                                   return (
+                                        <tr
+                                             key={d.id}
+                                             className="border-b border-line align-top last:border-0"
+                                        >
+                                             {multi && (
+                                                  <td className="py-2 pr-3">
+                                                       {branches.get(d.outletId) ?? ''}
+                                                  </td>
+                                             )}
+                                             <td className="py-2 pr-3 whitespace-nowrap">
+                                                  {stampOf(new Date(d.openedAt).getTime())}
+                                                  <span className="block text-xs text-ink-2">
+                                                       {d.openedBy}
+                                                  </span>
+                                             </td>
+                                             <td className="py-2 pr-3 whitespace-nowrap">
+                                                  {d.closedAt ? (
+                                                       <>
                                                             {stampOf(
-                                                                 new Date(d.openedAt).getTime(),
+                                                                 new Date(d.closedAt).getTime(),
                                                             )}
                                                             <span className="block text-xs text-ink-2">
-                                                                 {d.openedBy}
+                                                                 {d.closedBy}
                                                             </span>
-                                                       </td>
-                                                       <td className="py-2 pr-3 whitespace-nowrap">
-                                                            {d.closedAt ? (
-                                                                 <>
-                                                                      {stampOf(
-                                                                           new Date(
-                                                                                d.closedAt,
-                                                                           ).getTime(),
-                                                                      )}
-                                                                      <span className="block text-xs text-ink-2">
-                                                                           {d.closedBy}
-                                                                      </span>
-                                                                 </>
-                                                            ) : (
-                                                                 <span className="rounded-full bg-saffron-100 px-2 py-0.5 text-xs font-semibold text-ink">
-                                                                      {copy.open}
-                                                                 </span>
-                                                            )}
+                                                       </>
+                                                  ) : (
+                                                       <span className="rounded-full bg-saffron-100 px-2 py-0.5 text-xs font-semibold text-ink">
+                                                            {copy.open}
+                                                       </span>
+                                                  )}
+                                             </td>
+                                             <td className="py-2 pr-3 text-right">
+                                                  <Pair
+                                                       usd={d.float}
+                                                       khr={d.floatKhr}
+                                                       show={riel || Boolean(d.floatKhr)}
+                                                  />
+                                             </td>
+                                             {d.status === 'closed' ? (
+                                                  <>
+                                                       <td className="py-2 pr-3 text-right">
+                                                            <Pair
+                                                                 usd={d.cashSales ?? 0}
+                                                                 khr={d.cashSalesKhr}
+                                                                 show={riel}
+                                                            />
                                                        </td>
                                                        <td className="py-2 pr-3 text-right">
                                                             <Pair
-                                                                 usd={d.float}
-                                                                 khr={d.floatKhr}
-                                                                 show={riel || Boolean(d.floatKhr)}
+                                                                 usd={
+                                                                      (d.payIns ?? 0) -
+                                                                      (d.payOuts ?? 0) -
+                                                                      (d.refunds ?? 0)
+                                                                 }
+                                                                 khr={
+                                                                      (d.payInsKhr ?? 0) -
+                                                                      (d.payOutsKhr ?? 0)
+                                                                 }
+                                                                 show={riel}
                                                             />
                                                        </td>
-                                                       {d.status === 'closed' ? (
-                                                            <>
-                                                                 <td className="py-2 pr-3 text-right">
-                                                                      <Pair
-                                                                           usd={d.cashSales ?? 0}
-                                                                           khr={d.cashSalesKhr}
-                                                                           show={riel}
-                                                                      />
-                                                                 </td>
-                                                                 <td className="py-2 pr-3 text-right">
-                                                                      <Pair
-                                                                           usd={
-                                                                                (d.payIns ?? 0) -
-                                                                                (d.payOuts ?? 0) -
-                                                                                (d.refunds ?? 0)
-                                                                           }
-                                                                           khr={
-                                                                                (d.payInsKhr ?? 0) -
-                                                                                (d.payOutsKhr ?? 0)
-                                                                           }
-                                                                           show={riel}
-                                                                      />
-                                                                 </td>
-                                                                 <td className="py-2 pr-3 text-right">
-                                                                      <Pair
-                                                                           usd={d.expected ?? 0}
-                                                                           khr={d.expectedKhr}
-                                                                           show={riel}
-                                                                      />
-                                                                 </td>
-                                                                 <td className="py-2 pr-3 text-right">
-                                                                      <Pair
-                                                                           usd={d.counted ?? 0}
-                                                                           khr={d.countedKhr}
-                                                                           show={riel}
-                                                                      />
-                                                                 </td>
-                                                            </>
-                                                       ) : (
-                                                            <td
-                                                                 colSpan={4}
-                                                                 className="py-2 pr-3 text-right text-xs text-ink-2"
-                                                            >
-                                                                 {copy.stillOpen}
-                                                            </td>
-                                                       )}
-                                                       <td className="py-2">
-                                                            <span className="flex flex-wrap gap-1">
-                                                                 {chips.map(([currency, diff]) => {
-                                                                      const kind = kindOf(diff)
-                                                                      return (
-                                                                           <span
-                                                                                key={currency}
-                                                                                className={cn(
-                                                                                     'rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap',
-                                                                                     TONE[kind],
-                                                                                )}
-                                                                           >
-                                                                                {riel &&
-                                                                                     `${currency === 'USD' ? copy.dollars : copy.riel} · `}
-                                                                                {copy.diff[kind]}
-                                                                                {diff !== 0 &&
-                                                                                     ` ${signed(diff, currency)}`}
-                                                                           </span>
-                                                                      )
-                                                                 })}
-                                                            </span>
-                                                            {d.note && (
-                                                                 <span className="mt-1 block text-xs text-ink-2">
-                                                                      {d.note}
-                                                                 </span>
-                                                            )}
+                                                       <td className="py-2 pr-3 text-right">
+                                                            <Pair
+                                                                 usd={d.expected ?? 0}
+                                                                 khr={d.expectedKhr}
+                                                                 show={riel}
+                                                            />
                                                        </td>
-                                                  </tr>
-                                             )
-                                        })}
-                                   </tbody>
-                              </table>
-                         </div>
+                                                       <td className="py-2 pr-3 text-right">
+                                                            <Pair
+                                                                 usd={d.counted ?? 0}
+                                                                 khr={d.countedKhr}
+                                                                 show={riel}
+                                                            />
+                                                       </td>
+                                                  </>
+                                             ) : (
+                                                  <td
+                                                       colSpan={4}
+                                                       className="py-2 pr-3 text-right text-xs text-ink-2"
+                                                  >
+                                                       {copy.stillOpen}
+                                                  </td>
+                                             )}
+                                             <td className="py-2">
+                                                  <span className="flex flex-wrap gap-1">
+                                                       {chips.map(([currency, diff]) => {
+                                                            const kind = kindOf(diff)
+                                                            return (
+                                                                 <span
+                                                                      key={currency}
+                                                                      className={cn(
+                                                                           'rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap',
+                                                                           TONE[kind],
+                                                                      )}
+                                                                 >
+                                                                      {riel &&
+                                                                           `${currency === 'USD' ? copy.dollars : copy.riel} · `}
+                                                                      {copy.diff[kind]}
+                                                                      {diff !== 0 &&
+                                                                           ` ${signed(diff, currency)}`}
+                                                                 </span>
+                                                            )
+                                                       })}
+                                                  </span>
+                                                  {d.note && (
+                                                       <span className="mt-1 block text-xs text-ink-2">
+                                                            {d.note}
+                                                       </span>
+                                                  )}
+                                             </td>
+                                        </tr>
+                                   )
+                              })}
+                         />
                          <p className="mt-3 text-xs text-ink-3">{copy.note}</p>
                     </ReportCard>
                )}

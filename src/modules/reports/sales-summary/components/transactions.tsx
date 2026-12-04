@@ -305,6 +305,7 @@ export function Transactions({
                     }}
                >
                     <TokScanTable
+                         paged={false}
                          caption={copy.title}
                          rows={result.rows}
                          rowKey={(o) => o.id}

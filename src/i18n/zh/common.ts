@@ -93,4 +93,11 @@ export const common: CommonMessages = {
           /** Under a disabled button — followed by a red * */
           fillRequired: '请填写所有标有星号的字段',
      },
+     pager: {
+          pages: '页码',
+          showing: '显示第 {from}–{to} 条，共 {total} 条',
+          previous: '上一页',
+          next: '下一页',
+          perPage: '每页行数',
+     },
 }

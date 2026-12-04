@@ -29,6 +29,10 @@ with a 4-digit PIN". Decisions taken with the product owner on 2026-12-02 are ma
      branches and shifts (each payment placed by its own time); the owner shows by name. The Excel
      file gets a **Collected by staff** sheet (a column per method used). The served view stays,
      renamed **Orders served by staff**.
+   - **Sales Reports → By staff → Staff shifts** (and its Excel sheet) add the money of each shift:
+     bills paid, a column per method, collected, refunds, net taken (blank for shifts closed
+     before 2026-12-04). Each closed shift has **View report**: the same end-of-shift card as My
+     shift, with Print, for the owner.
    One calculation for both (`moneyTaken`, staff/logic/money-taken.ts).
 
 ## 2. Roles & permissions (decided: the guide's roles)

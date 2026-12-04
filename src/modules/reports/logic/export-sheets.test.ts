@@ -198,6 +198,53 @@ describe('Staff shifts sheet', () => {
           clockIn: 0,
           status: 'Closed by the staff member',
      }
+     it('adds the money each shift took, a column per method used', () => {
+          const closed = {
+               ...line,
+               clockOut: 1,
+               workedMinutes: 60,
+               breakMinutes: 0,
+               served: 1,
+               net: 10,
+               total: 11,
+          }
+          const [sheet] = buildSheets(report, ['shifts'], T, {
+               ...options,
+               staffShifts: [
+                    {
+                         ...closed,
+                         money: {
+                              bills: 2,
+                              payments: 3,
+                              collected: 30,
+                              byMethod: [
+                                   { method: 'cash', total: 20 },
+                                   { method: 'khqr', total: 10 },
+                              ],
+                              refunds: 1,
+                              refunded: 2.5,
+                              net: 27.5,
+                         },
+                    },
+                    // Saved before the money was: blank
+                    { ...closed, staff: 'Sok', money: null },
+               ],
+          })
+          expect(sheet?.columns.map((c) => c.header).slice(-7)).toEqual([
+               'Bills paid',
+               'Cash',
+               'KHQR',
+               'Collected',
+               'Refunds',
+               'Net taken',
+               'Status',
+          ])
+          expect(sheet?.rows.map((r) => r.cells.slice(-7))).toEqual([
+               [2, 20, 10, 30, 2.5, 27.5, 'Closed by the staff member'],
+               [null, null, null, null, null, null, 'Closed by the staff member'],
+               [2, 20, 10, 30, 2.5, 27.5, ''],
+          ])
+     })
      it('one row per shift (hours as h:mm), an open shift left blank, and the totals', () => {
           const [sheet] = buildSheets(report, ['shifts'], T, {
                ...options,

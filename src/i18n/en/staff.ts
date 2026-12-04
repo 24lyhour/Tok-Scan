@@ -257,6 +257,7 @@ export const staff = {
      report: {
           title: 'End-of-shift report',
           print: 'Print',
+          view: 'View report',
           staff: 'Staff',
           day: 'Business day',
           shift: 'Shift',

@@ -7,6 +7,7 @@ import { TranslationsProvider } from '@/i18n/provider'
 import { getTranslations } from '@/i18n/server'
 import { getOrgContext } from '@/modules/tenancy'
 import { LiveRefresh } from '@/shared/components/live-refresh'
+import { PagedTable } from '@/shared/components/tok-scan-table'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formatDate, formatTime, interpolate, plural } from '@/shared/i18n/format'
 import type { Locale } from '@/shared/i18n/locales'
@@ -127,8 +128,10 @@ function OpenDrawerCard({
                <div>
                     <h3 className="mb-2 text-sm font-semibold text-ink">{copy.payments}</h3>
                     {drawer.payments.length ? (
-                         <div className="overflow-x-auto">
-                              <table aria-label={copy.payments} className="tabular w-full text-sm">
+                         <PagedTable
+                              ariaLabel={copy.payments}
+                              tableClassName="tabular"
+                              head={
                                    <thead>
                                         <tr className="border-b border-line text-left text-xs text-ink-3">
                                              <th className="py-2 font-medium">
@@ -151,31 +154,24 @@ function OpenDrawerCard({
                                              </th>
                                         </tr>
                                    </thead>
-                                   <tbody>
-                                        {drawer.payments.map((p, i) => (
-                                             <tr
-                                                  key={i}
-                                                  className="border-b border-line last:border-0"
-                                             >
-                                                  <td className="py-2">{timeOf(p.at, locale)}</td>
-                                                  <td className="py-2">{p.invoice}</td>
-                                                  <td className="py-2 text-right">
-                                                       {money(p.amount)}
-                                                  </td>
-                                                  <td className="py-2 text-right text-brand-700">
-                                                       +{cashPair(p.received, p.receivedKhr)}
-                                                  </td>
-                                                  <td className="py-2 text-right text-error">
-                                                       {p.change > 0 || p.changeKhr > 0
-                                                            ? `−${cashPair(p.change, p.changeKhr)}`
-                                                            : copy.noChange}
-                                                  </td>
-                                                  <td className="py-2 pl-4 text-ink-2">{p.by}</td>
-                                             </tr>
-                                        ))}
-                                   </tbody>
-                              </table>
-                         </div>
+                              }
+                              rows={drawer.payments.map((p, i) => (
+                                   <tr key={i} className="border-b border-line last:border-0">
+                                        <td className="py-2">{timeOf(p.at, locale)}</td>
+                                        <td className="py-2">{p.invoice}</td>
+                                        <td className="py-2 text-right">{money(p.amount)}</td>
+                                        <td className="py-2 text-right text-brand-700">
+                                             +{cashPair(p.received, p.receivedKhr)}
+                                        </td>
+                                        <td className="py-2 text-right text-error">
+                                             {p.change > 0 || p.changeKhr > 0
+                                                  ? `−${cashPair(p.change, p.changeKhr)}`
+                                                  : copy.noChange}
+                                        </td>
+                                        <td className="py-2 pl-4 text-ink-2">{p.by}</td>
+                                   </tr>
+                              ))}
+                         />
                     ) : (
                          <p className="text-sm text-ink-2">{copy.noPayments}</p>
                     )}
@@ -184,8 +180,9 @@ function OpenDrawerCard({
                <div>
                     <h3 className="mb-2 text-sm font-semibold text-ink">{copy.movements}</h3>
                     {drawer.movements.length ? (
-                         <div className="overflow-x-auto">
-                              <table aria-label={copy.movements} className="w-full text-sm">
+                         <PagedTable
+                              ariaLabel={copy.movements}
+                              head={
                                    <thead>
                                         <tr className="border-b border-line text-left text-xs text-ink-3">
                                              <th className="py-2 font-medium">
@@ -203,40 +200,29 @@ function OpenDrawerCard({
                                              <th className="py-2 font-medium">{copy.columns.by}</th>
                                         </tr>
                                    </thead>
-                                   <tbody>
-                                        {drawer.movements.map((mv, i) => (
-                                             <tr
-                                                  key={i}
-                                                  className="border-b border-line last:border-0"
-                                             >
-                                                  <td className="tabular py-2">
-                                                       {timeOf(mv.at, locale)}
-                                                  </td>
-                                                  <td className="py-2">{copy.kinds[mv.kind]}</td>
-                                                  <td
-                                                       className={cn(
-                                                            'tabular py-2 text-right font-medium',
-                                                            mv.kind === 'out'
-                                                                 ? 'text-error'
-                                                                 : 'text-brand-700',
-                                                       )}
-                                                  >
-                                                       {signedMoney(
-                                                            mv.kind === 'out'
-                                                                 ? -mv.amount
-                                                                 : mv.amount,
-                                                            mv.currency,
-                                                       )}
-                                                  </td>
-                                                  <td className="py-2 pl-4 text-ink">
-                                                       {mv.reason}
-                                                  </td>
-                                                  <td className="py-2 text-ink-2">{mv.by}</td>
-                                             </tr>
-                                        ))}
-                                   </tbody>
-                              </table>
-                         </div>
+                              }
+                              rows={drawer.movements.map((mv, i) => (
+                                   <tr key={i} className="border-b border-line last:border-0">
+                                        <td className="tabular py-2">{timeOf(mv.at, locale)}</td>
+                                        <td className="py-2">{copy.kinds[mv.kind]}</td>
+                                        <td
+                                             className={cn(
+                                                  'tabular py-2 text-right font-medium',
+                                                  mv.kind === 'out'
+                                                       ? 'text-error'
+                                                       : 'text-brand-700',
+                                             )}
+                                        >
+                                             {signedMoney(
+                                                  mv.kind === 'out' ? -mv.amount : mv.amount,
+                                                  mv.currency,
+                                             )}
+                                        </td>
+                                        <td className="py-2 pl-4 text-ink">{mv.reason}</td>
+                                        <td className="py-2 text-ink-2">{mv.by}</td>
+                                   </tr>
+                              ))}
+                         />
                     ) : (
                          <p className="text-sm text-ink-2">{copy.noMovements}</p>
                     )}
@@ -271,8 +257,9 @@ function History({
                     {copy.history}
                </h2>
                {drawers.length ? (
-                    <div className="overflow-x-auto">
-                         <table aria-labelledby="drawer-history" className="w-full text-sm">
+                    <PagedTable
+                         ariaLabelledBy="drawer-history"
+                         head={
                               <thead>
                                    <tr className="border-b border-line bg-paper/60 text-left text-xs text-ink-3">
                                         <th className="px-4 py-2 font-medium">{cols.opened}</th>
@@ -290,77 +277,67 @@ function History({
                                         <th className="px-4 py-2 font-medium">{cols.difference}</th>
                                    </tr>
                               </thead>
-                              <tbody>
-                                   {drawers.map((d) => {
-                                        const split = d.expectedKhr != null
-                                        const chips: [CashCurrency, number][] = split
-                                             ? [
-                                                    ['USD', d.difference ?? 0],
-                                                    ['KHR', d.differenceKhr ?? 0],
-                                               ]
-                                             : [['USD', d.difference ?? 0]]
-                                        return (
-                                             <tr
-                                                  key={d.id}
-                                                  className="border-b border-line last:border-0"
-                                             >
-                                                  <td className="tabular px-4 py-2 whitespace-nowrap">
-                                                       {formatDate(d.openedAt, locale)} ·{' '}
-                                                       {timeOf(d.openedAt, locale)}
-                                                  </td>
-                                                  <td className="tabular px-4 py-2">
-                                                       {d.closedAt
-                                                            ? timeOf(d.closedAt, locale)
-                                                            : ''}
-                                                  </td>
-                                                  <td className="px-4 py-2">{d.closedBy}</td>
-                                                  <td className="tabular px-4 py-2 text-right">
-                                                       {cashPair(d.float, d.floatKhr)}
-                                                  </td>
-                                                  <td className="tabular px-4 py-2 text-right">
-                                                       {cashPair(d.expected ?? 0, d.expectedKhr)}
-                                                  </td>
-                                                  <td className="tabular px-4 py-2 text-right">
-                                                       {split
-                                                            ? cashPair(d.counted ?? 0, d.countedKhr)
-                                                            : money(d.counted ?? 0)}
-                                                  </td>
-                                                  <td className="px-4 py-2">
-                                                       <span className="flex flex-wrap gap-1">
-                                                            {chips.map(([currency, difference]) => {
-                                                                 const kind =
-                                                                      differenceKind(difference)
-                                                                 return (
-                                                                      <span
-                                                                           key={currency}
-                                                                           className={cn(
-                                                                                'tabular inline-block rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap',
-                                                                                DIFFERENCE_TONE[
-                                                                                     kind
-                                                                                ],
-                                                                           )}
-                                                                      >
-                                                                           {split &&
-                                                                                `${currency === 'USD' ? copy.dollars : copy.riel} · `}
-                                                                           {copy.diff[kind]}
-                                                                           {difference !== 0 &&
-                                                                                ` ${signedMoney(difference, currency)}`}
-                                                                      </span>
-                                                                 )
-                                                            })}
-                                                       </span>
-                                                       {d.note && (
-                                                            <span className="block text-xs text-ink-2">
-                                                                 {d.note}
+                         }
+                         rows={drawers.map((d) => {
+                              const split = d.expectedKhr != null
+                              const chips: [CashCurrency, number][] = split
+                                   ? [
+                                          ['USD', d.difference ?? 0],
+                                          ['KHR', d.differenceKhr ?? 0],
+                                     ]
+                                   : [['USD', d.difference ?? 0]]
+                              return (
+                                   <tr key={d.id} className="border-b border-line last:border-0">
+                                        <td className="tabular px-4 py-2 whitespace-nowrap">
+                                             {formatDate(d.openedAt, locale)} ·{' '}
+                                             {timeOf(d.openedAt, locale)}
+                                        </td>
+                                        <td className="tabular px-4 py-2">
+                                             {d.closedAt ? timeOf(d.closedAt, locale) : ''}
+                                        </td>
+                                        <td className="px-4 py-2">{d.closedBy}</td>
+                                        <td className="tabular px-4 py-2 text-right">
+                                             {cashPair(d.float, d.floatKhr)}
+                                        </td>
+                                        <td className="tabular px-4 py-2 text-right">
+                                             {cashPair(d.expected ?? 0, d.expectedKhr)}
+                                        </td>
+                                        <td className="tabular px-4 py-2 text-right">
+                                             {split
+                                                  ? cashPair(d.counted ?? 0, d.countedKhr)
+                                                  : money(d.counted ?? 0)}
+                                        </td>
+                                        <td className="px-4 py-2">
+                                             <span className="flex flex-wrap gap-1">
+                                                  {chips.map(([currency, difference]) => {
+                                                       const kind = differenceKind(difference)
+                                                       return (
+                                                            <span
+                                                                 key={currency}
+                                                                 className={cn(
+                                                                      'tabular inline-block rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap',
+                                                                      DIFFERENCE_TONE[kind],
+                                                                 )}
+                                                            >
+                                                                 {split &&
+                                                                      `${currency === 'USD' ? copy.dollars : copy.riel} · `}
+                                                                 {copy.diff[kind]}
+                                                                 {difference !== 0 &&
+                                                                      ` ${signedMoney(difference, currency)}`}
                                                             </span>
-                                                       )}
-                                                  </td>
-                                             </tr>
-                                        )
-                                   })}
-                              </tbody>
-                         </table>
-                    </div>
+                                                       )
+                                                  })}
+                                             </span>
+                                             {d.note && (
+                                                  <span className="block text-xs text-ink-2">
+                                                       {d.note}
+                                                  </span>
+                                             )}
+                                        </td>
+                                   </tr>
+                              )
+                         })}
+                    />
                ) : (
                     <p className="px-4 py-6 text-sm text-ink-2">{copy.noHistory}</p>
                )}

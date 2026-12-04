@@ -103,6 +103,14 @@ export const common = {
           /** Under a disabled button — followed by a red * */
           fillRequired: 'Fill in all fields marked',
      },
+     /** Every table's page footer */
+     pager: {
+          pages: 'Pages',
+          showing: 'Showing {from}–{to} of {total}',
+          previous: 'Previous page',
+          next: 'Next page',
+          perPage: 'Rows per page',
+     },
 }
 
 export type CommonMessages = typeof common

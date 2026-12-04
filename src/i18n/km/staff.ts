@@ -246,6 +246,7 @@ export const staff: StaffContent = {
      report: {
           title: 'របាយការណ៍ចុងវេន',
           print: 'បោះពុម្ព',
+          view: 'មើលរបាយការណ៍',
           staff: 'បុគ្គលិក',
           day: 'ថ្ងៃលក់',
           shift: 'វេន',

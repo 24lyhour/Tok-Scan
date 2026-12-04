@@ -2,7 +2,7 @@ import 'server-only'
 
 import { getTranslations } from '@/i18n/server'
 import type { BillingContent, OrderingContent, ReportsContent } from '@/i18n/messages'
-import { loadStaffShifts } from '@/modules/staff'
+import { loadStaffShifts, type ReportShift } from '@/modules/staff'
 import { getOrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 
@@ -92,33 +92,47 @@ export async function salesSummaryFor(params: Params) {
           : []
      // Every staff shift of the period (Module 12), in the shifts the filter keeps
      const branchName = new Map(data.outlets.map((o) => [o.id, o.name]))
-     const staffShifts: StaffShiftLine[] = (
+     const shiftRows = (
           await loadStaffShifts(payload, user, {
                organizationId: organization.id,
                outletIds: data.outlets.map((o) => o.id),
                from: filters.from,
                to: filters.to,
           })
+     ).filter((row) => {
+          const shift = row.shift.key === 'outside' ? null : row.shift
+          return !filters.shifts || filters.shifts.includes(shiftToken(shift))
+     })
+     const staffShifts: StaffShiftLine[] = shiftRows.map((row) => ({
+          day: row.businessDay,
+          branch: branchName.get(row.outletId) ?? '',
+          staff: row.staff.name,
+          role: row.staff.role ? staff.roles[row.staff.role] : '',
+          shift: shiftLabel(row.shift.key === 'outside' ? null : row.shift, texts),
+          clockIn: row.clockIn,
+          clockOut: row.clockOut,
+          status: row.closedBy ? staff.report.closedBy[row.closedBy] : staff.report.open,
+          workedMinutes: row.report?.workedMinutes ?? null,
+          breakMinutes: row.report?.breakMinutes ?? null,
+          served: row.report?.served ?? null,
+          net: row.report?.net ?? null,
+          total: row.report?.total ?? null,
+          money: row.report?.money ?? null,
+     }))
+     // Each shift's end-of-shift report, in the sheet's row order (Sales Reports → View report)
+     const staffShiftReports: { staffName: string; shift: ReportShift }[] = shiftRows.map(
+          (row) => ({
+               staffName: row.staff.name,
+               shift: {
+                    businessDay: row.businessDay,
+                    shiftName: shiftLabel(row.shift.key === 'outside' ? null : row.shift, texts),
+                    clockIn: row.clockIn,
+                    clockOut: row.clockOut,
+                    report: row.report,
+                    closedBy: row.closedBy,
+               },
+          }),
      )
-          .filter((row) => {
-               const shift = row.shift.key === 'outside' ? null : row.shift
-               return !filters.shifts || filters.shifts.includes(shiftToken(shift))
-          })
-          .map((row) => ({
-               day: row.businessDay,
-               branch: branchName.get(row.outletId) ?? '',
-               staff: row.staff.name,
-               role: row.staff.role ? staff.roles[row.staff.role] : '',
-               shift: shiftLabel(row.shift.key === 'outside' ? null : row.shift, texts),
-               clockIn: row.clockIn,
-               clockOut: row.clockOut,
-               status: row.closedBy ? staff.report.closedBy[row.closedBy] : staff.report.open,
-               workedMinutes: row.report?.workedMinutes ?? null,
-               breakMinutes: row.report?.breakMinutes ?? null,
-               served: row.report?.served ?? null,
-               net: row.report?.net ?? null,
-               total: row.report?.total ?? null,
-          }))
      const sheets = buildSheets(data.report, filters.sheets, texts, {
           multiBranch: data.outlets.length > 1,
           timeOf: clockOf,
@@ -136,6 +150,7 @@ export async function salesSummaryFor(params: Params) {
           locale,
           texts,
           sheets,
+          staffShiftReports,
           stampOf,
      }
 }

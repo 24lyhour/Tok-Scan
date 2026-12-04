@@ -93,4 +93,11 @@ export const common: CommonMessages = {
           /** Under a disabled button — followed by a red * */
           fillRequired: 'សូមបំពេញព័ត៌មានទាំងអស់ដែលមានសញ្ញា',
      },
+     pager: {
+          pages: 'ទំព័រ',
+          showing: 'បង្ហាញ {from}–{to} នៃ {total}',
+          previous: 'ទំព័រមុន',
+          next: 'ទំព័របន្ទាប់',
+          perPage: 'ជួរក្នុងមួយទំព័រ',
+     },
 }

@@ -156,6 +156,7 @@ export function OrgTable({
                     </TableToolButton>
                </TableSearch>
                <TokScanTable
+                    paged={false}
                     columns={columns}
                     rows={data.rows}
                     rowKey={(row) => row.id}

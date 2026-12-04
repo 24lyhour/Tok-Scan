@@ -16,7 +16,8 @@ export function visiblePages(page: number, totalPages: number): number[] {
 /**
  * Footer under a table (guide p.27): "Showing 1–10 of 141", rows per page (optional) and the page
  * buttons — always there, so the reader sees where the list ends even on one page. Pages and
- * sizes are links (`hrefFor`, `sizes.hrefFor`), so they work with server-rendered lists.
+ * sizes are links (`hrefFor`, `sizes.hrefFor`) for server-rendered lists, or buttons (`onPage`,
+ * `sizes.onSize`) for lists paged in the browser (<PagedTable>).
  */
 export function TablePagination({
      page,
@@ -24,6 +25,7 @@ export function TablePagination({
      total,
      pageSize,
      hrefFor,
+     onPage,
      labels,
      locale,
      sizes,
@@ -32,13 +34,21 @@ export function TablePagination({
      totalPages: number
      total: number
      pageSize: number
-     hrefFor: (page: number) => string
+     hrefFor?: (page: number) => string
+     /** Instead of links: buttons that change the page in the browser */
+     onPage?: (page: number) => void
      /** showing: "Showing {from}–{to} of {total}"; pages: the page buttons' name ("Pages") */
      labels: { showing: string; previous: string; next: string; pages: string }
      locale: Locale
      /** Rows per page to choose from, e.g. [10, 25, 50, 100] */
-     sizes?: { options: readonly number[]; label: string; hrefFor: (size: number) => string }
+     sizes?: {
+          options: readonly number[]
+          label: string
+          hrefFor?: (size: number) => string
+          onSize?: (size: number) => void
+     }
 }) {
+     const go = (p: number) => ({ href: hrefFor?.(p), onClick: onPage && (() => onPage(p)) })
      const n = (value: number) => localizeDigits(value, locale)
      // An empty list still has its one (empty) page
      const pages = Math.max(1, totalPages)
@@ -58,34 +68,48 @@ export function TablePagination({
                     {sizes && (
                          <nav aria-label={sizes.label} className="flex items-center gap-1">
                               <span aria-hidden>{sizes.label}</span>
-                              {sizes.options.map((size) => (
-                                   <Link
-                                        key={size}
-                                        href={sizes.hrefFor(size)}
-                                        aria-current={size === pageSize ? 'true' : undefined}
-                                        className={cn(
-                                             'tabular rounded-md px-1.5 py-0.5 font-semibold',
-                                             size === pageSize
-                                                  ? 'bg-paper text-ink'
-                                                  : 'text-ink-3 hover:text-ink',
-                                        )}
-                                   >
-                                        {n(size)}
-                                   </Link>
-                              ))}
+                              {sizes.options.map((size) => {
+                                   const className = cn(
+                                        'tabular rounded-md px-1.5 py-0.5 font-semibold',
+                                        size === pageSize
+                                             ? 'bg-paper text-ink'
+                                             : 'text-ink-3 hover:text-ink',
+                                   )
+                                   const current = size === pageSize ? 'true' : undefined
+                                   return sizes.onSize ? (
+                                        <button
+                                             key={size}
+                                             type="button"
+                                             aria-current={current}
+                                             onClick={() => sizes.onSize?.(size)}
+                                             className={className}
+                                        >
+                                             {n(size)}
+                                        </button>
+                                   ) : (
+                                        <Link
+                                             key={size}
+                                             href={sizes.hrefFor?.(size) ?? '#'}
+                                             aria-current={current}
+                                             className={className}
+                                        >
+                                             {n(size)}
+                                        </Link>
+                                   )
+                              })}
                          </nav>
                     )}
                </div>
                <nav aria-label={labels.pages} className="flex items-center gap-1">
-                    <PageLink href={hrefFor(page - 1)} disabled={page <= 1} label={labels.previous}>
+                    <PageLink {...go(page - 1)} disabled={page <= 1} label={labels.previous}>
                          <ChevronLeft aria-hidden className="size-4" />
                     </PageLink>
                     {visiblePages(page, pages).map((p) => (
-                         <PageLink key={p} href={hrefFor(p)} active={p === page} label={String(p)}>
+                         <PageLink key={p} {...go(p)} active={p === page} label={String(p)}>
                               {n(p)}
                          </PageLink>
                     ))}
-                    <PageLink href={hrefFor(page + 1)} disabled={page >= pages} label={labels.next}>
+                    <PageLink {...go(page + 1)} disabled={page >= pages} label={labels.next}>
                          <ChevronRight aria-hidden className="size-4" />
                     </PageLink>
                </nav>
@@ -95,12 +119,14 @@ export function TablePagination({
 
 function PageLink({
      href,
+     onClick,
      label,
      active,
      disabled,
      children,
 }: {
-     href: string
+     href?: string
+     onClick?: () => void
      label: string
      active?: boolean
      disabled?: boolean
@@ -115,18 +141,25 @@ function PageLink({
                </span>
           )
      }
-     return (
-          <Link
-               href={href}
+     const className = cn(
+          box,
+          active
+               ? 'border-brand-700 bg-brand-700 text-white'
+               : 'border-line text-ink-2 hover:bg-paper',
+     )
+     const current = active ? ('page' as const) : undefined
+     return onClick ? (
+          <button
+               type="button"
+               onClick={onClick}
                aria-label={label}
-               aria-current={active ? 'page' : undefined}
-               className={cn(
-                    box,
-                    active
-                         ? 'border-brand-700 bg-brand-700 text-white'
-                         : 'border-line text-ink-2 hover:bg-paper',
-               )}
+               aria-current={current}
+               className={className}
           >
+               {children}
+          </button>
+     ) : (
+          <Link href={href ?? '#'} aria-label={label} aria-current={current} className={className}>
                {children}
           </Link>
      )

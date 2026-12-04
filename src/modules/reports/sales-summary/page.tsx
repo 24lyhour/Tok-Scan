@@ -15,7 +15,9 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 
+import { TranslationsProvider } from '@/i18n/provider'
 import { getTranslations } from '@/i18n/server'
+import { ShiftReportButton } from '@/modules/staff'
 import { addDays, timeOf } from '@/modules/tenancy/rules'
 import { inputClass } from '@/shared/components/form'
 import { CountUp } from '@/shared/components/motion/count-up'
@@ -72,6 +74,8 @@ export async function SalesSummaryPage({
 
      const s = m.sales
      const { filters, report, outlets, today, locale } = view
+     const staffCopy = (await getTranslations('staff', locale)).m
+     const methods = (await getTranslations('billing', locale)).m.methods
      const n = (value: number) => localizeDigits(value, locale)
      const sheet = (id: ExportSheetId) => view.sheets.find((x) => x.id === id)
      const base = SECTION_HREF[section]
@@ -451,7 +455,24 @@ export async function SalesSummaryPage({
                          )}
                          <ReportCard title={s.staffShifts}>
                               {sheet('shifts') && sheet('shifts')!.rows.length > 1 ? (
-                                   <SheetTable sheet={sheet('shifts')!} label={s.staffShifts} />
+                                   <TranslationsProvider namespaces={['staff']}>
+                                        <SheetTable
+                                             sheet={sheet('shifts')!}
+                                             label={s.staffShifts}
+                                             rowActionLabel={staffCopy.report.view}
+                                             rowAction={(i) => {
+                                                  // A closed shift: its saved end-of-shift report
+                                                  const one = view.staffShiftReports[i]
+                                                  return one?.shift.report ? (
+                                                       <ShiftReportButton
+                                                            staffName={one.staffName}
+                                                            shift={one.shift}
+                                                            methods={methods}
+                                                       />
+                                                  ) : null
+                                             }}
+                                        />
+                                   </TranslationsProvider>
                               ) : (
                                    <p className="text-sm text-ink-3">{s.staffShiftsEmpty}</p>
                               )}
