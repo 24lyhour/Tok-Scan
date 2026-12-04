@@ -303,7 +303,9 @@ export type BillingContent = {
           continuedToast: string
           handedTo: string
           continuedFrom: string
+          addOn: string
           addTitle: string
+          addRemove: string
           addHint: string
           addUsd: string
           addKhr: string
@@ -716,7 +718,9 @@ export const billing: BillingContent = {
           continuedToast: 'Your drawer is open with the counted cash',
           handedTo: 'Handed to {name}',
           continuedFrom: 'Continued from {name}’s drawer',
-          addTitle: 'Add your own cash (optional)',
+          addOn: 'Add on',
+          addTitle: 'Add on (optional)',
+          addRemove: 'Remove the add on',
           addHint: 'Cash you put in on top, e.g. more change. It goes into your drawer as a pay in.',
           addUsd: 'Add dollars (USD)',
           addKhr: 'Add Riel (KHR)',

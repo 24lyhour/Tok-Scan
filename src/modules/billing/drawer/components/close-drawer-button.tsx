@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowRightLeft, Banknote, Keyboard, Lock } from 'lucide-react'
+import { ArrowRightLeft, Banknote, Keyboard, Lock, Plus, X } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from 'react-aria-components'
 
@@ -129,6 +129,8 @@ function CountFields({
 }) {
      const copy = useTranslations('billing').m.drawer
      const [mode, setMode] = useState<Mode>(handover ? 'totals' : 'notes')
+     // Handover: "Add on" opens the cash-to-add fields (closed: nothing added)
+     const [addOn, setAddOn] = useState(false)
      // Typed totals, and the note counts — each kept when switching between them
      const [typed, setTyped] = useState<Record<CashCurrency, string>>(
           handover
@@ -292,11 +294,41 @@ function CountFields({
                          />
                     </tbody>
                </table>
-               {handover && (
+               {handover && !addOn && (
+                    <>
+                         <input type="hidden" name="addUsd" value="0" />
+                         <input type="hidden" name="addKhr" value="0" />
+                         <button
+                              type="button"
+                              onClick={() => setAddOn(true)}
+                              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-dashed border-brand-500 px-4 text-sm font-semibold text-brand-700 hover:bg-brand-50"
+                         >
+                              <Plus aria-hidden className="size-4" />
+                              {copy.addOn}
+                         </button>
+                    </>
+               )}
+               {handover && addOn && (
                     <section className="space-y-3 rounded-2xl border border-line bg-paper/60 p-4">
-                         <div>
-                              <h3 className="text-sm font-semibold text-ink">{copy.addTitle}</h3>
-                              <p className="text-xs text-ink-2">{copy.addHint}</p>
+                         <div className="flex items-start gap-2">
+                              <div className="min-w-0 flex-1">
+                                   <h3 className="text-sm font-semibold text-ink">
+                                        {copy.addTitle}
+                                   </h3>
+                                   <p className="text-xs text-ink-2">{copy.addHint}</p>
+                              </div>
+                              <button
+                                   type="button"
+                                   onClick={() => {
+                                        setAddOn(false)
+                                        form.clearError('addUsd')
+                                        form.clearError('addKhr')
+                                   }}
+                                   aria-label={copy.addRemove}
+                                   className="flex size-8 items-center justify-center rounded-lg text-ink-2 hover:bg-white hover:text-ink"
+                              >
+                                   <X aria-hidden className="size-4" />
+                              </button>
                          </div>
                          <div className="grid gap-4 sm:grid-cols-2">
                               {(['addUsd', 'addKhr'] as const).map((name) => (

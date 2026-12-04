@@ -188,8 +188,8 @@ invoice status (#25), rounding (#26), Served → Completed when the bill is paid
     own drawer is closed, the Cash drawer page lists the branch's other open drawers with
     **Continue {name}'s drawer**. The count starts **filled in with what the drawer should hold**
     (dollars and Riel); the incoming cashier only changes what differs (a note when over / short;
-    counting by notes is still there). They can **add their own cash** on top (dollars / Riel,
-    optional). That drawer closes with the count — closed by them, `handedTo` / `handedToStaff`
+    counting by notes is still there). An **Add on** button opens two fields to add their own
+    cash on top (dollars / Riel; closed = nothing added). That drawer closes with the count — closed by them, `handedTo` / `handedToStaff`
     them — and theirs opens with the counted cash as its float (`continuedFrom` /
     `continuedFromBy`); the added cash goes in as a **pay in** "Added at handover". Closing one's
     own drawer still starts empty (counted by hand). The close only happens while the
