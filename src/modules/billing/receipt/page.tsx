@@ -81,7 +81,7 @@ export async function ReceiptPage({
           const at = new Date(iso)
           return `${formatDay(at.getTime(), locale)} · ${formatTime(clockAtRestaurant(at).time, locale)}`
      }
-     const pay = receipt?.payment
+     const pays = receipt?.payments ?? []
 
      return (
           <div className="min-h-dvh bg-paper px-4 py-6 print:bg-white print:p-0">
@@ -129,7 +129,9 @@ export async function ReceiptPage({
                                    label={g.tableColumn}
                                    value={
                                         receipt.tableLabel ||
-                                        (receipt.eatIn ? r.dining : r.takeaway)
+                                        [receipt.eatIn ? r.dining : r.takeaway, receipt.guestTag]
+                                             .filter(Boolean)
+                                             .join(' · ')
                                    }
                               />
                               <Row label={r.cashier} value={receipt.by} />
@@ -195,38 +197,48 @@ export async function ReceiptPage({
                                    </p>
                               )}
                          </dl>
-                         {pay && (
+                         {pays.length > 0 && (
                               <>
                                    <Rule />
                                    <dl className="space-y-0.5">
-                                        <Row
-                                             label={`${g.paid} · ${m.methods[pay.method]}`}
-                                             value={money(pay.amount)}
-                                             className="font-semibold"
-                                        />
-                                        {pay.reference && (
-                                             <Row label={r.reference} value={pay.reference} />
-                                        )}
-                                        {pay.method === 'cash' && pay.received !== null && (
-                                             <>
+                                        {/* One line per payment: a split payment lists each part */}
+                                        {pays.map((pay, i) => (
+                                             <div key={i} className="space-y-0.5">
                                                   <Row
-                                                       label={g.received}
-                                                       value={cashPair(
-                                                            pay.received,
-                                                            pay.receivedKhr,
-                                                       )}
+                                                       label={`${g.paid} · ${m.methods[pay.method]}`}
+                                                       value={money(pay.amount)}
+                                                       className="font-semibold"
                                                   />
-                                                  {(pay.change > 0 || pay.changeKhr > 0) && (
+                                                  {pay.reference && (
                                                        <Row
-                                                            label={g.change}
-                                                            value={cashPair(
-                                                                 pay.change,
-                                                                 pay.changeKhr,
-                                                            )}
+                                                            label={r.reference}
+                                                            value={pay.reference}
                                                        />
                                                   )}
-                                             </>
-                                        )}
+                                                  {pay.method === 'cash' &&
+                                                       pay.received !== null && (
+                                                            <>
+                                                                 <Row
+                                                                      label={g.received}
+                                                                      value={cashPair(
+                                                                           pay.received,
+                                                                           pay.receivedKhr,
+                                                                      )}
+                                                                 />
+                                                                 {(pay.change > 0 ||
+                                                                      pay.changeKhr > 0) && (
+                                                                      <Row
+                                                                           label={g.change}
+                                                                           value={cashPair(
+                                                                                pay.change,
+                                                                                pay.changeKhr,
+                                                                           )}
+                                                                      />
+                                                                 )}
+                                                            </>
+                                                       )}
+                                             </div>
+                                        ))}
                                         {receipt.refunded > 0 && (
                                              <Row
                                                   label={g.refunded}

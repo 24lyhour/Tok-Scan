@@ -17,4 +17,6 @@ export const PAYMENT_LIMITS = {
      /** The most cash (USD) a cashier can type as received */
      received: 100_000,
      reference: 60,
+     /** Split payment: KHQR / card / other parts before the last one (decided 2026-12-04) */
+     parts: 5,
 } as const

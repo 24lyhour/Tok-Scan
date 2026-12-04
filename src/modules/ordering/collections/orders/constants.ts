@@ -36,6 +36,8 @@ export const ORDER_LIMITS = {
      choices: 20,
      lineNote: 140,
      orderNote: 200,
+     /** A sale with no table: the guest's name or number ("Dara", "No. 12") */
+     guestTag: 30,
      /** Anti-spam: at most this many orders from one table … */
      burst: 3,
      /** … within this many minutes */

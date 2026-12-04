@@ -10,6 +10,7 @@ import { inputClass } from '@/shared/components/form'
 import { toast } from '@/shared/components/toast'
 import { formatMoney, interpolate } from '@/shared/i18n/format'
 import { pickText } from '@/shared/i18n/translated-text'
+import { usePersistedState } from '@/shared/lib/use-persisted-state'
 import { cn } from '@/shared/lib/utils'
 
 import { ORDER_LIMITS, type OrderType } from '../../collections/orders/constants'
@@ -40,6 +41,7 @@ export function OrderPad({
      ticketIdle,
      charge = false,
      orderType = 'takeaway',
+     askGuestTag = false,
      locked,
      doneHref,
 }: {
@@ -57,6 +59,8 @@ export function OrderPad({
      charge?: boolean
      /** No table: how the guest eats (the New sale tab) — Takeaway or Dining */
      orderType?: OrderType
+     /** New sale (no table): ask the guest's name or number ("Dara", "No. 12"), optional */
+     askGuestTag?: boolean
      /** Dishes can't be added to this ticket: why (the dishes stay visible, greyed) */
      locked?: string
      /** Where to go once sent: `{visit}` is replaced by the order's visit */
@@ -65,6 +69,7 @@ export function OrderPad({
      return (
           <CartProvider storageKey={`tok-scan:pos:${cartKey}`}>
                <Pad
+                    cartKey={cartKey}
                     pad={pad}
                     sentTo={sentTo}
                     ticketLabel={ticketLabel}
@@ -72,6 +77,7 @@ export function OrderPad({
                     ticketIdle={ticketIdle}
                     charge={charge}
                     orderType={orderType}
+                    askGuestTag={askGuestTag}
                     locked={locked}
                     doneHref={doneHref}
                />
@@ -80,6 +86,7 @@ export function OrderPad({
 }
 
 function Pad({
+     cartKey,
      pad,
      sentTo,
      ticketLabel,
@@ -87,9 +94,10 @@ function Pad({
      ticketIdle,
      charge,
      orderType,
+     askGuestTag,
      locked,
      doneHref,
-}: Omit<Parameters<typeof OrderPad>[0], 'cartKey'>) {
+}: Parameters<typeof OrderPad>[0]) {
      const { m, locale } = useTranslations('ordering')
      const copy = m.pad
      const cart = useCart()
@@ -98,6 +106,11 @@ function Pad({
      const [query, setQuery] = useState('')
      const [sheet, setSheet] = useState<MenuDish | null>(null)
      const [pending, startTransition] = useTransition()
+     // New sale: who it is for (a name or a number), kept on this device with the cart until sent
+     const [guestTag, setGuestTag, clearGuestTag] = usePersistedState(
+          `tok-scan:pos:${cartKey}:guest`,
+          '',
+     )
      const tableId = pad.tableId
      const lines = locked ? [] : cart.lines
 
@@ -133,6 +146,7 @@ function Pad({
                const result = await placeStaffOrder({
                     tableId,
                     type: orderType,
+                    guestTag: askGuestTag ? guestTag.trim() : '',
                     lines: lines.map(({ dish, quantity, choices, note }) => ({
                          dish,
                          quantity,
@@ -148,6 +162,7 @@ function Pad({
                     return
                }
                cart.clear()
+               clearGuestTag()
                // Paid first (no table): the kitchen gets it once paid
                toast.success(
                     interpolate(charge && pad.kitchen ? copy.sentHeld : copy.sent, {
@@ -396,6 +411,19 @@ function Pad({
                                         )
                                    })}
                               </ul>
+                              {askGuestTag && (
+                                   <label className="block text-sm font-medium text-ink">
+                                        {copy.guestTag}
+                                        <input
+                                             value={guestTag}
+                                             onChange={(e) => setGuestTag(e.target.value)}
+                                             maxLength={ORDER_LIMITS.guestTag}
+                                             placeholder={copy.guestTagPlaceholder}
+                                             autoComplete="off"
+                                             className={cn(inputClass, 'mt-1.5 font-normal')}
+                                        />
+                                   </label>
+                              )}
                               <label className="block text-sm font-medium text-ink">
                                    {pad.kitchen ? copy.note : copy.noteNoKitchen}
                                    <textarea

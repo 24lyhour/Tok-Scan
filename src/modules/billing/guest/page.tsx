@@ -91,22 +91,24 @@ export async function GuestBillPage({
      const bill = session
           ? await loadVisitBill(payload, scope, session, locale, { overrideAccess: true })
           : null
-     // Paid: the visit's latest invoice and its payment (the receipt) — once nothing is left to pay
+     // Paid: the visit's latest invoice and its payments (the receipt; a split payment has one per
+     // part) — once nothing is left to pay
      const invoice = bill && bill.state === 'empty' ? (bill.invoices[0] ?? null) : null
-     const payment = invoice
-          ? ((
+     const payments = invoice
+          ? (
                  await payload.find({
                       collection: 'payments',
                       where: {
                            tenant: { equals: organization.id },
                            invoice: { equals: invoice.id },
                       },
-                      limit: 1,
+                      sort: 'id',
+                      pagination: false,
                       depth: 0,
                       overrideAccess: true,
                  })
-            ).docs[0] ?? null)
-          : null
+            ).docs
+          : []
      const rate = outlet.currency?.exchangeRate ?? 0
      const languageHref = (to: Locale) =>
           `?${new URLSearchParams({ k: key, lang: to, ...(link ? { v: link } : {}) })}`
@@ -138,7 +140,7 @@ export async function GuestBillPage({
                                    branch={outlet.name}
                                    tableLabel={label}
                                    invoice={invoice}
-                                   payment={payment}
+                                   payments={payments}
                                    lines={billLines(
                                         bill.orders
                                              .filter((o) =>
@@ -148,13 +150,7 @@ export async function GuestBillPage({
                                              )
                                              .map((o) => toBillOrder(o, locale)),
                                    )}
-                                   methodName={
-                                        payment
-                                             ? getNamespace(locale, 'billing').methods[
-                                                    payment.method
-                                               ]
-                                             : ''
-                                   }
+                                   methods={getNamespace(locale, 'billing').methods}
                               />
                          ) : (
                               <section
@@ -314,9 +310,9 @@ function Receipt({
      branch,
      tableLabel,
      invoice,
-     payment,
+     payments,
      lines,
-     methodName,
+     methods,
 }: {
      m: GuestCopy
      locale: Locale
@@ -324,9 +320,11 @@ function Receipt({
      branch: string
      tableLabel: string
      invoice: Invoice
-     payment: Payment | null
+     /** One, or each part of a split payment */
+     payments: Payment[]
      lines: BillLine[]
-     methodName: string
+     /** The payment methods' names in the guest's language */
+     methods: Record<Payment['method'], string>
 }) {
      const paidAt = invoice.paidAt ?? invoice.issuedAt
      const when = `${paidAt.slice(0, 10)} · ${formatTime(clockAtRestaurant(new Date(paidAt)).time, locale)}`
@@ -364,26 +362,30 @@ function Receipt({
                          <dd className="tabular text-right text-ink">{when}</dd>
                     </dl>
                     <BillBody m={m} lines={lines} totals={invoice} rate={invoice.exchangeRate} />
-                    {payment && (
+                    {payments.length > 0 && (
                          <dl className="tabular mt-4 space-y-1.5 border-t border-dashed border-line pt-3 text-sm">
-                              <div className="flex justify-between font-semibold text-brand-700">
-                                   <dt>
-                                        {m.paid} · {methodName}
-                                   </dt>
-                                   <dd>{money(payment.amount)} ✓</dd>
-                              </div>
-                              {payment.received != null && (
-                                   <div className="flex justify-between text-ink-2">
-                                        <dt>{m.received}</dt>
-                                        <dd>{money(payment.received)}</dd>
+                              {payments.map((payment) => (
+                                   <div key={payment.id} className="space-y-1.5">
+                                        <div className="flex justify-between font-semibold text-brand-700">
+                                             <dt>
+                                                  {m.paid} · {methods[payment.method]}
+                                             </dt>
+                                             <dd>{money(payment.amount)} ✓</dd>
+                                        </div>
+                                        {payment.received != null && (
+                                             <div className="flex justify-between text-ink-2">
+                                                  <dt>{m.received}</dt>
+                                                  <dd>{money(payment.received)}</dd>
+                                             </div>
+                                        )}
+                                        {payment.change != null && payment.change > 0 && (
+                                             <div className="flex justify-between text-ink-2">
+                                                  <dt>{m.change}</dt>
+                                                  <dd>{money(payment.change)}</dd>
+                                             </div>
+                                        )}
                                    </div>
-                              )}
-                              {payment.change != null && payment.change > 0 && (
-                                   <div className="flex justify-between text-ink-2">
-                                        <dt>{m.change}</dt>
-                                        <dd>{money(payment.change)}</dd>
-                                   </div>
-                              )}
+                              ))}
                               {(invoice.refunded ?? 0) > 0 && (
                                    <div className="flex justify-between font-semibold text-error">
                                         <dt>{m.refunded}</dt>

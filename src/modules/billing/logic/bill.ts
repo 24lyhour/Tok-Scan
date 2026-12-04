@@ -213,3 +213,24 @@ export function quickAmounts(total: number): number[] {
 /** The billed orders as one key: the same orders can't be billed twice (rule #6) */
 export const billKeyOf = (orderIds: readonly number[]) =>
      [...orderIds].sort((a, b) => a - b).join(',')
+
+/**
+ * Split payment (decided 2026-12-04): what is left to pay after the parts already added (KHQR /
+ * card / other, each with its amount) — the last payment covers it (cash pays the rest, with
+ * change). Null when the parts are not valid: an amount of 0 or less, or the parts paying the whole
+ * bill or more (then the last part is the payment itself, not a part).
+ */
+export function splitRemaining(total: number, parts: readonly { amount: number }[]): number | null {
+     if (parts.some((p) => !(p.amount > 0))) return null
+     const left = cents(total - parts.reduce((sum, p) => sum + p.amount, 0))
+     return left > 0 ? left : null
+}
+
+/**
+ * Split evenly between `ways` guests: each one's share, rounded down to the cent — the cents left
+ * over go on the last payment (e.g. $10.00 ÷ 3 → $3.33, $3.33, then $3.34). 0 when it can't be split.
+ */
+export function equalShare(total: number, ways: number): number {
+     if (!(total > 0) || !Number.isInteger(ways) || ways < 2) return 0
+     return Math.floor(cents(total * 100) / ways) / 100
+}

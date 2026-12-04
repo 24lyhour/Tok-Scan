@@ -7,4 +7,10 @@ export * from './collections/staff-shifts/constants'
 export { STAFF_MEMBER_FIELDS, staffMemberSchema } from './validation/staff-member.schema'
 export { isStaffErrorCode, STAFF_ERROR_CODES, validate as validateStaff } from './validation/errors'
 export { asShiftReport } from './logic/shift-sales'
+export {
+     moneyTaken,
+     type MoneyTaken,
+     type TakenPayment,
+     type TakenRefund,
+} from './logic/money-taken'
 export type * from './types'

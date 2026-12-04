@@ -1,7 +1,7 @@
 import 'server-only'
 
 import { getTranslations } from '@/i18n/server'
-import type { OrderingContent, ReportsContent } from '@/i18n/messages'
+import type { BillingContent, OrderingContent, ReportsContent } from '@/i18n/messages'
 import { loadStaffShifts } from '@/modules/staff'
 import { getOrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
@@ -15,6 +15,7 @@ import {
 } from '../logic/export-sheets'
 import { parseSummaryFilters } from '../logic/summary-filters'
 import { paymentsOfOrders } from '../server/order-payments'
+import { loadCollected } from '../server/staff-collected'
 import { branchesOf, businessDayOf, loadSalesSummary } from '../server/sales-summary'
 
 type Params = Record<string, string | string[] | undefined>
@@ -26,10 +27,15 @@ const stampOf = (ms: number) =>
 const clockOf = (ms: number) => stampOf(ms).slice(11)
 
 /** The labels the report's sheets and its Transactions list use */
-function sheetTextsOf(s: ReportsContent['sales'], ordering: OrderingContent): SheetTexts {
+function sheetTextsOf(
+     s: ReportsContent['sales'],
+     ordering: OrderingContent,
+     billing: BillingContent,
+): SheetTexts {
      return {
           sheets: s.sheets,
           columns: s.columns,
+          methods: billing.methods,
           allDay: s.allDay,
           outside: s.outside,
           dayTotal: s.dayTotal,
@@ -64,6 +70,7 @@ export async function salesSummaryFor(params: Params) {
      const { m, locale } = await getTranslations('reports')
      const ordering = (await getTranslations('ordering', locale)).m
      const staff = (await getTranslations('staff', locale)).m
+     const billing = (await getTranslations('billing', locale)).m
      const data = await loadSalesSummary({
           payload,
           user,
@@ -74,7 +81,15 @@ export async function salesSummaryFor(params: Params) {
           locale,
      })
 
-     const texts = sheetTextsOf(m.sales, ordering)
+     const texts = sheetTextsOf(m.sales, ordering, billing)
+     // The money each person took (Collected by staff), in the same days, branches and shifts
+     const collected = filters.sheets.includes('collected')
+          ? await loadCollected(payload, user, {
+                 organizationId: organization.id,
+                 outlets: data.outlets,
+                 filters,
+            })
+          : []
      // Every staff shift of the period (Module 12), in the shifts the filter keeps
      const branchName = new Map(data.outlets.map((o) => [o.id, o.name]))
      const staffShifts: StaffShiftLine[] = (
@@ -108,6 +123,7 @@ export async function salesSummaryFor(params: Params) {
           multiBranch: data.outlets.length > 1,
           timeOf: clockOf,
           staffShifts,
+          collected,
      })
      return {
           ...data,
@@ -141,7 +157,7 @@ export async function transactionPayments(view: SalesSummaryView) {
           Object.entries(paid).map(([id, p]) => [
                Number(id),
                {
-                    label: [p.method ? methods[p.method] : '', p.invoice]
+                    label: [p.methods.map((x) => methods[x]).join(' + '), p.invoice]
                          .filter(Boolean)
                          .join(' · '),
                     href: APP_ROUTES.receipt(p.invoice),

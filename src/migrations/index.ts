@@ -26,6 +26,7 @@ import * as migration_20261203_082732_kitchen_display from './20261203_082732_ki
 import * as migration_20261204_061917_staff_devices from './20261204_061917_staff_devices';
 import * as migration_20261204_064427_staff_sign_ins from './20261204_064427_staff_sign_ins';
 import * as migration_20261204_071434_pos_tables from './20261204_071434_pos_tables';
+import * as migration_20261204_081702_guest_tag from './20261204_081702_guest_tag';
 
 export const migrations = [
   {
@@ -166,6 +167,11 @@ export const migrations = [
   {
     up: migration_20261204_071434_pos_tables.up,
     down: migration_20261204_071434_pos_tables.down,
-    name: '20261204_071434_pos_tables'
+    name: '20261204_071434_pos_tables',
+  },
+  {
+    up: migration_20261204_081702_guest_tag.up,
+    down: migration_20261204_081702_guest_tag.down,
+    name: '20261204_081702_guest_tag'
   },
 ];

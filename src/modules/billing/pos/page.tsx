@@ -347,6 +347,7 @@ export async function PosPage({
                               ticketIdle={ticketIdle}
                               charge={newSale}
                               orderType={eat}
+                              askGuestTag={newSale}
                               // A sale with no table is one order (it is paid on its own)
                               locked={bill?.takeaway ? copy.locked : undefined}
                               doneHref={doneHref}
@@ -377,10 +378,10 @@ export async function PosPage({
                     <PaidSheet
                          invoice={paid.number}
                          total={paid.total}
-                         method={paid.payment?.method ?? null}
+                         methods={paid.payments.map((x) => x.method)}
                          change={{
-                              usd: paid.payment?.change ?? 0,
-                              khr: paid.payment?.changeKhr ?? 0,
+                              usd: paid.payments.find((x) => x.method === 'cash')?.change ?? 0,
+                              khr: paid.payments.find((x) => x.method === 'cash')?.changeKhr ?? 0,
                          }}
                     />
                )}

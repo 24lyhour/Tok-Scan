@@ -5,6 +5,8 @@
  */
 import type { OrderStatus } from '@/modules/ordering/rules'
 
+import { asMoneyTaken, type MoneyTaken } from './money-taken'
+
 import {
      breakMs,
      earlyMinutes,
@@ -78,11 +80,19 @@ export type ShiftReport = {
      breaks: number
      lateMinutes: number
      earlyMinutes: number
+     /** The money they took (payments less refunds); absent in reports saved before 2026-12-04 */
+     money?: MoneyTaken
 } & Omit<ShiftSales, 'rows'>
 
-export function shiftReport(record: TimeRecord, sales: ShiftSales, now: number): ShiftReport {
+export function shiftReport(
+     record: TimeRecord,
+     sales: ShiftSales,
+     now: number,
+     money?: MoneyTaken,
+): ShiftReport {
      const { rows: _rows, ...numbers } = sales
      return {
+          ...(money ? { money } : {}),
           workedMinutes: minutesOf(workedMs(record, now)),
           breakMinutes: minutesOf(breakMs(record, now)),
           breaks: record.breaks.length,
@@ -111,5 +121,8 @@ export function asShiftReport(value: unknown): ShiftReport | null {
           'cancelledValue',
           'steps',
      ]
-     return keys.every((k) => typeof r[k] === 'number') ? (r as ShiftReport) : null
+     if (!keys.every((k) => typeof r[k] === 'number')) return null
+     const { money: _money, ...report } = r as ShiftReport
+     const money = asMoneyTaken(r.money)
+     return money ? { ...report, money } : report
 }

@@ -18,6 +18,8 @@ export type ReceiptData = {
      tableLabel: string
      /** No table, but the guest ate here (New sale Dining): "Dining", not "Takeaway" */
      eatIn: boolean
+     /** No table: the guest's name or number ("Dara", "No. 12"); '' when none */
+     guestTag: string
      /** Who took the payment */
      by: string
      /** Its orders' short numbers ("0147") */
@@ -33,7 +35,8 @@ export type ReceiptData = {
      exchangeRate: number
      totalKhr: number
      refunded: number
-     payment: {
+     /** Its payments: one, or each part of a split payment, in order */
+     payments: {
           method: PaymentMethod
           amount: number
           reference: string
@@ -41,7 +44,7 @@ export type ReceiptData = {
           receivedKhr: number
           change: number
           changeKhr: number
-     } | null
+     }[]
 }
 
 type Ctx = Pick<OrgContext, 'payload' | 'user' | 'organization' | 'outlet'>
@@ -88,8 +91,9 @@ export async function loadReceipt(
           payload.find({
                collection: 'payments',
                where: { ...scope, invoice: { equals: invoice.id } },
-               sort: 'at',
-               limit: 1,
+               // In the order they were taken (a split payment's parts, then the last one)
+               sort: 'id',
+               pagination: false,
                depth: 0,
                ...readAs,
           }),
@@ -110,7 +114,6 @@ export async function loadReceipt(
                       .catch(() => null)
                : null,
      ])
-     const payment = payments.docs[0]
      const billOrders = (orders?.docs ?? []).map((o) => toBillOrder(o, locale))
      return {
           number: invoice.number,
@@ -118,6 +121,7 @@ export async function loadReceipt(
           paidAt: invoice.paidAt ?? invoice.issuedAt,
           tableLabel: table?.label ?? '',
           eatIn: !tableId && session?.type === 'dine_in',
+          guestTag: (orders?.docs ?? []).find((o) => o.guestTag)?.guestTag ?? '',
           by: invoice.by,
           orders: billOrders.map((o) => o.number.slice(-4)),
           lines: billLines(billOrders),
@@ -131,16 +135,14 @@ export async function loadReceipt(
           exchangeRate: invoice.exchangeRate,
           totalKhr: invoice.totalKhr,
           refunded: invoice.refunded ?? 0,
-          payment: payment
-               ? {
-                      method: payment.method,
-                      amount: payment.amount,
-                      reference: payment.reference ?? '',
-                      received: payment.received ?? null,
-                      receivedKhr: payment.receivedKhr ?? 0,
-                      change: payment.change ?? 0,
-                      changeKhr: payment.changeKhr ?? 0,
-                 }
-               : null,
+          payments: payments.docs.map((payment) => ({
+               method: payment.method,
+               amount: payment.amount,
+               reference: payment.reference ?? '',
+               received: payment.received ?? null,
+               receivedKhr: payment.receivedKhr ?? 0,
+               change: payment.change ?? 0,
+               changeKhr: payment.changeKhr ?? 0,
+          })),
      }
 }

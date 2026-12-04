@@ -2,11 +2,21 @@
  * The Sales summary as sheets — columns, rows, subtotal / total rows — pure. The SAME sheets feed
  * the export preview (a table per sheet) and the .xlsx file, so the preview is exactly the file.
  */
+import { PAYMENT_METHODS, type PaymentMethod } from '@/modules/billing/rules'
+import type { MoneyTaken } from '@/modules/staff/rules'
 import type { AccountId } from '@/modules/tenancy/rules'
 
 import type { SalesSummaryReport, ShiftRow, SummaryOrder } from './sales-summary'
 
-export const EXPORT_SHEETS = ['summary', 'items', 'orders', 'staff', 'shifts', 'journal'] as const
+export const EXPORT_SHEETS = [
+     'summary',
+     'items',
+     'orders',
+     'staff',
+     'collected',
+     'shifts',
+     'journal',
+] as const
 export type ExportSheetId = (typeof EXPORT_SHEETS)[number]
 
 export const isExportSheet = (value: unknown): value is ExportSheetId =>
@@ -59,7 +69,12 @@ export type SheetTexts = {
           worked: string
           breaks: string
           served: string
+          bills: string
+          collected: string
+          netTaken: string
      }
+     /** The payment methods' names (Collected by staff) */
+     methods: Record<PaymentMethod, string>
      allDay: string
      outside: string
      dayTotal: string
@@ -93,6 +108,9 @@ export type StaffShiftLine = {
      total: number | null
 }
 
+/** One person's money in the period (the "Collected by staff" sheet): who, then what they took */
+export type CollectedLine = { name: string } & MoneyTaken
+
 /** 465 → "7:45" (hours:minutes — sorts and reads well in a spreadsheet) */
 export const hoursClock = (minutes: number) =>
      `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`
@@ -125,11 +143,14 @@ export function buildSheets(
           multiBranch,
           timeOf,
           staffShifts = [],
+          collected = [],
      }: {
           multiBranch: boolean
           timeOf: (ms: number) => string
           /** Every staff shift of the period (the "Staff shifts" sheet) */
           staffShifts?: readonly StaffShiftLine[]
+          /** The money each person took (the "Collected by staff" sheet) */
+          collected?: readonly CollectedLine[]
      },
 ): Sheet[] {
      const c = t.columns
@@ -256,6 +277,47 @@ export function buildSheets(
                     },
                ],
           }),
+          collected: () => {
+               // A column per method used in the period
+               const used = PAYMENT_METHODS.filter((id) =>
+                    collected.some((l) => l.byMethod.some((x) => x.method === id)),
+               )
+               const of = (l: CollectedLine, id: PaymentMethod) =>
+                    l.byMethod.find((x) => x.method === id)?.total ?? null
+               return {
+                    columns: [
+                         text(c.member),
+                         int(c.bills),
+                         ...used.map((id) => money(t.methods[id])),
+                         money(c.collected),
+                         money(c.refunds),
+                         money(c.netTaken),
+                    ],
+                    rows: [
+                         ...collected.map((l) => ({
+                              cells: [
+                                   l.name,
+                                   l.bills,
+                                   ...used.map((id) => of(l, id)),
+                                   l.collected,
+                                   l.refunded || null,
+                                   l.net,
+                              ],
+                         })),
+                         {
+                              cells: [
+                                   t.grandTotal,
+                                   collected.reduce((n, l) => n + l.bills, 0),
+                                   ...used.map((id) => sumOf(collected.map((l) => of(l, id) ?? 0))),
+                                   sumOf(collected.map((l) => l.collected)),
+                                   sumOf(collected.map((l) => l.refunded)),
+                                   sumOf(collected.map((l) => l.net)),
+                              ],
+                              style: 'total' as const,
+                         },
+                    ],
+               }
+          },
           shifts: () => ({
                columns: [
                     text(c.day),

@@ -58,9 +58,9 @@ export function OrdersPanel({ rows }: { rows: PosOrderRow[] }) {
 
      const where = (r: PosOrderRow) =>
           r.takeaway
-               ? r.eatIn
-                    ? m.pos.saleType.dining
-                    : m.pos.saleType.takeaway
+               ? [r.eatIn ? m.pos.saleType.dining : m.pos.saleType.takeaway, r.guestTag]
+                      .filter(Boolean)
+                      .join(' · ')
                : interpolate(m.desk.table, { label: r.label })
 
      const shown = useMemo(() => {
@@ -71,6 +71,7 @@ export function OrdersPanel({ rows }: { rows: PosOrderRow[] }) {
                     (!needle ||
                          r.number.toLowerCase().includes(needle) ||
                          r.label.toLowerCase().includes(needle) ||
+                         r.guestTag.toLowerCase().includes(needle) ||
                          r.items.some((i) => i.name.toLowerCase().includes(needle))),
           )
      }, [rows, tab, q])

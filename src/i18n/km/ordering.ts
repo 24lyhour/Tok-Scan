@@ -185,6 +185,8 @@ export const ordering: OrderingContent = {
           more: 'បន្ថែម {name} មួយ',
           note: 'កំណត់ចំណាំសម្រាប់ផ្ទះបាយ',
           notePlaceholder: 'ឧ. អាឡែកហ្ស៊ី បម្រើព្រមគ្នា',
+          guestTag: 'ឈ្មោះ ឬលេខ (ស្រេចចិត្ត)',
+          guestTagPlaceholder: 'ឧ. ដារ៉ា, លេខ ១២',
           send: 'ផ្ញើទៅផ្ទះបាយ',
           sendCharge: 'ផ្ញើ និងគិតប្រាក់',
           subtotal: 'សរុបរង',

@@ -25,6 +25,8 @@ export type DeskTable = {
      takeaway: boolean
      /** No table, but eats here (the New sale Dining tab): "Dining #0007" */
      eatIn: boolean
+     /** No table: the guest's name or number ("Dara", "No. 12"); '' when none */
+     guestTag: string
      short: string
      /** No table, paid first: the kitchen is still on it (it closes once served) */
      prepaid: boolean
@@ -59,6 +61,8 @@ export type DeskBill = {
      takeaway: boolean
      /** No table, but eats here (the New sale Dining tab) */
      eatIn: boolean
+     /** No table: the guest's name or number; '' when none */
+     guestTag: string
      short: string
      /** No table, paid first: the kitchen is still on it (it closes once served) */
      prepaid: boolean
@@ -80,14 +84,19 @@ export type PaidInvoice = {
      /** No table, but the guest ate here (New sale Dining): "Dining", not "Takeaway" */
      eatIn: boolean
      total: number
-     method: PaymentMethod | null
+     /** How it was paid, in order (more than one: a split payment) */
+     methods: PaymentMethod[]
      paidAt: string
      status: InvoiceStatus
      refunded: number
-     /** Its payment, and what can still be refunded on it */
-     paymentId: number | null
-     paymentNumber: string | null
-     refundable: number
+     /** Its payments (one, or each part of a split payment), and what can still be refunded on each */
+     payments: {
+          id: number
+          number: string
+          method: PaymentMethod
+          amount: number
+          refundable: number
+     }[]
      /** Cash: what was handed over and the change given back, dollars and Riel */
      cash: { received: number; receivedKhr: number; change: number; changeKhr: number } | null
 }
@@ -183,7 +192,14 @@ export async function loadPos(
                       session: { in: ids },
                       status: { not_equals: 'cancelled' },
                  },
-                 select: { session: true, total: true, number: true, paidAt: true, placedAt: true },
+                 select: {
+                      session: true,
+                      total: true,
+                      number: true,
+                      paidAt: true,
+                      placedAt: true,
+                      guestTag: true,
+                 },
                  sort: 'placedAt',
                  pagination: false,
                  depth: 0,
@@ -215,6 +231,7 @@ export async function loadPos(
                label: label(s.table),
                takeaway: isTakeaway(s),
                eatIn: isEatIn(s),
+               guestTag: ofSession(s.id).find((o) => o.guestTag)?.guestTag ?? '',
                short: shortOf(s.id),
                prepaid:
                     isTakeaway(s) &&
@@ -281,6 +298,7 @@ export async function loadPos(
                label: label(chosen.table),
                takeaway: isTakeaway(chosen),
                eatIn: isEatIn(chosen),
+               guestTag: visitBill.orders.find((o) => o.guestTag)?.guestTag ?? '',
                short: visitBill.orders[0]?.number.slice(-4) ?? shortOf(chosen.id),
                prepaid: visitBill.prepaid,
                requested: chosen.status === 'awaiting_payment',
@@ -350,38 +368,56 @@ export async function loadPaidToday(ctx: Ctx): Promise<PaidInvoice[]> {
                  ...readAs,
             })
           : null
-     const paymentOf = new Map(
-          (payments?.docs ?? []).map((p) => [relationId(p.invoice), p] as const),
-     )
+     // Refunds are per payment (each part of a split payment on its own)
+     const refunds = payments?.docs.length
+          ? await payload.find({
+                 collection: 'refunds',
+                 where: { ...scope, payment: { in: payments.docs.map((p) => p.id) } },
+                 select: { payment: true, amount: true },
+                 pagination: false,
+                 depth: 0,
+                 ...readAs,
+            })
+          : null
+     const refundedOf = (paymentId: number) =>
+          (refunds?.docs ?? [])
+               .filter((r) => relationId(r.payment) === paymentId)
+               .reduce((sum, r) => sum + r.amount, 0)
+     const paymentsOf = (invoiceId: number) =>
+          (payments?.docs ?? [])
+               .filter((p) => relationId(p.invoice) === invoiceId)
+               .sort((a, b) => a.id - b.id)
      const eatIn = await eatInVisits(
           ctx,
           invoices.docs.filter((i) => !relationId(i.table)).map((i) => relationId(i.session)),
      )
      return invoices.docs.map((inv) => {
-          const payment = paymentOf.get(inv.id)
-          const refunded = inv.refunded ?? 0
+          const list = paymentsOf(inv.id)
+          const payment = list.find((p) => p.method === 'cash')
           return {
                number: inv.number,
                label: labelOf.get(relationId(inv.table) ?? 0) ?? '',
                eatIn: eatIn.has(relationId(inv.session) ?? 0),
                total: inv.total,
-               method: payment?.method ?? null,
+               methods: list.map((p) => p.method),
                paidAt: inv.paidAt ?? inv.issuedAt,
                status: inv.status,
-               refunded,
-               paymentId: payment?.id ?? null,
-               paymentNumber: payment?.number ?? null,
-               // One payment per invoice in this version: its refunds are the invoice's
-               refundable: payment ? refundableLeft(payment.amount, refunded) : 0,
-               cash:
-                    payment?.method === 'cash'
-                         ? {
-                                received: payment.received ?? payment.amount,
-                                receivedKhr: payment.receivedKhr ?? 0,
-                                change: payment.change ?? 0,
-                                changeKhr: payment.changeKhr ?? 0,
-                           }
-                         : null,
+               refunded: inv.refunded ?? 0,
+               payments: list.map((p) => ({
+                    id: p.id,
+                    number: p.number,
+                    method: p.method,
+                    amount: p.amount,
+                    refundable: refundableLeft(p.amount, refundedOf(p.id)),
+               })),
+               cash: payment
+                    ? {
+                           received: payment.received ?? payment.amount,
+                           receivedKhr: payment.receivedKhr ?? 0,
+                           change: payment.change ?? 0,
+                           changeKhr: payment.changeKhr ?? 0,
+                      }
+                    : null,
           }
      })
 }
@@ -484,12 +520,14 @@ export async function loadLedgerToday(ctx: Ctx): Promise<LedgerRow[]> {
                     method: p.method,
                     reference: p.reference ?? '',
                     amount: p.amount,
-                    status:
-                         inv.status === 'refunded'
-                              ? 'refunded'
-                              : inv.refunded > 0
-                                ? 'partlyRefunded'
-                                : 'paid',
+                    // Its own refunds (a split payment's parts are refunded one by one)
+                    status: (() => {
+                         const back = refunds.docs
+                              .filter((r) => relationId(r.payment) === p.id)
+                              .reduce((sum, r) => sum + r.amount, 0)
+                         if (back <= 0) return inv.status === 'refunded' ? 'refunded' : 'paid'
+                         return back >= p.amount - 0.005 ? 'refunded' : 'partlyRefunded'
+                    })(),
                     by: p.by,
                     approvedBy: '',
                     at: p.at,
@@ -532,6 +570,7 @@ export type PosOrderRow = Pick<
      | 'total'
      | 'placedAt'
      | 'note'
+     | 'guestTag'
 > & {
      /** The table's label; '' with no table */
      label: string
@@ -590,6 +629,7 @@ export async function loadPosOrders(ctx: Ctx, locale: Locale): Promise<PosOrderR
           total: o.total,
           placedAt: o.placedAt,
           note: o.note,
+          guestTag: o.guestTag,
           label: labelOf.get(o.tableId) ?? '',
           openVisit: !o.paidAt && open.has(o.sessionId) ? o.sessionId : null,
           invoice: invoiceOf.get(o.id) ?? null,

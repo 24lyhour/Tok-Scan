@@ -184,6 +184,8 @@ export const ordering: OrderingContent = {
           more: '再加一份 {name}',
           note: '给厨房的备注',
           notePlaceholder: '例如：过敏、一起上菜',
+          guestTag: '姓名或号码（可选）',
+          guestTagPlaceholder: '例如：Dara、12 号',
           send: '发送到厨房',
           sendCharge: '发送并收款',
           subtotal: '小计',

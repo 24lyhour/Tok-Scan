@@ -48,9 +48,15 @@ export function TicketCard({
           <article
                aria-label={
                     ticket.takeaway
-                         ? interpolate(ticket.eatIn ? copy.ticketDining : copy.ticketTakeaway, {
-                                number: ticket.short,
-                           })
+                         ? [
+                                interpolate(
+                                     ticket.eatIn ? copy.ticketDining : copy.ticketTakeaway,
+                                     { number: ticket.short },
+                                ),
+                                ticket.guestTag,
+                           ]
+                                .filter(Boolean)
+                                .join(' · ')
                          : interpolate(copy.ticketLabel, {
                                 number: ticket.short,
                                 table: ticket.table,
@@ -78,6 +84,12 @@ export function TicketCard({
                               : ticket.table}
                     </span>
                     <span className="min-w-0 flex-1 text-sm text-white/70">
+                         {/* No table: who it is for, so it reaches the right guest */}
+                         {ticket.guestTag && (
+                              <span className="block truncate text-base font-bold text-white">
+                                   {ticket.guestTag}
+                              </span>
+                         )}
                          {interpolate(copy.ticket, {
                               number: ticket.short,
                               items: plural(locale, ticket.itemCount, m.staff.items),

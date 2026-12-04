@@ -24,6 +24,8 @@ export type StaffOrder = {
      takeaway: boolean
      /** No table, but the guest eats here (the POS New sale Dining tab) */
      eatIn: boolean
+     /** No table: the guest's name or number ("Dara", "No. 12"); '' when none */
+     guestTag: string
      sessionId: number
      status: OrderStatus
      source: OrderSource
@@ -69,6 +71,7 @@ function toStaffOrder(o: Order, locale: Locale, now: number): StaffOrder {
           tableId: relationId(o.table) ?? 0,
           takeaway: o.type === 'takeaway' || relationId(o.table) == null,
           eatIn: o.type === 'dine_in' && relationId(o.table) == null,
+          guestTag: o.guestTag ?? '',
           sessionId: relationId(o.session) ?? 0,
           status: o.status,
           source: o.source,

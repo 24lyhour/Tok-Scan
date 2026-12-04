@@ -57,12 +57,14 @@ export function PaidToday({
           invoices: paid.length,
           collected: cents(paid.reduce((s, inv) => s + inv.total, 0)),
           refunded: cents(paid.reduce((s, inv) => s + inv.refunded, 0)),
-          byMethod: [...new Set(paid.flatMap((inv) => inv.method ?? []))].map((method) => ({
+          // Each payment counts under its own method (a split payment under each of its parts)
+          byMethod: [...new Set(paid.flatMap((inv) => inv.methods))].map((method) => ({
                method,
                total: cents(
                     paid
-                         .filter((inv) => inv.method === method)
-                         .reduce((s, inv) => s + inv.total, 0),
+                         .flatMap((inv) => inv.payments)
+                         .filter((p) => p.method === method)
+                         .reduce((s, p) => s + p.amount, 0),
                ),
           })),
      }
@@ -111,7 +113,11 @@ export function PaidToday({
                                                   )}
                                              </td>
                                              <td className="px-4 py-2">
-                                                  {inv.method ? methods[inv.method] : ''}
+                                                  {inv.methods.length > 1
+                                                       ? `${copy.split.label} · ${inv.methods.map((x) => methods[x]).join(' + ')}`
+                                                       : inv.methods[0]
+                                                         ? methods[inv.methods[0]]
+                                                         : ''}
                                                   {inv.cash && (
                                                        <span className="tabular block text-xs text-ink-2">
                                                             {cashLine(inv.cash, copy)}
@@ -134,22 +140,23 @@ export function PaidToday({
                                                        <Printer aria-hidden className="size-4" />
                                                        {receiptLabel}
                                                   </a>
-                                                  {inv.paymentId && inv.refundable > 0 && (
-                                                       <RefundButton
-                                                            paymentId={inv.paymentId}
-                                                            invoice={inv.number}
-                                                            subtitle={[
-                                                                 inv.paymentNumber,
-                                                                 inv.method
-                                                                      ? methods[inv.method]
-                                                                      : '',
-                                                            ]
-                                                                 .filter(Boolean)
-                                                                 .join(' · ')}
-                                                            max={inv.refundable}
-                                                            staffMode={staffMode}
-                                                       />
-                                                  )}
+                                                  {inv.payments
+                                                       .filter((p) => p.refundable > 0)
+                                                       .map((p) => (
+                                                            <RefundButton
+                                                                 key={p.id}
+                                                                 paymentId={p.id}
+                                                                 invoice={inv.number}
+                                                                 subtitle={`${p.number} · ${methods[p.method]} · ${money(p.amount)}`}
+                                                                 max={p.refundable}
+                                                                 staffMode={staffMode}
+                                                                 method={
+                                                                      inv.payments.length > 1
+                                                                           ? methods[p.method]
+                                                                           : undefined
+                                                                 }
+                                                            />
+                                                       ))}
                                              </td>
                                         </tr>
                                    ))}

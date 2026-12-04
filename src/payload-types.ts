@@ -595,6 +595,7 @@ export interface Order {
   status: 'pending' | 'confirmed' | 'preparing' | 'ready' | 'served' | 'completed' | 'cancelled';
   source: 'qr' | 'waiter';
   note?: string | null;
+  guestTag?: string | null;
   items: {
     product?: (number | null) | Product;
     name:
@@ -1417,6 +1418,7 @@ export interface OrdersSelect<T extends boolean = true> {
   status?: T;
   source?: T;
   note?: T;
+  guestTag?: T;
   items?:
     | T
     | {

@@ -8,7 +8,8 @@ import { relationId } from '@/shared/lib/payload'
 /** How an order was paid: its invoice and the payment's method */
 export type OrderPayment = {
      invoice: string
-     method: Payment['method'] | null
+     /** How it was paid, in order (more than one: a split payment) */
+     methods: Payment['method'][]
 }
 
 /**
@@ -43,11 +44,13 @@ export async function paymentsOfOrders(
                invoice: { in: invoices.map((i) => i.id) },
           },
           select: { invoice: true, method: true },
+          sort: 'id',
           pagination: false,
           depth: 0,
           ...readAs,
      })
-     const methodOf = new Map(payments.map((p) => [relationId(p.invoice), p.method] as const))
+     const methodsOf = (invoiceId: number) =>
+          payments.filter((p) => relationId(p.invoice) === invoiceId).map((p) => p.method)
      const wanted = new Set(orderIds)
      const result: Record<number, OrderPayment> = {}
      for (const invoice of invoices) {
@@ -56,7 +59,7 @@ export async function paymentsOfOrders(
                if (id && wanted.has(id)) {
                     result[id] = {
                          invoice: invoice.number,
-                         method: methodOf.get(invoice.id) ?? null,
+                         methods: methodsOf(invoice.id),
                     }
                }
           }

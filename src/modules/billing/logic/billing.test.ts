@@ -12,6 +12,8 @@ import {
      quickAmounts,
      quickRiel,
      splitChange,
+     splitRemaining,
+     equalShare,
 } from './bill'
 import {
      invoiceMonth,
@@ -195,5 +197,34 @@ describe('numbers', () => {
           expect(transactionNumber(crypto.getRandomValues(new Uint8Array(8)))).toMatch(
                /^TXN-[2-9A-HJ-NP-Z]{8}$/,
           )
+     })
+})
+
+describe('splitRemaining', () => {
+     it('is what is left after the parts', () => {
+          expect(splitRemaining(30, [])).toBe(30)
+          expect(splitRemaining(30, [{ amount: 10 }])).toBe(20)
+          expect(splitRemaining(83.16, [{ amount: 40 }, { amount: 20.1 }])).toBe(23.06)
+     })
+     it('refuses parts of 0 or less, or paying the whole bill', () => {
+          expect(splitRemaining(30, [{ amount: 0 }])).toBeNull()
+          expect(splitRemaining(30, [{ amount: -5 }])).toBeNull()
+          expect(splitRemaining(30, [{ amount: 30 }])).toBeNull()
+          expect(splitRemaining(30, [{ amount: 20 }, { amount: 15 }])).toBeNull()
+     })
+})
+
+describe('equalShare', () => {
+     it('gives each guest the same, the cents left on the last payment', () => {
+          expect(equalShare(10, 2)).toBe(5)
+          expect(equalShare(10, 3)).toBe(3.33)
+          expect(splitRemaining(10, [{ amount: 3.33 }, { amount: 3.33 }])).toBe(3.34)
+          expect(equalShare(83.16, 4)).toBe(20.79)
+          expect(equalShare(0.05, 4)).toBe(0.01)
+     })
+     it('is 0 when it cannot be split', () => {
+          expect(equalShare(10, 1)).toBe(0)
+          expect(equalShare(0, 3)).toBe(0)
+          expect(equalShare(10, 2.5)).toBe(0)
      })
 })

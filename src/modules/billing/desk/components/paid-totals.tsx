@@ -79,10 +79,17 @@ export function PaidTodayHeader({ title, totals }: { title: string; totals: Paid
                {on && (
                     <dl
                          aria-label={m.desk.autoTotal}
-                         className="flex flex-wrap items-baseline gap-x-6 gap-y-2 border-b border-line bg-brand-50/40 px-4 py-3 text-sm"
+                         className="flex flex-wrap items-baseline gap-x-6 gap-y-2 border-b border-line bg-brand-50 px-4 py-3 text-sm"
                     >
                          {items.map(({ label, value, strong }) => (
-                              <div key={label} className="flex items-baseline gap-1.5">
+                              <div
+                                   key={label}
+                                   className={cn(
+                                        'flex items-baseline gap-1.5',
+                                        // Net: what the day brought in, on its own white chip
+                                        strong && 'rounded-lg bg-white px-2.5 py-1 shadow-sm',
+                                   )}
+                              >
                                    <dt className="text-xs text-ink-3">{label}</dt>
                                    <dd
                                         className={cn(

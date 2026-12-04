@@ -7,6 +7,7 @@ import { shiftsFor, timeOf } from '@/modules/tenancy/rules'
 import type { StaffShift } from '@/payload-types'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 
+import type { MoneyTaken } from '../logic/money-taken'
 import { asShiftReport, type ShiftReport, type ShiftSales } from '../logic/shift-sales'
 import {
      breakMs,
@@ -23,6 +24,7 @@ import {
      openShiftOf,
      plannedNow,
      recordOf,
+     moneyIn,
      salesIn,
 } from '../server/shifts'
 
@@ -80,13 +82,15 @@ export async function loadMyShift() {
           lateMinutes: number
           earlyMinutes: number
           sales: ShiftSales
+          money: MoneyTaken
      } | null = null
      if (open) {
           const record = recordOf(open)
-          const sales = await salesIn(payload, outlet.id, member.id, {
-               from: record.clockIn,
-               to: endOf(record, now),
-          })
+          const window = { from: record.clockIn, to: endOf(record, now) }
+          const [sales, money] = await Promise.all([
+               salesIn(payload, outlet.id, member.id, window),
+               moneyIn(payload, outlet.id, member.id, window),
+          ])
           current = {
                record,
                shiftName: open.shift?.name ?? '',
@@ -96,6 +100,7 @@ export async function loadMyShift() {
                lateMinutes: lateMinutes(record),
                earlyMinutes: earlyMinutes(record),
                sales,
+               money,
           }
      }
 

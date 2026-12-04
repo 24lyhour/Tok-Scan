@@ -6,6 +6,8 @@ import { useRef } from 'react'
 import { useTranslations } from '@/i18n/client'
 import { formatDate, formatMoney, interpolate, localizeDigits } from '@/shared/i18n/format'
 
+import type { PaymentMethod } from '@/modules/billing/rules'
+
 import type { ShiftCloser } from '../collections/staff-shifts/constants'
 import type { ShiftReport } from '../logic/shift-sales'
 import { clockLabel, durationLabel } from './staff-ui'
@@ -23,7 +25,16 @@ export type ReportShift = {
  * The end-of-shift report (Module 12 spec §1): time worked, breaks and the person's sales, as saved
  * when the shift closed. "Print" prints this card only (the `data-printing` print rule).
  */
-export function ShiftReportCard({ staffName, shift }: { staffName: string; shift: ReportShift }) {
+export function ShiftReportCard({
+     staffName,
+     shift,
+     methods,
+}: {
+     staffName: string
+     shift: ReportShift
+     /** The payment methods' names (billing's texts) */
+     methods: Record<PaymentMethod, string>
+}) {
      const { m, locale } = useTranslations('staff')
      const copy = m.report
      const ref = useRef<HTMLElement>(null)
@@ -70,6 +81,18 @@ export function ShiftReportCard({ staffName, shift }: { staffName: string; shift
                [copy.cancelled, `${count(r.cancelled)} · ${money(r.cancelledValue)}`],
                [copy.steps, count(r.steps)],
           )
+          // The money they took (reports saved before 2026-12-04 have none)
+          if (r.money) {
+               rows.push(
+                    [copy.bills, count(r.money.bills)],
+                    [copy.collected, money(r.money.collected)],
+                    ...r.money.byMethod.map(
+                         (x) => [`· ${methods[x.method]}`, money(x.total)] as [string, string],
+                    ),
+                    [copy.refunds, `${count(r.money.refunds)} · −${money(r.money.refunded)}`],
+                    [copy.netTaken, money(r.money.net)],
+               )
+          }
      }
 
      return (
@@ -96,7 +119,7 @@ export function ShiftReportCard({ staffName, shift }: { staffName: string; shift
                               <dt className="text-ink-3">{label}</dt>
                               <dd
                                    className={
-                                        label === copy.total
+                                        label === copy.total || label === copy.netTaken
                                              ? 'tabular text-right font-bold text-ink'
                                              : 'tabular text-right font-medium text-ink'
                                    }

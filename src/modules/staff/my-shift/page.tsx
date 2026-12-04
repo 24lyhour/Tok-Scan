@@ -1,4 +1,13 @@
-import { Banknote, Ban, ClipboardList, Receipt } from 'lucide-react'
+import {
+     Banknote,
+     Ban,
+     ClipboardList,
+     HandCoins,
+     Receipt,
+     ReceiptText,
+     Undo2,
+     Wallet,
+} from 'lucide-react'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 
@@ -30,6 +39,7 @@ export async function myShiftMetadata(): Promise<Metadata> {
 export async function MyShiftPage() {
      const view = await loadMyShift()
      const { m, locale } = await getTranslations('staff')
+     const methods = (await getTranslations('billing', locale)).m.methods
      const copy = m.myShift
      const { member, current, assigned, plan } = view
      const state = !current ? 'off' : current.onBreakSince !== null ? 'break' : 'on'
@@ -160,6 +170,97 @@ export async function MyShiftPage() {
                     </section>
 
                     {current && (
+                         <section aria-labelledby="my-money" className="space-y-3">
+                              <h2 id="my-money" className="font-semibold text-ink">
+                                   {copy.money.title}
+                              </h2>
+                              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                                   <StatCard
+                                        label={copy.money.bills}
+                                        icon={ReceiptText}
+                                        value={
+                                             <CountUp value={current.money.bills} locale={locale} />
+                                        }
+                                        footer={
+                                             <StatNote>
+                                                  {interpolate(copy.money.payments, {
+                                                       count: localizeDigits(
+                                                            current.money.payments,
+                                                            locale,
+                                                       ),
+                                                  })}
+                                             </StatNote>
+                                        }
+                                   />
+                                   <StatCard
+                                        label={copy.money.collected}
+                                        icon={Wallet}
+                                        value={
+                                             <CountUp
+                                                  value={current.money.collected}
+                                                  format="cents"
+                                                  locale={locale}
+                                             />
+                                        }
+                                   />
+                                   <StatCard
+                                        label={copy.money.refunds}
+                                        icon={Undo2}
+                                        value={
+                                             <CountUp
+                                                  value={current.money.refunded}
+                                                  format="cents"
+                                                  locale={locale}
+                                             />
+                                        }
+                                        footer={
+                                             <StatNote>
+                                                  {localizeDigits(current.money.refunds, locale)}
+                                             </StatNote>
+                                        }
+                                   />
+                                   <StatCard
+                                        label={copy.money.net}
+                                        icon={HandCoins}
+                                        className="bg-brand-50"
+                                        value={
+                                             <CountUp
+                                                  value={current.money.net}
+                                                  format="cents"
+                                                  locale={locale}
+                                             />
+                                        }
+                                   />
+                              </div>
+                              {current.money.payments === 0 && current.money.refunds === 0 ? (
+                                   <p className="rounded-2xl border border-dashed border-line bg-white p-4 text-center text-sm text-ink-3">
+                                        {copy.money.empty}
+                                   </p>
+                              ) : (
+                                   <dl
+                                        aria-label={copy.money.byMethod}
+                                        className="flex flex-wrap items-baseline gap-x-6 gap-y-2 rounded-2xl border border-line bg-brand-50 px-4 py-3 text-sm"
+                                   >
+                                        {current.money.byMethod.map((x) => (
+                                             <div
+                                                  key={x.method}
+                                                  className="flex items-baseline gap-1.5"
+                                             >
+                                                  <dt className="text-xs text-ink-3">
+                                                       {methods[x.method]}
+                                                  </dt>
+                                                  <dd className="tabular font-semibold text-ink">
+                                                       {money(x.total)}
+                                                  </dd>
+                                             </div>
+                                        ))}
+                                   </dl>
+                              )}
+                              <p className="text-xs text-ink-3">{copy.money.note}</p>
+                         </section>
+                    )}
+
+                    {current && (
                          <section aria-labelledby="my-sales" className="space-y-3">
                               <h2 id="my-sales" className="font-semibold text-ink">
                                    {copy.sales.title}
@@ -281,6 +382,7 @@ export async function MyShiftPage() {
                                              key={shift.id}
                                              staffName={member.name}
                                              shift={shift}
+                                             methods={methods}
                                         />
                                    ))}
                               </div>

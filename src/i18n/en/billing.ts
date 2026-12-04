@@ -145,6 +145,28 @@ export type BillingContent = {
           refundedAll: string
           /** `{amount}` */
           refundedPart: string
+          /** Split payment (decided 2026-12-04): parts by KHQR / card / other, cash pays the rest */
+          split: {
+               label: string
+               button: string
+               cancel: string
+               hint: string
+               amount: string
+               /** `{method}` · `{amount}` */
+               add: string
+               parts: string
+               left: string
+               /** `{method}` `{amount}` */
+               remove: string
+               tooMuch: string
+               equal: string
+               /** `{count}` guests · `{amount}` each */
+               ways: string
+               pickMethod: string
+               progress: string
+               /** `{paid}` of `{total}` */
+               paidOf: string
+          }
           paidToday: string
           /** Paid today: the totals switch, and its invoice count */
           autoTotal: string
@@ -537,6 +559,23 @@ export const billing: BillingContent = {
                'Refunds need a Manager or the owner and are kept in the ledger. Cash comes out of the drawer.',
           refundedAll: 'Refunded',
           refundedPart: 'Refunded {amount}',
+          split: {
+               label: 'Split',
+               button: 'Split payment',
+               cancel: 'Pay in one go',
+               hint: 'Add each KHQR, card or other part with its amount. The last payment (cash or any method) pays what is left.',
+               amount: 'Amount',
+               add: 'Add {method} · {amount}',
+               parts: 'Parts',
+               left: 'Left to pay',
+               remove: 'Remove {method} {amount}',
+               tooMuch: 'A part must be less than what is left. To pay all of it, confirm it as the last payment.',
+               equal: 'Split evenly',
+               ways: 'Split between {count} guests: {amount} each',
+               pickMethod: 'Pick KHQR, card or other to add a part. Cash pays what is left.',
+               progress: 'Paid so far',
+               paidOf: '{paid} of {total} paid',
+          },
           paidToday: 'Paid today',
           autoTotal: 'Auto total',
           invoices: 'Invoices',
@@ -549,7 +588,7 @@ export const billing: BillingContent = {
                actions: 'Actions',
           },
           nonePaid: 'No payment yet today.',
-          soon: 'KHQR with automatic bank confirmation, ABA PayWay and split bills come next.',
+          soon: 'KHQR with automatic bank confirmation, ABA PayWay and splitting a bill by dish come next.',
      },
      pos: {
           tables: 'Tables',

@@ -149,7 +149,36 @@ invoice status (#25), rounding (#26), Served → Completed when the bill is paid
     an order for its dishes and actions: **Open bill** (its ticket, while not paid) and **Receipt**
     (the 80 mm receipt in a new tab, once paid).
 
+17. **Name or number on a New sale (decided 2026-12-04):** the New sale ticket has an optional
+    **Name or number** box ("Dara", "No. 12", max 30), for Dine-in and Takeaway alike, saved on the
+    order (`orders.guestTag`). It shows after the sale's name on the POS ("Dine-in #0007 · Dara"),
+    big on the kitchen ticket, on Orders, the POS Orders panel (searchable) and the receipt.
+
+18. **Split payment (decided 2026-12-04):** in Take payment, **Split payment** opens a list of
+    parts: KHQR / card / other, each with its amount (and reference; Other needs one), at most 5,
+    each less than what is left. The last payment pays **what is left**: cash (with change, into
+    the drawer) or any method. Confirm saves it all at once in the same transaction as one invoice
+    with **one payment per part** (`splitRemaining`), so each part shows in Transactions and the
+    drawer, and is refunded on its own (Paid today: "Refund · KHQR"). The receipt, the guest
+    receipt, the Paid screen and Sales Reports list every part ("KHQR + Cash").
+    Easier splitting: **Split evenly ÷2 / ÷3 / ÷4** types each guest's share (rounded down to the
+    cent, `equalShare`; the cents left go on the last payment) and types it again after each part
+    until the last guest; the keypad types the part's amount; **Enter** adds the part; a bar shows
+    "$x of $y paid".
+
+19. **Forms kept on the device (decided 2026-12-04):** what the cashier typed in Take payment
+    (method, cash received, split parts, reference) is kept in the browser per visit
+    (`tok-scan:pay:<visit>`, `usePersistedState`) — closing the sheet, a reload or a crash loses
+    nothing; it is cleared once paid (or "already paid"), parts no longer valid for the bill are
+    dropped, and drafts over a day old go. The New sale's Name or number is kept with its cart.
+    Nothing is saved on the server before Confirm.
+
 ## 2. Rules
+
+- **A payment is one database transaction (decided 2026-12-04):** the invoice, its payment and the
+  orders marked paid are saved together or not at all (`payBill`, Payload `beginTransaction`), so a
+  failure half-way never leaves a "paid" invoice with no payment. Closing the visit comes after,
+  best effort (a visit left open shows Close on the POS).
 
 - **Who:** the owner, or staff with **Process payments** (Manager, Cashier — guide p.17). The guest
   bill page is public, but only for the table's QR key; the paid receipt only through the signed link
@@ -190,7 +219,8 @@ invoice status (#25), rounding (#26), Served → Completed when the bill is paid
   by hand.
 - Fixed-amount and per-item discounts; a central audit log page.
 - Payment methods, discounts and refunds in Sales Reports (they still read the orders).
-- Split and partial payments (Growth plan), Invoice status _Partial_.
+- Split by items into separate invoices (one per guest), and an invoice left part-paid
+  (status _Partial_): a split payment is paid in full at once.
 - Several drawers / counters per branch, the drawer per staff shift, a cash-up report in Sales
   Reports.
 - PDF / emailed receipt, receipt verify QR, printing straight to a printer without the browser dialog.

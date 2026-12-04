@@ -17,6 +17,7 @@ const T: SheetTexts = {
           items: 'Item sales',
           orders: 'Order list',
           staff: 'Sales by staff',
+          collected: 'Collected by staff',
           shifts: 'Staff shifts',
           journal: 'Journal',
      },
@@ -55,7 +56,11 @@ const T: SheetTexts = {
           worked: 'Worked',
           breaks: 'Breaks',
           served: 'Orders served',
+          bills: 'Bills paid',
+          collected: 'Collected',
+          netTaken: 'Net taken',
      },
+     methods: { cash: 'Cash', khqr: 'KHQR', aba: 'ABA PayWay', card: 'Card', other: 'Other' },
      allDay: 'All day',
      outside: 'Outside shifts',
      dayTotal: 'Day total',
@@ -127,7 +132,7 @@ describe('buildSheets', () => {
           expect(
                buildSheets(report, ['journal', 'summary'], T, options).map((s) => s.name),
           ).toEqual(['Summary by shift', 'Journal'])
-          expect(buildSheets(report, EXPORT_SHEETS, T, options)).toHaveLength(6)
+          expect(buildSheets(report, EXPORT_SHEETS, T, options)).toHaveLength(7)
      })
 
      it('summary: a row per shift, the day total, the grand total', () => {
@@ -262,5 +267,54 @@ describe('shiftLabel / shiftToken', () => {
           expect(shiftToken(null)).toBe('outside')
           expect(shiftToken({ key: 'all-day', name: '' })).toBe('all-day')
           expect(shiftToken({ key: 'x', name: 'Night' })).toBe('Night')
+     })
+})
+
+describe('the Collected by staff sheet', () => {
+     it('has a column per method used, and the totals', () => {
+          const [sheet] = buildSheets(report, ['collected'], T, {
+               multiBranch: false,
+               timeOf: () => '',
+               collected: [
+                    {
+                         name: 'Dara',
+                         bills: 3,
+                         payments: 4,
+                         collected: 40,
+                         byMethod: [
+                              { method: 'cash', total: 25 },
+                              { method: 'khqr', total: 15 },
+                         ],
+                         refunds: 1,
+                         refunded: 5,
+                         net: 35,
+                    },
+                    {
+                         name: 'Owner',
+                         bills: 1,
+                         payments: 1,
+                         collected: 8.5,
+                         byMethod: [{ method: 'card', total: 8.5 }],
+                         refunds: 0,
+                         refunded: 0,
+                         net: 8.5,
+                    },
+               ],
+          })
+          expect(sheet.columns.map((c) => c.header)).toEqual([
+               'Staff',
+               'Bills paid',
+               'Cash',
+               'KHQR',
+               'Card',
+               'Collected',
+               'Refunds',
+               'Net taken',
+          ])
+          expect(sheet.rows.map((r) => r.cells)).toEqual([
+               ['Dara', 3, 25, 15, null, 40, 5, 35],
+               ['Owner', 1, null, null, 8.5, 8.5, null, 8.5],
+               ['Total', 4, 25, 15, 8.5, 48.5, 5, 43.5],
+          ])
      })
 })

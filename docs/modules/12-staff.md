@@ -19,6 +19,17 @@ with a 4-digit PIN". Decisions taken with the product owner on 2026-12-02 are ma
 5. Every order step a staff member does (accept, prepare, serve, cancel, close the table) is saved
    under their name **and** their id. Sales Reports → By staff shows the sales by staff (as before)
    plus every staff shift of the period with its report; the Excel file gets a **Staff shifts** sheet.
+6. **Money each person took (decided 2026-12-04):** "sales" above means orders a person marked
+   Served, which says nothing about a cashier's till (a takeaway they charged may be served by
+   someone else). So, from the payments and refunds (each names who did it, `staff` / `by`):
+   - **My shift → Payments I took:** bills paid, collected, refunds given, net taken, and per method
+     (Cash, KHQR, Card…) — each part of a split payment counts on its own. Saved in the
+     end-of-shift report (`report.money`; reports saved before have none).
+   - **Sales Reports → By staff → Collected by staff:** the same per person for the report's days,
+     branches and shifts (each payment placed by its own time); the owner shows by name. The Excel
+     file gets a **Collected by staff** sheet (a column per method used). The served view stays,
+     renamed **Orders served by staff**.
+   One calculation for both (`moneyTaken`, staff/logic/money-taken.ts).
 
 ## 2. Roles & permissions (decided: the guide's roles)
 

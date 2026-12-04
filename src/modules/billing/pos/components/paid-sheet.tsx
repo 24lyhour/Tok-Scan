@@ -21,12 +21,13 @@ import { posHref } from '../href'
 export function PaidSheet({
      invoice,
      total,
-     method,
+     methods,
      change,
 }: {
      invoice: string
      total: number
-     method: PaymentMethod | null
+     /** How it was paid, in order (more than one: a split payment, "KHQR + Cash") */
+     methods: PaymentMethod[]
      /** Cash given back, dollars and Riel */
      change: { usd: number; khr: number }
 }) {
@@ -50,7 +51,11 @@ export function PaidSheet({
                          <span className="tabular block text-3xl font-bold text-ink">
                               {formatMoney(total, 'USD', { cents: true })}
                          </span>
-                         {method && <span className="text-sm text-ink-2">{m.methods[method]}</span>}
+                         {methods.length > 0 && (
+                              <span className="text-sm text-ink-2">
+                                   {methods.map((x) => m.methods[x]).join(' + ')}
+                              </span>
+                         )}
                     </p>
                     {(change.usd > 0 || change.khr > 0) && (
                          <p className="rounded-2xl bg-saffron-50 px-4 py-3 text-base font-semibold text-ink">

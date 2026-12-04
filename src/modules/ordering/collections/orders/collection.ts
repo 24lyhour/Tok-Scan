@@ -81,6 +81,14 @@ export const Orders: CollectionConfig = {
           },
           { name: 'note', type: 'textarea', maxLength: ORDER_LIMITS.orderNote, access: serverOnly },
           {
+               // A sale with no table (POS New sale): the guest's name or number, so staff know who
+               // to bring it to or call ("Dara", "No. 12") — decided 2026-12-04
+               name: 'guestTag',
+               type: 'text',
+               maxLength: ORDER_LIMITS.guestTag,
+               access: serverOnly,
+          },
+          {
                name: 'items',
                type: 'array',
                required: true,

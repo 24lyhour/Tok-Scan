@@ -75,9 +75,14 @@ export function KitchenBoard({
                for (const t of fresh) {
                     toast.info(
                          t.takeaway
-                              ? interpolate(t.eatIn ? copy.newDining : copy.newTakeaway, {
-                                     number: t.short,
-                                })
+                              ? [
+                                     interpolate(t.eatIn ? copy.newDining : copy.newTakeaway, {
+                                          number: t.short,
+                                     }),
+                                     t.guestTag,
+                                ]
+                                     .filter(Boolean)
+                                     .join(' · ')
                               : interpolate(copy.newTicket, { table: t.table }),
                     )
                }

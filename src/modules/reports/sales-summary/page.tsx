@@ -424,12 +424,27 @@ export async function SalesSummaryPage({
                     />
                ) : section === 'staff' ? (
                     <div className="space-y-4">
+                         {/* The money each person took (decided 2026-12-04), then who served what */}
+                         <ReportCard title={s.sheets.collected}>
+                              {sheet('collected') && sheet('collected')!.rows.length > 1 ? (
+                                   <SheetTable
+                                        sheet={sheet('collected')!}
+                                        label={s.sheets.collected}
+                                   />
+                              ) : (
+                                   <p className="text-sm text-ink-3">{s.collectedEmpty}</p>
+                              )}
+                              <p className="mt-3 text-xs text-ink-3">{s.collectedNote}</p>
+                         </ReportCard>
                          {empty ? (
                               <Note>{s.empty}</Note>
                          ) : (
-                              <ReportCard title={s.staff}>
+                              <ReportCard title={s.sheets.staff}>
                                    {sheet('staff') && (
-                                        <SheetTable sheet={sheet('staff')!} label={s.staff} />
+                                        <SheetTable
+                                             sheet={sheet('staff')!}
+                                             label={s.sheets.staff}
+                                        />
                                    )}
                                    <p className="mt-3 text-xs text-ink-3">{s.staffNote}</p>
                               </ReportCard>

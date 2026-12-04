@@ -100,6 +100,8 @@ export async function createOrder(
           servedAtOnce?: boolean
           /** With no table: Takeaway (default) or Dining — eats here without a table chosen */
           type?: OrderType
+          /** No table: the guest's name or number ("Dara", "No. 12") */
+          guestTag?: string
      },
 ): Promise<{ id: number; number: string; sessionId: number }> {
      const { organization, outlet, table } = where
@@ -153,6 +155,7 @@ export async function createOrder(
                          outlet: outlet.id,
                          table: table?.id ?? null,
                          type,
+                         guestTag: order.guestTag || null,
                          session: session.id,
                          number,
                          status: order.servedAtOnce ? 'served' : 'pending',

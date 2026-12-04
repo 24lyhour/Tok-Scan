@@ -136,7 +136,10 @@ export const reports = {
           empty: 'No orders in these business days.',
           staff: 'Sales by staff',
           staffNote:
-               'Who served each order. Once billing is on, this becomes the cashier who took the payment.',
+               'Who marked each order Served. The money each person took is in Collected by staff.',
+          collectedNote:
+               'Per person: the payments they confirmed (each part of a split payment counts), less the refunds they gave back, in these business days and shifts. The owner shows by name.',
+          collectedEmpty: 'No payments taken in these business days.',
           items: 'Item sales',
           journal: 'Journal',
           staffShifts: 'Staff shifts',
@@ -233,6 +236,9 @@ export const reports = {
                worked: 'Worked',
                breaks: 'Breaks',
                served: 'Orders served',
+               bills: 'Bills paid',
+               collected: 'Collected',
+               netTaken: 'Net taken',
           },
           accounts: {
                clearing: 'Payments clearing',
@@ -244,7 +250,8 @@ export const reports = {
                summary: 'Summary by shift',
                items: 'Item sales',
                orders: 'Order list',
-               staff: 'Sales by staff',
+               staff: 'Orders served by staff',
+               collected: 'Collected by staff',
                shifts: 'Staff shifts',
                journal: 'Journal',
           },

@@ -1,15 +1,25 @@
 'use client'
 
-import { Banknote, CreditCard, Delete, QrCode, Wallet, type LucideIcon } from 'lucide-react'
+import {
+     Banknote,
+     CreditCard,
+     Delete,
+     QrCode,
+     Split,
+     Wallet,
+     X,
+     type LucideIcon,
+} from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useState, useTransition } from 'react'
+import { type KeyboardEvent, useEffect, useTransition } from 'react'
 
 import { useTranslations } from '@/i18n/client'
 import { inputClass } from '@/shared/components/form'
 import { toast } from '@/shared/components/toast'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formatMoney, interpolate, usdToKhr } from '@/shared/i18n/format'
+import { usePersistedState } from '@/shared/lib/use-persisted-state'
 import { cn } from '@/shared/lib/utils'
 
 import {
@@ -23,11 +33,14 @@ import {
      cashChange,
      type ChangeMode,
      defaultChangeMode,
+     equalShare,
      quickAmounts,
      quickRiel,
      splitChange,
+     splitRemaining,
 } from '../../logic/bill'
 import { KEYPAD_KEYS, pressKey, pressRielKey } from '../../logic/keypad'
+import type { SplitPart } from '../../validation/billing.schema'
 import { takePayment } from '../actions'
 
 const ICON: Record<CounterMethod, LucideIcon> = {
@@ -35,6 +48,56 @@ const ICON: Record<CounterMethod, LucideIcon> = {
      khqr: QrCode,
      card: CreditCard,
      other: Wallet,
+}
+
+/** What the cashier typed in Take payment, kept per visit until it is paid */
+type Draft = {
+     method: CounterMethod
+     received: string
+     receivedKhr: string
+     /** Which field the keypad and the quick amounts fill */
+     field: 'usd' | 'khr'
+     /** Picked by the cashier; else the default for this change */
+     picked: ChangeMode | null
+     reference: string
+     splitOn: boolean
+     parts: SplitPart[]
+     /** The next part's amount */
+     partAmount: string
+     /** Split evenly between this many guests (the next share is typed in after each part) */
+     ways: number | null
+     savedAt: number
+}
+const EMPTY_DRAFT: Draft = {
+     method: 'cash',
+     received: '',
+     receivedKhr: '',
+     field: 'usd',
+     picked: null,
+     reference: '',
+     splitOn: false,
+     parts: [],
+     partAmount: '',
+     ways: null,
+     savedAt: 0,
+}
+const DRAFT_KEY = 'tok-scan:pay:'
+const SPLIT_WAYS = [2, 3, 4] as const
+/** A draft left by a visit paid elsewhere (another till, the guest's phone) goes after a day */
+function forgetOldDrafts() {
+     try {
+          const old = Date.now() - 24 * 60 * 60 * 1000
+          for (let i = window.localStorage.length - 1; i >= 0; i--) {
+               const key = window.localStorage.key(i)
+               if (!key?.startsWith(DRAFT_KEY)) continue
+               const savedAt = (
+                    JSON.parse(window.localStorage.getItem(key) ?? '{}') as Partial<Draft>
+               ).savedAt
+               if (!savedAt || savedAt < old) window.localStorage.removeItem(key)
+          }
+     } catch {
+          // Storage off or a stray value: nothing to tidy
+     }
 }
 
 const chip = (on: boolean) =>
@@ -53,6 +116,9 @@ const chip = (on: boolean) =>
  *   drawer has the Riel), dollars, or Riel. Only while the cash drawer is open;
  * - KHQR / card / other: staff check the money arrived (bank app, terminal, wallet), note the
  *   reference if they like (Other: which wallet — required), and confirm.
+ * - **Split payment** (decided 2026-12-04): add KHQR / card / other parts, each with its amount;
+ *   the last payment (cash with its change, or any method) pays what is left. All of it is saved
+ *   at once on Confirm (one invoice, one payment per part) — nothing is kept before.
  */
 export function PaymentPanel({
      sessionId,
@@ -77,22 +143,50 @@ export function PaymentPanel({
      const copy = m.desk
      const posCopy = m.pos
      const router = useRouter()
-     const [method, setMethod] = useState<CounterMethod>('cash')
-     const [received, setReceived] = useState('')
-     const [receivedKhr, setReceivedKhr] = useState('')
-     // Which field the keypad and the quick amounts fill
-     const [field, setField] = useState<'usd' | 'khr'>('usd')
-     // Picked by the cashier; else the default for this change
-     const [picked, setPicked] = useState<ChangeMode | null>(null)
-     const [reference, setReference] = useState('')
      const [pending, startTransition] = useTransition()
+     // What the cashier typed, kept on this device per visit until it is paid (closing the sheet,
+     // a reload or a crash loses nothing)
+     const [saved, setDraft, clearDraft] = usePersistedState<Draft>(
+          `${DRAFT_KEY}${sessionId}`,
+          EMPTY_DRAFT,
+     )
+     const patch = (next: Partial<Draft> | ((d: Draft) => Partial<Draft>)) =>
+          setDraft((d) => ({
+               ...EMPTY_DRAFT,
+               ...d,
+               ...(typeof next === 'function' ? next(d) : next),
+               savedAt: Date.now(),
+          }))
+     useEffect(() => forgetOldDrafts(), [])
+     // Over the defaults: a draft saved by an older version still works
+     const draft: Draft = { ...EMPTY_DRAFT, ...saved }
+     const { method, received, receivedKhr, field, picked, reference, splitOn, partAmount, ways } =
+          draft
+     const setMethod = (v: CounterMethod) => patch({ method: v })
+     const setReceived = (v: string) => patch({ received: v })
+     const setReceivedKhr = (v: string) => patch({ receivedKhr: v })
+     const setField = (v: Draft['field']) => patch({ field: v })
+     const setPicked = (v: ChangeMode) => patch({ picked: v })
+     const setReference = (v: string) => patch({ reference: v })
+     const setPartAmount = (v: string) => patch({ partAmount: v, ways: null })
+     // Split payment: the parts added so far — dropped if the bill changed under them (a part
+     // can't be more than the new total)
+     const parts =
+          Array.isArray(draft.parts) &&
+          draft.parts.length &&
+          splitRemaining(total, draft.parts) !== null
+               ? draft.parts
+               : []
+     // What the last payment pays: all of it, or what the parts leave
+     const due = (parts.length ? splitRemaining(total, parts) : total) ?? 0
+     const paidSoFar = Math.round((total - due) * 100) / 100
      const riel = rate > 0
      const usd = Number(received || 0)
      const khr = riel ? Number(receivedKhr || 0) : 0
      const entered = received.trim() !== '' || (riel && receivedKhr.trim() !== '')
      const owed =
           entered && Number.isFinite(usd) && Number.isFinite(khr)
-               ? cashChange(total, { usd, khr }, rate)
+               ? cashChange(due, { usd, khr }, rate)
                : null
      const rielAvailable = rielInDrawer + khr
      const mode = picked ?? defaultChangeMode(owed ?? 0, rate, rielAvailable)
@@ -100,21 +194,66 @@ export function PaymentPanel({
      const rielShort = change !== null && change.khr > rielAvailable
      const money = (v: number) => formatMoney(v, 'USD', { cents: true })
      const cash = method === 'cash'
-     const ready = cash
-          ? drawerOpen && change !== null && !rielShort
-          : method !== 'other' || reference.trim() !== ''
+     const ready =
+          due > 0 &&
+          (cash
+               ? drawerOpen && change !== null && !rielShort
+               : method !== 'other' || reference.trim() !== '')
+     // Split: the next part (a KHQR / card / other amount less than what is left)
+     const part = Number(partAmount || 0)
+     const partTooMuch = partAmount.trim() !== '' && part >= due
+     const canAddPart =
+          !cash &&
+          part > 0 &&
+          !partTooMuch &&
+          parts.length < PAYMENT_LIMITS.parts &&
+          (method !== 'other' || reference.trim() !== '')
+     const addPart = () => {
+          if (!canAddPart) return
+          const amount = Math.round(part * 100) / 100
+          const next = [...parts, { method, amount, reference: reference.trim() }]
+          const left = splitRemaining(total, next) ?? 0
+          // Split evenly: the next guest's share is typed in already — not for the last guest,
+          // who pays what is left as the last payment
+          const share = ways && next.length < ways - 1 ? equalShare(total, ways) : 0
+          patch({
+               parts: next,
+               partAmount: share > 0 && share < left ? share.toFixed(2) : '',
+               reference: '',
+          })
+     }
+     const removePart = (i: number) => patch({ parts: parts.filter((_, j) => j !== i) })
+     const toggleSplit = () => patch({ splitOn: !splitOn, parts: [], partAmount: '', ways: null })
+     // Split evenly between 2, 3, 4 guests: each pays the same (the cents left go on the last)
+     const pickWays = (n: number) => patch({ ways: n, partAmount: equalShare(total, n).toFixed(2) })
+     // Enter adds the part (amount or reference field)
+     const addOnEnter = (e: KeyboardEvent<HTMLInputElement>) => {
+          if (e.key !== 'Enter' || !splitOn || cash) return
+          e.preventDefault()
+          addPart()
+     }
 
      const confirm = () =>
           startTransition(async () => {
                const result = await takePayment(
                     cash
-                         ? { sessionId, method, received: usd, receivedKhr: khr, changeIn: mode }
-                         : { sessionId, method, reference: reference.trim() },
+                         ? {
+                                sessionId,
+                                parts,
+                                method,
+                                received: usd,
+                                receivedKhr: khr,
+                                changeIn: mode,
+                           }
+                         : { sessionId, parts, method, reference: reference.trim() },
                )
                if (!result.ok) {
                     toast.error(m.errors[result.error])
+                    // Paid already (another till): what was typed here is of no use
+                    if (result.error === 'alreadyPaid') clearDraft()
                     return
                }
+               clearDraft()
                // The POS shows "Paid" itself (change, Print receipt); elsewhere a toast says it
                if (onPaid) {
                     onPaid({ invoice: result.invoice })
@@ -132,10 +271,30 @@ export function PaymentPanel({
                router.refresh()
           })
 
+     // The keypad types into the field last tapped (cash), or the part's amount (split, KHQR / card / other)
      const press = (key: (typeof KEYPAD_KEYS)[number]) =>
-          field === 'khr'
-               ? setReceivedKhr((v) => pressRielKey(v, key))
-               : setReceived((v) => pressKey(v, key))
+          patch((d) =>
+               !cash
+                    ? { partAmount: pressKey(d.partAmount, key), ways: null }
+                    : d.field === 'khr'
+                      ? { receivedKhr: pressRielKey(d.receivedKhr, key) }
+                      : { received: pressKey(d.received, key) },
+          )
+     const keypad = (
+          <div role="group" aria-label={posCopy.keypad} className="mt-2 grid grid-cols-3 gap-1.5">
+               {KEYPAD_KEYS.map((key) => (
+                    <button
+                         key={key}
+                         type="button"
+                         aria-label={key === 'back' ? posCopy.backspace : key}
+                         onClick={() => press(key)}
+                         className="tabular flex h-11 items-center justify-center rounded-xl border border-line bg-white text-lg font-semibold text-ink hover:bg-paper active:bg-brand-50"
+                    >
+                         {key === 'back' ? <Delete aria-hidden className="size-5" /> : key}
+                    </button>
+               ))}
+          </div>
+     )
 
      const receivedField = (which: 'usd' | 'khr') => {
           const isUsd = which === 'usd'
@@ -214,6 +373,126 @@ export function PaymentPanel({
                          )}
                     </span>
                </p>
+               <div className="space-y-2">
+                    <button
+                         type="button"
+                         aria-pressed={splitOn}
+                         onClick={toggleSplit}
+                         className={cn(chip(splitOn), 'inline-flex items-center gap-1.5')}
+                    >
+                         <Split aria-hidden className="size-4" />
+                         {splitOn ? copy.split.cancel : copy.split.button}
+                    </button>
+                    {splitOn && (
+                         <div className="space-y-2 rounded-xl border border-line bg-paper/60 p-3">
+                              <p className="text-xs text-ink-2">{copy.split.hint}</p>
+                              <div
+                                   role="group"
+                                   aria-label={copy.split.equal}
+                                   className="flex flex-wrap items-center gap-2"
+                              >
+                                   <span className="text-xs font-medium text-ink-2">
+                                        {copy.split.equal}
+                                   </span>
+                                   {SPLIT_WAYS.map((n) => {
+                                        const share = equalShare(total, n)
+                                        return (
+                                             <button
+                                                  key={n}
+                                                  type="button"
+                                                  aria-pressed={ways === n}
+                                                  aria-label={interpolate(copy.split.ways, {
+                                                       count: n,
+                                                       amount: money(share),
+                                                  })}
+                                                  disabled={share <= 0 || share >= due}
+                                                  onClick={() => pickWays(n)}
+                                                  className={cn(
+                                                       chip(ways === n),
+                                                       'tabular disabled:opacity-40',
+                                                  )}
+                                             >
+                                                  ÷{n} · {money(share)}
+                                             </button>
+                                        )
+                                   })}
+                              </div>
+                              {cash && (
+                                   <p className="text-xs text-ink-2">{copy.split.pickMethod}</p>
+                              )}
+                              {parts.length > 0 && (
+                                   <ul aria-label={copy.split.parts} className="space-y-1">
+                                        {parts.map((p, i) => (
+                                             <li
+                                                  key={i}
+                                                  className="flex items-center justify-between gap-2 rounded-lg bg-white px-2 py-1 text-sm"
+                                             >
+                                                  <span className="min-w-0 truncate text-ink">
+                                                       {m.methods[p.method]}
+                                                       {p.reference && (
+                                                            <span className="text-xs text-ink-3">
+                                                                 {' '}
+                                                                 · {p.reference}
+                                                            </span>
+                                                       )}
+                                                  </span>
+                                                  <span className="flex shrink-0 items-center gap-1">
+                                                       <span className="tabular font-semibold text-ink">
+                                                            {money(p.amount)}
+                                                       </span>
+                                                       <button
+                                                            type="button"
+                                                            aria-label={interpolate(
+                                                                 copy.split.remove,
+                                                                 {
+                                                                      method: m.methods[p.method],
+                                                                      amount: money(p.amount),
+                                                                 },
+                                                            )}
+                                                            onClick={() => removePart(i)}
+                                                            className="flex size-7 items-center justify-center rounded-md text-ink-3 hover:bg-paper hover:text-error"
+                                                       >
+                                                            <X aria-hidden className="size-4" />
+                                                       </button>
+                                                  </span>
+                                             </li>
+                                        ))}
+                                   </ul>
+                              )}
+                              <div
+                                   role="progressbar"
+                                   aria-label={copy.split.progress}
+                                   aria-valuemin={0}
+                                   aria-valuemax={total}
+                                   aria-valuenow={paidSoFar}
+                                   aria-valuetext={interpolate(copy.split.paidOf, {
+                                        paid: money(paidSoFar),
+                                        total: money(total),
+                                   })}
+                                   className="h-2 overflow-hidden rounded-full bg-line"
+                              >
+                                   <div
+                                        className="h-full rounded-full bg-brand-700 transition-[width]"
+                                        style={{
+                                             width: `${total > 0 ? Math.min(100, (paidSoFar / total) * 100) : 0}%`,
+                                        }}
+                                   />
+                              </div>
+                              <p className="flex items-baseline justify-between gap-3 text-sm font-semibold text-ink">
+                                   <span>
+                                        {copy.split.left}
+                                        <span className="tabular block text-xs font-normal text-ink-2">
+                                             {interpolate(copy.split.paidOf, {
+                                                  paid: money(paidSoFar),
+                                                  total: money(total),
+                                             })}
+                                        </span>
+                                   </span>
+                                   <span className="tabular text-lg">{money(due)}</span>
+                              </p>
+                         </div>
+                    )}
+               </div>
 
                {cash && !drawerOpen ? (
                     <p className="rounded-xl bg-saffron-50 px-3 py-2 text-sm text-ink">
@@ -232,41 +511,23 @@ export function PaymentPanel({
                                    {receivedField('usd')}
                                    {riel && receivedField('khr')}
                               </div>
-                              <div
-                                   role="group"
-                                   aria-label={posCopy.keypad}
-                                   className="mt-2 grid grid-cols-3 gap-1.5"
-                              >
-                                   {KEYPAD_KEYS.map((key) => (
-                                        <button
-                                             key={key}
-                                             type="button"
-                                             aria-label={key === 'back' ? posCopy.backspace : key}
-                                             onClick={() => press(key)}
-                                             className="tabular flex h-11 items-center justify-center rounded-xl border border-line bg-white text-lg font-semibold text-ink hover:bg-paper active:bg-brand-50"
-                                        >
-                                             {key === 'back' ? (
-                                                  <Delete aria-hidden className="size-5" />
-                                             ) : (
-                                                  key
-                                             )}
-                                        </button>
-                                   ))}
-                              </div>
+                              {keypad}
                               <div
                                    role="group"
                                    aria-label={copy.quick}
                                    className="mt-2 flex flex-wrap gap-2"
                               >
                                    {field === 'khr'
-                                        ? quickRiel(total, rate).map((value, i) => (
+                                        ? quickRiel(due, rate).map((value, i) => (
                                                <button
                                                     key={value}
                                                     type="button"
-                                                    onClick={() => {
-                                                         setReceivedKhr(String(value))
-                                                         setReceived('')
-                                                    }}
+                                                    onClick={() =>
+                                                         patch({
+                                                              receivedKhr: String(value),
+                                                              received: '',
+                                                         })
+                                                    }
                                                     className={chip(false)}
                                                >
                                                     {i === 0
@@ -274,14 +535,16 @@ export function PaymentPanel({
                                                          : formatMoney(value, 'KHR')}
                                                </button>
                                           ))
-                                        : quickAmounts(total).map((value, i) => (
+                                        : quickAmounts(due).map((value, i) => (
                                                <button
                                                     key={value}
                                                     type="button"
-                                                    onClick={() => {
-                                                         setReceived(value.toFixed(2))
-                                                         setReceivedKhr('')
-                                                    }}
+                                                    onClick={() =>
+                                                         patch({
+                                                              received: value.toFixed(2),
+                                                              receivedKhr: '',
+                                                         })
+                                                    }
                                                     className={chip(false)}
                                                >
                                                     {i === 0 ? copy.exact : money(value)}
@@ -368,8 +631,50 @@ export function PaymentPanel({
                               maxLength={PAYMENT_LIMITS.reference}
                               value={reference}
                               onChange={(e) => setReference(e.target.value)}
+                              onKeyDown={addOnEnter}
                               className={inputClass}
                          />
+                         {splitOn && (
+                              <>
+                                   <label
+                                        htmlFor="pay-part-amount"
+                                        className="block text-sm font-medium text-ink"
+                                   >
+                                        {copy.split.amount}
+                                   </label>
+                                   <div className="flex gap-2">
+                                        <input
+                                             id="pay-part-amount"
+                                             inputMode="decimal"
+                                             autoComplete="off"
+                                             value={partAmount}
+                                             placeholder={due.toFixed(2)}
+                                             onChange={(e) =>
+                                                  setPartAmount(
+                                                       e.target.value.replace(/[^\d.]/g, ''),
+                                                  )
+                                             }
+                                             onKeyDown={addOnEnter}
+                                             className={cn(inputClass, 'tabular flex-1 text-lg')}
+                                        />
+                                        <button
+                                             type="button"
+                                             disabled={!canAddPart}
+                                             onClick={addPart}
+                                             className="h-11 shrink-0 rounded-xl border border-brand-700 px-3 text-sm font-semibold text-brand-700 hover:bg-brand-50 disabled:opacity-40"
+                                        >
+                                             {interpolate(copy.split.add, {
+                                                  method: m.methods[method],
+                                                  amount: money(part > 0 ? part : 0),
+                                             })}
+                                        </button>
+                                   </div>
+                                   {partTooMuch && (
+                                        <p className="text-xs text-error">{copy.split.tooMuch}</p>
+                                   )}
+                                   {keypad}
+                              </>
+                         )}
                     </div>
                )}
                <button
@@ -380,7 +685,7 @@ export function PaymentPanel({
                >
                     {pending
                          ? copy.saving
-                         : interpolate(copy.confirm[method], { amount: money(total) })}
+                         : interpolate(copy.confirm[method], { amount: money(due) })}
                </button>
                <p className="text-center text-xs text-ink-2">{posCopy.closeHint}</p>
           </section>

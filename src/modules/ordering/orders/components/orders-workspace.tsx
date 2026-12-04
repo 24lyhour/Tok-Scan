@@ -45,6 +45,12 @@ function tabForTable(tableOrders: readonly StaffOrder[]): Tab {
      return (status && TABS.find((t) => t !== 'all' && IN_TAB[t](status))) || 'all'
 }
 
+/** No table: Takeaway / Dine-in, then who it is for ("Dine-in · Dara") */
+const noTableNameOf = (
+     o: Pick<StaffOrder, 'eatIn' | 'guestTag'>,
+     copy: { dining: string; takeaway: string },
+) => [o.eatIn ? copy.dining : copy.takeaway, o.guestTag].filter(Boolean).join(' · ')
+
 /** Status chip colours (classes) */
 const STATUS_CHIP: Record<OrderStatus, string> = {
      pending: 'bg-saffron-50 text-ink',
@@ -98,6 +104,7 @@ export function OrdersWorkspace({
      const { m, locale } = useTranslations('ordering')
      const tablesText = useTranslations('tables').m
      const copy = m.staff
+     const noTableName = (o: StaffOrder) => noTableNameOf(o, copy)
      const [tab, setTab] = useState<Tab>('new')
      const [query, setQuery] = useState('')
      const [tableId, setTableId] = useState<number | null>(null)
@@ -122,9 +129,7 @@ export function OrdersWorkspace({
                          toast.info(
                               interpolate(copy.newOrder, {
                                    table: o.takeaway
-                                        ? o.eatIn
-                                             ? copy.dining
-                                             : copy.takeaway
+                                        ? noTableNameOf(o, copy)
                                         : interpolate(copy.table, {
                                                label: labelOf.get(o.tableId) ?? '',
                                           }),
@@ -182,12 +187,7 @@ export function OrdersWorkspace({
           (tableId === null || o.tableId === tableId) &&
           (!search ||
                o.number.toLowerCase().includes(search) ||
-               (o.takeaway
-                    ? o.eatIn
-                         ? copy.dining
-                         : copy.takeaway
-                    : (labelOf.get(o.tableId) ?? '')
-               )
+               (o.takeaway ? noTableName(o) : (labelOf.get(o.tableId) ?? ''))
                     .toLowerCase()
                     .includes(search) ||
                o.items.some((i) => i.name.toLowerCase().includes(search)))
@@ -518,9 +518,7 @@ export function OrdersWorkspace({
                                                                  </span>
                                                                  <span className="rounded-full bg-paper px-2 py-0.5 text-xs font-semibold text-ink">
                                                                       {o.takeaway
-                                                                           ? o.eatIn
-                                                                                ? copy.dining
-                                                                                : copy.takeaway
+                                                                           ? noTableName(o)
                                                                            : labelOf.get(o.tableId)}
                                                                  </span>
                                                                  <span

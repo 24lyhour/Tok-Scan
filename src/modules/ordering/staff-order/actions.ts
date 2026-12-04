@@ -36,7 +36,7 @@ export async function placeStaffOrder(input: unknown): Promise<StaffOrderResult>
                     : 'generic',
           }
      }
-     const { tableId, type, lines, note } = parsed.data
+     const { tableId, type, guestTag, lines, note } = parsed.data
 
      const table = tableId === null ? null : await findStaffTable(ctx, tableId)
      if (tableId !== null && !table) return { ok: false, error: 'invalidTable' }
@@ -57,6 +57,8 @@ export async function placeStaffOrder(input: unknown): Promise<StaffOrderResult>
                     staff: member?.id ?? null,
                     // At a table it is always Dining; with none, the New sale tab says
                     type: table ? 'dine_in' : type,
+                    // A table is its own name; with none, who it is for
+                    guestTag: table ? '' : guestTag,
                     // Counter service: no kitchen step, charged straight away
                     servedAtOnce: !usesKitchen(outlet),
                },

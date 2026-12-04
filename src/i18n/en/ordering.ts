@@ -197,6 +197,9 @@ export type OrderingContent = {
           more: string
           note: string
           notePlaceholder: string
+          /** New sale (no table): the guest's name or number, optional */
+          guestTag: string
+          guestTagPlaceholder: string
           send: string
           /** No table: sent, then paid at once */
           sendCharge: string
@@ -404,6 +407,8 @@ export const ordering: OrderingContent = {
           more: 'One more {name}',
           note: 'Note for the kitchen',
           notePlaceholder: 'e.g. Allergies, serve together',
+          guestTag: 'Name or number (optional)',
+          guestTagPlaceholder: 'e.g. Dara, No. 12',
           send: 'Send to kitchen',
           sendCharge: 'Send & charge',
           subtotal: 'Subtotal',

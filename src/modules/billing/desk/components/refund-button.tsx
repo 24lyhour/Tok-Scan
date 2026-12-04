@@ -30,7 +30,10 @@ export function RefundButton({
      subtitle,
      max,
      staffMode,
+     method,
 }: {
+     /** A split payment: which part ("Refund · KHQR"); else just "Refund" */
+     method?: string
      paymentId: number
      invoice: string
      /** "TXN-8F3K19EF · Cash" */
@@ -50,11 +53,13 @@ export function RefundButton({
                size="sm"
                trigger={
                     <Button
-                         aria-label={interpolate(copy.refundLabel, { invoice })}
+                         aria-label={[interpolate(copy.refundLabel, { invoice }), method]
+                              .filter(Boolean)
+                              .join(' · ')}
                          className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-ink hover:bg-paper"
                     >
                          <Undo2 aria-hidden className="size-3.5" />
-                         {copy.refund}
+                         {method ? `${copy.refund} · ${method}` : copy.refund}
                     </Button>
                }
                action={refundOfPayment}

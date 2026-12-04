@@ -36,6 +36,8 @@ export const placeOrderSchema = z.object({
 export const staffOrderSchema = z.object({
      tableId: z.number().int().positive().nullable(),
      type: z.enum(ORDER_TYPES).default('takeaway'),
+     /** No table: the guest's name or number ("Dara", "No. 12"), optional */
+     guestTag: optionalText(ORDER_LIMITS.guestTag),
      lines: z.array(orderLineSchema).min(1).max(ORDER_LIMITS.lines),
      note: optionalText(ORDER_LIMITS.orderNote),
 })
