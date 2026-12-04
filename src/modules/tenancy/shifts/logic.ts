@@ -144,6 +144,15 @@ export function businessDayBounds(
      return { from, to: from + DAY_MS }
 }
 
+/**
+ * When the business day running at `ms` started (ms): today's first-shift start in Phnom Penh, or
+ * yesterday's while it is still before it (the night shift belongs to the day it started). What is
+ * older is "earlier days" on the POS, the Orders page and the kitchen.
+ */
+export function businessDayStart(ms: number, shifts: readonly Shift[]): number {
+     return businessDayBounds(placeInShift(ms, shifts).businessDay, shifts).from
+}
+
 /** Is this a business day written "YYYY-MM-DD"? */
 export const isBusinessDay = (value: unknown): value is string =>
      typeof value === 'string' &&

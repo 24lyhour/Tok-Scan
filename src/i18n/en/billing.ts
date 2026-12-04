@@ -110,6 +110,24 @@ export type BillingContent = {
           voidReason: string
           voidReasonPlaceholder: string
           voided: string
+          /** POS Edit / Cancel before the charge (dine-in) */
+          undo: string
+          /** `{dish}` */
+          fewer: string
+          /** `{dish}` */
+          more: string
+          editChange: string
+          startedNote: string
+          reasonOptional: string
+          editSave: string
+          edited: string
+          cancelBill: string
+          /** `{name}` */
+          cancelTitle: string
+          cancelBody: string
+          cancelStartedNote: string
+          cancelConfirm: string
+          billCancelled: string
           refund: string
           /** `{invoice}` */
           refundLabel: string
@@ -156,6 +174,9 @@ export type BillingContent = {
           newSaleHint: string
           /** A free table's chip */
           free: string
+          /** Dining panel: tables still held by earlier days' bills (`{count}`) */
+          held: PluralForms
+          heldOpen: string
           freeHint: string
           /** A sale with no table can't take more dishes */
           locked: string
@@ -173,6 +194,9 @@ export type BillingContent = {
           takeawayName: string
           /** On the table tile */
           takeawayTag: string
+          /** Visits left open from an earlier business day: the chip / panel, and its hint */
+          earlier: string
+          earlierHint: string
           /** `{time}` */
           since: string
           keypad: string
@@ -209,7 +233,7 @@ export type BillingContent = {
           openSince: string
           floatLabel: string
           cashSales: string
-          /** Drawer: the change handed back, and the note under it */
+          /** Drawer: the change handed back (neutral card), and the note under it */
           changeGiven: string
           changeGivenNote: string
           salesCount: PluralForms
@@ -237,6 +261,14 @@ export type BillingContent = {
           closeBody: string
           countedUsd: string
           countedKhr: string
+          /** Close drawer: the note counter */
+          countMode: string
+          countNotes: string
+          typeTotals: string
+          notesHint: string
+          notesOther: string
+          /** `{note}` */
+          noteQuantity: string
           counted: string
           difference: string
           diff: { even: string; over: string; short: string }
@@ -374,6 +406,23 @@ export const billing: BillingContent = {
           voidReason: 'Reason',
           voidReasonPlaceholder: 'e.g. Guest changed their mind',
           voided: 'Order voided',
+          undo: 'Undo',
+          fewer: 'Fewer {dish}',
+          more: 'More {dish}',
+          editChange: 'Change',
+          startedNote:
+               'The kitchen has already started some of what you’re taking off: give a reason. A manager approves it.',
+          reasonOptional: 'Reason (optional)',
+          editSave: 'Save changes',
+          edited: 'Bill updated',
+          cancelBill: 'Cancel',
+          cancelTitle: 'Cancel {name}?',
+          cancelBody:
+               'Every order on this bill is cancelled and the bill closes (a table is free again).',
+          cancelStartedNote:
+               'The kitchen has already started on it: give a reason. A manager approves it.',
+          cancelConfirm: 'Cancel bill',
+          billCancelled: 'Bill cancelled',
           refund: 'Refund',
           refundLabel: 'Refund {invoice}',
           refundTitle: 'Refund {invoice}',
@@ -417,6 +466,11 @@ export const billing: BillingContent = {
           newSale: 'New sale',
           newSaleHint: 'No table · its own bill, no service charge, paid first',
           free: 'Free',
+          held: {
+               one: '1 table is still held by a bill from an earlier day: settle it under Earlier days to free it.',
+               other: '{count} tables are still held by bills from earlier days: settle them under Earlier days to free them.',
+          },
+          heldOpen: 'Open Earlier days',
           freeHint: 'Free table · tap dishes to start its order',
           locked: 'A sale with no table is one order. For more dishes, start a New sale.',
           charge: 'Charge {amount}',
@@ -427,6 +481,9 @@ export const billing: BillingContent = {
           takeaway: 'Takeaway',
           takeawayName: 'Takeaway #{number}',
           takeawayTag: 'TA',
+          earlier: 'Earlier days',
+          earlierHint:
+               'Left open from an earlier day. Open each one to charge it or cancel its orders, so today starts clean.',
           since: 'Since {time}',
           keypad: 'Keypad',
           backspace: 'Delete one digit',
@@ -463,7 +520,7 @@ export const billing: BillingContent = {
           floatLabel: 'Float',
           cashSales: 'Cash sales',
           changeGiven: 'Change given',
-          changeGivenNote: 'Already taken off cash sales',
+          changeGivenNote: 'Already in cash sales',
           salesCount: {
                one: '{count} payment',
                other: '{count} payments',
@@ -496,6 +553,12 @@ export const billing: BillingContent = {
                'Count the cash in the drawer. The count and any difference are saved with your name.',
           countedUsd: 'Counted dollars (USD)',
           countedKhr: 'Counted Riel (KHR)',
+          countMode: 'How to count',
+          countNotes: 'Count notes',
+          typeTotals: 'Type totals',
+          notesHint: 'Type how many of each note is in the drawer: the total adds itself up.',
+          notesOther: 'Other',
+          noteQuantity: 'Number of {note} notes',
           counted: 'Counted',
           difference: 'Difference',
           diff: {
@@ -563,5 +626,6 @@ export const billing: BillingContent = {
           notVoidable: 'This order is already finished or cancelled.',
           tooMuch: 'More than what is left to refund.',
           referenceRequired: 'Say which wallet, and its reference.',
+          billChanged: 'This bill changed meanwhile. Check it and try again.',
      },
 }

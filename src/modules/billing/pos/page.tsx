@@ -23,11 +23,13 @@ import { DrawerLedger } from '../drawer/components/drawer-ledger'
 import { MovementButton } from '../drawer/components/movement-button'
 import { OpenDrawerButton } from '../drawer/components/open-drawer-button'
 import { loadOpenDrawer } from '../drawer/data'
+import { isStarted } from '../logic/edit-bill'
 import { CloseVisitButton } from './components/close-visit-button'
+import { CancelBill } from './components/edit-bill'
 import { PosSheet } from './components/pos-sheet'
 import { PaySheet } from './components/pay-sheet'
 import { PosFrame } from './components/pos-frame'
-import { TablesStrip, TablesSummary, VisitList } from './components/tables-strip'
+import { earlierDays, TablesStrip, TablesSummary, VisitList } from './components/tables-strip'
 import { TicketDiscount, TicketHeader, TicketSent, TicketTotals } from './components/ticket'
 import { posHref, posPanelOf } from './href'
 import { visitName } from './name'
@@ -49,10 +51,14 @@ const idParam = (v: string | string[] | undefined) => {
  *   - left: the menu (categories, search, dishes); right: the ticket — whose it is, what was sent
  *     (each order can be voided 🛡, % Discount), the new items → "Send to kitchen"; with no table
  *     "Send & charge" (paid first); nothing new → the totals and "Charge $x";
+ *   - a bill not paid yet (table or takeaway): − qty + right on each dish sent, then Save; or
+ *     Cancel (the table is free again) — taking off what the kitchen started needs a reason + a
+ *     manager's approval; a takeaway not paid is held from the kitchen, so never;
  *   - Charge opens Take payment over it (`pay=1`): Cash (keypad, change in USD + Riel) / KHQR /
  *     Card / Other; paid → the next sale;
  *   - Dining and Takeaway are one chip each in the strip: they open their list from the right
- *     (`panel=dining|takeaway`);
+ *     (`panel=dining|takeaway`); visits left open from an earlier business day go under a red
+ *     Earlier days chip (`panel=earlier`), never mixed with today's;
  *   - the drawer bar opens the cash drawer from the right (`panel=drawer`): its cards (dollars, Riel),
  *     Pay in / out, Close — the register stays where it was.
  * The owner, or staff who may take payments (Manager, Cashier); the menu and Send only for those
@@ -75,7 +81,7 @@ export async function PosPage({
      const visit = idParam(params.visit)
      const table = visit === null ? idParam(params.table) : null
      const panel = posPanelOf(params.panel)
-     const [{ tables, free, bill, freeTable, rate }, drawer] = await Promise.all([
+     const [{ tables, free, held, bill, freeTable, rate }, drawer] = await Promise.all([
           loadPos(ctx, { visit, table }, locale),
           loadOpenDrawer(ctx),
      ])
@@ -115,6 +121,8 @@ export async function PosPage({
                sub={copy.newSaleHint}
           />
      )
+     // A bill not paid yet (table or takeaway): − qty + on what was sent, or Cancel it all
+     const editable = Boolean(bill && !bill.prepaid && bill.orders.length > 0)
      const ticketTop = (
           <>
                {header}
@@ -124,10 +132,21 @@ export async function PosPage({
                          staffMode={ctx.staffMode}
                          copy={m.desk}
                          statusName={(s) => ordering.staff.status[s]}
+                         editable={editable}
                     />
                )}
           </>
      )
+     // A bill not paid yet (table or takeaway): Cancel it all
+     const cancelBill =
+          bill && editable ? (
+               <CancelBill
+                    sessionId={bill.sessionId}
+                    name={name}
+                    started={bill.orders.some((o) => isStarted(o.status, bill.takeaway))}
+                    staffMode={ctx.staffMode}
+               />
+          ) : null
      // Nothing new on the ticket: what can be done with the bill now
      const ticketIdle = bill ? (
           <TicketTotals bill={bill} rate={rate} copy={m.desk}>
@@ -147,6 +166,7 @@ export async function PosPage({
                                    amount: formatMoney(bill.totals.total, 'USD', { cents: true }),
                               })}
                          </Link>
+                         {cancelBill}
                     </>
                ) : (
                     <>
@@ -157,6 +177,7 @@ export async function PosPage({
                                      ? m.desk.notReady
                                      : m.desk.nothing}
                          </Note>
+                         {cancelBill}
                          {/* Nothing left to pay (all cancelled / voided / paid): Close unlocks */}
                          {bill.state === 'empty' && (
                               <CloseVisitButton sessionId={bill.sessionId} name={name} />
@@ -282,16 +303,27 @@ export async function PosPage({
                <PosSheet open={panel === 'drawer'} title={dc.metaTitle} closeHref={posHref(here)}>
                     {drawerPanel}
                </PosSheet>
-               {(['dining', 'takeaway'] as const).map((kind) => (
+               {(['dining', 'takeaway', 'earlier'] as const).map((kind) => (
                     <PosSheet
                          key={kind}
                          open={panel === kind}
-                         title={kind === 'dining' ? m.desk.dining : copy.takeaway}
+                         title={
+                              kind === 'dining'
+                                   ? m.desk.dining
+                                   : kind === 'takeaway'
+                                     ? copy.takeaway
+                                     : // "Earlier days · 2 Dec – 3 Dec"
+                                       [copy.earlier, earlierDays(tables, locale)]
+                                            .filter(Boolean)
+                                            .join(' · ')
+                         }
                          closeHref={posHref(here)}
                     >
                          <VisitList
                               kind={kind}
                               tables={tables}
+                              free={free}
+                              held={held}
                               current={bill?.sessionId ?? null}
                               locale={locale}
                               copy={copy}

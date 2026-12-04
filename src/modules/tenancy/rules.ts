@@ -35,6 +35,7 @@ export {
      addDays,
      ALL_DAY,
      businessDayBounds,
+     businessDayStart,
      shiftWindow,
      isBusinessDay,
      isReservedShiftName,

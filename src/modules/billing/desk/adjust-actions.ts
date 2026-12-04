@@ -7,14 +7,24 @@ import { getOrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formValues } from '@/shared/lib/validation'
 
-import { type AdjustResult, refundPayment, setDiscount, voidBillOrder } from '../server/adjust'
 import {
+     type AdjustResult,
+     cancelBill,
+     editBillItems,
+     refundPayment,
+     setDiscount,
+     voidBillOrder,
+} from '../server/adjust'
+import {
+     type ChangeBillField,
+     changeBillSchema,
      type DiscountField,
      discountSchema,
      type RefundField,
      refundSchema,
      type VoidField,
      voidSchema,
+     editLinesSchema,
 } from '../validation/adjust.schema'
 import { type BillingErrorCode, type BillingFormState, validate } from '../validation/errors'
 
@@ -37,6 +47,7 @@ function toState<F extends string>(
           revalidatePath(APP_ROUTES.pos)
           revalidatePath(APP_ROUTES.cashDrawer)
           revalidatePath(APP_ROUTES.orders)
+          revalidatePath(APP_ROUTES.kitchen)
           return { status: 'idle' }
      }
      const field = PIN_ERRORS.includes(result.error) ? ('pin' as F) : fieldOf[result.error]
@@ -95,5 +106,49 @@ export async function refundOfPayment(
      return toState(await refundPayment(ctx, { paymentId: paymentId.data, ...result.data }), {
           tooMuch: 'amount',
           notEnoughCash: 'amount',
+     })
+}
+
+/** POS "Edit" before the charge: new quantities for the dishes already sent */
+export async function editBillAction(
+     _prev: BillingFormState<ChangeBillField>,
+     formData: FormData,
+): Promise<BillingFormState<ChangeBillField>> {
+     const ctx = await counterContext()
+     const sessionId = idSchema.safeParse(formData.get('sessionId'))
+     let raw: unknown = null
+     try {
+          raw = JSON.parse(String(formData.get('lines') ?? ''))
+     } catch {
+          raw = null
+     }
+     const lines = editLinesSchema.safeParse(raw)
+     if (!ctx || !sessionId.success || !lines.success) {
+          return { status: 'error', formError: 'generic' }
+     }
+     const result = validate(changeBillSchema, formValues(formData))
+     if (!result.ok) return { status: 'error', fieldErrors: result.fieldErrors }
+     return toState(
+          await editBillItems(ctx, {
+               sessionId: sessionId.data,
+               lines: lines.data,
+               ...result.data,
+          }),
+          { required: 'reason' },
+     )
+}
+
+/** POS "Cancel" before the charge: the whole bill */
+export async function cancelBillAction(
+     _prev: BillingFormState<ChangeBillField>,
+     formData: FormData,
+): Promise<BillingFormState<ChangeBillField>> {
+     const ctx = await counterContext()
+     const sessionId = idSchema.safeParse(formData.get('sessionId'))
+     if (!ctx || !sessionId.success) return { status: 'error', formError: 'generic' }
+     const result = validate(changeBillSchema, formValues(formData))
+     if (!result.ok) return { status: 'error', fieldErrors: result.fieldErrors }
+     return toState(await cancelBill(ctx, { sessionId: sessionId.data, ...result.data }), {
+          required: 'reason',
      })
 }

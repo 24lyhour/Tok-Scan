@@ -31,7 +31,7 @@ export function MovementButton() {
           <TokScanFormModal
                title={copy.moveTitle}
                placement="center"
-               size="sm"
+               size="md"
                trigger={
                     <Button className={SECONDARY}>
                          <ArrowDownUp aria-hidden className="size-4" />

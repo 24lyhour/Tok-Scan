@@ -1,6 +1,7 @@
 import 'server-only'
 
 import type { OrgContext } from '@/modules/tenancy'
+import { shiftsFor } from '@/modules/tenancy/rules'
 import type { Locale } from '@/shared/i18n/locales'
 
 import { columnOf } from '../logic/kitchen'
@@ -10,16 +11,21 @@ import { loadOutletOrders, type StaffOrder } from '../orders/data'
 export type KitchenTicket = StaffOrder & { table: string }
 
 /**
- * The branch's tickets for the kitchen display: every order still in a column (new, cooking,
- * ready) — a takeaway only once paid — with its table's label, oldest first (the kitchen cooks in order) — and when they were
+ * The branch's tickets for the kitchen display: every order of today's business day still in a
+ * column (new, cooking, ready) — a takeaway only once paid; never an earlier day's — with its table's label, oldest first (the kitchen cooks in order) — and when they were
  * read, which the board's timers count from. Read as the signed-in person (access rules apply).
  */
 export async function loadKitchen(
-     { payload, user, outlet }: Pick<OrgContext, 'payload' | 'user' | 'outlet'>,
+     {
+          payload,
+          user,
+          organization,
+          outlet,
+     }: Pick<OrgContext, 'payload' | 'user' | 'organization' | 'outlet'>,
      locale: Locale,
 ): Promise<{ tickets: KitchenTicket[]; syncedAt: number }> {
      const [{ orders }, tables] = await Promise.all([
-          loadOutletOrders(payload, user, outlet.id, locale),
+          loadOutletOrders(payload, user, outlet.id, locale, shiftsFor(organization, outlet)),
           payload.find({
                collection: 'tables',
                where: { outlet: { equals: outlet.id } },

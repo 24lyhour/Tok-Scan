@@ -15,6 +15,7 @@ export const PERMISSIONS = [
      'viewDashboard',
      'editMenu',
      'workOrders',
+     'useKitchen',
      'applyDiscount',
      'applyBigDiscount',
      'processPayments',
@@ -31,6 +32,8 @@ export const PERMISSION_MATRIX: Record<Permission, readonly WorkRole[]> = {
      editMenu: ['admin', 'manager'],
      // + cashier: they see the tables and open Billing from them ("Take payment")
      workOrders: ['admin', 'manager', 'cashier', 'kitchen', 'waiter'],
+     // The Kitchen screen: not the cashier, whose menu is Orders only (POS · Paid today · Cash drawer)
+     useKitchen: ['admin', 'manager', 'kitchen', 'waiter'],
      applyDiscount: ['admin', 'manager', 'cashier'],
      applyBigDiscount: ['admin', 'manager'],
      processPayments: ['admin', 'manager', 'cashier'],

@@ -45,3 +45,22 @@ export const refundSchema = z.object({
 })
 export type RefundField = SchemaField<typeof refundSchema>
 export const REFUND_FIELDS: readonly RefundField[] = ['amount', 'reason', 'note', 'pin']
+
+/** POS Edit / Cancel before the charge: a reason (required when the kitchen started on it) */
+export const changeBillSchema = z.object({
+     reason: optionalText(VOID_REASON_MAX),
+     pin: pinField,
+})
+export type ChangeBillField = SchemaField<typeof changeBillSchema>
+export const CHANGE_BILL_FIELDS: readonly ChangeBillField[] = ['reason', 'pin']
+
+/** The editor's new quantities: each line as it saw it, and what it should be */
+export const editLinesSchema = z
+     .array(
+          z.object({
+               key: z.string().min(1).max(2000),
+               quantity: z.number().int().min(0).max(1000),
+          }),
+     )
+     .min(1)
+     .max(100)

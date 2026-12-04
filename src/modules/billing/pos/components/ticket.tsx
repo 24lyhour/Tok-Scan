@@ -8,6 +8,8 @@ import { cn } from '@/shared/lib/utils'
 import { DiscountButton } from '../../desk/components/discount-button'
 import { VoidButton } from '../../desk/components/void-button'
 import type { DeskBill } from '../../desk/data'
+import { linesKey } from '../../logic/edit-bill'
+import { SentLines } from './edit-bill'
 
 const money = (v: number) => formatMoney(v, 'USD', { cents: true })
 
@@ -78,16 +80,19 @@ export function TicketDiscount({ bill, staffMode }: { bill: DeskBill; staffMode:
 
 /**
  * What was sent already (guide p.14 bill): each order not paid yet — number, status, total, Void
- * 🛡 — then the dishes, merged (2× Amok · #0147 / 0152 · $17.00).
+ * 🛡 — then the dishes, merged (2× Amok · #0147 / 0152 · $17.00). `editable` (not paid yet): − qty
+ * + on each dish, then Save (decision 2026-12-04).
  */
 export function TicketSent({
      bill,
      staffMode,
      copy,
      statusName,
+     editable = false,
 }: {
      bill: DeskBill
      staffMode: boolean
+     editable?: boolean
      copy: BillingContent['desk']
      statusName: (status: DeskBill['orders'][number]['status']) => string
 }) {
@@ -119,7 +124,15 @@ export function TicketSent({
                          ))}
                     </ul>
                )}
-               {bill.lines.length > 0 && (
+               {bill.lines.length > 0 && editable ? (
+                    <SentLines
+                         key={linesKey(bill.lines)}
+                         sessionId={bill.sessionId}
+                         lines={bill.lines}
+                         payFirst={bill.takeaway}
+                         staffMode={staffMode}
+                    />
+               ) : bill.lines.length > 0 ? (
                     <ul aria-label={copy.item} className="divide-y divide-line text-sm">
                          {bill.lines.map((line, i) => (
                               <li key={i} className="flex gap-2 py-2">
@@ -140,7 +153,7 @@ export function TicketSent({
                               </li>
                          ))}
                     </ul>
-               )}
+               ) : null}
           </div>
      )
 }

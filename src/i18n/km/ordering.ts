@@ -107,6 +107,11 @@ export const ordering: OrderingContent = {
           refresh: 'ធ្វើបច្ចុប្បន្នភាពរៀងរាល់ ១០ វិនាទី',
           closeTable: 'បិទតុ',
           takePayment: 'គិតលុយ',
+          earlier: {
+               one: 'មានការមកលេងមួយនៅបើកពីថ្ងៃមុន៖ មិនបង្ហាញនៅទីនេះទេ។',
+               other: 'មានការមកលេង {count} នៅបើកពីថ្ងៃមុនៗ៖ មិនបង្ហាញនៅទីនេះទេ។',
+          },
+          earlierOpen: 'ដោះស្រាយនៅ POS',
           billRequested: 'សុំវិក្កយបត្រ',
           closeTitle: 'បិទ {table}?',
           closeBody:

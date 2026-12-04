@@ -19,6 +19,15 @@ export type BillOrder = {
      total: number
 }
 
+/** Where a bill line's dishes are: one item of one order (oldest order first) */
+export type BillPart = {
+     order: number
+     /** The item's place in the order's items */
+     item: number
+     quantity: number
+     status: OrderStatus
+}
+
 export type BillLine = {
      name: string
      options: string[]
@@ -27,6 +36,8 @@ export type BillLine = {
      quantity: number
      unitPrice: number
      amount: number
+     /** The order items behind it — what Edit changes on the POS */
+     parts: BillPart[]
 }
 export type BillTotals = {
      subtotal: number
@@ -69,14 +80,21 @@ export function billLines(orders: readonly BillOrder[]): BillLine[] {
      const lines = new Map<string, BillLine>()
      for (const order of orders) {
           const short = order.number.slice(-4)
-          for (const item of order.items) {
+          for (const [index, item] of order.items.entries()) {
                const unitPrice = cents(item.lineTotal / item.quantity)
                const key = JSON.stringify([item.name, item.options, unitPrice])
                const line = lines.get(key)
+               const part = {
+                    order: order.id,
+                    item: index,
+                    quantity: item.quantity,
+                    status: order.status,
+               }
                if (line) {
                     line.quantity += item.quantity
                     line.amount = cents(line.amount + item.lineTotal)
                     if (!line.orders.includes(short)) line.orders.push(short)
+                    line.parts.push(part)
                } else {
                     lines.set(key, {
                          name: item.name,
@@ -85,6 +103,7 @@ export function billLines(orders: readonly BillOrder[]): BillLine[] {
                          quantity: item.quantity,
                          unitPrice,
                          amount: item.lineTotal,
+                         parts: [part],
                     })
                }
           }

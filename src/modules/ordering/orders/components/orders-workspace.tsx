@@ -1,6 +1,6 @@
 'use client'
 
-import { BellRing, Clock, Search, X } from 'lucide-react'
+import { BellRing, ChevronRight, Clock, History, Search, X } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 
@@ -84,10 +84,13 @@ export function OrdersWorkspace({
      sessions,
      canEdit,
      canPay,
+     earlier,
 }: {
      tables: FloorTable[]
      orders: StaffOrder[]
      sessions: StaffSession[]
+     /** Visits left open from an earlier business day (not listed here; the POS has them) */
+     earlier: number
      canEdit: boolean
      /** May take payments: "Take payment" opens Billing with this table (Module 3) */
      canPay: boolean
@@ -191,8 +194,11 @@ export function OrdersWorkspace({
      const move = (order: StaffOrder, status: OrderStatus) =>
           startTransition(async () => {
                const result = await setOrderStatus({ id: order.id, status })
-               if (result.ok) toast.success(copy.updated)
-               else toast.error(m.errors[result.error])
+               if (result.ok) {
+                    toast.success(copy.updated)
+                    // Accepted after checking it in the panel: done with it, back to the list
+                    if (order.status === 'pending' && status !== 'cancelled') setOrderId(null)
+               } else toast.error(m.errors[result.error])
                setCancelling(null)
           })
 
@@ -227,13 +233,17 @@ export function OrdersWorkspace({
      const nextButton = (order: StaffOrder, size: 'sm' | 'lg') => {
           const next = nextTap(order.status)
           if (!canEdit || !isOneTap(next)) return null
+          // A new order is checked before it is accepted: in the list, Accept opens its detail
+          // (dishes, options, notes); the panel's Accept is the one that sends it to the kitchen
+          const review = size === 'sm' && order.status === 'pending'
           return (
                <button
                     type="button"
                     disabled={pending}
                     onClick={(e) => {
                          e.stopPropagation()
-                         move(order, next)
+                         if (review) setOrderId(order.id)
+                         else move(order, next)
                     }}
                     className={cn(
                          'rounded-xl bg-brand-700 font-semibold whitespace-nowrap text-white hover:bg-brand-800 disabled:opacity-60',
@@ -254,6 +264,22 @@ export function OrdersWorkspace({
 
      return (
           <div>
+               {/* Yesterday's leftovers are not mixed with today's: they are settled on the POS */}
+               {earlier > 0 && (
+                    <div className="mb-3 flex flex-wrap items-center gap-3 rounded-2xl border border-error/30 bg-error/5 px-4 py-3 text-sm text-ink">
+                         <History aria-hidden className="size-4 shrink-0 text-error" />
+                         <p className="min-w-0 flex-1">{plural(locale, earlier, copy.earlier)}</p>
+                         {canPay && (
+                              <Link
+                                   href={`${APP_ROUTES.pos}?panel=earlier`}
+                                   className="inline-flex items-center gap-1 font-semibold text-error hover:underline"
+                              >
+                                   {copy.earlierOpen}
+                                   <ChevronRight aria-hidden className="size-4" />
+                              </Link>
+                         )}
+                    </div>
+               )}
                {/* Phones: floor plan and orders as tabs */}
                <div role="tablist" className="mb-3 flex gap-1 rounded-xl bg-paper p-1 lg:hidden">
                     {(['floor', 'orders'] as const).map((v) => (

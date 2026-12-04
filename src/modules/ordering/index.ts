@@ -21,6 +21,7 @@ export { GuestEntryNotice } from './guest/components/guest-notice'
 export { findTableEntry } from './server/table-entry'
 export { closeVisit, findCurrentVisit } from './server/visits'
 export { voidOrder, type VoidResult } from './server/void-order'
+export { changeOrderItems, type ChangeItemsResult } from './server/edit-items'
 export { markOrdersPaid } from './server/paid'
 
 // For the POS (billing, Module 7): staff take an order for a table

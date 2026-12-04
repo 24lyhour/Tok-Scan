@@ -2,6 +2,7 @@ import 'server-only'
 
 import { startOfRestaurantDay } from '@/modules/ordering/rules'
 import type { OrgContext } from '@/modules/tenancy'
+import { businessDayStart, shiftsFor } from '@/modules/tenancy/rules'
 import type { Locale } from '@/shared/i18n/locales'
 import { relationId } from '@/shared/lib/payload'
 
@@ -29,10 +30,21 @@ export type DeskTable = {
      orders: number
      /** Its running bill (every order not cancelled) */
      total: number
+     /**
+      * Left open from an earlier business day (started before today's first shift, no order
+      * since): on the POS under "Earlier days", not Dining / Takeaway
+      */
+     earlier: boolean
 }
 
 /** A table with nobody at it: staff can start a new order there (walk-ins) */
 export type FreeTable = { tableId: number; label: string }
+
+/**
+ * A table still held by a visit left open from an earlier business day: not free until that bill
+ * is charged or cancelled (never mixed with today's guests). Its latest such visit.
+ */
+export type HeldTable = FreeTable & { sessionId: number; startedAt: string }
 
 /** The chosen table's bill */
 export type DeskBill = {
@@ -107,6 +119,7 @@ export async function loadPos(
 ): Promise<{
      tables: DeskTable[]
      free: FreeTable[]
+     held: HeldTable[]
      bill: DeskBill | null
      /** The chosen table when it has no open visit */
      freeTable: FreeTable | null
@@ -139,7 +152,7 @@ export async function loadPos(
                       session: { in: ids },
                       status: { not_equals: 'cancelled' },
                  },
-                 select: { session: true, total: true, number: true, paidAt: true },
+                 select: { session: true, total: true, number: true, paidAt: true, placedAt: true },
                  sort: 'placedAt',
                  pagination: false,
                  depth: 0,
@@ -152,6 +165,11 @@ export async function loadPos(
      const isTakeaway = (s: (typeof sessions.docs)[number]) =>
           s.type === 'takeaway' || relationId(s.table) == null
      const shortOf = (id: number) => ofSession(id)[0]?.number.slice(-4) ?? ''
+     // Today's business day began at the first shift's start (Phnom Penh)
+     const dayStart = businessDayStart(Date.now(), shiftsFor(organization, outlet))
+     const before = (iso: string) => new Date(iso).getTime() < dayStart
+     const isEarlier = (s: (typeof sessions.docs)[number]) =>
+          before(s.startedAt) && ofSession(s.id).every((o) => before(o.placedAt))
 
      const list: DeskTable[] = sessions.docs
           .map((s) => ({
@@ -168,12 +186,31 @@ export async function loadPos(
                startedAt: s.startedAt,
                orders: ofSession(s.id).length,
                total: Math.round(ofSession(s.id).reduce((sum, o) => sum + o.total, 0) * 100) / 100,
+               earlier: isEarlier(s),
           }))
           .sort((a, b) => Number(b.requested) - Number(a.requested))
      const busy = new Set(list.filter((t) => !t.takeaway).map((t) => t.tableId))
      const free: FreeTable[] = tables
           .filter((t) => t.active !== false && !busy.has(t.id))
           .map((t) => ({ tableId: t.id, label: t.label }))
+     // Busy only with visits from an earlier day: shown with that visit, to settle it
+     const today = new Set(list.filter((t) => !t.takeaway && !t.earlier).map((t) => t.tableId))
+     const held: HeldTable[] = tables.flatMap((t) => {
+          if (t.active === false || !busy.has(t.id) || today.has(t.id)) return []
+          const latest = list
+               .filter((v) => !v.takeaway && v.tableId === t.id)
+               .sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0]
+          return latest
+               ? [
+                      {
+                           tableId: t.id,
+                           label: t.label,
+                           sessionId: latest.sessionId,
+                           startedAt: latest.startedAt,
+                      },
+                 ]
+               : []
+     })
 
      const chosen =
           sessions.docs.find((s) => s.id === pick.visit) ??
@@ -219,7 +256,14 @@ export async function loadPos(
                state: visitBill.state,
           }
      }
-     return { tables: list, free, bill, freeTable, rate: outlet.currency?.exchangeRate ?? 0 }
+     return {
+          tables: list,
+          free,
+          held,
+          bill,
+          freeTable,
+          rate: outlet.currency?.exchangeRate ?? 0,
+     }
 }
 
 /** Billing (Module 3): today's paid invoices, newest first, with what can still be refunded */

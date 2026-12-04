@@ -103,7 +103,7 @@ export const NAV: { group: NavGroupId; items: NavItem[] }[] = [
                     need: 'workOrders',
                },
                // Full screen, no sidebar: the dark ticket board for a kitchen tablet (Module 6)
-               { id: 'kitchen', icon: ChefHat, href: APP_ROUTES.kitchen, need: 'workOrders' },
+               { id: 'kitchen', icon: ChefHat, href: APP_ROUTES.kitchen, need: 'useKitchen' },
                { id: 'payments', icon: Wallet, need: 'processPayments' },
                { id: 'tables', icon: UtensilsCrossed, href: APP_ROUTES.tables, need: 'owner' },
                {
@@ -128,6 +128,8 @@ export const NAV: { group: NavGroupId; items: NavItem[] }[] = [
 
 /** May this person see the item? (the owner's browser, or the staff member on a staff device) */
 export function canSee(item: NavItem, access: { can: Permissions; staffMode: boolean }): boolean {
+     // Staff devices list only what they can open: no "Soon" items (the owner still sees them)
+     if (!item.href && access.staffMode) return false
      if (!item.need) return true
      if (item.need === 'owner') return !access.staffMode
      if (item.need === 'staff') return access.staffMode

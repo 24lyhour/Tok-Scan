@@ -38,11 +38,15 @@ invoice status (#25), rounding (#26), Served → Completed when the bill is paid
        market), who, when. Never more out than the drawer holds of that currency. Ledger: never
        edited or deleted.
      - **Expected in drawer**, per currency = float + cash sales (handed over − change given back in
-       it) + pay ins − pay outs; cash refunds come out of the dollars. A **Change given** card per
-       currency shows the change handed back (already off cash sales, so not counted again).
+       it) + pay ins − pay outs; cash refunds come out of the dollars. A **Change given** card sits
+       next to Cash sales (red border only, no "−", "Already in cash sales": cash sales are
+       already net of it — decided 2026-12-04). In green, out red.
      - **Close drawer**: count the dollars and the Riel; each is checked against its own expected
        amount — **Even / Over / Short** per currency ("Dollars short −$1.00 · Riel even"); a
-       difference in either needs a **note**. The totals are saved with the closed drawer, so it
+       difference in either needs a **note**. The count starts **empty, never filled in** from the
+       expected amount (decided 2026-12-04: a pre-filled count hides missing cash). **Count notes**
+       (default): how many of each note — $100 … $1, ៛200,000 … ៛100, plus Other — and the total
+       adds itself up; or **Type totals**. The totals are saved with the closed drawer, so it
        reads the same forever (drawers closed before 2026-12-03: one total, Riel at the rate).
      - Below: the last 20 **closed drawers** (opened, closed, by, float, expected, counted, difference,
        note).
@@ -68,6 +72,17 @@ invoice status (#25), rounding (#26), Served → Completed when the bill is paid
    percent, reason and who approved it.
 7. **Void an order (on the bill):** a served order that is not paid yet → **Cancelled**, with a
    reason. Its activity line keeps "reason · ✓ approver"; the bill drops it.
+     - **Edit / Cancel before the charge (POS, decided 2026-12-04):** under a bill not paid yet —
+       a table's or a takeaway's. Each dish sent has − qty + **right on the ticket** (0 takes it off,
+       no pop-up); a Save / Undo bar shows once something changed: fewer comes off orders the
+       kitchen hasn't started first (newest first); more goes onto the newest order not started —
+       otherwise add it from the menu (a new order for the kitchen). Each order's money is worked
+       out again; an order left with nothing is Cancelled; its activity says "Fish Amok 2 → 1 ·
+       reason · ✓ approver". **Cancel** cancels every order and frees the table. Taking off
+       anything the kitchen has started (Preparing, Ready, Served) needs a **reason + a manager's
+       approval** (decision #17); before that, no PIN. Refused when the bill changed meanwhile
+       (another device) or anything on the visit is paid (refund instead). A takeaway not paid
+       yet is held from the kitchen: no PIN, and + always works (it keeps its order number).
 8. **Refund (Paid today):** part or all of a paid invoice: amount (≤ what is left to refund), reason
    (Wrong order · Quality · Overcharged · Other) + note. Saves a **refund** `RFD-XXXXXXXX` (ledger,
    never edited) and the invoice's _refunded_ amount; fully refunded → invoice **Refunded**. A cash

@@ -29,6 +29,7 @@ The owner (org `owner` / `admin`, signed in with email) is **Admin**. Staff have
 | View dashboard             | ✓     | ✓       | –       | –       | –      | Dashboard, Analytics              |
 | Edit menu & prices 🛡       | ✓     | ✓       | –       | –       | –      | Menu, Menu design                 |
 | Accept / reject orders     | ✓     | ✓       | –       | ✓       | ✓      | Orders page (every order step)    |
+| Kitchen display            | ✓     | ✓       | –       | ✓       | ✓      | Kitchen screen (`/kitchen`)       |
 | Apply discount ≤10%        | ✓     | ✓       | ✓       | –       | –      | Billing (Module 3)                |
 | Apply discount >10% 🛡      | ✓     | ✓       | –       | –       | –      | Billing                           |
 | Process payments           | ✓     | ✓       | ✓       | –       | –      | Payments (Module 4)               |
@@ -39,6 +40,8 @@ The owner (org `owner` / `admin`, signed in with email) is **Admin**. Staff have
 
 - The matrix lives once in `core/staff-permissions.ts`; pages and actions ask `can.<permission>`.
 - A cashier can open the Orders page too ("Take payment" there opens Billing with the table).
+- **Cashier menu = Orders only (decided 2026-12-04):** My shift + Orders (tabs POS · Paid today ·
+  Cash drawer). No Kitchen screen; staff devices never list "Soon" items.
 - Settings, Tables and QR codes are the owner's, in their own browser only (`canSetUp`): a device in
   staff mode is sent to My shift, even for a manager.
 - Every staff member has **My shift**. The owner has no My shift (they are not a staff member).

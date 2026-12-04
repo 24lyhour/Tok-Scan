@@ -103,6 +103,9 @@ export type OrderingContent = {
           closeTable: string
           /** Opens Billing with this table (Module 3) */
           takePayment: string
+          /** Orders page banner: visits left open from earlier days (on the POS) */
+          earlier: PluralForms
+          earlierOpen: string
           billRequested: string
           /** `{table}` */
           closeTitle: string
@@ -319,6 +322,11 @@ export const ordering: OrderingContent = {
           refresh: 'Updates every 10 seconds',
           closeTable: 'Close table',
           takePayment: 'Take payment',
+          earlier: {
+               one: 'One visit was left open from an earlier day: it is not shown here.',
+               other: '{count} visits were left open from earlier days: they are not shown here.',
+          },
+          earlierOpen: 'Settle them on the POS',
           billRequested: 'Bill requested',
           closeTitle: 'Close {table}?',
           closeBody:

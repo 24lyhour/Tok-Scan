@@ -3,7 +3,14 @@
 import { useState } from 'react'
 
 import { useTranslations } from '@/i18n/client'
-import { ChoiceChips, Field, inputClass, Select, Toggle } from '@/shared/components/form'
+import {
+     ChoiceChips,
+     Field,
+     inputClass,
+     PasswordInput,
+     Select,
+     Toggle,
+} from '@/shared/components/form'
 import { TokScanFormModal } from '@/shared/components/tok-scan-modal'
 import { formatTime, interpolate } from '@/shared/i18n/format'
 import { formValues } from '@/shared/lib/validation'
@@ -145,16 +152,17 @@ export function StaffMemberFormModal({
                               hint={member ? copy.pinEditHint : copy.pinHint}
                               required={!member}
                          >
-                              <input
+                              <PasswordInput
                                    {...form.fieldProps('pin')}
                                    required={!member}
-                                   type="password"
                                    inputMode="numeric"
                                    autoComplete="new-password"
                                    pattern="[0-9]*"
                                    maxLength={PIN_LENGTH}
+                                   showLabel={copy.pinShow}
+                                   hideLabel={copy.pinHide}
                                    onChange={() => form.clearError('pin')}
-                                   className={`${inputClass} w-40 text-center font-mono text-lg tracking-[0.5em]`}
+                                   className="pl-12 text-center font-mono text-lg tracking-[0.5em]"
                               />
                          </Field>
                     </div>

@@ -21,8 +21,15 @@ describe('permissionsOf', () => {
                applyDiscount: true,
                applyBigDiscount: false,
                viewReports: false,
+               // Orders only: no Kitchen screen
+               workOrders: true,
+               useKitchen: false,
           })
-          expect(permissionsOf('kitchen')).toMatchObject({ workOrders: true, editMenu: false })
+          expect(permissionsOf('kitchen')).toMatchObject({
+               workOrders: true,
+               useKitchen: true,
+               editMenu: false,
+          })
           expect(permissionsOf('waiter')).toMatchObject({
                workOrders: true,
                processPayments: false,

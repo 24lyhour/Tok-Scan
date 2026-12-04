@@ -70,7 +70,11 @@ describe('bill', () => {
                     10.5,
                ),
           ])
-          expect(lines).toEqual([
+          expect(lines[0]!.parts).toEqual([
+               { order: 1, item: 0, quantity: 2, status: 'served' },
+               { order: 2, item: 0, quantity: 1, status: 'served' },
+          ])
+          expect(lines).toMatchObject([
                {
                     name: 'Fish Amok',
                     options: [],

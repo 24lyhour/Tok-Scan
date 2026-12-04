@@ -1,18 +1,26 @@
 'use client'
 
-import { Lock } from 'lucide-react'
+import { Banknote, Keyboard, Lock } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from 'react-aria-components'
 
 import { useTranslations } from '@/i18n/client'
 import { Field, inputClass } from '@/shared/components/form'
 import { type ModalForm, TokScanFormModal } from '@/shared/components/tok-scan-modal'
+import { formatMoney, interpolate } from '@/shared/i18n/format'
 import { formValues } from '@/shared/lib/validation'
 import { cn } from '@/shared/lib/utils'
 
 import { DRAWER_LIMITS } from '../../collections/cash-drawers/constants'
 import type { CashCurrency } from '../../collections/cash-movements/constants'
 import { cashDifference, differenceKind } from '../../logic/drawer'
+import {
+     emptyNoteCount,
+     NOTES,
+     type NoteCount,
+     noteCountTouched,
+     noteTotal,
+} from '../../logic/note-count'
 import {
      CLOSE_DRAWER_FIELDS,
      type CloseDrawerField,
@@ -25,7 +33,8 @@ import { DIFFERENCE_TONE, money, PRIMARY, signedMoney } from './drawer-ui'
 /**
  * "Close drawer": count the dollars and the Riel. Each is checked against what that currency
  * should be (decision 2026-12-03: never mixed at the rate) and shows live — Even, Over or Short,
- * e.g. "Dollars short −$1.00 · Riel even". A difference in either needs a note.
+ * e.g. "Dollars short −$1.00 · Riel even". A difference in either needs a note. The count is done
+ * by hand — by notes (the total adds itself up) or by typing the totals — never filled in.
  */
 export function CloseDrawerButton({
      drawerId,
@@ -42,7 +51,7 @@ export function CloseDrawerButton({
                title={copy.closeTitle}
                description={copy.closeBody}
                placement="center"
-               size="sm"
+               size="lg"
                trigger={
                     <Button className={PRIMARY}>
                          <Lock aria-hidden className="size-4" />
@@ -67,7 +76,17 @@ const amountOf = (text: string) => {
      return Number.isFinite(n) && n >= 0 ? n : 0
 }
 
-/** The count, inside the open modal: every opening starts from an empty count */
+/** "8900.30" / "110400": a total as the count field's text */
+const countText = (v: number, currency: CashCurrency) =>
+     currency === 'USD' ? v.toFixed(2) : String(Math.round(v))
+
+/** Count notes (the total adds itself up) or type the totals straight in */
+type Mode = 'notes' | 'totals'
+
+/**
+ * The count, inside the open modal. It starts empty: the cash is counted by hand, never filled in
+ * from what the drawer should hold (decision 2026-12-04). Count notes by default.
+ */
 function CountFields({
      form,
      drawerId,
@@ -78,53 +97,144 @@ function CountFields({
      expected: { usd: number; khr: number }
 }) {
      const copy = useTranslations('billing').m.drawer
-     const [usd, setUsd] = useState('')
-     const [khr, setKhr] = useState('')
+     const [mode, setMode] = useState<Mode>('notes')
+     // Typed totals, and the note counts — each kept when switching between them
+     const [typed, setTyped] = useState<Record<CashCurrency, string>>({ USD: '', KHR: '' })
+     const [notes, setNotes] = useState<Record<CashCurrency, NoteCount>>({
+          USD: emptyNoteCount(),
+          KHR: emptyNoteCount(),
+     })
+     // What goes in the count field: the typed total, or the notes' total once any is typed
+     const textOf = (currency: CashCurrency) =>
+          mode === 'totals'
+               ? typed[currency]
+               : noteCountTouched(notes[currency])
+                 ? countText(noteTotal(notes[currency], currency), currency)
+                 : ''
+     const usd = textOf('USD')
+     const khr = textOf('KHR')
      const difference = cashDifference(amountOf(usd), expected.usd)
      const differenceKhr = cashDifference(amountOf(khr), expected.khr, 'KHR')
      const counting = usd.trim() !== '' || khr.trim() !== ''
 
-     const countField = (
-          name: 'countedUsd' | 'countedKhr',
-          value: string,
-          set: (v: string) => void,
-     ) => (
-          <Field
-               id={form.id(name)}
-               label={name === 'countedUsd' ? copy.countedUsd : copy.countedKhr}
-               error={form.error(name)}
-               required={name === 'countedUsd'}
-          >
-               <input
-                    {...form.fieldProps(name)}
-                    inputMode={name === 'countedUsd' ? 'decimal' : 'numeric'}
-                    autoComplete="off"
-                    required={name === 'countedUsd'}
-                    placeholder="0"
-                    value={value}
-                    onChange={(e) => {
-                         set(e.target.value)
-                         form.clearError(name)
-                    }}
-                    className={`${inputClass} tabular`}
-               />
-          </Field>
-     )
+     const switchTo = (next: Mode) => {
+          if (next === mode) return
+          // Notes → totals: start from what the notes add up to (then fix it by hand if needed)
+          if (next === 'totals') setTyped({ USD: usd, KHR: khr })
+          setMode(next)
+          form.clearError('countedUsd')
+          form.clearError('countedKhr')
+     }
+
+     const countField = (currency: CashCurrency) => {
+          const name = currency === 'USD' ? 'countedUsd' : 'countedKhr'
+          const fromNotes = mode === 'notes'
+          return (
+               <Field
+                    id={form.id(name)}
+                    label={currency === 'USD' ? copy.countedUsd : copy.countedKhr}
+                    error={form.error(name)}
+                    required={currency === 'USD'}
+               >
+                    <input
+                         {...form.fieldProps(name)}
+                         inputMode={currency === 'USD' ? 'decimal' : 'numeric'}
+                         autoComplete="off"
+                         required={currency === 'USD'}
+                         // Counting notes: the total is theirs to read, not to type
+                         readOnly={fromNotes}
+                         tabIndex={fromNotes ? -1 : undefined}
+                         placeholder="0"
+                         value={currency === 'USD' ? usd : khr}
+                         onChange={(e) => {
+                              setTyped((t) => ({ ...t, [currency]: e.target.value }))
+                              form.clearError(name)
+                         }}
+                         className={cn(
+                              inputClass,
+                              'tabular',
+                              fromNotes && 'bg-paper font-semibold text-ink',
+                         )}
+                    />
+               </Field>
+          )
+     }
 
      return (
           <div className="space-y-4">
                <input type="hidden" name="drawerId" value={drawerId} />
-               {countField('countedUsd', usd, setUsd)}
-               {countField('countedKhr', khr, setKhr)}
+
+               <div
+                    role="group"
+                    aria-label={copy.countMode}
+                    className="flex gap-1 rounded-xl bg-paper p-1"
+               >
+                    {(['notes', 'totals'] as const).map((m) => (
+                         <button
+                              key={m}
+                              type="button"
+                              aria-pressed={mode === m}
+                              onClick={() => switchTo(m)}
+                              className={cn(
+                                   'inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold',
+                                   mode === m ? 'bg-white text-ink shadow-sm' : 'text-ink-2',
+                              )}
+                         >
+                              {m === 'notes' ? (
+                                   <Banknote aria-hidden className="size-4" />
+                              ) : (
+                                   <Keyboard aria-hidden className="size-4" />
+                              )}
+                              {m === 'notes' ? copy.countNotes : copy.typeTotals}
+                         </button>
+                    ))}
+               </div>
+
+               {mode === 'notes' ? (
+                    <>
+                         <p className="text-sm text-ink-2">{copy.notesHint}</p>
+                         {(['USD', 'KHR'] as const).map((currency) => (
+                              <section
+                                   key={currency}
+                                   className="space-y-3 rounded-2xl border border-line p-4"
+                              >
+                                   {countField(currency)}
+                                   <NoteGrid
+                                        currency={currency}
+                                        count={notes[currency]}
+                                        onChange={(next) => {
+                                             setNotes((n) => ({ ...n, [currency]: next }))
+                                             form.clearError(
+                                                  currency === 'USD' ? 'countedUsd' : 'countedKhr',
+                                             )
+                                        }}
+                                   />
+                              </section>
+                         ))}
+                    </>
+               ) : (
+                    // Wide modal: dollars and Riel side by side (one column on phones)
+                    <div className="grid gap-4 sm:grid-cols-2">
+                         {countField('USD')}
+                         {countField('KHR')}
+                    </div>
+               )}
+
                <table aria-label={copy.difference} className="tabular w-full text-sm">
                     <thead>
                          <tr className="text-left text-xs text-ink-3">
                               <th className="py-1 font-medium">
                                    <span className="sr-only">{copy.currency}</span>
                               </th>
-                              <th className="py-1 text-right font-medium">{copy.expected}</th>
-                              <th className="py-1 text-right font-medium">{copy.counted}</th>
-                              <th className="py-1 pl-3 font-medium">{copy.difference}</th>
+                              <th className="py-1 pl-3 text-right align-bottom font-medium">
+                                   {copy.expected}
+                              </th>
+                              <th className="py-1 pl-3 text-right align-bottom font-medium">
+                                   {copy.counted}
+                              </th>
+                              <th className="py-1 pl-3 align-bottom font-medium">
+                                   {copy.difference}
+                              </th>
                          </tr>
                     </thead>
                     <tbody aria-live="polite">
@@ -163,6 +273,69 @@ function CountFields({
      )
 }
 
+/** One currency's notes: "$100 × [ ]" for each, then Other (coins, a rare note) */
+function NoteGrid({
+     currency,
+     count,
+     onChange,
+}: {
+     currency: CashCurrency
+     count: NoteCount
+     onChange: (next: NoteCount) => void
+}) {
+     const copy = useTranslations('billing').m.drawer
+     const cell =
+          'flex h-11 items-center gap-2 rounded-xl border border-line bg-white pr-1 pl-3 focus-within:border-brand-500'
+     const box =
+          'tabular h-9 w-full min-w-0 rounded-lg bg-paper px-2 text-right text-sm text-ink outline-none'
+     return (
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+               {NOTES[currency].map((note) => {
+                    const name = formatMoney(note, currency)
+                    return (
+                         <label key={note} className={cell}>
+                              <span className="tabular shrink-0 text-sm font-semibold text-ink">
+                                   {name}
+                              </span>
+                              <span aria-hidden className="text-ink-3">
+                                   ×
+                              </span>
+                              <input
+                                   inputMode="numeric"
+                                   autoComplete="off"
+                                   placeholder="0"
+                                   aria-label={interpolate(copy.noteQuantity, { note: name })}
+                                   value={count.notes[note] ?? ''}
+                                   onChange={(e) =>
+                                        onChange({
+                                             ...count,
+                                             // Digits only: a count of notes is whole
+                                             notes: {
+                                                  ...count.notes,
+                                                  [note]: e.target.value.replace(/\D/g, ''),
+                                             },
+                                        })
+                                   }
+                                   className={box}
+                              />
+                         </label>
+                    )
+               })}
+               <label className={cell}>
+                    <span className="shrink-0 text-sm text-ink-2">{copy.notesOther}</span>
+                    <input
+                         inputMode={currency === 'USD' ? 'decimal' : 'numeric'}
+                         autoComplete="off"
+                         placeholder="0"
+                         value={count.other}
+                         onChange={(e) => onChange({ ...count, other: e.target.value })}
+                         className={box}
+                    />
+               </label>
+          </div>
+     )
+}
+
 /** One currency: expected, counted, then Even / Over / Short with the difference */
 function CountRow({
      currency,
@@ -184,8 +357,12 @@ function CountRow({
                <th scope="row" className="py-2 text-left font-medium text-ink">
                     {label}
                </th>
-               <td className="py-2 text-right text-ink-2">{money(expected, currency)}</td>
-               <td className="py-2 text-right text-ink">{money(counted, currency)}</td>
+               <td className="py-2 pl-3 text-right whitespace-nowrap text-ink-2">
+                    {money(expected, currency)}
+               </td>
+               <td className="py-2 pl-3 text-right whitespace-nowrap text-ink">
+                    {money(counted, currency)}
+               </td>
                <td className="py-2 pl-3">
                     <span
                          className={cn(

@@ -107,6 +107,11 @@ export const ordering: OrderingContent = {
           refresh: '每 10 秒自动更新',
           closeTable: '关台',
           takePayment: '收款',
+          earlier: {
+               one: '有 1 个往日未结束的桌次，这里不显示。',
+               other: '有 {count} 个往日未结束的桌次，这里不显示。',
+          },
+          earlierOpen: '在 POS 上处理',
           billRequested: '已请求结账',
           closeTitle: '关闭{table}？',
           closeBody: '客人已离开且无需付款：桌台将空出给下一批客人，他们看不到这些订单。',

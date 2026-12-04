@@ -3,6 +3,7 @@ import 'server-only'
 import type { Payload } from 'payload'
 
 import type { Order, TableSession } from '@/payload-types'
+import { businessDayStart, type Shift } from '@/modules/tenancy/rules'
 import type { Locale } from '@/shared/i18n/locales'
 import { isTranslatedText, pickText } from '@/shared/i18n/translated-text'
 import { relationId } from '@/shared/lib/payload'
@@ -10,7 +11,7 @@ import { relationId } from '@/shared/lib/payload'
 import type { OrderSource, OrderStatus } from '../collections/orders/constants'
 import type { SessionStatus } from '../collections/table-sessions/constants'
 import { isActive } from '../logic/lifecycle'
-import { shortOrderNumber, startOfRestaurantDay } from '../logic/numbers'
+import { shortOrderNumber } from '../logic/numbers'
 
 /** An order as the Orders page shows it — names already in the staff member's language */
 export type StaffOrder = {
@@ -88,30 +89,29 @@ function toStaffOrder(o: Order, locale: Locale, now: number): StaffOrder {
 }
 
 /**
- * The branch's orders for the Orders page: today's (Phnom Penh), plus any older one still being
- * handled, newest first — and the open visits with their running totals. Read as the signed-in
- * staff member (access rules apply), never with overrideAccess.
+ * The branch's orders for the Orders page and the kitchen: today's business day only (from the
+ * first shift's start), newest first — and today's open visits with their running
+ * totals. Visits left open from an earlier day are only counted (`earlier`): the POS handles them
+ * under "Earlier days", so the kitchen never cooks, and the list never shows, yesterday's orders.
+ * Read as the signed-in staff member (access rules apply), never with overrideAccess.
  */
 export async function loadOutletOrders(
      payload: Payload,
      user: { id: number; collection: 'users' } & object,
      outletId: number,
      locale: Locale,
-): Promise<{ orders: StaffOrder[]; sessions: StaffSession[] }> {
+     /** The branch's shifts: today's business day starts at the first one's start */
+     shifts: readonly Shift[],
+): Promise<{ orders: StaffOrder[]; sessions: StaffSession[]; earlier: number }> {
      const now = Date.now()
+     const dayStart = businessDayStart(now, shifts)
+     const since = new Date(dayStart).toISOString()
      const [orders, sessions] = await Promise.all([
           payload.find({
                collection: 'orders',
                where: {
                     outlet: { equals: outletId },
-                    or: [
-                         { placedAt: { greater_than_equal: startOfRestaurantDay().toISOString() } },
-                         {
-                              status: {
-                                   in: ['pending', 'confirmed', 'preparing', 'ready', 'served'],
-                              },
-                         },
-                    ],
+                    placedAt: { greater_than_equal: since },
                },
                sort: '-placedAt',
                limit: 300,
@@ -141,7 +141,7 @@ export async function loadOutletOrders(
                            session: { in: sessions.docs.map((s) => s.id) },
                            status: { not_equals: 'cancelled' },
                       },
-                      select: { session: true, total: true },
+                      select: { session: true, total: true, placedAt: true },
                       pagination: false,
                       depth: 0,
                       user,
@@ -153,9 +153,18 @@ export async function loadOutletOrders(
           billed
                .filter((o) => relationId(o.session) === session.id)
                .reduce((sum, o) => sum + o.total, 0)
+     // Left from an earlier day: started before today and no order since
+     const before = (iso: string) => new Date(iso).getTime() < dayStart
+     const isEarlier = (session: TableSession) =>
+          before(session.startedAt) &&
+          billed
+               .filter((o) => relationId(o.session) === session.id)
+               .every((o) => before(o.placedAt))
+     const today = sessions.docs.filter((s) => !isEarlier(s))
      return {
           orders: staffOrders,
-          sessions: sessions.docs.map((s) => ({
+          earlier: sessions.docs.length - today.length,
+          sessions: today.map((s) => ({
                id: s.id,
                tableId: relationId(s.table) ?? 0,
                status: s.status,

@@ -36,6 +36,8 @@ export type BillingErrorCode =
      | 'discountInvalid'
      /** Void: the order is already finished or cancelled */
      | 'notVoidable'
+     /** POS Edit / Cancel: the bill changed meanwhile (another device) — look again */
+     | 'billChanged'
      /** Refund: more than what is left of the payment */
      | 'tooMuch'
      /** KHQR / card / other: the wallet or reference is needed (Other) */

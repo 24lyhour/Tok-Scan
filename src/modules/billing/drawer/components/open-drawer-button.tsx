@@ -31,7 +31,7 @@ export function OpenDrawerButton() {
           <TokScanFormModal
                title={copy.openTitle}
                placement="center"
-               size="sm"
+               size="md"
                trigger={
                     <Button className={PRIMARY}>
                          <LockOpen aria-hidden className="size-4" />
