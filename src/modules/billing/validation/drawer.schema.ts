@@ -59,3 +59,15 @@ export const closeDrawerSchema = z.object({
 })
 export type CloseDrawerField = SchemaField<typeof closeDrawerSchema>
 export const CLOSE_DRAWER_FIELDS: readonly CloseDrawerField[] = ['countedUsd', 'countedKhr', 'note']
+
+/**
+ * Continue someone's drawer (a handover): the count (filled in with what it should hold, fixed by
+ * hand when different) and, optionally, cash the incoming cashier adds to it (a pay in)
+ */
+export const continueDrawerSchema = closeDrawerSchema.extend({ addUsd: usd(0), addKhr: riel(0) })
+export type ContinueDrawerField = SchemaField<typeof continueDrawerSchema>
+export const CONTINUE_DRAWER_FIELDS: readonly ContinueDrawerField[] = [
+     ...CLOSE_DRAWER_FIELDS,
+     'addUsd',
+     'addKhr',
+]

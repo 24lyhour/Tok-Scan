@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
+import { getTranslations } from '@/i18n/server'
 import { getOrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formValues } from '@/shared/lib/validation'
@@ -11,6 +12,8 @@ import { addMovement, closeDrawer, continueDrawer, openDrawer } from '../server/
 import {
      type CloseDrawerField,
      closeDrawerSchema,
+     type ContinueDrawerField,
+     continueDrawerSchema,
      type MovementField,
      movementSchema,
      type OpenDrawerField,
@@ -97,16 +100,22 @@ export async function closeCashDrawer(
  * count and the signed-in person's opens with it (a handover)
  */
 export async function continueCashDrawer(
-     _prev: BillingFormState<CloseDrawerField>,
+     _prev: BillingFormState<ContinueDrawerField>,
      formData: FormData,
-): Promise<BillingFormState<CloseDrawerField>> {
+): Promise<BillingFormState<ContinueDrawerField>> {
      const ctx = await cashierContext()
      const drawerId = drawerIdSchema.safeParse(formData.get('drawerId'))
      if (!ctx || !drawerId.success) return { status: 'error', formError: 'generic' }
-     const result = validate(closeDrawerSchema, formValues(formData))
+     const result = validate(continueDrawerSchema, formValues(formData))
      if (!result.ok) return { status: 'error', fieldErrors: result.fieldErrors }
 
-     const taken = await continueDrawer(ctx, drawerId.data, result.data)
+     const { addUsd, addKhr, ...count } = result.data
+     const { m } = await getTranslations('billing')
+     const taken = await continueDrawer(ctx, drawerId.data, count, {
+          usd: addUsd,
+          khr: addKhr,
+          reason: m.drawer.addedReason,
+     })
      if (!taken.ok) {
           return taken.field
                ? { status: 'error', fieldErrors: { [taken.field]: taken.error } }

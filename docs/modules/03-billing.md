@@ -186,10 +186,13 @@ invoice status (#25), rounding (#26), Served → Completed when the bill is paid
     owner and managers see the whole branch.
 21. **Drawer handover (decided 2026-12-04 — who comes and goes is not planned):** while a person's
     own drawer is closed, the Cash drawer page lists the branch's other open drawers with
-    **Continue {name}'s drawer**. The incoming cashier counts its cash (the same count as Close:
-    notes or totals, expected shown, a note when over / short). That drawer closes with the count —
-    closed by them, `handedTo` / `handedToStaff` them — and theirs opens with the counted dollars
-    and Riel as its float (`continuedFrom` / `continuedFromBy`). The close only happens while the
+    **Continue {name}'s drawer**. The count starts **filled in with what the drawer should hold**
+    (dollars and Riel); the incoming cashier only changes what differs (a note when over / short;
+    counting by notes is still there). They can **add their own cash** on top (dollars / Riel,
+    optional). That drawer closes with the count — closed by them, `handedTo` / `handedToStaff`
+    them — and theirs opens with the counted cash as its float (`continuedFrom` /
+    `continuedFromBy`); the added cash goes in as a **pay in** "Added at handover". Closing one's
+    own drawer still starts empty (counted by hand). The close only happens while the
     drawer is still open, so two devices can't hand it over twice. Both drawers show "Handed to …"
     / "Continued from …'s drawer" in the drawer history and in **Sales Reports → Cash drawers**.
 

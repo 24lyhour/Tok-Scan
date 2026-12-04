@@ -378,13 +378,16 @@ async function closeCounted(
  * "Continue {name}'s drawer" (decided 2026-12-04 — who comes and goes is not planned): the next
  * cashier counts the cash in another person's open drawer at the branch. That drawer closes with
  * the count (closed by them, "handed to" them — over / short shows on it, with a note), and theirs
- * opens with the counted cash as its float, naming the drawer it went on from. Both stay in
+ * opens with the counted cash as its float, naming the drawer it went on from; cash they add goes
+ * in as a pay in ("Added at handover"). Both stay in
  * Sales Reports → Cash drawers. Refused while their own drawer is open.
  */
 export async function continueDrawer(
      cashier: Cashier,
      fromDrawerId: number,
      count: DrawerCount,
+     /** Cash they add on top (a pay in each, with this reason), 0 = none */
+     added: { usd: number; khr: number; reason: string },
 ): Promise<CloseResult> {
      const { payload } = cashier
      const scope = scopeOf(cashier)
@@ -403,5 +406,14 @@ export async function continueDrawer(
           { float: count.countedUsd, floatKhr: count.countedKhr },
           { id: from.id, by: from.openedBy },
      )
-     return opened.ok ? closed : opened
+     if (!opened.ok) return opened
+     for (const [currency, amount] of [
+          ['USD', added.usd],
+          ['KHR', added.khr],
+     ] as const) {
+          if (amount > 0) {
+               await addMovement(cashier, { kind: 'in', currency, amount, reason: added.reason })
+          }
+     }
+     return closed
 }

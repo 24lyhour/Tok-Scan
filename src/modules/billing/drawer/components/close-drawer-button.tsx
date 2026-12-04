@@ -23,8 +23,10 @@ import {
 } from '../../logic/note-count'
 import {
      CLOSE_DRAWER_FIELDS,
-     type CloseDrawerField,
      closeDrawerSchema,
+     CONTINUE_DRAWER_FIELDS,
+     type ContinueDrawerField,
+     continueDrawerSchema,
 } from '../../validation/drawer.schema'
 import { type BillingErrorCode, validate } from '../../validation/errors'
 import { closeCashDrawer, continueCashDrawer } from '../actions'
@@ -54,7 +56,7 @@ export function CloseDrawerButton({
      const handover = handoverFrom !== undefined
      const name = { name: handoverFrom ?? '' }
      return (
-          <TokScanFormModal
+          <TokScanFormModal<ContinueDrawerField, BillingErrorCode>
                title={handover ? interpolate(copy.continueTitle, name) : copy.closeTitle}
                description={handover ? copy.continueBody : copy.closeBody}
                placement="center"
@@ -73,14 +75,25 @@ export function CloseDrawerButton({
                     )
                }
                action={handover ? continueCashDrawer : closeCashDrawer}
-               validate={(data) => validate(closeDrawerSchema, formValues(data))}
-               fields={CLOSE_DRAWER_FIELDS}
+               validate={(data) =>
+                    handover
+                         ? validate(continueDrawerSchema, formValues(data))
+                         : validate(closeDrawerSchema, formValues(data))
+               }
+               fields={handover ? CONTINUE_DRAWER_FIELDS : CLOSE_DRAWER_FIELDS}
                submitLabel={handover ? copy.continueSubmit : copy.close}
                pendingLabel={handover ? copy.continuing : copy.closing}
                successMessage={handover ? copy.continuedToast : copy.closedToast}
                errorText={(code) => m.errors[code]}
           >
-               {(form) => <CountFields form={form} drawerId={drawerId} expected={expected} />}
+               {(form) => (
+                    <CountFields
+                         form={form}
+                         drawerId={drawerId}
+                         expected={expected}
+                         handover={handover}
+                    />
+               )}
           </TokScanFormModal>
      )
 }
@@ -98,22 +111,30 @@ const countText = (v: number, currency: CashCurrency) =>
 type Mode = 'notes' | 'totals'
 
 /**
- * The count, inside the open modal. It starts empty: the cash is counted by hand, never filled in
- * from what the drawer should hold (decision 2026-12-04). Count notes by default.
+ * The count, inside the open modal. Closing one's own drawer it starts empty: the cash is counted
+ * by hand, never filled in from what the drawer should hold (decision 2026-12-04). Count notes by
+ * default. A handover starts filled in with what it should hold (decided 2026-12-04: the next
+ * cashier only fixes what differs) and can add cash on top.
  */
 function CountFields({
      form,
      drawerId,
      expected,
+     handover,
 }: {
-     form: ModalForm<CloseDrawerField, BillingErrorCode>
+     form: ModalForm<ContinueDrawerField, BillingErrorCode>
      drawerId: number
      expected: { usd: number; khr: number }
+     handover: boolean
 }) {
      const copy = useTranslations('billing').m.drawer
-     const [mode, setMode] = useState<Mode>('notes')
+     const [mode, setMode] = useState<Mode>(handover ? 'totals' : 'notes')
      // Typed totals, and the note counts — each kept when switching between them
-     const [typed, setTyped] = useState<Record<CashCurrency, string>>({ USD: '', KHR: '' })
+     const [typed, setTyped] = useState<Record<CashCurrency, string>>(
+          handover
+               ? { USD: countText(expected.usd, 'USD'), KHR: countText(expected.khr, 'KHR') }
+               : { USD: '', KHR: '' },
+     )
      const [notes, setNotes] = useState<Record<CashCurrency, NoteCount>>({
           USD: emptyNoteCount(),
           KHR: emptyNoteCount(),
@@ -204,6 +225,9 @@ function CountFields({
                     ))}
                </div>
 
+               {handover && mode === 'totals' && (
+                    <p className="text-sm text-ink-2">{copy.prefilled}</p>
+               )}
                {mode === 'notes' ? (
                     <>
                          <p className="text-sm text-ink-2">{copy.notesHint}</p>
@@ -268,6 +292,33 @@ function CountFields({
                          />
                     </tbody>
                </table>
+               {handover && (
+                    <section className="space-y-3 rounded-2xl border border-line bg-paper/60 p-4">
+                         <div>
+                              <h3 className="text-sm font-semibold text-ink">{copy.addTitle}</h3>
+                              <p className="text-xs text-ink-2">{copy.addHint}</p>
+                         </div>
+                         <div className="grid gap-4 sm:grid-cols-2">
+                              {(['addUsd', 'addKhr'] as const).map((name) => (
+                                   <Field
+                                        key={name}
+                                        id={form.id(name)}
+                                        label={copy[name]}
+                                        error={form.error(name)}
+                                   >
+                                        <input
+                                             {...form.fieldProps(name)}
+                                             inputMode={name === 'addUsd' ? 'decimal' : 'numeric'}
+                                             autoComplete="off"
+                                             placeholder="0"
+                                             onChange={() => form.clearError(name)}
+                                             className={cn(inputClass, 'tabular bg-white')}
+                                        />
+                                   </Field>
+                              ))}
+                         </div>
+                    </section>
+               )}
                <Field
                     id={form.id('note')}
                     label={copy.note}

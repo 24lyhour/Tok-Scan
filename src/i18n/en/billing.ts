@@ -303,6 +303,12 @@ export type BillingContent = {
           continuedToast: string
           handedTo: string
           continuedFrom: string
+          addTitle: string
+          addHint: string
+          addUsd: string
+          addKhr: string
+          addedReason: string
+          prefilled: string
           closedTitle: string
           /** POS drawer panel: link to the full Cash drawer page */
           seeAll: string
@@ -710,6 +716,13 @@ export const billing: BillingContent = {
           continuedToast: 'Your drawer is open with the counted cash',
           handedTo: 'Handed to {name}',
           continuedFrom: 'Continued from {name}’s drawer',
+          addTitle: 'Add your own cash (optional)',
+          addHint: 'Cash you put in on top, e.g. more change. It goes into your drawer as a pay in.',
+          addUsd: 'Add dollars (USD)',
+          addKhr: 'Add Riel (KHR)',
+          addedReason: 'Added at handover',
+          prefilled:
+               'Filled in with what the drawer should hold. Change it if the cash you count is different.',
           closedTitle: 'Your cash drawer is closed',
           seeAll: 'Payments and past drawers',
           closedBody:
