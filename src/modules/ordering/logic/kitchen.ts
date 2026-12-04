@@ -60,3 +60,18 @@ export function ticketClock(ms: number): string {
      const s = String(total % 60).padStart(2, '0')
      return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`
 }
+
+/**
+ * Does this branch use the Kitchen Display (Settings → Kitchen & service)? On unless switched
+ * off: a counter-service branch (coffee shop, bakery) has staff orders served at once, so they are
+ * charged straight away and never wait on a kitchen screen nobody watches.
+ */
+export const usesKitchen = (outlet: { kitchenDisplay?: boolean | null }) =>
+     outlet.kitchenDisplay !== false
+
+/**
+ * Does this branch seat guests at tables on the POS (Settings → Kitchen & service)? On unless
+ * switched off: off = guests sit where they like, so the POS shows no tables and every sale is a
+ * New sale (Dining or Takeaway), paid first. Guests' QR orders at a table still work.
+ */
+export const usesPosTables = (outlet: { posTables?: boolean | null }) => outlet.posTables !== false

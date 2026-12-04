@@ -11,10 +11,11 @@ import { cn } from '@/shared/lib/utils'
 
 import { STAFF_ROLES, type StaffRole } from '../../collections/staff-members/constants'
 import { clockLabel, PresencePill, RoleChip } from '../../components/staff-ui'
-import type { ShiftOption, StaffMemberRow } from '../../types'
+import type { BranchOption, StaffMemberRow } from '../../types'
 import { StaffMemberFormModal } from '../staff-member/form'
 import { AutoSwitch } from './auto-switch'
 import { RowActions } from './row-actions'
+import { SignInCell, useStaffDetail } from './staff-detail'
 
 const TABS = ['all', 'working', 'inactive'] as const
 type Tab = (typeof TABS)[number]
@@ -27,29 +28,35 @@ const inTab = (row: StaffMemberRow, tab: Tab) =>
             : !row.active
 
 /**
- * The team of this branch (Module 12 spec §6): who is working now, their role, shift and Auto
+ * The restaurant's team, every branch (Module 12 spec §6; branches decided 2026-12-04): who is working now, their role, shift and Auto
  * clock-in (switch per row), Add / Edit (drawer), close someone's shift, switch off / on. Small
  * lists: tabs, search and the role filter work in the browser.
  */
 export function StaffWorkspace({
      rows,
-     shifts,
+     branches,
+     currentBranch,
      seats,
-     branch,
 }: {
      rows: StaffMemberRow[]
-     shifts: ShiftOption[]
+     branches: BranchOption[]
+     currentBranch: number
      seats: { used: number; max: number | null }
-     branch: string
 }) {
      const { m, locale } = useTranslations('staff')
      const copy = m.team
      const [tab, setTab] = useState<Tab>('all')
      const [q, setQ] = useState('')
      const [role, setRole] = useState<StaffRole | ''>('')
+     const [branchId, setBranchId] = useState<number | ''>('')
+     const several = branches.length > 1
+     const branchOf = (row: StaffMemberRow) => branches.find((b) => b.id === row.outletId)
+     const shiftsOf = (row: StaffMemberRow) => branchOf(row)?.shifts ?? []
      const [editing, setEditing] = useState<{ open: boolean; member?: StaffMemberRow }>({
           open: false,
      })
+     // 👁 View, a name or a Sign-in cell: their detail — shifts and sign-ins, day by day
+     const signInLog = useStaffDetail(branches)
 
      const shown = useMemo(() => {
           const needle = q.trim().toLowerCase()
@@ -57,13 +64,14 @@ export function StaffWorkspace({
                (r) =>
                     inTab(r, tab) &&
                     (!role || r.role === role) &&
+                    (!branchId || r.outletId === branchId) &&
                     (!needle || r.name.toLowerCase().includes(needle)),
           )
-     }, [rows, tab, q, role])
+     }, [rows, tab, q, role, branchId])
 
      const shiftLabel = (row: StaffMemberRow) => {
           if (!row.shiftKey) return <span className="text-ink-3">{copy.noShift}</span>
-          const shift = shifts.find((s) => s.key === row.shiftKey)
+          const shift = shiftsOf(row).find((s) => s.key === row.shiftKey)
           if (!shift) return <span className="font-medium text-saffron-600">{copy.shiftGone}</span>
           return (
                <span>
@@ -90,21 +98,38 @@ export function StaffWorkspace({
                          >
                               {r.name.trim().charAt(0).toUpperCase()}
                          </span>
-                         <span
-                              className={cn('font-semibold', r.active ? 'text-ink' : 'text-ink-3')}
+                         <button
+                              type="button"
+                              onClick={() => signInLog.open(r)}
+                              aria-label={`${copy.view} · ${r.name}`}
+                              className={cn(
+                                   'rounded font-semibold outline-none hover:underline focus-visible:ring-3 focus-visible:ring-brand-300',
+                                   r.active ? 'text-ink' : 'text-ink-3',
+                              )}
                          >
                               {r.name}
-                         </span>
+                         </button>
                     </span>
                ),
           },
           { id: 'role', header: copy.columns.role, cell: (r) => <RoleChip role={r.role} m={m} /> },
+          ...(several
+               ? [
+                      {
+                           id: 'branch',
+                           header: copy.columns.branch,
+                           cell: (r: StaffMemberRow) => (
+                                <span className="text-ink-2">{branchOf(r)?.name ?? '–'}</span>
+                           ),
+                      },
+                 ]
+               : []),
           { id: 'shift', header: copy.columns.shift, cell: shiftLabel },
           {
                id: 'auto',
                header: copy.columns.auto,
                cell: (r) =>
-                    r.shiftKey && shifts.some((s) => s.key === r.shiftKey) ? (
+                    r.shiftKey && shiftsOf(r).some((s) => s.key === r.shiftKey) ? (
                          <AutoSwitch row={r} />
                     ) : (
                          <span className="text-xs text-ink-3" title={copy.autoNeedsShift}>
@@ -129,6 +154,11 @@ export function StaffWorkspace({
                ),
           },
           {
+               id: 'signIn',
+               header: copy.columns.signIn,
+               cell: (r) => <SignInCell row={r} onOpen={() => signInLog.open(r)} />,
+          },
+          {
                id: 'lastActive',
                header: copy.columns.lastActive,
                className: 'whitespace-nowrap',
@@ -145,9 +175,13 @@ export function StaffWorkspace({
                header: copy.columns.actions,
                srOnlyHeader: true,
                align: 'right',
-               className: 'w-28',
+               className: 'w-36',
                cell: (r) => (
-                    <RowActions row={r} onEdit={() => setEditing({ open: true, member: r })} />
+                    <RowActions
+                         row={r}
+                         onView={() => signInLog.open(r)}
+                         onEdit={() => setEditing({ open: true, member: r })}
+                    />
                ),
           },
      ]
@@ -247,13 +281,30 @@ export function StaffWorkspace({
                                    </option>
                               ))}
                          </Select>
+                         {several && (
+                              <Select
+                                   compact
+                                   aria-label={copy.columns.branch}
+                                   value={String(branchId)}
+                                   onChange={(e) =>
+                                        setBranchId(e.target.value ? Number(e.target.value) : '')
+                                   }
+                              >
+                                   <option value="">{copy.allBranches}</option>
+                                   {branches.map((b) => (
+                                        <option key={b.id} value={b.id}>
+                                             {b.name}
+                                        </option>
+                                   ))}
+                              </Select>
+                         )}
                     </div>
                     <TokScanTable
                          rows={shown}
                          rowKey={(r) => r.id}
                          columns={columns}
                          caption={copy.title}
-                         minWidth="52rem"
+                         minWidth="60rem"
                          empty={rows.length === 0 ? copy.empty : copy.noMatch}
                     />
                </TableCard>
@@ -263,9 +314,10 @@ export function StaffWorkspace({
                     isOpen={editing.open}
                     onOpenChange={(open) => setEditing((e) => ({ ...e, open }))}
                     member={editing.member}
-                    shifts={shifts}
-                    branch={branch}
+                    branches={branches}
+                    currentBranch={currentBranch}
                />
+               {signInLog.drawer}
           </div>
      )
 }

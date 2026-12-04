@@ -5,6 +5,7 @@ import {
      addDays,
      ALL_DAY,
      businessDayBounds,
+     businessDayStart,
      isReservedShiftName,
      placeInShift,
      shiftProblem,
@@ -168,6 +169,21 @@ describe('businessDayBounds / addDays', () => {
                from: at('2026-12-02T06:00:00'),
                to: at('2026-12-03T06:00:00'),
           })
+     })
+
+     it('the running business day started at today’s first shift, or yesterday’s before it', () => {
+          const shifts = activeShifts(THREE)
+          expect(businessDayStart(at('2026-12-04T10:39:00'), shifts)).toBe(
+               at('2026-12-04T06:00:00'),
+          )
+          // 02:00 is still the night shift of the 3rd
+          expect(businessDayStart(at('2026-12-04T02:00:00'), shifts)).toBe(
+               at('2026-12-03T06:00:00'),
+          )
+          // All day: Phnom Penh midnight
+          expect(businessDayStart(at('2026-12-04T00:30:00'), [ALL_DAY])).toBe(
+               at('2026-12-04T00:00:00'),
+          )
      })
 
      it('moves days across months', () => {

@@ -1,6 +1,7 @@
 'use client'
 
-import { Clock, Search, X } from 'lucide-react'
+import { BellRing, ChevronRight, Clock, History, Search, X } from 'lucide-react'
+import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 
 import { useTranslations } from '@/i18n/client'
@@ -8,6 +9,7 @@ import { type FloorTable, TableStatusLegend, toSeatItem } from '@/modules/tables
 import { SeatLayer, type SeatMarker } from '@/shared/components/seat-layers'
 import { toast } from '@/shared/components/toast'
 import { ModalBody, ModalFooter, TokScanModal } from '@/shared/components/tok-scan-modal'
+import { APP_ROUTES } from '@/shared/config/app-routes'
 import { COLORS } from '@/shared/config/colors'
 import { formatMoney, interpolate, plural } from '@/shared/i18n/format'
 import { getLocaleConfig } from '@/shared/i18n/locales'
@@ -18,7 +20,7 @@ import type { OrderStatus } from '../../collections/orders/constants'
 import { canMove, nextTap } from '../../logic/lifecycle'
 import { tableStatusOf } from '../../logic/table-status'
 import { isLate, mostUrgent } from '../../logic/urgency'
-import { canCloseVisit } from '../../logic/visits'
+import { canCloseVisit, isSettled } from '../../logic/visits'
 import { closeTable, setOrderStatus } from '../actions'
 import type { StaffOrder, StaffSession } from '../data'
 
@@ -42,6 +44,12 @@ function tabForTable(tableOrders: readonly StaffOrder[]): Tab {
           mostUrgent(tableOrders)?.status ?? tableOrders.find((o) => o.status === 'served')?.status
      return (status && TABS.find((t) => t !== 'all' && IN_TAB[t](status))) || 'all'
 }
+
+/** No table: Takeaway / Dine-in, then who it is for ("Dine-in · Dara") */
+const noTableNameOf = (
+     o: Pick<StaffOrder, 'eatIn' | 'guestTag'>,
+     copy: { dining: string; takeaway: string },
+) => [o.eatIn ? copy.dining : copy.takeaway, o.guestTag].filter(Boolean).join(' · ')
 
 /** Status chip colours (classes) */
 const STATUS_CHIP: Record<OrderStatus, string> = {
@@ -81,15 +89,22 @@ export function OrdersWorkspace({
      orders,
      sessions,
      canEdit,
+     canPay,
+     earlier,
 }: {
      tables: FloorTable[]
      orders: StaffOrder[]
      sessions: StaffSession[]
+     /** Visits left open from an earlier business day (not listed here; the POS has them) */
+     earlier: number
      canEdit: boolean
+     /** May take payments: "Take payment" opens Billing with this table (Module 3) */
+     canPay: boolean
 }) {
      const { m, locale } = useTranslations('ordering')
      const tablesText = useTranslations('tables').m
      const copy = m.staff
+     const noTableName = (o: StaffOrder) => noTableNameOf(o, copy)
      const [tab, setTab] = useState<Tab>('new')
      const [query, setQuery] = useState('')
      const [tableId, setTableId] = useState<number | null>(null)
@@ -113,9 +128,11 @@ export function OrdersWorkspace({
                     if (o.status === 'pending' && !seen.current.has(o.id)) {
                          toast.info(
                               interpolate(copy.newOrder, {
-                                   table: interpolate(copy.table, {
-                                        label: labelOf.get(o.tableId) ?? '',
-                                   }),
+                                   table: o.takeaway
+                                        ? noTableNameOf(o, copy)
+                                        : interpolate(copy.table, {
+                                               label: labelOf.get(o.tableId) ?? '',
+                                          }),
                               }),
                          )
                     }
@@ -170,7 +187,9 @@ export function OrdersWorkspace({
           (tableId === null || o.tableId === tableId) &&
           (!search ||
                o.number.toLowerCase().includes(search) ||
-               (labelOf.get(o.tableId) ?? '').toLowerCase().includes(search) ||
+               (o.takeaway ? noTableName(o) : (labelOf.get(o.tableId) ?? ''))
+                    .toLowerCase()
+                    .includes(search) ||
                o.items.some((i) => i.name.toLowerCase().includes(search)))
      const counts = Object.fromEntries(
           TABS.map((t) => [t, orders.filter((o) => IN_TAB[t](o.status) && matches(o)).length]),
@@ -182,16 +201,21 @@ export function OrdersWorkspace({
      const move = (order: StaffOrder, status: OrderStatus) =>
           startTransition(async () => {
                const result = await setOrderStatus({ id: order.id, status })
-               if (result.ok) toast.success(copy.updated)
-               else toast.error(m.errors[result.error])
+               if (result.ok) {
+                    toast.success(copy.updated)
+                    // Accepted after checking it in the panel: done with it, back to the list
+                    if (order.status === 'pending' && status !== 'cancelled') setOrderId(null)
+               } else toast.error(m.errors[result.error])
                setCancelling(null)
           })
 
      // The picked table's open visit: its running bill, and whether it can be closed now
      const visit = tableId === null ? null : (sessions.find((s) => s.tableId === tableId) ?? null)
-     const visitClosable =
-          visit !== null &&
-          canCloseVisit(orders.filter((o) => o.sessionId === visit.id).map((o) => o.status))
+     // Close table only at $0 (Module 3): nothing in progress, nothing served left to pay
+     const visitStatuses =
+          visit === null ? [] : orders.filter((o) => o.sessionId === visit.id).map((o) => o.status)
+     const visitClosable = visit !== null && isSettled(visitStatuses)
+     const closeBlocked = canCloseVisit(visitStatuses) ? copy.closeUnpaid : copy.closeBusy
 
      const endVisit = (target: StaffSession) =>
           startTransition(async () => {
@@ -216,13 +240,17 @@ export function OrdersWorkspace({
      const nextButton = (order: StaffOrder, size: 'sm' | 'lg') => {
           const next = nextTap(order.status)
           if (!canEdit || !isOneTap(next)) return null
+          // A new order is checked before it is accepted: in the list, Accept opens its detail
+          // (dishes, options, notes); the panel's Accept is the one that sends it to the kitchen
+          const review = size === 'sm' && order.status === 'pending'
           return (
                <button
                     type="button"
                     disabled={pending}
                     onClick={(e) => {
                          e.stopPropagation()
-                         move(order, next)
+                         if (review) setOrderId(order.id)
+                         else move(order, next)
                     }}
                     className={cn(
                          'rounded-xl bg-brand-700 font-semibold whitespace-nowrap text-white hover:bg-brand-800 disabled:opacity-60',
@@ -237,10 +265,28 @@ export function OrdersWorkspace({
           )
      }
 
-     const tableName = (id: number) => interpolate(copy.table, { label: labelOf.get(id) ?? '' })
+     // 0 = no table: a takeaway taken on the POS
+     const tableName = (id: number) =>
+          id === 0 ? copy.takeaway : interpolate(copy.table, { label: labelOf.get(id) ?? '' })
 
      return (
           <div>
+               {/* Yesterday's leftovers are not mixed with today's: they are settled on the POS */}
+               {earlier > 0 && (
+                    <div className="mb-3 flex flex-wrap items-center gap-3 rounded-2xl border border-error/30 bg-error/5 px-4 py-3 text-sm text-ink">
+                         <History aria-hidden className="size-4 shrink-0 text-error" />
+                         <p className="min-w-0 flex-1">{plural(locale, earlier, copy.earlier)}</p>
+                         {canPay && (
+                              <Link
+                                   href={`${APP_ROUTES.pos}?panel=earlier`}
+                                   className="inline-flex items-center gap-1 font-semibold text-error hover:underline"
+                              >
+                                   {copy.earlierOpen}
+                                   <ChevronRight aria-hidden className="size-4" />
+                              </Link>
+                         )}
+                    </div>
+               )}
                {/* Phones: floor plan and orders as tabs */}
                <div role="tablist" className="mb-3 flex gap-1 rounded-xl bg-paper p-1 lg:hidden">
                     {(['floor', 'orders'] as const).map((v) => (
@@ -332,13 +378,27 @@ export function OrdersWorkspace({
                          {visit && (
                               <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
                                    <div className="min-w-0 flex-1">
-                                        <p className="text-sm font-semibold text-ink">
+                                        <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">
                                              {tableName(visit.tableId)}
+                                             {visit.status === 'awaiting_payment' && (
+                                                  <span className="inline-flex items-center gap-1 rounded-full bg-saffron-100 px-2 py-0.5 text-xs font-semibold">
+                                                       <BellRing aria-hidden className="size-3" />
+                                                       {copy.billRequested}
+                                                  </span>
+                                             )}
                                         </p>
                                         <p className="tabular text-xs text-ink-2">
                                              {copy.bill} · {formatMoney(visit.total)}
                                         </p>
                                    </div>
+                                   {canPay && (
+                                        <Link
+                                             href={`${APP_ROUTES.pos}?visit=${visit.id}`}
+                                             className="flex h-9 items-center rounded-xl bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800"
+                                        >
+                                             {copy.takePayment}
+                                        </Link>
+                                   )}
                                    {canEdit && (
                                         <button
                                              type="button"
@@ -360,7 +420,7 @@ export function OrdersWorkspace({
                                              id="close-table-busy"
                                              className="w-full text-xs text-ink-2"
                                         >
-                                             {copy.closeBusy}
+                                             {closeBlocked}
                                         </p>
                                    )}
                               </div>
@@ -457,7 +517,9 @@ export function OrdersWorkspace({
                                                                       {o.short}
                                                                  </span>
                                                                  <span className="rounded-full bg-paper px-2 py-0.5 text-xs font-semibold text-ink">
-                                                                      {labelOf.get(o.tableId)}
+                                                                      {o.takeaway
+                                                                           ? noTableName(o)
+                                                                           : labelOf.get(o.tableId)}
                                                                  </span>
                                                                  <span
                                                                       className={cn(
@@ -637,6 +699,11 @@ export function OrdersWorkspace({
                                                             </span>{' '}
                                                             · {a.by}
                                                        </p>
+                                                       {a.note && (
+                                                            <p className="text-xs text-ink-2">
+                                                                 {a.note}
+                                                            </p>
+                                                       )}
                                                        <p className="tabular text-xs text-ink-2">
                                                             {time(a.at)}
                                                        </p>

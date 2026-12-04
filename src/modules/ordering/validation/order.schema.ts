@@ -6,7 +6,7 @@ import { z } from 'zod'
 
 import { optionalText } from '@/shared/lib/validation'
 
-import { ORDER_LIMITS } from '../collections/orders/constants'
+import { ORDER_LIMITS, ORDER_TYPES } from '../collections/orders/constants'
 import { KITCHEN_TARGETS } from '../logic/kitchen'
 
 const index = z.number().int().min(0).max(99)
@@ -28,8 +28,23 @@ export const placeOrderSchema = z.object({
      note: optionalText(ORDER_LIMITS.orderNote),
 })
 
+/**
+ * Staff "Send to kitchen" from the POS: which table of their branch (null = no table), and the
+ * lines (priced by the server). With no table, `type` says how the guest eats (the New sale tabs,
+ * decided 2026-12-04): Takeaway (no service charge) or Dining (eats here, no table chosen).
+ */
+export const staffOrderSchema = z.object({
+     tableId: z.number().int().positive().nullable(),
+     type: z.enum(ORDER_TYPES).default('takeaway'),
+     /** No table: the guest's name or number ("Dara", "No. 12"), optional */
+     guestTag: optionalText(ORDER_LIMITS.guestTag),
+     lines: z.array(orderLineSchema).min(1).max(ORDER_LIMITS.lines),
+     note: optionalText(ORDER_LIMITS.orderNote),
+})
+
 export type OrderLineInput = z.output<typeof orderLineSchema>
 export type PlaceOrderInput = z.input<typeof placeOrderSchema>
+export type StaffOrderInput = z.input<typeof staffOrderSchema>
 
 /** Staff moving an order: which order, to which status */
 export const setStatusSchema = z.object({

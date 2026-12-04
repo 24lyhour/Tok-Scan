@@ -4,7 +4,7 @@ import { ADMIN_GROUPS, nobody, tenantManagers, tenantMembers } from '@/modules/c
 
 import { serverOnly } from '../server-write'
 
-import { ORDER_LIMITS, ORDER_SOURCES, ORDER_STATUSES } from './constants'
+import { ORDER_LIMITS, ORDER_SOURCES, ORDER_STATUSES, ORDER_TYPES } from './constants'
 import { stampShift } from './hooks/stamp-shift'
 
 /**
@@ -40,11 +40,19 @@ export const Orders: CollectionConfig = {
                access: serverOnly,
           },
           {
+               // None for a takeaway (`type`)
                name: 'table',
                type: 'relationship',
                relationTo: 'tables',
-               required: true,
                index: true,
+               access: serverOnly,
+          },
+          {
+               name: 'type',
+               type: 'select',
+               options: [...ORDER_TYPES],
+               // Not required: rows from before takeaway existed are dine-in
+               defaultValue: 'dine_in',
                access: serverOnly,
           },
           {
@@ -72,6 +80,14 @@ export const Orders: CollectionConfig = {
                access: serverOnly,
           },
           { name: 'note', type: 'textarea', maxLength: ORDER_LIMITS.orderNote, access: serverOnly },
+          {
+               // A sale with no table (POS New sale): the guest's name or number, so staff know who
+               // to bring it to or call ("Dara", "No. 12") — decided 2026-12-04
+               name: 'guestTag',
+               type: 'text',
+               maxLength: ORDER_LIMITS.guestTag,
+               access: serverOnly,
+          },
           {
                name: 'items',
                type: 'array',
@@ -111,6 +127,9 @@ export const Orders: CollectionConfig = {
           { name: 'servedAt', type: 'date', access: serverOnly },
           { name: 'completedAt', type: 'date', access: serverOnly },
           { name: 'cancelledAt', type: 'date', access: serverOnly },
+          // When its bill was paid (Billing, Module 3). An order paid before it is served (an order
+          // with no table pays first) is Completed as soon as it is served
+          { name: 'paidAt', type: 'date', access: serverOnly },
           // Sales summary: the business day ("2026-12-02") and shift it was placed in, set once by
           // stampShift from the branch's shifts at that moment (a night shift's 02:00 order counts
           // in the day the shift started)
@@ -148,6 +167,8 @@ export const Orders: CollectionConfig = {
                     { name: 'by', type: 'text', required: true },
                     /** The staff member (PIN sign-in, Module 12) — their shift report counts it */
                     { name: 'staff', type: 'relationship', relationTo: 'staff-members' },
+                    /** Why, when it matters: a void's reason and who approved it (Module 3) */
+                    { name: 'note', type: 'text' },
                ],
           },
      ],

@@ -1,8 +1,10 @@
 import 'server-only'
 
 import { getTranslations } from '@/i18n/server'
-import { loadStaffShifts } from '@/modules/staff'
+import type { BillingContent, OrderingContent, ReportsContent } from '@/i18n/messages'
+import { loadStaffShifts, type ReportShift } from '@/modules/staff'
 import { getOrgContext } from '@/modules/tenancy'
+import { APP_ROUTES } from '@/shared/config/app-routes'
 
 import {
      buildSheets,
@@ -12,6 +14,8 @@ import {
      type StaffShiftLine,
 } from '../logic/export-sheets'
 import { parseSummaryFilters } from '../logic/summary-filters'
+import { paymentsOfOrders } from '../server/order-payments'
+import { loadCollected } from '../server/staff-collected'
 import { branchesOf, businessDayOf, loadSalesSummary } from '../server/sales-summary'
 
 type Params = Record<string, string | string[] | undefined>
@@ -21,6 +25,29 @@ const stampOf = (ms: number) =>
      new Date(ms + 7 * 3_600_000).toISOString().slice(0, 16).replace('T', ' ')
 /** "14:05" at the restaurant */
 const clockOf = (ms: number) => stampOf(ms).slice(11)
+
+/** The labels the report's sheets and its Transactions list use */
+function sheetTextsOf(
+     s: ReportsContent['sales'],
+     ordering: OrderingContent,
+     billing: BillingContent,
+): SheetTexts {
+     return {
+          sheets: s.sheets,
+          columns: s.columns,
+          methods: billing.methods,
+          kinds: s.kinds,
+          allDay: s.allDay,
+          outside: s.outside,
+          dayTotal: s.dayTotal,
+          grandTotal: s.grandTotal,
+          nobody: s.nobody,
+          noLongerOnMenu: s.noLongerOnMenu,
+          accounts: s.accounts,
+          memo: s.memo,
+          status: ordering.staff.status,
+     }
+}
 
 /**
  * The Sales summary for an address query — what the page shows, the preview previews and the
@@ -44,6 +71,7 @@ export async function salesSummaryFor(params: Params) {
      const { m, locale } = await getTranslations('reports')
      const ordering = (await getTranslations('ordering', locale)).m
      const staff = (await getTranslations('staff', locale)).m
+     const billing = (await getTranslations('billing', locale)).m
      const data = await loadSalesSummary({
           payload,
           user,
@@ -54,57 +82,78 @@ export async function salesSummaryFor(params: Params) {
           locale,
      })
 
-     const s = m.sales
-     const texts: SheetTexts = {
-          sheets: s.sheets,
-          columns: s.columns,
-          allDay: s.allDay,
-          outside: s.outside,
-          dayTotal: s.dayTotal,
-          grandTotal: s.grandTotal,
-          nobody: s.nobody,
-          noLongerOnMenu: s.noLongerOnMenu,
-          accounts: s.accounts,
-          memo: s.memo,
-          status: ordering.staff.status,
-     }
+     const texts = sheetTextsOf(m.sales, ordering, billing)
+     // The money each person took (Collected by staff), in the same days, branches and shifts
+     // and each payment / refund on its own line (Payments by staff, ?taker= keeps one person's)
+     const taken =
+          filters.sheets.includes('collected') || filters.sheets.includes('payments')
+               ? await loadCollected(payload, user, {
+                      organizationId: organization.id,
+                      outlets: data.outlets,
+                      filters,
+                 })
+               : { collected: [], payments: [] }
+     const collected = taken.collected
+     const takers = [...new Set(taken.payments.map((l) => l.takenBy))].sort((a, b) =>
+          a.localeCompare(b),
+     )
+     const taker = [params.taker].flat()[0] ?? ''
+     const payments = taker ? taken.payments.filter((l) => l.takenBy === taker) : taken.payments
      // Every staff shift of the period (Module 12), in the shifts the filter keeps
      const branchName = new Map(data.outlets.map((o) => [o.id, o.name]))
-     const staffShifts: StaffShiftLine[] = (
+     const shiftRows = (
           await loadStaffShifts(payload, user, {
                organizationId: organization.id,
                outletIds: data.outlets.map((o) => o.id),
                from: filters.from,
                to: filters.to,
           })
+     ).filter((row) => {
+          const shift = row.shift.key === 'outside' ? null : row.shift
+          return !filters.shifts || filters.shifts.includes(shiftToken(shift))
+     })
+     const staffShifts: StaffShiftLine[] = shiftRows.map((row) => ({
+          day: row.businessDay,
+          branch: branchName.get(row.outletId) ?? '',
+          staff: row.staff.name,
+          role: row.staff.role ? staff.roles[row.staff.role] : '',
+          shift: shiftLabel(row.shift.key === 'outside' ? null : row.shift, texts),
+          clockIn: row.clockIn,
+          clockOut: row.clockOut,
+          status: row.closedBy ? staff.report.closedBy[row.closedBy] : staff.report.open,
+          workedMinutes: row.report?.workedMinutes ?? null,
+          breakMinutes: row.report?.breakMinutes ?? null,
+          served: row.report?.served ?? null,
+          net: row.report?.net ?? null,
+          total: row.report?.total ?? null,
+          money: row.report?.money ?? null,
+     }))
+     // Each shift's end-of-shift report, in the sheet's row order (Sales Reports → View report)
+     const staffShiftReports: { staffName: string; shift: ReportShift }[] = shiftRows.map(
+          (row) => ({
+               staffName: row.staff.name,
+               shift: {
+                    id: row.id,
+                    businessDay: row.businessDay,
+                    shiftName: shiftLabel(row.shift.key === 'outside' ? null : row.shift, texts),
+                    clockIn: row.clockIn,
+                    clockOut: row.clockOut,
+                    report: row.report,
+                    closedBy: row.closedBy,
+               },
+          }),
      )
-          .filter((row) => {
-               const shift = row.shift.key === 'outside' ? null : row.shift
-               return !filters.shifts || filters.shifts.includes(shiftToken(shift))
-          })
-          .map((row) => ({
-               day: row.businessDay,
-               branch: branchName.get(row.outletId) ?? '',
-               staff: row.staff.name,
-               role: row.staff.role ? staff.roles[row.staff.role] : '',
-               shift: shiftLabel(row.shift.key === 'outside' ? null : row.shift, texts),
-               clockIn: row.clockIn,
-               clockOut: row.clockOut,
-               status: row.closedBy ? staff.report.closedBy[row.closedBy] : staff.report.open,
-               workedMinutes: row.report?.workedMinutes ?? null,
-               breakMinutes: row.report?.breakMinutes ?? null,
-               served: row.report?.served ?? null,
-               net: row.report?.net ?? null,
-               total: row.report?.total ?? null,
-          }))
      const sheets = buildSheets(data.report, filters.sheets, texts, {
           multiBranch: data.outlets.length > 1,
           timeOf: clockOf,
           staffShifts,
+          collected,
+          payments,
      })
      return {
           ...data,
           today,
+          payload,
           organization,
           outlet,
           user,
@@ -112,7 +161,35 @@ export async function salesSummaryFor(params: Params) {
           locale,
           texts,
           sheets,
+          staffShiftReports,
+          takers,
+          taker,
           stampOf,
      }
 }
 export type SalesSummaryView = NonNullable<Awaited<ReturnType<typeof salesSummaryFor>>>
+
+/**
+ * Sales Reports → Transactions → Payment (decided 2026-12-04): how each paid order of the list was
+ * paid — "Cash · INV-…", opening its receipt.
+ */
+export async function transactionPayments(view: SalesSummaryView) {
+     const methods = (await getTranslations('billing', view.locale)).m.methods
+     const paid = await paymentsOfOrders(
+          view.payload,
+          view.user,
+          view.organization.id,
+          view.report.orders.map((o) => o.id),
+     )
+     return Object.fromEntries(
+          Object.entries(paid).map(([id, p]) => [
+               Number(id),
+               {
+                    label: [p.methods.map((x) => methods[x]).join(' + '), p.invoice]
+                         .filter(Boolean)
+                         .join(' · '),
+                    href: APP_ROUTES.receipt(p.invoice),
+               },
+          ]),
+     )
+}

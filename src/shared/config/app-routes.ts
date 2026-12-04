@@ -27,6 +27,16 @@ export const APP_ROUTES = {
      orders: '/orders',
      /** Kitchen display (Module 6): the dark 3-column ticket board, full screen (no sidebar) */
      kitchen: '/kitchen',
+     /** Cashier POS (Module 7, guide p.14): tables · bill · take payment; staff orders
+      *  (`?visit=` a visit, `?table=` a free table, none = a new sale with no table; `&pay=1` opens Take payment) */
+     pos: '/pos',
+     /** Billing (Module 3): today's paid invoices (refunds) */
+     billing: '/billing',
+     cashDrawer: '/billing/drawer',
+     /** Counter → Transactions: today's orders at this branch, filtered (`?tab=&q=&staff=&page=`) */
+     counterTransactions: '/billing/transactions',
+     /** One paid invoice's 80 mm receipt, full page (`?print=1` prints it at once) */
+     receipt: (number: string) => `/receipt/${encodeURIComponent(number)}`,
      tables: '/tables',
      /** Sales Reports (Module 11) → Summary: the closing report per business day and shift
       *  (`?from=&to=&scope=all`; the other report tabs take the same query) */
@@ -39,6 +49,8 @@ export const APP_ROUTES = {
      reportsItems: '/reports/items',
      /** Sales Reports → Journal (accounting) */
      reportsJournal: '/reports/journal',
+     /** Sales Reports → Cash drawers: every drawer of the days, dollars and Riel (read only) */
+     reportsDrawers: '/reports/drawers',
      /** The Sales summary as an .xlsx file (same query as the page, plus `sheet=`) */
      reportsExport: '/reports/export',
      /** Tables page, "QR codes" tab: how many tables + their QR codes */
@@ -51,6 +63,8 @@ export const APP_ROUTES = {
      settingsMenu: '/settings/menu',
      /** Work shifts (restaurant + this branch) and journal account codes — the Sales summary */
      settingsShifts: '/settings/shifts',
+     /** This branch's Kitchen display on / off (off = counter service: POS orders served at once) */
+     settingsService: '/settings/service',
      /** Staff (Module 12): the team, Add staff, roles & permissions, staff mode for a device */
      staff: '/staff',
      /** A device in staff mode: the PIN pad (no sidebar) */

@@ -1,9 +1,9 @@
 import type { SettingsContent } from '../en/settings'
 
 export const settings: SettingsContent = {
-     meta: { profile: '餐厅资料', menu: '顾客菜单', shifts: '班次与会计' },
+     meta: { profile: '餐厅资料', menu: '顾客菜单', service: '厨房与服务', shifts: '班次与会计' },
      nav: '设置分区',
-     tabs: { profile: '餐厅资料', menu: '顾客菜单', shifts: '班次与会计' },
+     tabs: { profile: '餐厅资料', menu: '顾客菜单', service: '厨房与服务', shifts: '班次与会计' },
      preview: '在菜单上查看',
      save: '保存更改',
      saving: '保存中…',
@@ -47,16 +47,32 @@ export const settings: SettingsContent = {
           showKhr: '同时显示瑞尔价格',
           showKhrHint: '例如 {example}（此门店：1 USD = {rate} KHR）',
      },
+     service: {
+          title: '厨房与服务',
+          subtitle: '本分店的订单如何送到厨房。',
+          kitchen: '厨房显示屏',
+          kitchenNote: '仅限本分店（{branch}）：每个分店各自设置。',
+          kitchenLabel: '将订单发送到厨房显示屏',
+          kitchenOn: '开启：厨房接单、制作并标记完成，然后上菜。桌台账单在全部上菜后即可收款。',
+          kitchenOff:
+               '关闭，柜台服务（咖啡店、面包店）：POS 下的订单即刻完成并可立即收款。扫码订单仍在订单页等待员工接单。厨房显示屏将从菜单中隐藏。',
+          tables: '桌台',
+          tablesLabel: '在 POS 上为客人安排桌台',
+          tablesOn: '开启：POS 显示您的桌台。选择客人的桌台，桌台账单在最后结账。',
+          tablesOff:
+               '关闭，客人随意就座：POS 不显示桌台。每笔销售都是新销售（堂食或外带），先付款。客人仍可扫描桌台二维码点餐。',
+     },
      shifts: {
           title: '班次与会计',
           subtitle:
                '销售汇总报表使用的工作班次和会计科目代码。每张新订单都会记入下单时所在的班次。',
           restaurant: '餐厅班次',
           restaurantHint:
-               '最多 3 个班次，所有分店都使用，除非分店设置自己的班次。关闭某个班次即停止使用。第一个班次开始营业日；班次可以在午夜之后结束。',
+               '最多 6 个班次，所有分店都使用，除非分店设置自己的班次。关闭某个班次即停止使用。第一个班次开始营业日；班次可以在午夜之后结束。',
           shift: '班次 {n}',
           name: '名称',
           placeholders: ['早班', '午班', '晚班'],
+          addShift: '添加班次',
           starts: '开始',
           ends: '结束',
           active: '使用中',

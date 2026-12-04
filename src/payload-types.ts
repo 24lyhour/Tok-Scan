@@ -72,6 +72,7 @@ export interface Config {
     users: User;
     organizations: Organization;
     outlets: Outlet;
+    'staff-devices': StaffDevice;
     tables: Table;
     menus: Menu;
     categories: Category;
@@ -80,6 +81,13 @@ export interface Config {
     orders: Order;
     'staff-members': StaffMember;
     'staff-shifts': StaffShift;
+    'staff-sign-ins': StaffSignIn;
+    invoices: Invoice;
+    payments: Payment;
+    'cash-drawers': CashDrawer;
+    'cash-movements': CashMovement;
+    discounts: Discount;
+    refunds: Refund;
     media: Media;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
@@ -92,6 +100,7 @@ export interface Config {
     users: UsersSelect<false> | UsersSelect<true>;
     organizations: OrganizationsSelect<false> | OrganizationsSelect<true>;
     outlets: OutletsSelect<false> | OutletsSelect<true>;
+    'staff-devices': StaffDevicesSelect<false> | StaffDevicesSelect<true>;
     tables: TablesSelect<false> | TablesSelect<true>;
     menus: MenusSelect<false> | MenusSelect<true>;
     categories: CategoriesSelect<false> | CategoriesSelect<true>;
@@ -100,6 +109,13 @@ export interface Config {
     orders: OrdersSelect<false> | OrdersSelect<true>;
     'staff-members': StaffMembersSelect<false> | StaffMembersSelect<true>;
     'staff-shifts': StaffShiftsSelect<false> | StaffShiftsSelect<true>;
+    'staff-sign-ins': StaffSignInsSelect<false> | StaffSignInsSelect<true>;
+    invoices: InvoicesSelect<false> | InvoicesSelect<true>;
+    payments: PaymentsSelect<false> | PaymentsSelect<true>;
+    'cash-drawers': CashDrawersSelect<false> | CashDrawersSelect<true>;
+    'cash-movements': CashMovementsSelect<false> | CashMovementsSelect<true>;
+    discounts: DiscountsSelect<false> | DiscountsSelect<true>;
+    refunds: RefundsSelect<false> | RefundsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -376,6 +392,8 @@ export interface Outlet {
         id?: string | null;
       }[]
     | null;
+  kitchenDisplay?: boolean | null;
+  posTables?: boolean | null;
   /**
    * Staff devices (PIN sign-in) of this branch
    */
@@ -383,6 +401,27 @@ export interface Outlet {
     epoch?: number | null;
   };
   status?: ('active' | 'temporarily_closed' | 'archived') | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "staff-devices".
+ */
+export interface StaffDevice {
+  id: number;
+  tenant?: (number | null) | Organization;
+  deviceId: string;
+  outlet: number | Outlet;
+  label: string;
+  startedBy?: (number | null) | User;
+  startedByName?: string | null;
+  startedAt: string;
+  lastSeenAt?: string | null;
+  staffName?: string | null;
+  staffAt?: string | null;
+  endedAt?: string | null;
+  endedReason?: ('exited' | 'signedOut' | 'signedOutAll') | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -533,7 +572,8 @@ export interface TableSession {
   tenant?: (number | null) | Organization;
   number: string;
   outlet: number | Outlet;
-  table: number | Table;
+  table?: (number | null) | Table;
+  type?: ('dine_in' | 'takeaway') | null;
   status: 'open' | 'awaiting_payment' | 'closed';
   startedAt: string;
   closedAt?: string | null;
@@ -549,11 +589,13 @@ export interface Order {
   tenant?: (number | null) | Organization;
   number: string;
   outlet: number | Outlet;
-  table: number | Table;
+  table?: (number | null) | Table;
+  type?: ('dine_in' | 'takeaway') | null;
   session: number | TableSession;
   status: 'pending' | 'confirmed' | 'preparing' | 'ready' | 'served' | 'completed' | 'cancelled';
   source: 'qr' | 'waiter';
   note?: string | null;
+  guestTag?: string | null;
   items: {
     product?: (number | null) | Product;
     name:
@@ -591,6 +633,7 @@ export interface Order {
   servedAt?: string | null;
   completedAt?: string | null;
   cancelledAt?: string | null;
+  paidAt?: string | null;
   businessDay?: string | null;
   shift?: {
     key?: string | null;
@@ -602,6 +645,7 @@ export interface Order {
         status: 'pending' | 'confirmed' | 'preparing' | 'ready' | 'served' | 'completed' | 'cancelled';
         by: string;
         staff?: (number | null) | StaffMember;
+        note?: string | null;
         id?: string | null;
       }[]
     | null;
@@ -674,6 +718,184 @@ export interface StaffShift {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "staff-sign-ins".
+ */
+export interface StaffSignIn {
+  id: number;
+  tenant?: (number | null) | Organization;
+  staff: number | StaffMember;
+  outlet: number | Outlet;
+  deviceId: string;
+  deviceLabel?: string | null;
+  signedInAt: string;
+  signedOutAt?: string | null;
+  endedHow?: ('signedOut' | 'switched' | 'expired' | 'deviceEnded') | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "invoices".
+ */
+export interface Invoice {
+  id: number;
+  tenant?: (number | null) | Organization;
+  number: string;
+  outlet: number | Outlet;
+  table?: (number | null) | Table;
+  session: number | TableSession;
+  orders?: (number | Order)[] | null;
+  billKey: string;
+  status: 'unpaid' | 'partial' | 'paid' | 'refunded';
+  subtotal: number;
+  discount: number;
+  discountPercent?: number | null;
+  discountReason?: string | null;
+  discountApprovedBy?: string | null;
+  serviceCharge: number;
+  vat: number;
+  total: number;
+  paid: number;
+  refunded?: number | null;
+  exchangeRate: number;
+  totalKhr: number;
+  issuedAt: string;
+  paidAt?: string | null;
+  by: string;
+  staff?: (number | null) | StaffMember;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payments".
+ */
+export interface Payment {
+  id: number;
+  tenant?: (number | null) | Organization;
+  number: string;
+  outlet: number | Outlet;
+  invoice: number | Invoice;
+  drawer?: (number | null) | CashDrawer;
+  method: 'cash' | 'khqr' | 'aba' | 'card' | 'other';
+  status: 'pending' | 'paid' | 'failed' | 'refunded';
+  amount: number;
+  received?: number | null;
+  reference?: string | null;
+  change?: number | null;
+  receivedKhr?: number | null;
+  changeKhr?: number | null;
+  at: string;
+  by: string;
+  staff?: (number | null) | StaffMember;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "cash-drawers".
+ */
+export interface CashDrawer {
+  id: number;
+  tenant?: (number | null) | Organization;
+  outlet: number | Outlet;
+  status: 'open' | 'closed';
+  openKey?: string | null;
+  float: number;
+  floatKhr?: number | null;
+  openedAt: string;
+  openedBy: string;
+  openedStaff?: (number | null) | StaffMember;
+  closedAt?: string | null;
+  closedBy?: string | null;
+  closedStaff?: (number | null) | StaffMember;
+  countedUsd?: number | null;
+  countedKhr?: number | null;
+  exchangeRate?: number | null;
+  counted?: number | null;
+  cashSales?: number | null;
+  payIns?: number | null;
+  payOuts?: number | null;
+  refunds?: number | null;
+  expected?: number | null;
+  difference?: number | null;
+  cashSalesKhr?: number | null;
+  payInsKhr?: number | null;
+  payOutsKhr?: number | null;
+  expectedKhr?: number | null;
+  differenceKhr?: number | null;
+  note?: string | null;
+  handedTo?: string | null;
+  handedToStaff?: (number | null) | StaffMember;
+  continuedFrom?: (number | null) | CashDrawer;
+  continuedFromBy?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "cash-movements".
+ */
+export interface CashMovement {
+  id: number;
+  tenant?: (number | null) | Organization;
+  outlet: number | Outlet;
+  drawer: number | CashDrawer;
+  kind: 'in' | 'out';
+  currency?: ('USD' | 'KHR') | null;
+  amount: number;
+  reason: string;
+  at: string;
+  by: string;
+  staff?: (number | null) | StaffMember;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "discounts".
+ */
+export interface Discount {
+  id: number;
+  tenant?: (number | null) | Organization;
+  outlet: number | Outlet;
+  session: number | TableSession;
+  percent: number;
+  reason: string;
+  at: string;
+  by: string;
+  staff?: (number | null) | StaffMember;
+  approvedBy: string;
+  approvedStaff?: (number | null) | StaffMember;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "refunds".
+ */
+export interface Refund {
+  id: number;
+  tenant?: (number | null) | Organization;
+  number: string;
+  outlet: number | Outlet;
+  invoice: number | Invoice;
+  payment: number | Payment;
+  method: 'cash' | 'khqr' | 'aba' | 'card' | 'other';
+  amount: number;
+  reason: 'wrongOrder' | 'quality' | 'overcharged' | 'other';
+  note?: string | null;
+  drawer?: (number | null) | CashDrawer;
+  at: string;
+  by: string;
+  staff?: (number | null) | StaffMember;
+  approvedBy: string;
+  approvedStaff?: (number | null) | StaffMember;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -713,6 +935,10 @@ export interface PayloadLockedDocument {
         value: number | Outlet;
       } | null)
     | ({
+        relationTo: 'staff-devices';
+        value: number | StaffDevice;
+      } | null)
+    | ({
         relationTo: 'tables';
         value: number | Table;
       } | null)
@@ -743,6 +969,34 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'staff-shifts';
         value: number | StaffShift;
+      } | null)
+    | ({
+        relationTo: 'staff-sign-ins';
+        value: number | StaffSignIn;
+      } | null)
+    | ({
+        relationTo: 'invoices';
+        value: number | Invoice;
+      } | null)
+    | ({
+        relationTo: 'payments';
+        value: number | Payment;
+      } | null)
+    | ({
+        relationTo: 'cash-drawers';
+        value: number | CashDrawer;
+      } | null)
+    | ({
+        relationTo: 'cash-movements';
+        value: number | CashMovement;
+      } | null)
+    | ({
+        relationTo: 'discounts';
+        value: number | Discount;
+      } | null)
+    | ({
+        relationTo: 'refunds';
+        value: number | Refund;
       } | null)
     | ({
         relationTo: 'media';
@@ -976,12 +1230,34 @@ export interface OutletsSelect<T extends boolean = true> {
         active?: T;
         id?: T;
       };
+  kitchenDisplay?: T;
+  posTables?: T;
   staffDevices?:
     | T
     | {
         epoch?: T;
       };
   status?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "staff-devices_select".
+ */
+export interface StaffDevicesSelect<T extends boolean = true> {
+  tenant?: T;
+  deviceId?: T;
+  outlet?: T;
+  label?: T;
+  startedBy?: T;
+  startedByName?: T;
+  startedAt?: T;
+  lastSeenAt?: T;
+  staffName?: T;
+  staffAt?: T;
+  endedAt?: T;
+  endedReason?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -1125,6 +1401,7 @@ export interface TableSessionsSelect<T extends boolean = true> {
   number?: T;
   outlet?: T;
   table?: T;
+  type?: T;
   status?: T;
   startedAt?: T;
   closedAt?: T;
@@ -1140,10 +1417,12 @@ export interface OrdersSelect<T extends boolean = true> {
   number?: T;
   outlet?: T;
   table?: T;
+  type?: T;
   session?: T;
   status?: T;
   source?: T;
   note?: T;
+  guestTag?: T;
   items?:
     | T
     | {
@@ -1167,6 +1446,7 @@ export interface OrdersSelect<T extends boolean = true> {
   servedAt?: T;
   completedAt?: T;
   cancelledAt?: T;
+  paidAt?: T;
   businessDay?: T;
   shift?:
     | T
@@ -1181,6 +1461,7 @@ export interface OrdersSelect<T extends boolean = true> {
         status?: T;
         by?: T;
         staff?: T;
+        note?: T;
         id?: T;
       };
   updatedAt?: T;
@@ -1238,6 +1519,177 @@ export interface StaffShiftsSelect<T extends boolean = true> {
   closedAt?: T;
   closedBy?: T;
   report?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "staff-sign-ins_select".
+ */
+export interface StaffSignInsSelect<T extends boolean = true> {
+  tenant?: T;
+  staff?: T;
+  outlet?: T;
+  deviceId?: T;
+  deviceLabel?: T;
+  signedInAt?: T;
+  signedOutAt?: T;
+  endedHow?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "invoices_select".
+ */
+export interface InvoicesSelect<T extends boolean = true> {
+  tenant?: T;
+  number?: T;
+  outlet?: T;
+  table?: T;
+  session?: T;
+  orders?: T;
+  billKey?: T;
+  status?: T;
+  subtotal?: T;
+  discount?: T;
+  discountPercent?: T;
+  discountReason?: T;
+  discountApprovedBy?: T;
+  serviceCharge?: T;
+  vat?: T;
+  total?: T;
+  paid?: T;
+  refunded?: T;
+  exchangeRate?: T;
+  totalKhr?: T;
+  issuedAt?: T;
+  paidAt?: T;
+  by?: T;
+  staff?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payments_select".
+ */
+export interface PaymentsSelect<T extends boolean = true> {
+  tenant?: T;
+  number?: T;
+  outlet?: T;
+  invoice?: T;
+  drawer?: T;
+  method?: T;
+  status?: T;
+  amount?: T;
+  received?: T;
+  reference?: T;
+  change?: T;
+  receivedKhr?: T;
+  changeKhr?: T;
+  at?: T;
+  by?: T;
+  staff?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "cash-drawers_select".
+ */
+export interface CashDrawersSelect<T extends boolean = true> {
+  tenant?: T;
+  outlet?: T;
+  status?: T;
+  openKey?: T;
+  float?: T;
+  floatKhr?: T;
+  openedAt?: T;
+  openedBy?: T;
+  openedStaff?: T;
+  closedAt?: T;
+  closedBy?: T;
+  closedStaff?: T;
+  countedUsd?: T;
+  countedKhr?: T;
+  exchangeRate?: T;
+  counted?: T;
+  cashSales?: T;
+  payIns?: T;
+  payOuts?: T;
+  refunds?: T;
+  expected?: T;
+  difference?: T;
+  cashSalesKhr?: T;
+  payInsKhr?: T;
+  payOutsKhr?: T;
+  expectedKhr?: T;
+  differenceKhr?: T;
+  note?: T;
+  handedTo?: T;
+  handedToStaff?: T;
+  continuedFrom?: T;
+  continuedFromBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "cash-movements_select".
+ */
+export interface CashMovementsSelect<T extends boolean = true> {
+  tenant?: T;
+  outlet?: T;
+  drawer?: T;
+  kind?: T;
+  currency?: T;
+  amount?: T;
+  reason?: T;
+  at?: T;
+  by?: T;
+  staff?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "discounts_select".
+ */
+export interface DiscountsSelect<T extends boolean = true> {
+  tenant?: T;
+  outlet?: T;
+  session?: T;
+  percent?: T;
+  reason?: T;
+  at?: T;
+  by?: T;
+  staff?: T;
+  approvedBy?: T;
+  approvedStaff?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "refunds_select".
+ */
+export interface RefundsSelect<T extends boolean = true> {
+  tenant?: T;
+  number?: T;
+  outlet?: T;
+  invoice?: T;
+  payment?: T;
+  method?: T;
+  amount?: T;
+  reason?: T;
+  note?: T;
+  drawer?: T;
+  at?: T;
+  by?: T;
+  staff?: T;
+  approvedBy?: T;
+  approvedStaff?: T;
   updatedAt?: T;
   createdAt?: T;
 }

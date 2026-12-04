@@ -15,7 +15,9 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 
+import { TranslationsProvider } from '@/i18n/provider'
 import { getTranslations } from '@/i18n/server'
+import { ShiftReportButton } from '@/modules/staff'
 import { addDays, timeOf } from '@/modules/tenancy/rules'
 import { inputClass } from '@/shared/components/form'
 import { CountUp } from '@/shared/components/motion/count-up'
@@ -26,6 +28,7 @@ import { formatMoney, interpolate, localizeDigits } from '@/shared/i18n/format'
 import { cn } from '@/shared/lib/utils'
 
 import { ActiveFilters, type ReportChip } from '../components/active-filters'
+import { DrawersReport } from '../components/drawers-report'
 import { ReportCard } from '../components/report-card'
 import { ReportsTabs, SECTION_HREF, type ReportSection } from '../components/reports-tabs'
 import { shiftHours } from '../components/shift-hours'
@@ -33,10 +36,11 @@ import { daysBetween } from '../logic/day-range'
 import type { ExportSheetId } from '../logic/export-sheets'
 import { summaryQuery } from '../logic/summary-filters'
 import { parseTransactionsQuery } from '../logic/transactions'
+import { loadDrawerReport } from '../server/cash-drawers'
 import { ExportDialog } from './components/export-dialog'
 import { SheetTable } from './components/sheet-table'
 import { Transactions } from './components/transactions'
-import { salesSummaryFor } from './data'
+import { salesSummaryFor, transactionPayments } from './data'
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>
 
@@ -52,6 +56,7 @@ const money = (amount: number) => formatMoney(amount, 'USD', { cents: true })
  *   /reports              Summary: key figures + the summary by business day and shift
  *   /reports/transactions every order, filtered (status, search, shift, staff) with its totals
  *   /reports/staff        sales by staff · /reports/items  item sales · /reports/journal  the journal
+ *   /reports/drawers      the cash drawers of the days (dollars and Riel; read only)
  * Every tab shares the toolbar (business days, branch, quick picks, Export to Excel with a
  * preview) and keeps it in the address (?from=&to=&scope=). Owner / admin only.
  */
@@ -69,6 +74,8 @@ export async function SalesSummaryPage({
 
      const s = m.sales
      const { filters, report, outlets, today, locale } = view
+     const staffCopy = (await getTranslations('staff', locale)).m
+     const methods = (await getTranslations('billing', locale)).m.methods
      const n = (value: number) => localizeDigits(value, locale)
      const sheet = (id: ExportSheetId) => view.sheets.find((x) => x.id === id)
      const base = SECTION_HREF[section]
@@ -131,6 +138,16 @@ export async function SalesSummaryPage({
           { label: s.presets.month, from: addDays(today, -29), to: today },
      ]
      const empty = report.orders.length === 0
+     // Cash drawers (read only): the drawers opened on these days at these branches
+     const drawers =
+          section === 'drawers'
+               ? await loadDrawerReport(view.payload, view.user, {
+                      organizationId: view.organization.id,
+                      outletIds: outlets.map((o) => o.id),
+                      from: filters.from,
+                      to: filters.to,
+                 })
+               : []
      const total = report.total
 
      const kpis: { id: string; label: string; icon: LucideIcon; value: ReactNode; note: string }[] =
@@ -378,7 +395,15 @@ export async function SalesSummaryPage({
                )}
 
                {/* By staff keeps its Staff shifts card: a shift can have no orders */}
-               {empty && section !== 'transactions' && section !== 'staff' ? (
+               {section === 'drawers' ? (
+                    <DrawersReport
+                         drawers={drawers}
+                         branches={new Map(outlets.map((o) => [o.id, o.name]))}
+                         stampOf={view.stampOf}
+                         copy={m.drawers}
+                         locale={locale}
+                    />
+               ) : empty && section !== 'transactions' && section !== 'staff' ? (
                     <Note>{s.empty}</Note>
                ) : section === 'summary' ? (
                     <ReportCard title={s.shifts}>
@@ -399,22 +424,102 @@ export async function SalesSummaryPage({
                          defaults={defaults}
                          m={s}
                          locale={locale}
+                         payments={await transactionPayments(view)}
                     />
                ) : section === 'staff' ? (
                     <div className="space-y-4">
+                         {/* The money each person took (decided 2026-12-04), then who served what */}
+                         <ReportCard title={s.sheets.collected}>
+                              {sheet('collected') && sheet('collected')!.rows.length > 1 ? (
+                                   <SheetTable
+                                        sheet={sheet('collected')!}
+                                        label={s.sheets.collected}
+                                   />
+                              ) : (
+                                   <p className="text-sm text-ink-3">{s.collectedEmpty}</p>
+                              )}
+                              <p className="mt-3 text-xs text-ink-3">{s.collectedNote}</p>
+                         </ReportCard>
+                         {/* Every payment and refund, one per line, with who took it (one person's: ?taker=) */}
+                         <ReportCard title={s.sheets.payments}>
+                              <form
+                                   method="get"
+                                   action={base}
+                                   className="mb-3 flex flex-wrap items-end gap-2"
+                              >
+                                   {[...new URLSearchParams(query)].map(([key, value], i) => (
+                                        <input
+                                             key={`${key}-${i}`}
+                                             type="hidden"
+                                             name={key}
+                                             value={value}
+                                        />
+                                   ))}
+                                   <label className="space-y-1 text-xs font-medium text-ink-2">
+                                        <span className="block">{s.taker}</span>
+                                        <select
+                                             name="taker"
+                                             defaultValue={view.taker}
+                                             className={cn(inputClass, 'h-10 w-56')}
+                                        >
+                                             <option value="">{s.everyone}</option>
+                                             {view.takers.map((name) => (
+                                                  <option key={name} value={name}>
+                                                       {name}
+                                                  </option>
+                                             ))}
+                                        </select>
+                                   </label>
+                                   <button
+                                        type="submit"
+                                        className="h-10 rounded-xl bg-ink px-4 text-sm font-semibold text-white hover:bg-ink-2"
+                                   >
+                                        {s.show}
+                                   </button>
+                              </form>
+                              {sheet('payments') && sheet('payments')!.rows.length > 1 ? (
+                                   <SheetTable
+                                        sheet={sheet('payments')!}
+                                        label={s.sheets.payments}
+                                   />
+                              ) : (
+                                   <p className="text-sm text-ink-3">{s.paymentsEmpty}</p>
+                              )}
+                              <p className="mt-3 text-xs text-ink-3">{s.paymentsNote}</p>
+                         </ReportCard>
                          {empty ? (
                               <Note>{s.empty}</Note>
                          ) : (
-                              <ReportCard title={s.staff}>
+                              <ReportCard title={s.sheets.staff}>
                                    {sheet('staff') && (
-                                        <SheetTable sheet={sheet('staff')!} label={s.staff} />
+                                        <SheetTable
+                                             sheet={sheet('staff')!}
+                                             label={s.sheets.staff}
+                                        />
                                    )}
                                    <p className="mt-3 text-xs text-ink-3">{s.staffNote}</p>
                               </ReportCard>
                          )}
                          <ReportCard title={s.staffShifts}>
                               {sheet('shifts') && sheet('shifts')!.rows.length > 1 ? (
-                                   <SheetTable sheet={sheet('shifts')!} label={s.staffShifts} />
+                                   <TranslationsProvider namespaces={['staff']}>
+                                        <SheetTable
+                                             sheet={sheet('shifts')!}
+                                             label={s.staffShifts}
+                                             rowActionLabel={staffCopy.report.view}
+                                             rowAction={(i) => {
+                                                  // A closed shift: its saved end-of-shift report
+                                                  const one = view.staffShiftReports[i]
+                                                  return one?.shift.report ? (
+                                                       <ShiftReportButton
+                                                            staffName={one.staffName}
+                                                            shift={one.shift}
+                                                            methods={methods}
+                                                       />
+                                                  ) : null
+                                             }}
+                                        />
+                                   </TranslationsProvider>
                               ) : (
                                    <p className="text-sm text-ink-3">{s.staffShiftsEmpty}</p>
                               )}

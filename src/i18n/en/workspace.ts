@@ -24,7 +24,6 @@ export const workspace = {
                design: 'Menu design',
                orders: 'Orders',
                kitchen: 'Kitchen display',
-               billing: 'Billing',
                payments: 'Payments',
                tables: 'Tables',
                qr: 'QR Codes',

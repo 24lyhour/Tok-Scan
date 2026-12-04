@@ -6,7 +6,10 @@ import { z } from 'zod'
 import { getOrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 
-import { clockIn, closeShift, openShiftOf, setBreak } from '../server/shifts'
+import { relationId } from '@/shared/lib/payload'
+
+import type { TakenRow } from '../logic/money-taken'
+import { clockIn, closeShift, openShiftOf, setBreak, takenIn } from '../server/shifts'
 import type { StaffErrorCode, StaffResult } from '../validation/errors'
 
 /** The staff member signed in on this device (My shift is theirs only) */
@@ -68,4 +71,26 @@ export async function closeMyShiftAction(): Promise<StaffResult> {
           return { ok: false, error: 'generic' }
      }
      return done(null)
+}
+
+/**
+ * One shift's transactions (each payment and refund the person took in it) for its end-of-shift
+ * report — "View report" in Sales Reports. The owner and managers (who see sales reports), for any
+ * shift of the restaurant; a staff member, for their own.
+ */
+export async function shiftTransactionsAction(shiftId: number): Promise<TakenRow[] | null> {
+     const id = z.number().int().positive().safeParse(shiftId)
+     if (!id.success) return null
+     const ctx = await getOrgContext()
+     const { payload, organization, member, can } = ctx
+     const doc = await payload
+          .findByID({ collection: 'staff-shifts', id: id.data, depth: 0, overrideAccess: true })
+          .catch(() => null)
+     if (!doc || relationId(doc.tenant) !== organization.id) return null
+     const staffId = relationId(doc.staff) ?? 0
+     if (!can.viewReports && member?.id !== staffId) return null
+     const from = Date.parse(doc.clockIn)
+     const to = doc.clockOut ? Date.parse(doc.clockOut) : Date.now()
+     const { rows } = await takenIn(payload, relationId(doc.outlet) ?? 0, staffId, { from, to })
+     return rows
 }

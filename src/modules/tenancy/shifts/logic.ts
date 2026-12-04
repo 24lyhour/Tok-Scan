@@ -1,5 +1,5 @@
 /**
- * Work shifts (Sales summary report), pure. A restaurant sets up to 3 shifts by clock time, each
+ * Work shifts (Sales summary report), pure. A restaurant sets up to 6 shifts by clock time, each
  * on or off (e.g. Morning 06:00–14:00 · Afternoon 14:00–22:00 · Night 22:00–06:00); a branch uses
  * them or sets its own. No shift on = one "All day" shift.
  *
@@ -10,7 +10,8 @@
  */
 import { TIME_PATTERN } from '@/shared/lib/time'
 
-export const MAX_SHIFTS = 3
+/** Enough for breakfast · lunch · afternoon · dinner · late night, and one more */
+export const MAX_SHIFTS = 6
 export const SHIFT_NAME_MAX = 30
 
 /** The reports' own buckets: their tokens ('all-day', 'outside') */
@@ -141,6 +142,15 @@ export function businessDayBounds(
      const midnight = Date.parse(`${day}T00:00:00+07:00`)
      const from = midnight + (shifts[0]?.starts ?? 0) * MIN_MS
      return { from, to: from + DAY_MS }
+}
+
+/**
+ * When the business day running at `ms` started (ms): today's first-shift start in Phnom Penh, or
+ * yesterday's while it is still before it (the night shift belongs to the day it started). What is
+ * older is "earlier days" on the POS, the Orders page and the kitchen.
+ */
+export function businessDayStart(ms: number, shifts: readonly Shift[]): number {
+     return businessDayBounds(placeInShift(ms, shifts).businessDay, shifts).from
 }
 
 /** Is this a business day written "YYYY-MM-DD"? */

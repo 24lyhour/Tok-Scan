@@ -2,6 +2,8 @@ import type { ReactNode } from 'react'
 
 import { cn } from '@/shared/lib/utils'
 
+import { PagedTable } from './paged-table'
+
 export type TableColumn<Row> = {
      id: string
      /** Header text (uppercase small caps, guide p.27) */
@@ -18,7 +20,9 @@ const ALIGN = { left: 'text-left', right: 'text-right', center: 'text-center' } 
 
 /**
  * tok-scan data table (guide p.27 / p.10 / p.12): small uppercase headers, quiet row lines,
- * highlighted selected row, numbers right-aligned. Scrolls sideways on phones.
+ * highlighted selected row, numbers right-aligned. Scrolls sideways on phones. **Pages by
+ * default** (20 rows, the reader can pick 10–100 — decided 2026-12-04: every list has pages);
+ * `paged={false}` for a list already paged on the server (`?page=` + <TablePagination>).
  *
  *   <TokScanTable
  *        rows={orders}
@@ -35,6 +39,7 @@ export function TokScanTable<Row>({
      empty,
      minWidth = '44rem',
      caption,
+     paged = true,
 }: {
      columns: TableColumn<Row>[]
      rows: Row[]
@@ -47,73 +52,87 @@ export function TokScanTable<Row>({
      minWidth?: string
      /** Accessible name of the table */
      caption?: string
+     /** false: no pages here (the page pages the list on the server) */
+     paged?: boolean
 }) {
+     const head = (
+          <thead>
+               <tr className="border-y border-line bg-paper/60 text-[0.6875rem] font-semibold tracking-[0.08em] text-ink-3 uppercase">
+                    {columns.map((col, i) => (
+                         <th
+                              key={col.id}
+                              scope="col"
+                              className={cn(
+                                   'py-2.5',
+                                   i === 0 ? 'px-4' : 'px-3',
+                                   ALIGN[col.align ?? 'left'],
+                                   col.className,
+                              )}
+                         >
+                              {col.srOnlyHeader ? (
+                                   <span className="sr-only">{col.header}</span>
+                              ) : (
+                                   col.header
+                              )}
+                         </th>
+                    ))}
+               </tr>
+          </thead>
+     )
+     const emptyRow = (
+          <tr>
+               <td colSpan={columns.length} className="px-4 py-10 text-center text-ink-3">
+                    {empty}
+               </td>
+          </tr>
+     )
+     const body = rows.map((row) => {
+          const selected = isSelected?.(row) ?? false
+          return (
+               <tr
+                    key={rowKey(row)}
+                    aria-selected={isSelected ? selected : undefined}
+                    className={cn(
+                         'border-b border-line last:border-0',
+                         selected ? 'bg-brand-50/60' : 'hover:bg-paper/60',
+                    )}
+               >
+                    {columns.map((col, i) => (
+                         <td
+                              key={col.id}
+                              className={cn(
+                                   'py-2.5',
+                                   i === 0 ? 'px-4' : 'px-3',
+                                   ALIGN[col.align ?? 'left'],
+                                   col.align === 'right' && 'tabular',
+                                   col.className,
+                              )}
+                         >
+                              {col.cell(row)}
+                         </td>
+                    ))}
+               </tr>
+          )
+     })
+
+     if (paged) {
+          return (
+               <PagedTable
+                    head={head}
+                    rows={body}
+                    empty={emptyRow}
+                    caption={caption}
+                    minWidth={minWidth}
+                    resetKey={rows.map(rowKey).join(',')}
+               />
+          )
+     }
      return (
           <div className="overflow-x-auto">
                <table className="w-full text-sm" style={{ minWidth }}>
                     {caption && <caption className="sr-only">{caption}</caption>}
-                    <thead>
-                         <tr className="border-y border-line bg-paper/60 text-[0.6875rem] font-semibold tracking-[0.08em] text-ink-3 uppercase">
-                              {columns.map((col, i) => (
-                                   <th
-                                        key={col.id}
-                                        scope="col"
-                                        className={cn(
-                                             'py-2.5',
-                                             i === 0 ? 'px-4' : 'px-3',
-                                             ALIGN[col.align ?? 'left'],
-                                             col.className,
-                                        )}
-                                   >
-                                        {col.srOnlyHeader ? (
-                                             <span className="sr-only">{col.header}</span>
-                                        ) : (
-                                             col.header
-                                        )}
-                                   </th>
-                              ))}
-                         </tr>
-                    </thead>
-                    <tbody>
-                         {rows.length === 0 && (
-                              <tr>
-                                   <td
-                                        colSpan={columns.length}
-                                        className="px-4 py-10 text-center text-ink-3"
-                                   >
-                                        {empty}
-                                   </td>
-                              </tr>
-                         )}
-                         {rows.map((row) => {
-                              const selected = isSelected?.(row) ?? false
-                              return (
-                                   <tr
-                                        key={rowKey(row)}
-                                        aria-selected={isSelected ? selected : undefined}
-                                        className={cn(
-                                             'border-b border-line last:border-0',
-                                             selected ? 'bg-brand-50/60' : 'hover:bg-paper/60',
-                                        )}
-                                   >
-                                        {columns.map((col, i) => (
-                                             <td
-                                                  key={col.id}
-                                                  className={cn(
-                                                       'py-2.5',
-                                                       i === 0 ? 'px-4' : 'px-3',
-                                                       ALIGN[col.align ?? 'left'],
-                                                       col.align === 'right' && 'tabular',
-                                                       col.className,
-                                                  )}
-                                             >
-                                                  {col.cell(row)}
-                                             </td>
-                                        ))}
-                                   </tr>
-                              )
-                         })}
-                    </tbody>
+                    {head}
+                    <tbody>{rows.length === 0 ? emptyRow : body}</tbody>
                </table>
           </div>
      )

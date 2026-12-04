@@ -1,6 +1,6 @@
 'use client'
 
-import { Moon } from 'lucide-react'
+import { Moon, Plus } from 'lucide-react'
 import { useState } from 'react'
 
 import { useTranslations } from '@/i18n/client'
@@ -29,6 +29,16 @@ import {
      shiftsSchema,
 } from '../validation/shifts.schema'
 import { saveShifts } from './actions'
+
+/** Slots on screen before "Add shift" */
+const DEFAULT_SHOWN = 3
+
+/** "22:00" + 240 → "02:00" */
+function addMinutes(time: string, minutes: number) {
+     const [h = 0, m = 0] = time.split(':').map(Number)
+     const total = (h * 60 + m + minutes) % (24 * 60)
+     return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
+}
 
 export type SlotValues = { id: string; name: string; starts: string; ends: string; active: boolean }
 export type ShiftsValues = {
@@ -166,7 +176,11 @@ type Form = {
      clearError: (field: ShiftsField) => void
 }
 
-/** Three shift slots: In use · Name · Starts · Ends (a hint when it ends after midnight) */
+/**
+ * The shift slots: In use · Name · Starts · Ends (a hint when it ends after midnight). Three show
+ * (or as many as are used); "Add shift" opens the next one, up to MAX_SHIFTS, starting where the
+ * shift before ends. Unopened slots stay in the form, hidden, so every slot is posted.
+ */
 function ShiftSlots({
      group,
      slots,
@@ -181,6 +195,10 @@ function ShiftSlots({
      const { m, locale } = useTranslations('settings')
      const copy = m.shifts
      const [rows, setRows] = useState(slots)
+     const used = (row: SlotValues) => row.active || row.name.trim() !== ''
+     const [shown, setShown] = useState(() =>
+          slots.reduce((count, row, i) => (used(row) ? i + 1 : count), DEFAULT_SHOWN),
+     )
      const set = (i: number, patch: Partial<SlotValues>) =>
           setRows((all) => all.map((row, j) => (j === i ? { ...row, ...patch } : row)))
      const setError = error(`${group}Shifts`)
@@ -204,6 +222,7 @@ function ShiftSlots({
                     return (
                          <fieldset
                               key={n}
+                              hidden={i >= shown}
                               aria-label={title}
                               className="space-y-3 rounded-xl border border-line p-4 data-[off=true]:bg-paper"
                               data-off={!row.active}
@@ -236,7 +255,7 @@ function ShiftSlots({
                                                   set(i, { name: e.target.value })
                                                   form.clearError(field('Name'))
                                              }}
-                                             placeholder={copy.placeholders[i]}
+                                             placeholder={copy.placeholders[i] ?? ''}
                                              autoComplete="off"
                                              className={inputClass}
                                         />
@@ -271,6 +290,21 @@ function ShiftSlots({
                          </fieldset>
                     )
                })}
+               {shown < rows.length && (
+                    <button
+                         type="button"
+                         onClick={() => {
+                              // The new shift starts where the one before ends, 4 hours long
+                              const starts = rows[shown - 1]?.ends ?? '06:00'
+                              set(shown, { active: true, starts, ends: addMinutes(starts, 240) })
+                              setShown(shown + 1)
+                         }}
+                         className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-dashed border-line px-4 text-sm font-semibold text-brand-700 hover:bg-brand-50"
+                    >
+                         <Plus aria-hidden className="size-4" />
+                         {copy.addShift}
+                    </button>
+               )}
                {!rows.some((r) => r.active) && <p className="text-xs text-ink-3">{copy.noneOn}</p>}
           </div>
      )

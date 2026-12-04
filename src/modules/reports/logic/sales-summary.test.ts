@@ -36,6 +36,7 @@ const order = (
           businessDay: '2026-12-02',
           shift: MORNING,
           table: 'T01',
+          takeaway: false,
           status,
           subtotal,
           serviceCharge,

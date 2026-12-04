@@ -46,10 +46,22 @@ export function TicketCard({
 
      return (
           <article
-               aria-label={interpolate(copy.ticketLabel, {
-                    number: ticket.short,
-                    table: ticket.table,
-               })}
+               aria-label={
+                    ticket.takeaway
+                         ? [
+                                interpolate(
+                                     ticket.eatIn ? copy.ticketDining : copy.ticketTakeaway,
+                                     { number: ticket.short },
+                                ),
+                                ticket.guestTag,
+                           ]
+                                .filter(Boolean)
+                                .join(' · ')
+                         : interpolate(copy.ticketLabel, {
+                                number: ticket.short,
+                                table: ticket.table,
+                           })
+               }
                className={cn(
                     'overflow-hidden rounded-xl border-t-4 bg-white/[0.07]',
                     TONE[column].rule,
@@ -60,13 +72,24 @@ export function TicketCard({
                <header className="flex items-start gap-3 px-3 pt-3">
                     <span
                          className={cn(
-                              'rounded-lg px-3 py-1 text-3xl leading-none font-black',
+                              'rounded-lg px-3 py-1 leading-none font-black',
+                              ticket.takeaway ? 'py-2 text-lg' : 'text-3xl',
                               TONE[column].tag,
                          )}
                     >
-                         {ticket.table}
+                         {ticket.takeaway
+                              ? ticket.eatIn
+                                   ? m.staff.dining
+                                   : m.staff.takeaway
+                              : ticket.table}
                     </span>
                     <span className="min-w-0 flex-1 text-sm text-white/70">
+                         {/* No table: who it is for, so it reaches the right guest */}
+                         {ticket.guestTag && (
+                              <span className="block truncate text-base font-bold text-white">
+                                   {ticket.guestTag}
+                              </span>
+                         )}
                          {interpolate(copy.ticket, {
                               number: ticket.short,
                               items: plural(locale, ticket.itemCount, m.staff.items),

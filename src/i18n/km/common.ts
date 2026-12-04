@@ -75,6 +75,12 @@ export const common: CommonMessages = {
           collapse: 'បង្រួមម៉ឺនុយ',
           expand: 'ពង្រីកម៉ឺនុយ',
      },
+     notFound: {
+          title: 'រកមិនឃើញទំព័រ',
+          body: 'អាសយដ្ឋាននេះមិនមានទេ។ សូមពិនិត្យមើលកំហុសអក្ខរាវិរុទ្ធ ដូចជាសញ្ញាចុចនៅខាងចុង។',
+          home: 'ទៅទំព័រដើម tok-scan',
+          dashboard: 'បើកផ្ទាំងគ្រប់គ្រងរបស់ខ្ញុំ',
+     },
      states: {
           loading: 'កំពុងផ្ទុក…',
           saving: 'កំពុងរក្សាទុក…',
@@ -86,5 +92,12 @@ export const common: CommonMessages = {
           soon: 'ឆាប់ៗ',
           /** Under a disabled button — followed by a red * */
           fillRequired: 'សូមបំពេញព័ត៌មានទាំងអស់ដែលមានសញ្ញា',
+     },
+     pager: {
+          pages: 'ទំព័រ',
+          showing: 'បង្ហាញ {from}–{to} នៃ {total}',
+          previous: 'ទំព័រមុន',
+          next: 'ទំព័របន្ទាប់',
+          perPage: 'ជួរក្នុងមួយទំព័រ',
      },
 }

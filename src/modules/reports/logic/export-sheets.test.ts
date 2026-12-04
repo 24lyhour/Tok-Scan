@@ -17,6 +17,8 @@ const T: SheetTexts = {
           items: 'Item sales',
           orders: 'Order list',
           staff: 'Sales by staff',
+          collected: 'Collected by staff',
+          payments: 'Payments by staff',
           shifts: 'Staff shifts',
           journal: 'Journal',
      },
@@ -41,6 +43,7 @@ const T: SheetTexts = {
           order: 'Order',
           time: 'Time',
           table: 'Table',
+          takeaway: 'Takeaway',
           status: 'Status',
           code: 'Code',
           account: 'Account',
@@ -54,7 +57,18 @@ const T: SheetTexts = {
           worked: 'Worked',
           breaks: 'Breaks',
           served: 'Orders served',
+          bills: 'Bills paid',
+          collected: 'Collected',
+          netTaken: 'Net taken',
+          kind: 'Type',
+          transaction: 'Transaction',
+          invoice: 'Invoice',
+          method: 'Method',
+          amount: 'Amount',
+          takenBy: 'Taken by',
      },
+     kinds: { payment: 'Payment', refund: 'Refund' },
+     methods: { cash: 'Cash', khqr: 'KHQR', aba: 'ABA PayWay', card: 'Card', other: 'Other' },
      allDay: 'All day',
      outside: 'Outside shifts',
      dayTotal: 'Day total',
@@ -87,6 +101,7 @@ const order = (more: Partial<SummaryOrder>): SummaryOrder => ({
      businessDay: '2026-12-02',
      shift: { key: 'm', name: 'Morning', position: 0 },
      table: 'T01',
+     takeaway: false,
      status: 'served',
      subtotal: 20,
      serviceCharge: 1,
@@ -125,7 +140,7 @@ describe('buildSheets', () => {
           expect(
                buildSheets(report, ['journal', 'summary'], T, options).map((s) => s.name),
           ).toEqual(['Summary by shift', 'Journal'])
-          expect(buildSheets(report, EXPORT_SHEETS, T, options)).toHaveLength(6)
+          expect(buildSheets(report, EXPORT_SHEETS, T, options)).toHaveLength(8)
      })
 
      it('summary: a row per shift, the day total, the grand total', () => {
@@ -191,6 +206,53 @@ describe('Staff shifts sheet', () => {
           clockIn: 0,
           status: 'Closed by the staff member',
      }
+     it('adds the money each shift took, a column per method used', () => {
+          const closed = {
+               ...line,
+               clockOut: 1,
+               workedMinutes: 60,
+               breakMinutes: 0,
+               served: 1,
+               net: 10,
+               total: 11,
+          }
+          const [sheet] = buildSheets(report, ['shifts'], T, {
+               ...options,
+               staffShifts: [
+                    {
+                         ...closed,
+                         money: {
+                              bills: 2,
+                              payments: 3,
+                              collected: 30,
+                              byMethod: [
+                                   { method: 'cash', total: 20 },
+                                   { method: 'khqr', total: 10 },
+                              ],
+                              refunds: 1,
+                              refunded: 2.5,
+                              net: 27.5,
+                         },
+                    },
+                    // Saved before the money was: blank
+                    { ...closed, staff: 'Sok', money: null },
+               ],
+          })
+          expect(sheet?.columns.map((c) => c.header).slice(-7)).toEqual([
+               'Bills paid',
+               'Cash',
+               'KHQR',
+               'Collected',
+               'Refunds',
+               'Net taken',
+               'Status',
+          ])
+          expect(sheet?.rows.map((r) => r.cells.slice(-7))).toEqual([
+               [2, 20, 10, 30, 2.5, 27.5, 'Closed by the staff member'],
+               [null, null, null, null, null, null, 'Closed by the staff member'],
+               [2, 20, 10, 30, 2.5, 27.5, ''],
+          ])
+     })
      it('one row per shift (hours as h:mm), an open shift left blank, and the totals', () => {
           const [sheet] = buildSheets(report, ['shifts'], T, {
                ...options,
@@ -260,5 +322,107 @@ describe('shiftLabel / shiftToken', () => {
           expect(shiftToken(null)).toBe('outside')
           expect(shiftToken({ key: 'all-day', name: '' })).toBe('all-day')
           expect(shiftToken({ key: 'x', name: 'Night' })).toBe('Night')
+     })
+})
+
+describe('the Collected by staff sheet', () => {
+     it('has a column per method used, and the totals', () => {
+          const [sheet] = buildSheets(report, ['collected'], T, {
+               multiBranch: false,
+               timeOf: () => '',
+               collected: [
+                    {
+                         name: 'Dara',
+                         bills: 3,
+                         payments: 4,
+                         collected: 40,
+                         byMethod: [
+                              { method: 'cash', total: 25 },
+                              { method: 'khqr', total: 15 },
+                         ],
+                         refunds: 1,
+                         refunded: 5,
+                         net: 35,
+                    },
+                    {
+                         name: 'Owner',
+                         bills: 1,
+                         payments: 1,
+                         collected: 8.5,
+                         byMethod: [{ method: 'card', total: 8.5 }],
+                         refunds: 0,
+                         refunded: 0,
+                         net: 8.5,
+                    },
+               ],
+          })
+          expect(sheet.columns.map((c) => c.header)).toEqual([
+               'Staff',
+               'Bills paid',
+               'Cash',
+               'KHQR',
+               'Card',
+               'Collected',
+               'Refunds',
+               'Net taken',
+          ])
+          expect(sheet.rows.map((r) => r.cells)).toEqual([
+               ['Dara', 3, 25, 15, null, 40, 5, 35],
+               ['Owner', 1, null, null, 8.5, 8.5, null, 8.5],
+               ['Total', 4, 25, 15, 8.5, 48.5, 5, 43.5],
+          ])
+     })
+})
+
+describe('the Payments by staff sheet', () => {
+     it('a line per payment and refund (refunds minus), with who took it, and the total', () => {
+          const [sheet] = buildSheets(report, ['payments'], T, {
+               multiBranch: false,
+               timeOf: () => '12:00',
+               payments: [
+                    {
+                         day: '2026-12-04',
+                         branch: 'Main',
+                         at: 1,
+                         kind: 'payment',
+                         number: 'TXN-1',
+                         invoice: 'INV-1',
+                         table: 'T1',
+                         eatIn: false,
+                         method: 'cash',
+                         amount: 12,
+                         takenBy: 'Dara',
+                    },
+                    {
+                         day: '2026-12-04',
+                         branch: 'Main',
+                         at: 2,
+                         kind: 'refund',
+                         number: 'RFD-1',
+                         invoice: 'INV-2',
+                         table: '',
+                         eatIn: false,
+                         method: 'khqr',
+                         amount: -3,
+                         takenBy: 'Owner',
+                    },
+               ],
+          })
+          expect(sheet.columns.map((c) => c.header)).toEqual([
+               'Business day',
+               'Time',
+               'Type',
+               'Transaction',
+               'Invoice',
+               'Table',
+               'Method',
+               'Amount',
+               'Taken by',
+          ])
+          expect(sheet.rows.map((r) => r.cells)).toEqual([
+               ['2026-12-04', '12:00', 'Payment', 'TXN-1', 'INV-1', 'T1', 'Cash', 12, 'Dara'],
+               ['2026-12-04', '12:00', 'Refund', 'RFD-1', 'INV-2', 'Takeaway', 'KHQR', -3, 'Owner'],
+               ['Total', '', '', '', '', '', '', 9, ''],
+          ])
      })
 })

@@ -1,0 +1,38 @@
+'use server'
+
+import { revalidatePath } from 'next/cache'
+
+import { getOrgContext } from '@/modules/tenancy'
+
+import { serviceSwitchSchema } from '../validation/service.schema'
+
+export type ServiceSwitchResult = { ok: true } | { ok: false }
+
+/**
+ * Saves one of this branch's Kitchen & service switches the moment it is flipped (decided
+ * 2026-12-04): only that field, so a page left open elsewhere can never put the other one back.
+ * Owner / admin only, with the access rules on.
+ */
+export async function saveServiceSwitch(input: unknown): Promise<ServiceSwitchResult> {
+     const { payload, user, outlet, canSetUp: canEdit } = await getOrgContext()
+     const parsed = serviceSwitchSchema.safeParse(input)
+     if (!canEdit || !parsed.success) return { ok: false }
+     const { field, on } = parsed.data
+
+     try {
+          await payload.update({
+               collection: 'outlets',
+               id: outlet.id,
+               data: { [field]: on },
+               user,
+               overrideAccess: false,
+          })
+     } catch (error) {
+          payload.logger.error({ err: error, msg: 'Kitchen & service settings: saving failed' })
+          return { ok: false }
+     }
+
+     // The sidebar (Kitchen display item), the POS (tables, buttons) and the kitchen board follow it
+     revalidatePath('/', 'layout')
+     return { ok: true }
+}

@@ -4,6 +4,7 @@ import { TranslationsProvider } from '@/i18n/provider'
 import { getTranslations } from '@/i18n/server'
 import { loadOutletTables } from '@/modules/tables'
 import { getOrgContext, getPublicOrigin } from '@/modules/tenancy'
+import { shiftsFor } from '@/modules/tenancy/rules'
 import { LiveRefresh } from '@/shared/components/live-refresh'
 
 import { OrdersWorkspace } from './components/orders-workspace'
@@ -23,9 +24,9 @@ export async function OrdersPage() {
      const { payload, user, organization, outlet, can } = await getOrgContext()
      const { locale } = await getTranslations('ordering')
      const qr = { origin: await getPublicOrigin(), orgSlug: organization.slug }
-     const [tables, { orders, sessions }] = await Promise.all([
+     const [tables, { orders, sessions, earlier }] = await Promise.all([
           loadOutletTables(payload, outlet.id, qr),
-          loadOutletOrders(payload, user, outlet.id, locale),
+          loadOutletOrders(payload, user, outlet.id, locale, shiftsFor(organization, outlet)),
      ])
 
      return (
@@ -35,8 +36,12 @@ export async function OrdersPage() {
                     tables={tables}
                     orders={orders}
                     sessions={sessions}
+                    // Left open from earlier days: a banner pointing to the POS (Earlier days)
+                    earlier={earlier}
                     // Every order step: the owner, or staff who may work orders (guide p.17)
                     canEdit={can.workOrders}
+                    // Take payment → Billing (Module 3): the owner, Manager, Cashier
+                    canPay={can.processPayments}
                />
           </TranslationsProvider>
      )

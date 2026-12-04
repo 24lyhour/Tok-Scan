@@ -8,6 +8,7 @@ import ExcelJS from 'exceljs'
 import { getPayload } from 'payload'
 
 import { apiLogin } from '../helpers/api-login'
+import { openCashDrawer } from '../helpers/billing'
 import {
      createTestRestaurant,
      resetTestOwner,
@@ -511,6 +512,15 @@ test('Settings → Shifts & accounting: three shifts a day; the Sales summary us
                .getByText('Ends after midnight (next day)'),
      ).toBeVisible()
 
+     // Up to 6 shifts: "Add shift" opens Shift 4, starting where Shift 3 ends; switched off
+     // and unnamed, it isn't saved
+     await expect(page.getByRole('group', { name: 'Shift 4', exact: true })).toBeHidden()
+     await page.getByRole('button', { name: 'Add shift' }).click()
+     const fourth = page.getByRole('group', { name: 'Shift 4', exact: true })
+     await expect(fourth.getByRole('switch', { name: 'Shift 4 · In use' })).toBeChecked()
+     await expect(fourth.getByRole('button', { name: 'Shift 4 · Starts' })).toContainText('6:00 AM')
+     await fourth.getByRole('switch', { name: 'Shift 4 · In use' }).click()
+
      // Overlapping shifts are refused, with the reason
      await pickTime('Shift 2 · Starts', '1:00 PM')
      await page.getByRole('button', { name: 'Save changes' }).click()
@@ -574,7 +584,7 @@ async function pickT01(page: Page) {
      await expect(page.getByText(/^Running bill · /)).toBeVisible()
 }
 
-test('Close table: the visit ends, the next guests at the table see none of its orders', async ({
+test('Close table only at $0: paying ends the visit, the next guests see none of its orders', async ({
      page,
      browser,
 }) => {
@@ -587,14 +597,33 @@ test('Close table: the visit ends, the next guests at the table see none of its 
           'aria-selected',
           'true',
      )
-     await page.getByRole('button', { name: 'Close table' }).click()
-     await page
-          .getByRole('alertdialog', { name: 'Close Table T01?' })
-          .getByRole('button', { name: 'Close table' })
+     // Not closable by hand: its served order isn't paid yet (guide p.14 "Close unlocks when
+     // balance = $0.00")
+     await expect(page.getByRole('button', { name: 'Close table' })).toHaveAttribute(
+          'aria-disabled',
+          'true',
+     )
+     await expect(
+          page.getByText('Take payment first: the table closes by itself once its bill is paid.'),
+     ).toBeVisible()
+
+     // Paying it (cash, into the open drawer) closes the table
+     await openCashDrawer(page, '20')
+     await pickT01(page)
+     await page.getByRole('link', { name: 'Take payment' }).click()
+     // The POS ticket: Charge opens Take payment
+     await page.waitForLoadState('networkidle')
+     await page.getByRole('link', { name: 'Charge $22.53' }).click()
+     const cash = page.getByRole('dialog', { name: 'Take payment · Table T01' })
+     await cash
+          .getByRole('group', { name: 'Quick amounts' })
+          .getByRole('button', { name: 'Exact' })
           .click()
-     await expect(page.getByText('Table T01 is free again')).toBeVisible()
+     await cash.getByRole('button', { name: 'Confirm cash · $22.53' }).click()
+     await expect(page.getByText(/^Paid · INV-/)).toBeVisible()
+     // Its served order is now Completed
+     await page.goto('/orders')
      await expect(page.getByText(/^Running bill · /)).toHaveCount(0)
-     // Its served order is now Completed, by the owner
      await page.getByRole('tab', { name: /All today/ }).click()
      await expect(page.getByText('Completed', { exact: true })).toBeVisible()
 

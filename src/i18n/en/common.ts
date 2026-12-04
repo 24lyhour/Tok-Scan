@@ -84,6 +84,13 @@ export const common = {
           collapse: 'Collapse menu',
           expand: 'Expand menu',
      },
+     /** The 404 page (any address that doesn't exist) */
+     notFound: {
+          title: 'Page not found',
+          body: 'This address doesn’t exist. Check it for a typo, such as a full stop at the end.',
+          home: 'Go to tok-scan home',
+          dashboard: 'Open my dashboard',
+     },
      states: {
           loading: 'Loading…',
           saving: 'Saving…',
@@ -95,6 +102,14 @@ export const common = {
           soon: 'Soon',
           /** Under a disabled button — followed by a red * */
           fillRequired: 'Fill in all fields marked',
+     },
+     /** Every table's page footer */
+     pager: {
+          pages: 'Pages',
+          showing: 'Showing {from}–{to} of {total}',
+          previous: 'Previous page',
+          next: 'Next page',
+          perPage: 'Rows per page',
      },
 }
 

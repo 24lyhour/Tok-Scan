@@ -6,6 +6,7 @@ import { getOrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 
 import { tapSteps } from '../logic/lifecycle'
+import { canCloseVisit, isSettled } from '../logic/visits'
 import { moveOrder, type MoveOrderResult } from '../server/move-order'
 import { closeVisit } from '../server/visits'
 import { closeTableSchema, setStatusSchema } from '../validation/order.schema'
@@ -32,9 +33,10 @@ export async function setOrderStatus(input: unknown): Promise<SetStatusResult> {
 }
 
 /**
- * Staff "Close table" — the guests have left: the visit ends, its served orders become Completed
- * (with who and when in their activity), and the table is free for the next guests (who then
- * see none of these orders). Refused while an order is still waiting, cooking or ready to serve.
+ * Staff "Close table" — the guests have left with nothing to pay (e.g. every order cancelled): the
+ * visit ends and the table is free for the next guests (who then see none of these orders).
+ * Refused while an order is still waiting, cooking or ready to serve, and while served orders
+ * are unpaid — Billing takes the payment and closes the table (Module 3, "only at $0").
  * Owner, or a staff member who may work orders; only this branch's visits.
  */
 export async function closeTable(input: unknown): Promise<CloseTableResult> {
@@ -55,6 +57,20 @@ export async function closeTable(input: unknown): Promise<CloseTableResult> {
           if (!session) return { ok: false, error: 'generic' }
           // Already closed (another device, or it ended by itself): the table is free — done
           if (session.status !== 'closed') {
+               // Only at $0: served orders are paid on Billing, which closes the table itself
+               const { docs: orders } = await payload.find({
+                    collection: 'orders',
+                    where: { outlet: { equals: outlet.id }, session: { equals: session.id } },
+                    select: { status: true },
+                    pagination: false,
+                    depth: 0,
+                    user,
+                    overrideAccess: false,
+               })
+               const statuses = orders.map((o) => o.status)
+               if (canCloseVisit(statuses) && !isSettled(statuses)) {
+                    return { ok: false, error: 'unpaid' }
+               }
                const result = await closeVisit(payload, session, {
                     by: member?.name ?? (user.name?.trim() || user.email),
                     staff: member?.id ?? null,

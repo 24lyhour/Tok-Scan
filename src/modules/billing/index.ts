@@ -1,0 +1,20 @@
+/**
+ * Module 3 — Bill & payment (spec docs/modules/03-billing.md) and the Cashier POS (Module 7, guide
+ * p.14). Outlet-scoped.
+ *
+ *   pos/      /pos: active tables · the bill (void, discount, add items) · take payment; /orders
+ *             with the counter tabs on top
+ *   desk/     /billing: today's paid invoices, refunds; the bill / payment pieces the POS uses
+ *   drawer/   /billing/drawer: open (float), pay in / out, count and close the cash drawer
+ *   guest/    /r/{org}/t/{label}/bill?k=: the guest's bill, Request bill, the receipt once paid
+ *   receipt/  /receipt/{INV-…}: a paid invoice's 80 mm receipt to print (`?print=1`)
+ *
+ * Public API — what routes in src/app import.
+ */
+export { PosPage, posMetadata } from './pos/page'
+export { CounterOrdersPage } from './pos/orders-page'
+export { BillingPage, billingMetadata } from './desk/page'
+export { CounterTransactionsPage, counterTransactionsMetadata } from './desk/transactions-page'
+export { CashDrawerPage, cashDrawerMetadata } from './drawer/page'
+export { GuestBillPage, guestBillMetadata } from './guest/page'
+export { ReceiptPage, receiptMetadata } from './receipt/page'

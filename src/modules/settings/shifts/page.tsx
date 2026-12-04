@@ -8,7 +8,7 @@ import { APP_ROUTES } from '@/shared/config/app-routes'
 import { accountCodesOf, type ShiftSetting } from '@/modules/tenancy/rules'
 
 import { SettingsHeader } from '../components/settings-header'
-import { DEFAULT_SLOT_TIMES, SHIFT_SLOTS } from '../validation/shifts.schema'
+import { defaultSlotTimes, SHIFT_SLOTS } from '../validation/shifts.schema'
 import { ShiftsEditor, type SlotValues } from './form'
 
 export async function shiftsSettingsMetadata(): Promise<Metadata> {
@@ -16,15 +16,15 @@ export async function shiftsSettingsMetadata(): Promise<Metadata> {
      return { title: m.meta.shifts }
 }
 
-/** Three slots for the form: the saved shifts first, then empty ones (off, default times) */
+/** Every slot for the form (up to 6): the saved shifts first, then empty ones (off, default times) */
 const slotsOf = (saved: readonly ShiftSetting[] | null | undefined): SlotValues[] =>
      SHIFT_SLOTS.map((_, i) => {
           const s = saved?.[i]
           return {
                id: s?.id ?? '',
                name: s?.name ?? '',
-               starts: s?.starts ?? DEFAULT_SLOT_TIMES[i]!.starts,
-               ends: s?.ends ?? DEFAULT_SLOT_TIMES[i]!.ends,
+               starts: s?.starts ?? defaultSlotTimes(i).starts,
+               ends: s?.ends ?? defaultSlotTimes(i).ends,
                active: s ? s.active !== false : false,
           }
      })

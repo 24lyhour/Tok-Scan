@@ -2,9 +2,19 @@
 import type { SettingsErrorCode } from '@/modules/settings'
 
 export const settings = {
-     meta: { profile: 'Restaurant profile', menu: 'Guest menu', shifts: 'Shifts & accounting' },
+     meta: {
+          profile: 'Restaurant profile',
+          menu: 'Guest menu',
+          service: 'Kitchen & service',
+          shifts: 'Shifts & accounting',
+     },
      nav: 'Settings sections',
-     tabs: { profile: 'Restaurant profile', menu: 'Guest menu', shifts: 'Shifts & accounting' },
+     tabs: {
+          profile: 'Restaurant profile',
+          menu: 'Guest menu',
+          service: 'Kitchen & service',
+          shifts: 'Shifts & accounting',
+     },
      preview: 'See it on your menu',
      save: 'Save changes',
      saving: 'Saving…',
@@ -50,16 +60,34 @@ export const settings = {
           showKhr: 'Show prices in Riel too',
           showKhrHint: 'e.g. {example} (this branch: 1 USD = {rate} KHR)',
      },
+     service: {
+          title: 'Kitchen & service',
+          subtitle: 'How orders reach the kitchen at this branch.',
+          kitchen: 'Kitchen Display',
+          kitchenNote: 'For this branch ({branch}) only: each branch sets its own.',
+          kitchenLabel: 'Send orders to the Kitchen Display',
+          kitchenOn:
+               'On: the kitchen accepts each order, cooks it and marks it ready, then it is served. A table’s bill can be charged once everything is served.',
+          kitchenOff:
+               'Off, counter service (coffee shop, bakery): orders taken on the POS are served at once and charged straight away. QR orders still wait on the Orders page for staff to accept. Kitchen display leaves the menu.',
+          tables: 'Tables',
+          tablesLabel: 'Seat guests at tables on the POS',
+          tablesOn:
+               'On: the POS shows your tables. Pick the guest’s table, and the table’s bill is paid at the end.',
+          tablesOff:
+               'Off, guests sit where they like: the POS shows no tables. Every sale is a New sale, Dine-in or Takeaway, paid first. Guests can still order from a table’s QR code.',
+     },
      shifts: {
           title: 'Shifts & accounting',
           subtitle:
                'Your work shifts and account codes for the Sales summary report. Each new order is filed in the shift it was placed in.',
           restaurant: 'Restaurant shifts',
           restaurantHint:
-               'Up to 3 shifts, used by every branch unless it sets its own. Turn a shift off to stop using it. The first shift starts the business day; a shift may end after midnight.',
+               'Up to 6 shifts, used by every branch unless it sets its own. Turn a shift off to stop using it. The first shift starts the business day; a shift may end after midnight.',
           shift: 'Shift {n}',
           name: 'Name',
-          placeholders: ['Morning', 'Afternoon', 'Night'],
+          placeholders: ['Morning', 'Afternoon', 'Night'] as string[],
+          addShift: 'Add shift',
           starts: 'Starts',
           ends: 'Ends',
           active: 'In use',

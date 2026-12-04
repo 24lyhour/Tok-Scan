@@ -75,6 +75,12 @@ export const common: CommonMessages = {
           collapse: '收起菜单',
           expand: '展开菜单',
      },
+     notFound: {
+          title: '找不到页面',
+          body: '此地址不存在。请检查是否有拼写错误，例如末尾多了一个句点。',
+          home: '前往 tok-scan 首页',
+          dashboard: '打开我的控制台',
+     },
      states: {
           loading: '加载中…',
           saving: '保存中…',
@@ -86,5 +92,12 @@ export const common: CommonMessages = {
           soon: '即将推出',
           /** Under a disabled button — followed by a red * */
           fillRequired: '请填写所有标有星号的字段',
+     },
+     pager: {
+          pages: '页码',
+          showing: '显示第 {from}–{to} 条，共 {total} 条',
+          previous: '上一页',
+          next: '下一页',
+          perPage: '每页行数',
      },
 }

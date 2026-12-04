@@ -12,3 +12,21 @@ export { GuestTablePage, guestTableMetadata } from './guest/page'
 export { GuestOrdersPage, guestOrdersMetadata } from './guest/orders-page'
 export { OrdersPage, ordersMetadata } from './orders/page'
 export { KitchenPage, kitchenMetadata } from './kitchen/page'
+
+// For billing (Module 3): the guest page frame (table from the QR link, language bar, notices)
+// and the table's visit (find the current one, close it once paid)
+export { guestEntry, guestMetadata, type GuestParams, type GuestSearchParams } from './guest/entry'
+export { GuestLanguageBar } from './guest/components/guest-language-bar'
+export { GuestEntryNotice } from './guest/components/guest-notice'
+export { findTableEntry } from './server/table-entry'
+export { closeVisit, findCurrentVisit } from './server/visits'
+export { voidOrder, type VoidResult } from './server/void-order'
+export { changeOrderItems, type ChangeItemsResult } from './server/edit-items'
+export { moveVisitToTable } from './server/move-table'
+export { markOrdersPaid } from './server/paid'
+
+// For the POS (billing, Module 7): staff take an order for a table
+export { OrderPad } from './staff-order/components/order-pad'
+export { loadOrderPad, type OrderPadData } from './staff-order/data'
+// …and today's orders, in the POS Orders panel
+export { loadOutletOrders, type StaffOrder } from './orders/data'

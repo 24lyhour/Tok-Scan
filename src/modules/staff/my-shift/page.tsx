@@ -1,4 +1,13 @@
-import { Banknote, Ban, ClipboardList, Receipt } from 'lucide-react'
+import {
+     Banknote,
+     Ban,
+     ClipboardList,
+     HandCoins,
+     Receipt,
+     ReceiptText,
+     Undo2,
+     Wallet,
+} from 'lucide-react'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 
@@ -13,6 +22,7 @@ import { formatMoney, formatTime, interpolate, localizeDigits } from '@/shared/i
 import { cn } from '@/shared/lib/utils'
 
 import { ShiftReportCard } from '../components/shift-report-card'
+import { TakenList } from '../components/taken-list'
 import { clockLabel, durationLabel, PresencePill, RoleChip } from '../components/staff-ui'
 import { ShiftButtons } from './components/shift-buttons'
 import { loadMyShift } from './data'
@@ -30,6 +40,7 @@ export async function myShiftMetadata(): Promise<Metadata> {
 export async function MyShiftPage() {
      const view = await loadMyShift()
      const { m, locale } = await getTranslations('staff')
+     const methods = (await getTranslations('billing', locale)).m.methods
      const copy = m.myShift
      const { member, current, assigned, plan } = view
      const state = !current ? 'off' : current.onBreakSince !== null ? 'break' : 'on'
@@ -108,6 +119,18 @@ export async function MyShiftPage() {
                               />
                          </div>
 
+                         {current && view.drawerOpen && (
+                              <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-saffron-50 px-3 py-2 text-sm text-ink">
+                                   <span className="min-w-0 flex-1">{copy.drawerOpen}</span>
+                                   <Link
+                                        href={APP_ROUTES.cashDrawer}
+                                        className="font-semibold text-brand-700 underline"
+                                   >
+                                        {copy.drawerOpenLink}
+                                   </Link>
+                              </p>
+                         )}
+
                          <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
                               <div className="space-y-1">
                                    <p className="text-lg font-semibold text-ink">{statusLine}</p>
@@ -158,6 +181,103 @@ export async function MyShiftPage() {
                               </div>
                          </div>
                     </section>
+
+                    {current && (
+                         <section aria-labelledby="my-money" className="space-y-3">
+                              <h2 id="my-money" className="font-semibold text-ink">
+                                   {copy.money.title}
+                              </h2>
+                              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                                   <StatCard
+                                        label={copy.money.bills}
+                                        icon={ReceiptText}
+                                        value={
+                                             <CountUp value={current.money.bills} locale={locale} />
+                                        }
+                                        footer={
+                                             <StatNote>
+                                                  {interpolate(copy.money.payments, {
+                                                       count: localizeDigits(
+                                                            current.money.payments,
+                                                            locale,
+                                                       ),
+                                                  })}
+                                             </StatNote>
+                                        }
+                                   />
+                                   <StatCard
+                                        label={copy.money.collected}
+                                        icon={Wallet}
+                                        value={
+                                             <CountUp
+                                                  value={current.money.collected}
+                                                  format="cents"
+                                                  locale={locale}
+                                             />
+                                        }
+                                   />
+                                   <StatCard
+                                        label={copy.money.refunds}
+                                        icon={Undo2}
+                                        value={
+                                             <CountUp
+                                                  value={current.money.refunded}
+                                                  format="cents"
+                                                  locale={locale}
+                                             />
+                                        }
+                                        footer={
+                                             <StatNote>
+                                                  {localizeDigits(current.money.refunds, locale)}
+                                             </StatNote>
+                                        }
+                                   />
+                                   <StatCard
+                                        label={copy.money.net}
+                                        icon={HandCoins}
+                                        className="bg-brand-50"
+                                        value={
+                                             <CountUp
+                                                  value={current.money.net}
+                                                  format="cents"
+                                                  locale={locale}
+                                             />
+                                        }
+                                   />
+                              </div>
+                              {current.money.payments === 0 && current.money.refunds === 0 ? (
+                                   <p className="rounded-2xl border border-dashed border-line bg-white p-4 text-center text-sm text-ink-3">
+                                        {copy.money.empty}
+                                   </p>
+                              ) : (
+                                   <dl
+                                        aria-label={copy.money.byMethod}
+                                        className="flex flex-wrap items-baseline gap-x-6 gap-y-2 rounded-2xl border border-line bg-brand-50 px-4 py-3 text-sm"
+                                   >
+                                        {current.money.byMethod.map((x) => (
+                                             <div
+                                                  key={x.method}
+                                                  className="flex items-baseline gap-1.5"
+                                             >
+                                                  <dt className="text-xs text-ink-3">
+                                                       {methods[x.method]}
+                                                  </dt>
+                                                  <dd className="tabular font-semibold text-ink">
+                                                       {money(x.total)}
+                                                  </dd>
+                                             </div>
+                                        ))}
+                                   </dl>
+                              )}
+                              <p className="text-xs text-ink-3">{copy.money.note}</p>
+                              <TableCard>
+                                   <h3 className="px-4 pt-3 pb-2 text-sm font-semibold text-ink">
+                                        {m.taken.title}
+                                   </h3>
+                                   <TakenList rows={current.transactions} methods={methods} />
+                              </TableCard>
+                         </section>
+                    )}
 
                     {current && (
                          <section aria-labelledby="my-sales" className="space-y-3">
@@ -281,6 +401,8 @@ export async function MyShiftPage() {
                                              key={shift.id}
                                              staffName={member.name}
                                              shift={shift}
+                                             methods={methods}
+                                             transactions={shift.transactions}
                                         />
                                    ))}
                               </div>

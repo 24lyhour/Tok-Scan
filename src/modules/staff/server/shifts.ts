@@ -14,6 +14,7 @@ import type { Organization, Outlet, StaffMember, StaffShift } from '@/payload-ty
 import { relationId } from '@/shared/lib/payload'
 
 import { EARLY_SIGN_IN_MINUTES, MAX_BREAKS } from '../collections/staff-shifts/constants'
+import { type MoneyTaken, moneyTaken, type TakenRow } from '../logic/money-taken'
 import { type ActivityOrder, shiftReport, shiftSales } from '../logic/shift-sales'
 import {
      autoClockIn,
@@ -122,6 +123,128 @@ export async function salesIn(payload: Payload, outletId: number, staffId: numbe
      return shiftSales(orders, staffId, window)
 }
 
+/**
+ * The money they took in a window (decided 2026-12-04): the payments they confirmed at this branch
+ * (cash, KHQR, card, other — each split part on its own) and the refunds they gave back — the
+ * totals, and each one (newest first) with its invoice and where (table, Takeaway, Dine-in)
+ */
+export async function takenIn(
+     payload: Payload,
+     outletId: number,
+     staffId: number,
+     window: Window,
+): Promise<{ money: MoneyTaken; rows: TakenRow[] }> {
+     const at = {
+          greater_than_equal: new Date(window.from).toISOString(),
+          less_than_equal: new Date(window.to).toISOString(),
+     }
+     const read = { pagination: false, depth: 0, overrideAccess: true } as const
+     const select = { number: true, invoice: true, method: true, amount: true, at: true } as const
+     const [payments, refunds] = await Promise.all([
+          payload.find({
+               collection: 'payments',
+               where: {
+                    outlet: { equals: outletId },
+                    staff: { equals: staffId },
+                    status: { equals: 'paid' },
+                    at,
+               },
+               select,
+               ...read,
+          }),
+          payload.find({
+               collection: 'refunds',
+               where: { outlet: { equals: outletId }, staff: { equals: staffId }, at },
+               select,
+               ...read,
+          }),
+     ])
+     const money = moneyTaken(
+          payments.docs.map((p) => ({
+               invoice: relationId(p.invoice) ?? 0,
+               method: p.method,
+               amount: p.amount,
+          })),
+          refunds.docs.map((r) => ({ method: r.method, amount: r.amount })),
+     )
+
+     // Each one's invoice: its number, table, and (no table) whether the guest ate here
+     const invoiceIds = [
+          ...new Set(
+               [...payments.docs, ...refunds.docs].flatMap((d) => relationId(d.invoice) ?? []),
+          ),
+     ]
+     const invoices = invoiceIds.length
+          ? (
+                 await payload.find({
+                      collection: 'invoices',
+                      where: { id: { in: invoiceIds } },
+                      select: { number: true, table: true, orders: true },
+                      ...read,
+                 })
+            ).docs
+          : []
+     const tableIds = [...new Set(invoices.flatMap((i) => relationId(i.table) ?? []))]
+     const orderIds = invoices.flatMap((i) => (i.table ? [] : (relationId(i.orders?.[0]) ?? [])))
+     const [tables, orders] = await Promise.all([
+          tableIds.length
+               ? payload.find({
+                      collection: 'tables',
+                      where: { id: { in: tableIds } },
+                      select: { label: true },
+                      ...read,
+                 })
+               : { docs: [] },
+          orderIds.length
+               ? payload.find({
+                      collection: 'orders',
+                      where: { id: { in: orderIds } },
+                      select: { type: true },
+                      ...read,
+                 })
+               : { docs: [] },
+     ])
+     const labelOf = new Map(tables.docs.map((t) => [t.id, t.label]))
+     const typeOf = new Map(orders.docs.map((o) => [o.id, o.type]))
+     const invoiceOf = new Map(
+          invoices.map((i) => [
+               i.id,
+               {
+                    number: i.number,
+                    table: labelOf.get(relationId(i.table) ?? 0) ?? '',
+                    eatIn: !i.table && typeOf.get(relationId(i.orders?.[0]) ?? 0) === 'dine_in',
+               },
+          ]),
+     )
+     const row = (
+          kind: TakenRow['kind'],
+          d: (typeof payments.docs)[number] | (typeof refunds.docs)[number],
+     ): TakenRow => {
+          const invoice = invoiceOf.get(relationId(d.invoice) ?? 0)
+          return {
+               key: `${kind}-${d.id}`,
+               kind,
+               at: Date.parse(d.at),
+               number: d.number,
+               invoice: invoice?.number ?? '',
+               table: invoice?.table ?? '',
+               eatIn: invoice?.eatIn ?? false,
+               method: d.method,
+               amount: kind === 'refund' ? -d.amount : d.amount,
+          }
+     }
+     const rows = [
+          ...payments.docs.map((p) => row('payment', p)),
+          ...refunds.docs.map((r) => row('refund', r)),
+     ].sort((a, b) => b.at - a.at)
+     return { money, rows }
+}
+
+/** The money they took in a window: the totals only */
+export async function moneyIn(payload: Payload, outletId: number, staffId: number, window: Window) {
+     return (await takenIn(payload, outletId, staffId, window)).money
+}
+
 /** Close a shift: clock out (auto: its end at the latest), end a running break, save the report */
 export async function closeShift(
      payload: Payload,
@@ -136,10 +259,13 @@ export async function closeShift(
           clockOut,
           breaks: record.breaks.map((b) => (b.end === null ? { ...b, end: clockOut } : b)),
      }
-     const sales = await salesIn(payload, relationId(doc.outlet) ?? 0, relationId(doc.staff) ?? 0, {
-          from: record.clockIn,
-          to: clockOut,
-     })
+     const outletId = relationId(doc.outlet) ?? 0
+     const staffId = relationId(doc.staff) ?? 0
+     const window = { from: record.clockIn, to: clockOut }
+     const [sales, money] = await Promise.all([
+          salesIn(payload, outletId, staffId, window),
+          moneyIn(payload, outletId, staffId, window),
+     ])
      return payload.update({
           collection: 'staff-shifts',
           id: doc.id,
@@ -149,7 +275,7 @@ export async function closeShift(
                status: 'closed',
                closedAt: new Date(now).toISOString(),
                closedBy,
-               report: shiftReport(closed, sales, now),
+               report: shiftReport(closed, sales, now, money),
           },
           depth: 0,
           overrideAccess: true,

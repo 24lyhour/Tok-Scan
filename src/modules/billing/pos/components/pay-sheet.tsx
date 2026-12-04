@@ -1,0 +1,65 @@
+'use client'
+
+import { useRouter } from 'next/navigation'
+
+import { ModalBody, TokScanModal } from '@/shared/components/tok-scan-modal'
+import { Note } from '@/shared/components/ui/note'
+
+import { PaymentPanel } from '../../desk/components/payment-panel'
+import { posHref } from '../href'
+
+/**
+ * "Charge" on the POS ticket (guide p.14 Take payment, decision #43): the payment over the
+ * register — Cash (dollars and / or Riel, keypad, change in $ / ៛ / both) / KHQR / Card / Other. Open while the address
+ * has `pay=1`; once paid, "Paid" with Print receipt, then a new sale (the next customer).
+ */
+export function PaySheet({
+     open,
+     title,
+     sessionId,
+     total,
+     rate,
+     drawerOpen,
+     rielInDrawer,
+     note,
+}: {
+     open: boolean
+     /** "Take payment · Table T01" */
+     title: string
+     sessionId: number
+     total: number
+     rate: number
+     drawerOpen: boolean
+     /** Riel the drawer should hold (for change in Riel) */
+     rielInDrawer: number
+     /** No table: "Pay first: …" */
+     note?: string
+}) {
+     const router = useRouter()
+     return (
+          <TokScanModal
+               title={title}
+               placement="center"
+               size="md"
+               isOpen={open}
+               onOpenChange={(isOpen) => {
+                    if (!isOpen) router.replace(posHref({ visit: sessionId }), { scroll: false })
+               }}
+          >
+               <ModalBody className="space-y-3 pb-5">
+                    {note && <Note>{note}</Note>}
+                    <PaymentPanel
+                         key={`${sessionId}-${total}`}
+                         sessionId={sessionId}
+                         total={total}
+                         rate={rate}
+                         drawerOpen={drawerOpen}
+                         rielInDrawer={rielInDrawer}
+                         onPaid={({ invoice }) =>
+                              router.replace(posHref({ paid: invoice }), { scroll: false })
+                         }
+                    />
+               </ModalBody>
+          </TokScanModal>
+     )
+}

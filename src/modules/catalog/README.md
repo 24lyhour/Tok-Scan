@@ -27,4 +27,6 @@ English required) and `appendSortOrder` (new rows go to the end). Read names wit
 
 Pages: `menu/` (Menu Management, with the Menus bar; `menu/schedule.ts` = which menu is on now) · `categories/` (`/menu/categories`) · `products/` (`/menu/products`).
 
+Demo data (local databases only): `scripts/seed-demo-menu.ts` — `SEED_ORG=<slug> yarn seed:menu` adds ~40 dishes in 8 categories (en · km · zh, options, badges, one sold out), on every menu; safe to run again.
+
 Tests: `tests/int/catalog.int.spec.ts`, `tests/int/menus.int.spec.ts`. Entry points: `index.ts` (constants) · `payload.ts` (collections, registry only).

@@ -24,10 +24,13 @@ export async function KitchenPage() {
      const { payload, user, organization, outlet, can, staffMode, member } = await getOrgContext()
      // A staff device with nobody signed in → the PIN pad; no right to work orders → their home
      if (staffMode && !member) redirect(APP_ROUTES.staffSignIn)
-     if (!can.workOrders) redirect(staffMode ? APP_ROUTES.myShift : APP_ROUTES.dashboard)
+     if (!can.useKitchen) redirect(staffMode ? APP_ROUTES.myShift : APP_ROUTES.dashboard)
 
      const { m, locale } = await getTranslations('ordering')
-     const { tickets, syncedAt } = await loadKitchen({ payload, user, outlet }, locale)
+     const { tickets, syncedAt } = await loadKitchen(
+          { payload, user, organization, outlet },
+          locale,
+     )
 
      return (
           <TranslationsProvider namespaces={['ordering']}>

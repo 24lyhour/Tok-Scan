@@ -53,6 +53,8 @@ export type OrderingContent = {
           ordersTitle: string
           live: string
           orderMore: string
+          /** The bill (Module 3) */
+          viewBill: string
           myOrders: string
           noOrders: string
           total: string
@@ -60,6 +62,10 @@ export type OrderingContent = {
           status: Record<OrderStatus, string>
      }
      staff: {
+          /** An order with no table (POS takeaway) */
+          takeaway: string
+          /** An order with no table that eats here (the POS New sale Dining tab) */
+          dining: string
           metaTitle: string
           tabs: {
                label: string
@@ -97,11 +103,18 @@ export type OrderingContent = {
           newOrder: string
           refresh: string
           closeTable: string
+          /** Opens Billing with this table (Module 3) */
+          takePayment: string
+          /** Orders page banner: visits left open from earlier days (on the POS) */
+          earlier: PluralForms
+          earlierOpen: string
+          billRequested: string
           /** `{table}` */
           closeTitle: string
           closeBody: string
           /** Why Close table is off */
           closeBusy: string
+          closeUnpaid: string
           bill: string
           keepOpen: string
           /** `{table}` */
@@ -126,6 +139,9 @@ export type OrderingContent = {
           ticket: string
           /** Ticket's accessible name: `{number}`, `{table}` */
           ticketLabel: string
+          /** `{number}` */
+          ticketTakeaway: string
+          ticketDining: string
           source: { qr: string; waiter: string }
           /** `{time}` — "0:42 elapsed" */
           elapsed: string
@@ -150,6 +166,59 @@ export type OrderingContent = {
           back: { orders: string; myShift: string }
           /** Toast + flash on a new ticket: `{table}` */
           newTicket: string
+          /** `{number}` — "#0007" */
+          newTakeaway: string
+          newDining: string
+     }
+     /** Staff order pad on the POS (guide p.14 "Edit order"): walk-ins, guests without a phone */
+     pad: {
+          menu: string
+          all: string
+          categories: string
+          search: string
+          soldOut: string
+          /** `{name}` */
+          add: string
+          /** The dish sheet's button on the POS — `{price}` */
+          addToOrder: string
+          /** On a dish's photo: it has choices (opens its sheet) */
+          options: string
+          /** `{count}` of this dish on the ticket */
+          inTicket: string
+          badges: { signature: string; bestseller: string }
+          noDishes: string
+          cart: string
+          /** Heading of the ticket's unsent lines */
+          newItems: string
+          cartEmpty: string
+          /** `{name}` */
+          fewer: string
+          /** `{name}` */
+          more: string
+          note: string
+          notePlaceholder: string
+          /** New sale (no table): the guest's name or number, optional */
+          guestTag: string
+          guestTagPlaceholder: string
+          send: string
+          /** No table: sent, then paid at once */
+          sendCharge: string
+          subtotal: string
+          serviceCharge: string
+          vat: string
+          total: string
+          /** A table with a bill already: the new items' own total */
+          totalNew: string
+          /** No table, sent then paid: `{number}` `{table}` */
+          sentHeld: string
+          /** Counter service (no Kitchen Display): served at once */
+          addToBill: string
+          chargeNow: string
+          noteNoKitchen: string
+          sending: string
+          /** `{number}` `{table}` */
+          sent: string
+          noTable: string
      }
      errors: Record<OrderingErrorCode, string>
 }
@@ -204,6 +273,7 @@ export const ordering: OrderingContent = {
           ordersTitle: 'Your orders · {table}',
           live: 'Live',
           orderMore: 'Order more',
+          viewBill: 'View bill',
           myOrders: 'My orders',
           noOrders: 'No orders yet.',
           total: 'Total',
@@ -218,6 +288,8 @@ export const ordering: OrderingContent = {
           },
      },
      staff: {
+          takeaway: 'Takeaway',
+          dining: 'Dine-in',
           metaTitle: 'Orders',
           tabs: {
                label: 'Order status',
@@ -257,10 +329,18 @@ export const ordering: OrderingContent = {
           newOrder: 'New order · {table}',
           refresh: 'Updates every 10 seconds',
           closeTable: 'Close table',
+          takePayment: 'Take payment',
+          earlier: {
+               one: 'One visit was left open from an earlier day: it is not shown here.',
+               other: '{count} visits were left open from earlier days: they are not shown here.',
+          },
+          earlierOpen: 'Settle them on the POS',
+          billRequested: 'Bill requested',
           closeTitle: 'Close {table}?',
           closeBody:
-               'The guests have left: their served orders become Completed and the table is free for the next guests, who won’t see these orders.',
+               'The guests have left with nothing to pay: the table is free for the next guests, who won’t see these orders.',
           closeBusy: 'Finish or cancel its waiting, cooking and ready orders first.',
+          closeUnpaid: 'Take payment first: the table closes by itself once its bill is paid.',
           bill: 'Running bill',
           keepOpen: 'Not yet',
           closed: '{table} is free again',
@@ -286,6 +366,8 @@ export const ordering: OrderingContent = {
                ready: 'Nothing waiting to be served.',
           },
           ticket: '{number} · {items} · {source}',
+          ticketTakeaway: 'Order {number} · Takeaway',
+          ticketDining: 'Order {number} · Dine-in',
           ticketLabel: 'Order {number} · Table {table}',
           source: { qr: 'QR', waiter: 'Waiter' },
           elapsed: '{time} elapsed',
@@ -302,7 +384,45 @@ export const ordering: OrderingContent = {
           itemDoneHint: 'Tap a dish to tick it off (on this screen only).',
           sound: { on: 'Sound on', off: 'Sound off' },
           back: { orders: 'Orders', myShift: 'My shift' },
+          newTakeaway: 'New takeaway · {number}',
+          newDining: 'New dine-in · {number}',
           newTicket: 'New order · Table {table}',
+     },
+     pad: {
+          menu: 'Menu',
+          all: 'All',
+          categories: 'Categories',
+          search: 'Search dishes',
+          soldOut: 'Sold out',
+          options: 'Options',
+          inTicket: '{count} on the ticket',
+          badges: { signature: 'Signature', bestseller: 'Best seller' },
+          add: 'Add {name}',
+          addToOrder: 'Add to order · {price}',
+          noDishes: 'No dishes to sell yet: add them in Menu Management.',
+          cart: 'Order',
+          newItems: 'New items',
+          cartEmpty: 'Nothing added yet.',
+          fewer: 'One fewer {name}',
+          more: 'One more {name}',
+          note: 'Note for the kitchen',
+          notePlaceholder: 'e.g. Allergies, serve together',
+          guestTag: 'Name or number (optional)',
+          guestTagPlaceholder: 'e.g. Dara, No. 12',
+          send: 'Send to kitchen',
+          sendCharge: 'Send & charge',
+          subtotal: 'Subtotal',
+          serviceCharge: 'Service charge',
+          vat: 'VAT',
+          total: 'Total',
+          totalNew: 'New items total',
+          sentHeld: 'Order #{number} saved · the kitchen gets it once paid',
+          addToBill: 'Add to bill',
+          chargeNow: 'Charge',
+          noteNoKitchen: 'Note',
+          sending: 'Sending…',
+          sent: 'Order #{number} sent · {table}',
+          noTable: 'This table isn’t taking orders. Pick another one.',
      },
      errors: {
           invalidTable:
@@ -317,6 +437,7 @@ export const ordering: OrderingContent = {
           statusInvalid: 'This order can’t be changed like that any more.',
           tableBusy:
                'This table still has orders waiting, cooking or ready. Finish or cancel them first.',
+          unpaid: 'This table has served orders not paid yet. Take payment on Billing: the table closes by itself.',
           generic: 'Something went wrong. Please try again.',
      },
 }

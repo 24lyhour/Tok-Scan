@@ -132,6 +132,22 @@ export const Outlets: CollectionConfig = {
           },
           shiftsField("This branch's own shifts (used when Shift mode is 'own')"),
           {
+               // Kitchen Display on (default): orders go to /kitchen — accept, cook, ready, served.
+               // Off = counter service (coffee shop, bakery): orders taken on the POS are served at
+               // once and charged straight away (decision 2026-12-03, Settings → Kitchen & service)
+               name: 'kitchenDisplay',
+               type: 'checkbox',
+               defaultValue: true,
+          },
+          {
+               // Tables on the POS on (default): staff pick the guest's table. Off = guests sit where
+               // they like: the POS shows no tables, every sale is a New sale (Dining or Takeaway),
+               // paid first (decision 2026-12-04, Settings → Kitchen & service)
+               name: 'posTables',
+               type: 'checkbox',
+               defaultValue: true,
+          },
+          {
                // Staff mode (Module 12): raising the epoch signs out every staff device of the branch
                name: 'staffDevices',
                type: 'group',

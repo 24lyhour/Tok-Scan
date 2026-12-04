@@ -16,6 +16,18 @@ import * as migration_20261201_140000_table_floor_plan_repair from './20261201_1
 import * as migration_20261201_150000_ordering from './20261201_150000_ordering';
 import * as migration_20261202_052405_shifts_accounting from './20261202_052405_shifts_accounting';
 import * as migration_20261202_093142_staff from './20261202_093142_staff';
+import * as migration_20261203_035122_billing from './20261203_035122_billing';
+import * as migration_20261203_041557_cash_drawer from './20261203_041557_cash_drawer';
+import * as migration_20261203_043710_discounts_refunds from './20261203_043710_discounts_refunds';
+import * as migration_20261203_050937_takeaway from './20261203_050937_takeaway';
+import * as migration_20261203_064551_order_paid_at from './20261203_064551_order_paid_at';
+import * as migration_20261203_081843_cash_riel from './20261203_081843_cash_riel';
+import * as migration_20261203_082732_kitchen_display from './20261203_082732_kitchen_display';
+import * as migration_20261204_061917_staff_devices from './20261204_061917_staff_devices';
+import * as migration_20261204_064427_staff_sign_ins from './20261204_064427_staff_sign_ins';
+import * as migration_20261204_071434_pos_tables from './20261204_071434_pos_tables';
+import * as migration_20261204_081702_guest_tag from './20261204_081702_guest_tag';
+import * as migration_20261204_100731_drawer_handover from './20261204_100731_drawer_handover';
 
 export const migrations = [
   {
@@ -106,6 +118,66 @@ export const migrations = [
   {
     up: migration_20261202_093142_staff.up,
     down: migration_20261202_093142_staff.down,
-    name: '20261202_093142_staff'
+    name: '20261202_093142_staff',
+  },
+  {
+    up: migration_20261203_035122_billing.up,
+    down: migration_20261203_035122_billing.down,
+    name: '20261203_035122_billing',
+  },
+  {
+    up: migration_20261203_041557_cash_drawer.up,
+    down: migration_20261203_041557_cash_drawer.down,
+    name: '20261203_041557_cash_drawer',
+  },
+  {
+    up: migration_20261203_043710_discounts_refunds.up,
+    down: migration_20261203_043710_discounts_refunds.down,
+    name: '20261203_043710_discounts_refunds',
+  },
+  {
+    up: migration_20261203_050937_takeaway.up,
+    down: migration_20261203_050937_takeaway.down,
+    name: '20261203_050937_takeaway',
+  },
+  {
+    up: migration_20261203_064551_order_paid_at.up,
+    down: migration_20261203_064551_order_paid_at.down,
+    name: '20261203_064551_order_paid_at',
+  },
+  {
+    up: migration_20261203_081843_cash_riel.up,
+    down: migration_20261203_081843_cash_riel.down,
+    name: '20261203_081843_cash_riel',
+  },
+  {
+    up: migration_20261203_082732_kitchen_display.up,
+    down: migration_20261203_082732_kitchen_display.down,
+    name: '20261203_082732_kitchen_display',
+  },
+  {
+    up: migration_20261204_061917_staff_devices.up,
+    down: migration_20261204_061917_staff_devices.down,
+    name: '20261204_061917_staff_devices',
+  },
+  {
+    up: migration_20261204_064427_staff_sign_ins.up,
+    down: migration_20261204_064427_staff_sign_ins.down,
+    name: '20261204_064427_staff_sign_ins',
+  },
+  {
+    up: migration_20261204_071434_pos_tables.up,
+    down: migration_20261204_071434_pos_tables.down,
+    name: '20261204_071434_pos_tables',
+  },
+  {
+    up: migration_20261204_081702_guest_tag.up,
+    down: migration_20261204_081702_guest_tag.down,
+    name: '20261204_081702_guest_tag',
+  },
+  {
+    up: migration_20261204_100731_drawer_handover.up,
+    down: migration_20261204_100731_drawer_handover.down,
+    name: '20261204_100731_drawer_handover'
   },
 ];

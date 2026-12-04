@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { canCloseVisit, isStaleVisit, lastActivity } from './visits'
+import { canCloseVisit, isEarlierVisit, isSettled, isStaleVisit, lastActivity } from './visits'
 
 const HOUR = 3600_000
 const t = new Date('2026-12-01T10:00:00Z').getTime()
@@ -12,6 +12,12 @@ describe('visits', () => {
           for (const busy of ['pending', 'confirmed', 'preparing', 'ready'] as const) {
                expect(canCloseVisit(['served', busy])).toBe(false)
           }
+     })
+     it('Close table by hand only at $0: nothing in progress, nothing served left to pay', () => {
+          expect(isSettled([])).toBe(true)
+          expect(isSettled(['cancelled', 'completed'])).toBe(true)
+          expect(isSettled(['served', 'cancelled'])).toBe(false)
+          expect(isSettled(['pending'])).toBe(false)
      })
      it('the last sign of life is the latest order change (or the start)', () => {
           expect(
@@ -48,5 +54,26 @@ describe('visits', () => {
                     old,
                ),
           ).toBe(false)
+     })
+})
+
+describe('isEarlierVisit', () => {
+     const dayStart = Date.parse('2026-12-04T00:00:00Z')
+     it('is earlier when it started before today and nothing was ordered since', () => {
+          expect(isEarlierVisit('2026-12-03T10:00:00Z', ['2026-12-03T10:05:00Z'], dayStart)).toBe(
+               true,
+          )
+     })
+     it('is today’s once an order was placed today', () => {
+          expect(
+               isEarlierVisit(
+                    '2026-12-03T23:00:00Z',
+                    ['2026-12-03T23:05:00Z', '2026-12-04T00:30:00Z'],
+                    dayStart,
+               ),
+          ).toBe(false)
+     })
+     it('is today’s when it started today', () => {
+          expect(isEarlierVisit('2026-12-04T08:00:00Z', [], dayStart)).toBe(false)
      })
 })

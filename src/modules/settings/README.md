@@ -13,6 +13,8 @@ Design reference: guide p.18–19 (the Settings sections; only _Tax & charges_ i
 | `guest-menu/`                    | `/settings/menu` page, inline form and the `saveGuestMenu` action                 |
 | `validation/shifts.schema…`      | Zod schema: 3 shift slots (restaurant + branch's own), branch mode, account codes |
 | `shifts/`                        | `/settings/shifts` page, inline form and the `saveShifts` action                  |
+| `validation/service.schema.ts`   | Zod schema: the branch's Kitchen display switch                                   |
+| `service/`                       | `/settings/service` page (Kitchen & service), inline form and `saveService`       |
 
 **Restaurant profile** = what is the same for the whole organization (every branch): logo, cover
 photo, description and social links. It lives on the `organizations` collection; guests see it on
@@ -41,3 +43,13 @@ the shifts later never rewrites past reports. Logic: `src/modules/tenancy/shifts
 
 Routes: `/settings` → `/settings/profile` (the sidebar's Settings item) · `/settings/menu` ·
 `/settings/shifts`.
+
+**Kitchen & service** = per branch (`outlets.kitchenDisplay`, on by default): do orders go to the
+Kitchen Display? Off = counter service (coffee shop, bakery): staff orders on the POS are saved
+Served at once and charged straight away, and _Kitchen display_ leaves the sidebar
+(`usesKitchen` in `src/modules/ordering/logic/kitchen.ts`; decision 2026-12-03). Guest QR orders
+still wait on the Orders page. **Seat guests at tables on the POS** (`outlets.posTables`, on by
+default; `usesPosTables`, decision 2026-12-04): off = guests sit where they like, so the POS shows
+no tables and every sale is a New sale (Dine-in or Takeaway), paid first. Both switches **save the
+moment they are flipped** (`saveServiceSwitch`, one field at a time; decision 2026-12-04): no Save
+button, so a page left open can't put an old value back.

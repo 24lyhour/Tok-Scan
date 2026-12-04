@@ -13,7 +13,6 @@ import {
      Package,
      Palette,
      QrCode,
-     ReceiptText,
      Settings,
      Tag,
      UserRound,
@@ -39,7 +38,6 @@ export const NAV_ITEMS = [
      'design',
      'orders',
      'kitchen',
-     'billing',
      'payments',
      'tables',
      'qr',
@@ -55,6 +53,8 @@ export type NavItem = {
      icon: LucideIcon
      /** Built pages only */
      href?: string
+     /** Other addresses that belong to it (its tabs), e.g. Orders → /pos, /billing */
+     also?: readonly string[]
      /** Unlocks later (QR codes: after the menu exists) */
      lockable?: boolean
      /**
@@ -93,10 +93,17 @@ export const NAV: { group: NavGroupId; items: NavItem[] }[] = [
      {
           group: 'operations',
           items: [
-               { id: 'orders', icon: ClipboardList, href: APP_ROUTES.orders, need: 'workOrders' },
+               // Orders (Module 1) — for cashiers also the counter: its tabs POS (/pos, Module 7),
+               // Paid today (/billing) and Cash drawer
+               {
+                    id: 'orders',
+                    icon: ClipboardList,
+                    href: APP_ROUTES.orders,
+                    also: [APP_ROUTES.pos, APP_ROUTES.billing],
+                    need: 'workOrders',
+               },
                // Full screen, no sidebar: the dark ticket board for a kitchen tablet (Module 6)
-               { id: 'kitchen', icon: ChefHat, href: APP_ROUTES.kitchen, need: 'workOrders' },
-               { id: 'billing', icon: ReceiptText, need: 'processPayments' },
+               { id: 'kitchen', icon: ChefHat, href: APP_ROUTES.kitchen, need: 'useKitchen' },
                { id: 'payments', icon: Wallet, need: 'processPayments' },
                { id: 'tables', icon: UtensilsCrossed, href: APP_ROUTES.tables, need: 'owner' },
                {
@@ -121,6 +128,8 @@ export const NAV: { group: NavGroupId; items: NavItem[] }[] = [
 
 /** May this person see the item? (the owner's browser, or the staff member on a staff device) */
 export function canSee(item: NavItem, access: { can: Permissions; staffMode: boolean }): boolean {
+     // Staff devices list only what they can open: no "Soon" items (the owner still sees them)
+     if (!item.href && access.staffMode) return false
      if (!item.need) return true
      if (item.need === 'owner') return !access.staffMode
      if (item.need === 'staff') return access.staffMode
@@ -130,13 +139,17 @@ export function canSee(item: NavItem, access: { can: Permissions; staffMode: boo
 /** The menu item (and its group) for a URL — gives every app page its title. */
 export function navItemFor(pathname: string): { group: NavGroupId; item: NavItem } {
      // The most specific link wins: /menu/design → "Menu design", not "Menu Management"
-     let best: { group: NavGroupId; item: NavItem } | undefined
+     let best: { group: NavGroupId; item: NavItem; length: number } | undefined
      for (const { group, items } of NAV) {
           for (const item of items) {
-               const href = item.href
-               if (!href || !(pathname === href || pathname.startsWith(`${href}/`))) continue
-               if (!best || href.length > (best.item.href?.length ?? 0)) best = { group, item }
+               for (const href of item.href ? [item.href, ...(item.also ?? [])] : []) {
+                    if (!(pathname === href || pathname.startsWith(`${href}/`))) continue
+                    if (!best || href.length > best.length)
+                         best = { group, item, length: href.length }
+               }
           }
      }
-     return best ?? { group: 'overview', item: NAV[0]!.items[0]! }
+     return best
+          ? { group: best.group, item: best.item }
+          : { group: 'overview', item: NAV[0]!.items[0]! }
 }

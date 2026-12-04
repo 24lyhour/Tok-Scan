@@ -4,15 +4,22 @@ import { validate } from './errors'
 import { pinSchema, staffMemberSchema } from './staff-member.schema'
 
 const form = (values: Record<string, string>) =>
-     validate(staffMemberSchema, { name: 'Dara', role: 'waiter', autoClock: 'on', ...values })
+     validate(staffMemberSchema, {
+          name: 'Dara',
+          role: 'waiter',
+          outletId: '3',
+          autoClock: 'on',
+          ...values,
+     })
 const errorsOf = (result: ReturnType<typeof form>) => (result.ok ? null : result.fieldErrors)
 
 describe('staffMemberSchema', () => {
-     it('a new staff member: name, role and a 4-digit PIN', () => {
+     it('a new staff member: name, role, branch and a 4-digit PIN', () => {
           const result = form({ pin: '0420', shiftKey: 'm1' })
           expect(result.ok && result.data).toMatchObject({
                name: 'Dara',
                role: 'waiter',
+               outletId: 3,
                autoClock: true,
                pin: '0420',
                shiftKey: 'm1',
@@ -20,7 +27,11 @@ describe('staffMemberSchema', () => {
           expect(errorsOf(form({}))).toEqual({ pin: 'required' })
           expect(errorsOf(form({ pin: '12a4' }))).toEqual({ pin: 'pinFormat' })
           const bad = validate(staffMemberSchema, { name: '', role: 'chef', pin: '1234' })
-          expect(errorsOf(bad)).toEqual({ name: 'required', role: 'required' })
+          expect(errorsOf(bad)).toEqual({
+               name: 'required',
+               role: 'required',
+               outletId: 'branchInvalid',
+          })
      })
 
      it('editing keeps the PIN when it is left empty', () => {

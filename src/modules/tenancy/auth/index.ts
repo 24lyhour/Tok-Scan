@@ -18,6 +18,7 @@ export { LogoutButton } from './logout/logout-button'
 export { authRoutes } from './routes'
 export { getCurrentUser } from './server/current-user'
 export {
+     endDeviceRows,
      endStaffDevice,
      signInStaff,
      signOutStaff,

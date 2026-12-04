@@ -15,4 +15,5 @@ export {
 } from './validation/errors'
 export { GuestMenuSettingsPage, guestMenuSettingsMetadata } from './guest-menu/page'
 export { RestaurantProfilePage, restaurantProfileMetadata } from './restaurant-profile/page'
+export { ServiceSettingsPage, serviceSettingsMetadata } from './service/page'
 export { ShiftsSettingsPage, shiftsSettingsMetadata } from './shifts/page'

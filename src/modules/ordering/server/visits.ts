@@ -3,13 +3,20 @@ import 'server-only'
 import type { Payload } from 'payload'
 
 import type { OrgContext } from '@/modules/tenancy'
+import { businessDayStart, shiftsFor } from '@/modules/tenancy/rules'
 import type { Order, TableSession } from '@/payload-types'
 import { relationId } from '@/shared/lib/payload'
 
 import { SERVER_WRITE } from '../collections/server-write'
 import { sessionNumber } from '../logic/numbers'
 import { STATUS_TIME_FIELD } from '../logic/lifecycle'
-import { canCloseVisit, isStaleVisit, lastActivity } from '../logic/visits'
+import {
+     canCloseVisit,
+     isEarlierVisit,
+     isSettled,
+     isStaleVisit,
+     lastActivity,
+} from '../logic/visits'
 
 /**
  * A table's visit (table-session) is the guests' running bill: every order of one sitting. It ends
@@ -24,11 +31,12 @@ import { canCloseVisit, isStaleVisit, lastActivity } from '../logic/visits'
 
 /** An order's activity log as it is, to append a step (keeps who did each one, and their id) */
 export const keepActivity = (activity: Order['activity']) =>
-     (activity ?? []).map(({ at, status, by, staff }) => ({
+     (activity ?? []).map(({ at, status, by, staff, note }) => ({
           at,
           status,
           by,
           staff: relationId(staff) ?? null,
+          note: note ?? null,
      }))
 
 /** Which table: its restaurant, branch and id */
@@ -50,10 +58,33 @@ const scope = ({ organizationId, outletId }: TableRef) => ({
      outlet: { equals: outletId },
 })
 
+/** When today's business day began at this branch (its first shift, Phnom Penh time) */
+export async function businessDayStartOf(
+     payload: Payload,
+     { organizationId, outletId }: Pick<TableRef, 'organizationId' | 'outletId'>,
+     now = Date.now(),
+): Promise<number> {
+     const [organization, outlet] = await Promise.all([
+          payload.findByID({
+               collection: 'organizations',
+               id: organizationId,
+               depth: 0,
+               overrideAccess: true,
+          }),
+          payload.findByID({ collection: 'outlets', id: outletId, depth: 0, overrideAccess: true }),
+     ])
+     return businessDayStart(now, shiftsFor(organization, outlet))
+}
+
 /**
- * The table's current visit, or null when there is none — none open, or the open one is abandoned
- * (then it is returned in `stale`, for "Send order" to close). Newest first: should two visits be
- * open at once (two phones' first orders at the same moment), the newest is the current one.
+ * The table's current visit, or null when there is none. Newest first: should two visits be open
+ * at once (two phones' first orders at the same moment), the newest is the current one. A visit is
+ * never current when it is over (decided 2026-12-04):
+ * - abandoned (`isStaleVisit`), or left from an earlier business day (`isEarlierVisit`) — new
+ *   guests start their own visit and never see the old orders;
+ * - one with nothing left to pay is returned in `stale`, for "Send order" to close; one with a
+ *   bill still to pay stays open for the POS (Earlier days / its own chip) — closing it would mark
+ *   unpaid dishes Completed.
  */
 export async function findCurrentVisit(
      payload: Payload,
@@ -74,28 +105,37 @@ export async function findCurrentVisit(
      })
      let current: TableSession | null = null
      const stale: TableSession[] = []
+     if (!open.length) return { current, stale }
+     const dayStart = await businessDayStartOf(payload, ref, now)
      for (const session of open) {
           const { docs: orders } = await payload.find({
                collection: 'orders',
                where: { ...scope(ref), session: { equals: session.id } },
-               select: { status: true, updatedAt: true },
+               select: { status: true, updatedAt: true, placedAt: true },
                pagination: false,
                depth: 0,
                overrideAccess: true,
           })
-          const abandoned = isStaleVisit(
-               {
-                    status: session.status,
-                    statuses: orders.map((o) => o.status),
-                    lastActivityAt: lastActivity(
-                         session.startedAt,
-                         orders.map((o) => o.updatedAt),
-                    ),
-               },
-               now,
-          )
-          if (abandoned) stale.push(session)
-          else current ??= session
+          const statuses = orders.map((o) => o.status)
+          const over =
+               isStaleVisit(
+                    {
+                         status: session.status,
+                         statuses,
+                         lastActivityAt: lastActivity(
+                              session.startedAt,
+                              orders.map((o) => o.updatedAt),
+                         ),
+                    },
+                    now,
+               ) ||
+               isEarlierVisit(
+                    session.startedAt,
+                    orders.map((o) => o.placedAt),
+                    dayStart,
+               )
+          if (!over) current ??= session
+          else if (isSettled(statuses)) stale.push(session)
      }
      return { current, stale }
 }
@@ -109,6 +149,33 @@ export function openVisit(payload: Payload, ref: TableRef, tableLabel: string, n
                outlet: ref.outletId,
                table: ref.tableId,
                number: sessionNumber(tableLabel, now),
+               status: 'open',
+               startedAt: now.toISOString(),
+          },
+          depth: 0,
+          overrideAccess: true,
+          context: SERVER_WRITE,
+     })
+}
+
+/**
+ * Starts a visit with no table: one order, its own bill (paid first on the POS). Takeaway ("TA-…")
+ * or Dining — eats here, no table chosen ("DI-…", the New sale Dining tab).
+ */
+export function openTakeaway(
+     payload: Payload,
+     where: { organizationId: number; outletId: number },
+     now = new Date(),
+     type: 'dine_in' | 'takeaway' = 'takeaway',
+) {
+     return payload.create({
+          collection: 'table-sessions',
+          data: {
+               tenant: where.organizationId,
+               outlet: where.outletId,
+               table: null,
+               type,
+               number: sessionNumber(type === 'takeaway' ? 'TA' : 'DI', now),
                status: 'open',
                startedAt: now.toISOString(),
           },

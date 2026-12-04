@@ -68,6 +68,8 @@ const nextConfig: NextConfig = {
           root: path.resolve(dirname),
      },
      experimental: {
+          // Branded 404 for addresses that match no page (two root layouts: see app/global-not-found.tsx)
+          globalNotFound: true,
           serverActions: {
                // Forms send photos to server actions (Next's default limit is 1 MB). Photos are
                // max 2 MB each and Restaurant profile can send a logo + a cover at once; 4.5 MB is

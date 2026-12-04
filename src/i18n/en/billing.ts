@@ -1,0 +1,904 @@
+/** English — Module 3: the guest's bill and receipt, and the staff Billing page (cash). */
+import type { BillingErrorCode } from '@/modules/billing/rules'
+import type { PluralForms } from '@/shared/i18n/format'
+
+export type BillingContent = {
+     /** Guest: /r/{org}/t/{label}/bill (guide S07, S10, S11) */
+     guest: {
+          title: string
+          /** `{label}` */
+          table: string
+          tableColumn: string
+          items: string
+          subtotal: string
+          serviceCharge: string
+          vat: string
+          total: string
+          /** `{amount}` (KHR …) `{rate}` */
+          riel: string
+          request: string
+          requestHint: string
+          requested: string
+          requestedBody: string
+          inProgress: string
+          empty: string
+          myOrders: string
+          orderMore: string
+          paidTitle: string
+          paidBody: string
+          receipt: string
+          invoice: string
+          date: string
+          method: string
+          received: string
+          change: string
+          discount: string
+          refunded: string
+          paid: string
+     }
+     /** Staff: /billing (guide p.11 + p.14) */
+     desk: {
+          metaTitle: string
+          intro: string
+          tables: string
+          requested: string
+          dining: string
+          /** `{label}` */
+          table: string
+          item: string
+          subtotal: string
+          serviceCharge: string
+          vat: string
+          total: string
+          /** `{amount}` */
+          riel: string
+          notReady: string
+          nothing: string
+          cash: string
+          due: string
+          received: string
+          receivedKhr: string
+          /** The round-amount chips */
+          quick: string
+          exact: string
+          exactKhr: string
+          changeWorth: string
+          changeIn: string
+          changeModes: { mixed: string; usd: string; khr: string }
+          change: string
+          notEnough: string
+          /** By method, `{amount}` */
+          confirm: { cash: string; khqr: string; card: string; other: string }
+          saving: string
+          /** `{invoice}` */
+          paid: string
+          /** `{amount}` */
+          giveBack: string
+          /** Paid today, cash: `{received}` `{change}` */
+          cashLine: string
+          cashExact: string
+          /** `{amount}` `{time}` `{name}` */
+          drawerOpen: string
+          drawerClosed: string
+          openDrawerLink: string
+          pay: string
+          /** The method tiles' group */
+          method: string
+          methodHint: { khqr: string; card: string; other: string }
+          reference: { khqr: string; card: string; other: string }
+          pin: string
+          pinHint: string
+          addDiscount: string
+          discountTitle: string
+          percent: string
+          percentHint: string
+          discountReason: string
+          discountReasonPlaceholder: string
+          saveDiscount: string
+          discountSaved: string
+          /** `{reason}` `{percent}` */
+          discountLine: string
+          /** `{name}` */
+          authorised: string
+          ordersTitle: string
+          void: string
+          /** `{number}` */
+          voidLabel: string
+          /** `{number}` */
+          voidTitle: string
+          voidBody: string
+          voidReason: string
+          voidReasonPlaceholder: string
+          voided: string
+          /** POS Edit / Cancel before the charge (dine-in) */
+          undo: string
+          /** `{dish}` */
+          fewer: string
+          /** `{dish}` */
+          more: string
+          editChange: string
+          startedNote: string
+          reasonOptional: string
+          editSave: string
+          edited: string
+          cancelBill: string
+          /** `{name}` */
+          cancelTitle: string
+          cancelBody: string
+          cancelStartedNote: string
+          cancelConfirm: string
+          billCancelled: string
+          refund: string
+          /** `{invoice}` */
+          refundLabel: string
+          /** `{invoice}` */
+          refundTitle: string
+          /** `{amount}` */
+          refundMax: string
+          refundAmount: string
+          refundReason: string
+          refundReasons: { wrongOrder: string; quality: string; overcharged: string; other: string }
+          refundNote: string
+          confirmRefund: string
+          refundSaved: string
+          refundNotice: string
+          refundedAll: string
+          /** `{amount}` */
+          refundedPart: string
+          /** Split payment (decided 2026-12-04): parts by KHQR / card / other, cash pays the rest */
+          split: {
+               label: string
+               button: string
+               cancel: string
+               hint: string
+               amount: string
+               /** `{method}` · `{amount}` */
+               add: string
+               parts: string
+               left: string
+               /** `{method}` `{amount}` */
+               remove: string
+               tooMuch: string
+               equal: string
+               /** `{count}` guests · `{amount}` each */
+               ways: string
+               pickMethod: string
+               progress: string
+               /** `{paid}` of `{total}` */
+               paidOf: string
+          }
+          paidToday: string
+          /** Paid today: the totals switch, and its invoice count */
+          autoTotal: string
+          invoices: string
+          columns: {
+               invoice: string
+               table: string
+               total: string
+               method: string
+               time: string
+               actions: string
+          }
+          nonePaid: string
+          soon: string
+     }
+     /** Billing's two pages (tabs) */
+     /** Cashier POS (Module 7, guide p.14): tables · bill · take payment, staff orders */
+     pos: {
+          tables: string
+          /** `{count}` */
+          toPay: string
+          /** No table, not paid yet (the kitchen waits for the payment) */
+          holdNote: string
+          unpaid: string
+          hideTables: string
+          showTables: string
+          /** Tables off (Settings → Kitchen & service): the summary and the fold button */
+          openSales: string
+          hideSales: string
+          showSales: string
+          fullScreen: string
+          exitFullScreen: string
+          newSale: string
+          newSaleHint: string
+          /** New sale, Dining tab: no table, eats here */
+          newSaleDiningHint: string
+          /** New sale tabs (decided 2026-12-04): how the guest eats; no table either way */
+          saleType: { label: string; takeaway: string; dining: string }
+          /** A free table's chip */
+          free: string
+          /** Dining panel: free tables that also have an earlier day's unpaid bill (`{count}`) */
+          held: PluralForms
+          heldOpen: string
+          /** Move table (decided 2026-12-04): `{name}` · `{label}` */
+          move: {
+               button: string
+               title: string
+               free: string
+               seated: string
+               seatedHint: string
+               none: string
+               moveTo: string
+               joinTo: string
+               joinNote: string
+               moved: string
+               joined: string
+          }
+          /** After the payment: print the receipt, then the next sale (`{invoice}`) */
+          paid: { title: string; print: string; next: string }
+          freeHint: string
+          /** A sale with no table can't take more dishes */
+          locked: string
+          /** `{amount}` */
+          charge: string
+          /** `{name}` */
+          payTitle: string
+          /** No menu (can't work orders) and no bill chosen */
+          pickTable: string
+          metaTitle: string
+          /** `{count}` */
+          open: { one: string; other: string }
+          takeaway: string
+          /** `{number}` — the order's last 4 digits */
+          takeawayName: string
+          /** On the table tile */
+          takeawayTag: string
+          /** `{number}` — no table, eats here */
+          diningName: string
+          diningTag: string
+          /** The POS Orders panel (decided 2026-12-04): today's orders, Open bill / Receipt */
+          orders: {
+               button: string
+               title: string
+               tabs: { all: string; active: string; done: string; cancelled: string }
+               search: string
+               empty: string
+               noMatch: string
+               openBill: string
+               receipt: string
+               paid: string
+          }
+          /** Visits left open from an earlier business day: the chip / panel, and its hint */
+          earlier: string
+          earlierHint: string
+          /** `{time}` */
+          since: string
+          keypad: string
+          backspace: string
+          closeHint: string
+          /** A paid order with no table, still cooking */
+          prepaid: string
+          prepaidNote: string
+          payFirst: string
+          /** `{name}` — nothing left to pay */
+          close: string
+          /** `{name}` */
+          closed: string
+     }
+     tabs: {
+          label: string
+          pos: string
+          orders: string
+          pay: string
+          drawer: string
+          /** Today's orders at this branch (decided 2026-12-04) */
+          transactions: string
+          transactionsIntro: string
+     }
+     /** /billing/drawer — open, pay in / out, count and close (Module 3 spec §4) */
+     drawer: {
+          metaTitle: string
+          intro: string
+          /** Owner / managers: each cashier's open drawer */
+          others: string
+          othersHint: string
+          /** Handover: go on with another person's open drawer (decided 2026-12-04) */
+          handover: string
+          handoverHint: string
+          continue: string
+          continueTitle: string
+          continueBody: string
+          continueSubmit: string
+          continuing: string
+          continuedToast: string
+          handedTo: string
+          continuedFrom: string
+          addOn: string
+          addTitle: string
+          addRemove: string
+          addHint: string
+          addUsd: string
+          addKhr: string
+          addedReason: string
+          prefilled: string
+          closedTitle: string
+          /** POS drawer panel: link to the full Cash drawer page */
+          seeAll: string
+          closedBody: string
+          open: string
+          openTitle: string
+          float: string
+          floatKhr: string
+          floatHint: string
+          /** Open drawer: a dollar float over the warning amount */
+          floatBig: string
+          opening: string
+          opened: string
+          /** `{time}` `{name}` */
+          openSince: string
+          floatLabel: string
+          cashSales: string
+          /** Drawer: the change handed back (neutral card), and the note under it */
+          changeGiven: string
+          changeGivenNote: string
+          salesCount: PluralForms
+          payIns: string
+          payOuts: string
+          refunds: string
+          expected: string
+          move: string
+          moveTitle: string
+          kind: string
+          kinds: { in: string; out: string }
+          amount: string
+          amountKhr: string
+          currency: string
+          currencies: { USD: string; KHR: string }
+          dollars: string
+          riel: string
+          reason: string
+          reasonPlaceholder: string
+          saveMove: string
+          savingMove: string
+          moved: string
+          close: string
+          closeTitle: string
+          closeBody: string
+          countedUsd: string
+          countedKhr: string
+          /** Close drawer: the note counter */
+          countMode: string
+          countNotes: string
+          typeTotals: string
+          notesHint: string
+          notesOther: string
+          /** `{note}` */
+          noteQuantity: string
+          counted: string
+          difference: string
+          diff: { even: string; over: string; short: string }
+          note: string
+          notePlaceholder: string
+          closing: string
+          closedToast: string
+          movements: string
+          noMovements: string
+          payments: string
+          noPayments: string
+          noChange: string
+          paymentColumns: { invoice: string; total: string; received: string; change: string }
+          columns: { time: string; kind: string; amount: string; reason: string; by: string }
+          history: string
+          noHistory: string
+          historyColumns: {
+               cashier: string
+               opened: string
+               closed: string
+               by: string
+               float: string
+               expected: string
+               counted: string
+               difference: string
+          }
+     }
+     /** The counter's Transactions tab: today's payments and refunds (decided 2026-12-04) */
+     ledger: {
+          tabs: { all: string; payments: string; refunds: string }
+          search: string
+          allMethods: string
+          columns: {
+               transaction: string
+               invoice: string
+               table: string
+               method: string
+               amount: string
+               status: string
+               by: string
+               time: string
+          }
+          status: { paid: string; refunded: string; partlyRefunded: string; refund: string }
+          /** `{name}` who approved a refund */
+          approved: string
+          empty: string
+          noMatch: string
+          collected: string
+          refunded: string
+          net: string
+     }
+     /** The printed receipt (80 mm): these, and the guest receipt's labels (`guest`) */
+     receipt: {
+          /** `{invoice}` */
+          metaTitle: string
+          cashier: string
+          dining: string
+          takeaway: string
+          orders: string
+          reference: string
+          /** `{tin}` */
+          vatTin: string
+          /** `{phone}` */
+          phone: string
+          thanks: string
+          print: string
+          back: string
+          /** Paid today: open / print an invoice's receipt */
+          reprint: string
+          notFound: string
+     }
+     methods: { cash: string; khqr: string; aba: string; card: string; other: string }
+     errors: Record<BillingErrorCode, string>
+}
+
+export const billing: BillingContent = {
+     guest: {
+          title: 'Your bill',
+          table: 'Table {label}',
+          tableColumn: 'Table',
+          items: 'Items',
+          subtotal: 'Subtotal',
+          serviceCharge: 'Service charge',
+          vat: 'VAT',
+          total: 'Total',
+          riel: '≈ {amount} @ {rate}',
+          request: 'Request bill',
+          requestHint: 'A staff member will come to your table to take payment.',
+          requested: 'Bill requested',
+          requestedBody: 'A staff member is on the way. You can pay in cash.',
+          inProgress:
+               'Some dishes are still on their way. Your bill is ready once everything is served.',
+          empty: 'Nothing to pay yet.',
+          myOrders: 'My orders',
+          orderMore: 'Order more',
+          paidTitle: 'Payment successful',
+          paidBody: 'Thank you for dining with us!',
+          receipt: 'Receipt',
+          invoice: 'Invoice',
+          date: 'Date',
+          method: 'Method',
+          received: 'Received',
+          change: 'Change',
+          discount: 'Discount',
+          refunded: 'Refunded',
+          paid: 'Paid',
+     },
+     desk: {
+          metaTitle: 'Billing',
+          intro: 'Today’s paid invoices with their payment method. Refund here when a guest returns a dish or was charged too much.',
+          tables: 'Tables to pay',
+          requested: 'Bill requested',
+          dining: 'Dining',
+          table: 'Table {label}',
+          item: 'Item',
+          subtotal: 'Subtotal',
+          serviceCharge: 'Service charge',
+          vat: 'VAT',
+          total: 'Total',
+          riel: '≈ {amount}',
+          notReady: 'Serve or cancel the remaining orders first.',
+          nothing: 'Nothing to pay at this table yet.',
+          cash: 'Cash',
+          due: 'Amount to pay',
+          received: 'Received (USD)',
+          receivedKhr: 'Received (KHR)',
+          quick: 'Quick amounts',
+          exact: 'Exact',
+          exactKhr: 'Exact ៛',
+          changeWorth: '= {amount}',
+          changeIn: 'Change in',
+          changeModes: { mixed: '$ + ៛', usd: 'Dollars', khr: 'Riel' },
+          change: 'Change to return',
+          notEnough: 'Not enough received yet',
+          confirm: {
+               cash: 'Confirm cash · {amount}',
+               khqr: 'Confirm KHQR · {amount}',
+               card: 'Confirm card · {amount}',
+               other: 'Confirm payment · {amount}',
+          },
+          saving: 'Saving…',
+          paid: 'Paid · {invoice}',
+          giveBack: 'Give back {amount}',
+          cashLine: 'Received {received} · change {change}',
+          cashExact: 'Received {received} · no change',
+          drawerOpen: 'Drawer: {amount} · open since {time} by {name}',
+          drawerClosed: 'Your cash drawer is closed: open it to take cash.',
+          openDrawerLink: 'Open the cash drawer',
+          pay: 'Take payment',
+          method: 'Payment method',
+          methodHint: {
+               khqr: 'Ask the guest to scan your KHQR, then check the money arrived in your bank app.',
+               card: 'Charge the card on your terminal, then confirm here.',
+               other: 'Wing, Alipay, WeChat Pay…: check the money arrived, then confirm.',
+          },
+          reference: {
+               khqr: 'Bank reference (optional)',
+               card: 'Card’s last 4 digits (optional)',
+               other: 'Wallet and reference',
+          },
+          pin: 'Manager PIN',
+          pinHint: 'A manager (or you, if your role may) enters their 4-digit PIN.',
+          addDiscount: 'Discount',
+          discountTitle: 'Discount',
+          percent: 'Discount (%)',
+          percentHint:
+               'Up to 10% anyone taking payments may give; more needs a manager. 0 removes it.',
+          discountReason: 'Reason',
+          discountReasonPlaceholder: 'e.g. Member, staff meal',
+          saveDiscount: 'Apply discount',
+          discountSaved: 'Discount applied',
+          discountLine: 'Discount · {reason} {percent}%',
+          authorised: 'Authorised · {name}',
+          ordersTitle: 'Orders on this bill',
+          void: 'Void',
+          voidLabel: 'Void order {number}',
+          voidTitle: 'Void order {number}?',
+          voidBody:
+               'It comes off the bill and the kitchen board. A manager approves it; the reason is kept in its activity.',
+          voidReason: 'Reason',
+          voidReasonPlaceholder: 'e.g. Guest changed their mind',
+          voided: 'Order voided',
+          undo: 'Undo',
+          fewer: 'Fewer {dish}',
+          more: 'More {dish}',
+          editChange: 'Change',
+          startedNote:
+               'The kitchen has already started some of what you’re taking off: give a reason. A manager approves it.',
+          reasonOptional: 'Reason (optional)',
+          editSave: 'Save changes',
+          edited: 'Bill updated',
+          cancelBill: 'Cancel',
+          cancelTitle: 'Cancel {name}?',
+          cancelBody:
+               'Every order on this bill is cancelled and the bill closes (a table is free again).',
+          cancelStartedNote:
+               'The kitchen has already started on it: give a reason. A manager approves it.',
+          cancelConfirm: 'Cancel bill',
+          billCancelled: 'Bill cancelled',
+          refund: 'Refund',
+          refundLabel: 'Refund {invoice}',
+          refundTitle: 'Refund {invoice}',
+          refundMax: 'max {amount}',
+          refundAmount: 'Refund amount (USD)',
+          refundReason: 'Reason',
+          refundReasons: {
+               wrongOrder: 'Dish returned — wrong order',
+               quality: 'Quality complaint',
+               overcharged: 'Charged too much',
+               other: 'Other',
+          },
+          refundNote: 'Note',
+          confirmRefund: 'Confirm refund',
+          refundSaved: 'Refund recorded',
+          refundNotice:
+               'Refunds need a Manager or the owner and are kept in the ledger. Cash comes out of the drawer.',
+          refundedAll: 'Refunded',
+          refundedPart: 'Refunded {amount}',
+          split: {
+               label: 'Split',
+               button: 'Split payment',
+               cancel: 'Pay in one go',
+               hint: 'Add each KHQR, card or other part with its amount. The last payment (cash or any method) pays what is left.',
+               amount: 'Amount',
+               add: 'Add {method} · {amount}',
+               parts: 'Parts',
+               left: 'Left to pay',
+               remove: 'Remove {method} {amount}',
+               tooMuch: 'A part must be less than what is left. To pay all of it, confirm it as the last payment.',
+               equal: 'Split evenly',
+               ways: 'Split between {count} guests: {amount} each',
+               pickMethod: 'Pick KHQR, card or other to add a part. Cash pays what is left.',
+               progress: 'Paid so far',
+               paidOf: '{paid} of {total} paid',
+          },
+          paidToday: 'Paid today',
+          autoTotal: 'Auto total',
+          invoices: 'Invoices',
+          columns: {
+               invoice: 'Invoice',
+               table: 'Table',
+               total: 'Total',
+               method: 'Method',
+               time: 'Time',
+               actions: 'Actions',
+          },
+          nonePaid: 'No payment yet today.',
+          soon: 'KHQR with automatic bank confirmation, ABA PayWay and splitting a bill by dish come next.',
+     },
+     pos: {
+          tables: 'Tables',
+          toPay: '{count} to pay',
+          holdNote: 'Not in the kitchen yet: it goes there once paid.',
+          unpaid: 'To pay',
+          hideTables: 'Hide tables',
+          showTables: 'Show tables',
+          openSales: 'Open sales',
+          hideSales: 'Hide open sales',
+          showSales: 'Show open sales',
+          fullScreen: 'Full screen',
+          exitFullScreen: 'Exit full screen',
+          newSale: 'New sale',
+          newSaleHint: 'No table · its own bill, no service charge, paid first',
+          newSaleDiningHint: 'No table · eats here, its own bill, paid first',
+          saleType: { label: 'How the guest eats', takeaway: 'Takeaway', dining: 'Dine-in' },
+          free: 'Free',
+          held: {
+               one: '1 table also has an unpaid bill from an earlier day. New guests get their own bill; settle the old one under Earlier days.',
+               other: '{count} tables also have unpaid bills from earlier days. New guests get their own bill; settle the old ones under Earlier days.',
+          },
+          heldOpen: 'Open Earlier days',
+          move: {
+               button: 'Move table',
+               title: 'Move {name}',
+               free: 'Free tables',
+               seated: 'Tables with guests',
+               seatedHint: 'Joins their bill: one bill for both tables.',
+               none: 'No other table to move to.',
+               moveTo: 'Move to {label}',
+               joinTo: 'Join {label}’s bill',
+               joinNote:
+                    'Every dish on this bill joins {label}’s bill, and this table becomes free. A bill with a discount can’t join.',
+               moved: 'Moved to {label}.',
+               joined: 'Joined {label}’s bill.',
+          },
+          paid: {
+               title: 'Paid · {invoice}',
+               print: 'Print receipt',
+               next: 'Next sale',
+          },
+          freeHint: 'Free table · tap dishes to start its order',
+          locked: 'A sale with no table is one order. For more dishes, start a New sale.',
+          charge: 'Charge {amount}',
+          payTitle: 'Take payment · {name}',
+          pickTable: 'Pick a table with a bill to take payment.',
+          metaTitle: 'POS',
+          open: { one: '{count} open', other: '{count} open' },
+          takeaway: 'Takeaway',
+          takeawayName: 'Takeaway #{number}',
+          takeawayTag: 'TA',
+          diningName: 'Dine-in #{number}',
+          diningTag: 'DI',
+          orders: {
+               button: 'Orders',
+               title: 'Today’s orders',
+               tabs: { all: 'All', active: 'In progress', done: 'Served', cancelled: 'Cancelled' },
+               search: 'Order number, table or dish',
+               empty: 'No orders yet today.',
+               noMatch: 'No order matches.',
+               openBill: 'Open bill',
+               receipt: 'Receipt',
+               paid: 'Paid',
+          },
+          earlier: 'Earlier days',
+          earlierHint:
+               'Left open from an earlier day. Open each one to charge it or cancel its orders, so today starts clean.',
+          since: 'Since {time}',
+          keypad: 'Keypad',
+          backspace: 'Delete one digit',
+          close: 'Close {name}',
+          closed: '{name} closed',
+          prepaid: 'Paid · in the kitchen',
+          prepaidNote: 'Paid. It closes by itself once the kitchen marks it served.',
+          payFirst: 'Pay first: no table, so the customer pays now, while it cooks.',
+          closeHint: 'The table closes by itself once paid (balance $0.00).',
+     },
+     tabs: {
+          transactions: 'Transactions',
+          transactionsIntro:
+               'Every payment and refund of today at this branch. A payment is never changed: a refund is its own entry. Tap an invoice to open its receipt.',
+          label: 'Billing',
+          pos: 'POS',
+          orders: 'Orders',
+          pay: 'Paid today',
+          drawer: 'Cash drawer',
+     },
+     drawer: {
+          metaTitle: 'Cash drawer',
+          intro: 'Your own cash drawer: open it with the cash in it when you start, note any cash put in or taken out, and count it when you finish. Only the cash you take goes into it.',
+          others: 'Other open drawers',
+          othersHint:
+               'Each cashier’s own drawer. If someone left without closing theirs, count its cash and close it here.',
+          handover: 'Or go on with a drawer that is open',
+          handoverHint:
+               'Someone else’s drawer is still open here. Count its cash, together if you can: their drawer closes with your count, and yours opens with that cash.',
+          continue: 'Continue {name}’s drawer',
+          continueTitle: 'Continue {name}’s drawer',
+          continueBody:
+               'Count the cash in it. Their drawer closes with your count (over or short shows on it), and your drawer opens with this cash as its float.',
+          continueSubmit: 'Count and continue',
+          continuing: 'Continuing…',
+          continuedToast: 'Your drawer is open with the counted cash',
+          handedTo: 'Handed to {name}',
+          continuedFrom: 'Continued from {name}’s drawer',
+          addOn: 'Add on',
+          addTitle: 'Add on (optional)',
+          addRemove: 'Remove the add on',
+          addHint: 'Cash you put in on top, e.g. more change. It goes into your drawer as a pay in.',
+          addUsd: 'Add dollars (USD)',
+          addKhr: 'Add Riel (KHR)',
+          addedReason: 'Added at handover',
+          prefilled:
+               'Filled in with what the drawer should hold. Change it if the cash you count is different.',
+          closedTitle: 'Your cash drawer is closed',
+          seeAll: 'Payments and past drawers',
+          closedBody:
+               'Open your drawer with the cash inside (the float) before taking cash payments.',
+          open: 'Open drawer',
+          openTitle: 'Open the cash drawer',
+          float: 'Starting cash (float, USD)',
+          floatKhr: 'Starting Riel (float, KHR)',
+          floatHint: 'The cash in the drawer now, for change. 0 if it is empty.',
+          floatBig: 'That’s a lot of dollars. If it is Riel, put it in the Riel field below.',
+          opening: 'Opening…',
+          opened: 'Cash drawer opened',
+          openSince: 'Open since {time} · {name}',
+          floatLabel: 'Float',
+          cashSales: 'Cash sales',
+          changeGiven: 'Change given',
+          changeGivenNote: 'Already in cash sales',
+          salesCount: {
+               one: '{count} payment',
+               other: '{count} payments',
+          },
+          payIns: 'Pay in',
+          payOuts: 'Pay out',
+          refunds: 'Cash refunds',
+          expected: 'Expected in drawer',
+          move: 'Pay in / out',
+          moveTitle: 'Pay in / pay out',
+          kind: 'Type',
+          kinds: {
+               in: 'Pay in',
+               out: 'Pay out',
+          },
+          amount: 'Amount (USD)',
+          amountKhr: 'Amount (KHR)',
+          currency: 'Currency',
+          currencies: { USD: 'Dollars ($)', KHR: 'Riel (៛)' },
+          dollars: 'Dollars',
+          riel: 'Riel',
+          reason: 'Reason',
+          reasonPlaceholder: 'e.g. Ice from the market',
+          saveMove: 'Save',
+          savingMove: 'Saving…',
+          moved: 'Saved',
+          close: 'Close drawer',
+          closeTitle: 'Close the cash drawer',
+          closeBody:
+               'Count the cash in the drawer. The count and any difference are saved with your name.',
+          countedUsd: 'Counted dollars (USD)',
+          countedKhr: 'Counted Riel (KHR)',
+          countMode: 'How to count',
+          countNotes: 'Count notes',
+          typeTotals: 'Type totals',
+          notesHint: 'Type how many of each note is in the drawer: the total adds itself up.',
+          notesOther: 'Other',
+          noteQuantity: 'Number of {note} notes',
+          counted: 'Counted',
+          difference: 'Difference',
+          diff: {
+               even: 'Even',
+               over: 'Over',
+               short: 'Short',
+          },
+          note: 'Note',
+          notePlaceholder: 'Why is it over or short?',
+          closing: 'Closing…',
+          closedToast: 'Cash drawer closed',
+          movements: 'Pay ins and outs',
+          noMovements: 'No cash put in or taken out yet.',
+          payments: 'Cash payments',
+          noPayments: 'No cash payment yet.',
+          noChange: 'No change',
+          paymentColumns: {
+               invoice: 'Invoice',
+               total: 'Bill',
+               received: 'Received',
+               change: 'Change given',
+          },
+          columns: {
+               time: 'Time',
+               kind: 'Type',
+               amount: 'Amount',
+               reason: 'Reason',
+               by: 'By',
+          },
+          history: 'Closed drawers',
+          noHistory: 'No closed drawer yet.',
+          historyColumns: {
+               cashier: 'Cashier',
+               opened: 'Opened',
+               closed: 'Closed',
+               by: 'Closed by',
+               float: 'Float',
+               expected: 'Expected',
+               counted: 'Counted',
+               difference: 'Difference',
+          },
+     },
+     ledger: {
+          tabs: {
+               all: 'All',
+               payments: 'Payments',
+               refunds: 'Refunds',
+          },
+          search: 'Search transaction, invoice, table or staff',
+          allMethods: 'Every method',
+          columns: {
+               transaction: 'Transaction',
+               invoice: 'Invoice',
+               table: 'Table',
+               method: 'Method',
+               amount: 'Amount',
+               status: 'Status',
+               by: 'By',
+               time: 'Time',
+          },
+          status: {
+               paid: 'Paid',
+               refunded: 'Refunded',
+               partlyRefunded: 'Partly refunded',
+               refund: 'Refund',
+          },
+          approved: '✓ {name}',
+          empty: 'No payments yet today.',
+          noMatch: 'No transactions match.',
+          collected: 'Collected',
+          refunded: 'Refunded',
+          net: 'Net',
+     },
+     receipt: {
+          metaTitle: 'Receipt {invoice}',
+          cashier: 'Cashier',
+          dining: 'Dine-in',
+          takeaway: 'Takeaway',
+          orders: 'Orders',
+          reference: 'Reference',
+          vatTin: 'VAT TIN {tin}',
+          phone: 'Tel. {phone}',
+          thanks: 'Thank you! Please come again.',
+          print: 'Print',
+          back: 'Back',
+          reprint: 'Receipt',
+          notFound: 'This invoice was not found.',
+     },
+     methods: { cash: 'Cash', khqr: 'KHQR', aba: 'ABA Pay', card: 'Card', other: 'Other' },
+     errors: {
+          generic: 'Something went wrong. Please try again.',
+          notReady:
+               'Some orders are still waiting, cooking or ready to serve. Serve or cancel them first.',
+          nothingToPay: 'There is nothing to pay at this table yet.',
+          notEnough: 'The cash received is less than the total.',
+          alreadyPaid: 'This bill has just been paid.',
+          invalidTable:
+               'This QR code doesn’t work any more. Please scan the code on your table again.',
+          drawerClosed: 'Your cash drawer is closed. Open it first (Orders → Cash drawer).',
+          drawerOpen: 'The cash drawer is already open.',
+          notEnoughCash: 'There isn’t that much cash in the drawer.',
+          notEnoughRiel: 'Not enough Riel in the drawer for this change: give it in dollars.',
+          required: 'Required.',
+          tooLong: 'Too long.',
+          amountInvalid: 'Enter a valid amount, e.g. 12.50.',
+          noteRequired: 'The count doesn’t match: say why in a note.',
+          pinRequired: 'Enter the manager’s PIN.',
+          pinWrong: 'Wrong PIN.',
+          pinLocked: 'Too many wrong PINs. Wait a minute and try again.',
+          notAllowed: 'This person may not approve this.',
+          discountInvalid: 'Enter a percentage from 0 to 100.',
+          notVoidable: 'This order is already finished or cancelled.',
+          tooMuch: 'More than what is left to refund.',
+          referenceRequired: 'Say which wallet, and its reference.',
+          billChanged: 'This bill changed meanwhile. Check it and try again.',
+          tableInvalid: 'Choose another table of this branch.',
+          mergeDiscount:
+               'One of these bills has a discount. Remove it first, join the bills, then give the discount again.',
+     },
+}

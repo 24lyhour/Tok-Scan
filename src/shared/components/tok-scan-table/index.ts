@@ -9,6 +9,9 @@
  *        <TokScanTable …/>
  *   </TokScanList>
  *
+ * Every <TokScanTable> has pages (in the browser) unless `paged={false}` (paged on the server).
+ * A hand-made table pages with <PagedTable head rows foot>.
+ *
  * The parts, for a layout TokScanList doesn't cover:
  *
  *   <TableCard>
@@ -19,6 +22,7 @@
  *   </TableCard>
  */
 export { TokScanList } from './list'
+export { PAGE_SIZES, PagedTable } from './paged-table'
 export { TableCard, TokScanTable, type TableColumn } from './table'
 export { TablePagination, visiblePages } from './table-pagination'
 export { TableSearch, TableToolButton } from './table-search'

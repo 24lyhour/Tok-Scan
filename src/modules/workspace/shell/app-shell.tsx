@@ -5,14 +5,17 @@ import { TranslationsProvider } from '@/i18n/provider'
 import { getTranslations } from '@/i18n/server'
 import { AssistantWidget } from '@/modules/agents'
 import { PLAN_NAMES } from '@/modules/core'
+import { usesKitchen } from '@/modules/ordering/rules'
 import { switchStaff } from '@/modules/staff'
 import { authRoutes, LogoutButton } from '@/modules/tenancy'
 import { initials, ShellLayout } from '@/shared/components/shell'
 import { sidebarCollapsed } from '@/shared/components/shell/server'
+import { APP_ROUTES } from '@/shared/config/app-routes'
 import { SUPPORT } from '@/shared/config/contact'
 import { formatDate, interpolate, localizeDigits } from '@/shared/i18n/format'
 
 import { getWorkspaceContext } from '../server/context'
+import { HideOn } from './hide-on'
 import { Sidebar } from './sidebar'
 import { Switcher } from './switcher'
 import { Topbar } from './topbar'
@@ -34,6 +37,8 @@ export async function AppShell({ children }: { children: ReactNode }) {
      // "Free trial" on the trial; the plan's product name once tok-scan sets a paid plan
      const planLabel = plan.tier === 'trial' ? m.plan.trial : PLAN_NAMES[plan.tier]
      const access = { can: ctx.can, staffMode: ctx.staffMode }
+     // A counter-service branch (Kitchen display off) has no kitchen screen to open
+     const hidden = usesKitchen(ctx.outlet) ? [] : (['kitchen'] as const)
 
      // A device in staff mode (Module 12): who is working, "Switch staff" — no plan, no log out
      if (ctx.staffMode && ctx.member) {
@@ -46,6 +51,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
                          sidebar={
                               <Sidebar
                                    access={access}
+                                   hidden={hidden}
                                    qrUnlocked={false}
                                    switcher={
                                         <div className="flex items-center gap-2.5 rounded-xl bg-white/5 px-3 py-2.5">
@@ -177,6 +183,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
                     sidebar={
                          <Sidebar
                               access={access}
+                              hidden={hidden}
                               qrUnlocked={ctx.qrUnlocked}
                               switcher={
                                    <Switcher
@@ -199,11 +206,14 @@ export async function AppShell({ children }: { children: ReactNode }) {
                >
                     {children}
                </ShellLayout>
-               <AssistantWidget
-                    audience="owner"
-                    name={name.split(/[\s@]/)[0]}
-                    links={{ contact: SUPPORT.telegram }}
-               />
+               {/* Not over the POS register: its Charge / Send sit bottom right */}
+               <HideOn paths={[APP_ROUTES.pos]}>
+                    <AssistantWidget
+                         audience="owner"
+                         name={name.split(/[\s@]/)[0]}
+                         links={{ contact: SUPPORT.telegram }}
+                    />
+               </HideOn>
           </TranslationsProvider>
      )
 }

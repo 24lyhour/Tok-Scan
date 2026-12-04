@@ -60,10 +60,10 @@ export function PageTabs({
                               {count !== undefined && (
                                    <span
                                         className={cn(
-                                             'tabular rounded-full px-1.5 text-[0.6875rem] font-semibold',
+                                             'tabular inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs leading-none font-bold',
                                              current
-                                                  ? 'bg-brand-50 text-brand-700'
-                                                  : 'bg-paper text-ink-3',
+                                                  ? 'bg-brand-700 text-white'
+                                                  : 'bg-brand-50 text-brand-700',
                                         )}
                                    >
                                         {count}

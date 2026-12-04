@@ -2,11 +2,22 @@
  * The Sales summary as sheets — columns, rows, subtotal / total rows — pure. The SAME sheets feed
  * the export preview (a table per sheet) and the .xlsx file, so the preview is exactly the file.
  */
+import { PAYMENT_METHODS, type PaymentMethod } from '@/modules/billing/rules'
+import type { MoneyTaken } from '@/modules/staff/rules'
 import type { AccountId } from '@/modules/tenancy/rules'
 
 import type { SalesSummaryReport, ShiftRow, SummaryOrder } from './sales-summary'
 
-export const EXPORT_SHEETS = ['summary', 'items', 'orders', 'staff', 'shifts', 'journal'] as const
+export const EXPORT_SHEETS = [
+     'summary',
+     'items',
+     'orders',
+     'staff',
+     'collected',
+     'payments',
+     'shifts',
+     'journal',
+] as const
 export type ExportSheetId = (typeof EXPORT_SHEETS)[number]
 
 export const isExportSheet = (value: unknown): value is ExportSheetId =>
@@ -43,6 +54,9 @@ export type SheetTexts = {
           order: string
           time: string
           table: string
+          takeaway: string
+          /** No table, ate here */
+          dining?: string
           status: string
           code: string
           account: string
@@ -56,7 +70,20 @@ export type SheetTexts = {
           worked: string
           breaks: string
           served: string
+          bills: string
+          collected: string
+          netTaken: string
+          kind: string
+          transaction: string
+          invoice: string
+          method: string
+          amount: string
+          takenBy: string
      }
+     /** A payments line's kind */
+     kinds: { payment: string; refund: string }
+     /** The payment methods' names (Collected by staff) */
+     methods: Record<PaymentMethod, string>
      allDay: string
      outside: string
      dayTotal: string
@@ -88,7 +115,30 @@ export type StaffShiftLine = {
      served: number | null
      net: number | null
      total: number | null
+     /** The money they took (null: still open, or a report saved before 2026-12-04) */
+     money?: MoneyTaken | null
 }
+
+/** One payment or refund of the period (the "Payments" sheet), who took it */
+export type PaymentLine = {
+     day: string
+     branch: string
+     at: number
+     kind: 'payment' | 'refund'
+     /** TXN-… / RFD-… */
+     number: string
+     invoice: string
+     /** '' = no table (then `eatIn`: Dine-in, else Takeaway) */
+     table: string
+     eatIn: boolean
+     method: PaymentMethod
+     /** Refunds negative */
+     amount: number
+     takenBy: string
+}
+
+/** One person's money in the period (the "Collected by staff" sheet): who, then what they took */
+export type CollectedLine = { name: string } & MoneyTaken
 
 /** 465 → "7:45" (hours:minutes — sorts and reads well in a spreadsheet) */
 export const hoursClock = (minutes: number) =>
@@ -122,11 +172,17 @@ export function buildSheets(
           multiBranch,
           timeOf,
           staffShifts = [],
+          collected = [],
+          payments = [],
      }: {
           multiBranch: boolean
           timeOf: (ms: number) => string
           /** Every staff shift of the period (the "Staff shifts" sheet) */
           staffShifts?: readonly StaffShiftLine[]
+          /** The money each person took (the "Collected by staff" sheet) */
+          collected?: readonly CollectedLine[]
+          /** Every payment and refund (the "Payments" sheet) */
+          payments?: readonly PaymentLine[]
      },
 ): Sheet[] {
      const c = t.columns
@@ -226,7 +282,7 @@ export function buildSheets(
                          timeOf(o.placedAt),
                          ...branch(o.outlet.name),
                          shiftLabel(o.shift, t),
-                         o.table,
+                         o.takeaway ? (o.eatIn && c.dining ? c.dining : c.takeaway) : o.table,
                          t.status[o.status],
                          o.servedBy ?? '',
                          o.subtotal,
@@ -253,38 +309,73 @@ export function buildSheets(
                     },
                ],
           }),
-          shifts: () => ({
+          collected: () => {
+               // A column per method used in the period
+               const used = PAYMENT_METHODS.filter((id) =>
+                    collected.some((l) => l.byMethod.some((x) => x.method === id)),
+               )
+               const of = (l: CollectedLine, id: PaymentMethod) =>
+                    l.byMethod.find((x) => x.method === id)?.total ?? null
+               return {
+                    columns: [
+                         text(c.member),
+                         int(c.bills),
+                         ...used.map((id) => money(t.methods[id])),
+                         money(c.collected),
+                         money(c.refunds),
+                         money(c.netTaken),
+                    ],
+                    rows: [
+                         ...collected.map((l) => ({
+                              cells: [
+                                   l.name,
+                                   l.bills,
+                                   ...used.map((id) => of(l, id)),
+                                   l.collected,
+                                   l.refunded || null,
+                                   l.net,
+                              ],
+                         })),
+                         {
+                              cells: [
+                                   t.grandTotal,
+                                   collected.reduce((n, l) => n + l.bills, 0),
+                                   ...used.map((id) => sumOf(collected.map((l) => of(l, id) ?? 0))),
+                                   sumOf(collected.map((l) => l.collected)),
+                                   sumOf(collected.map((l) => l.refunded)),
+                                   sumOf(collected.map((l) => l.net)),
+                              ],
+                              style: 'total' as const,
+                         },
+                    ],
+               }
+          },
+          payments: () => ({
                columns: [
                     text(c.day),
                     ...branchColumn,
-                    text(c.member),
-                    text(c.role),
-                    text(c.shift),
-                    text(c.clockIn),
-                    text(c.clockOut),
-                    text(c.worked),
-                    text(c.breaks),
-                    int(c.served),
-                    money(c.net),
-                    money(c.total),
-                    text(c.status),
+                    text(c.time),
+                    text(c.kind),
+                    text(c.transaction),
+                    text(c.invoice),
+                    text(c.table),
+                    text(c.method),
+                    money(c.amount),
+                    text(c.takenBy),
                ],
                rows: [
-                    ...staffShifts.map((l) => ({
+                    ...payments.map((l) => ({
                          cells: [
                               l.day,
                               ...branch(l.branch),
-                              l.staff,
-                              l.role,
-                              l.shift,
-                              timeOf(l.clockIn),
-                              l.clockOut === null ? '' : timeOf(l.clockOut),
-                              l.workedMinutes === null ? '' : hoursClock(l.workedMinutes),
-                              l.breakMinutes === null ? '' : hoursClock(l.breakMinutes),
-                              l.served,
-                              l.net,
-                              l.total,
-                              l.status,
+                              timeOf(l.at),
+                              t.kinds[l.kind],
+                              l.number,
+                              l.invoice,
+                              l.table || (l.eatIn && c.dining ? c.dining : c.takeaway),
+                              t.methods[l.method],
+                              l.amount,
+                              l.takenBy,
                          ],
                     })),
                     {
@@ -296,21 +387,113 @@ export function buildSheets(
                               '',
                               '',
                               '',
-                              hoursClock(
-                                   staffShifts.reduce((n, l) => n + (l.workedMinutes ?? 0), 0),
-                              ),
-                              hoursClock(
-                                   staffShifts.reduce((n, l) => n + (l.breakMinutes ?? 0), 0),
-                              ),
-                              staffShifts.reduce((n, l) => n + (l.served ?? 0), 0),
-                              sumOf(staffShifts.map((l) => l.net ?? 0)),
-                              sumOf(staffShifts.map((l) => l.total ?? 0)),
+                              '',
+                              sumOf(payments.map((l) => l.amount)),
                               '',
                          ],
                          style: 'total' as const,
                     },
                ],
           }),
+          shifts: () => {
+               // The money they took: only when a shift of the period has it (reports saved
+               // before 2026-12-04 don't), a column per method used
+               const withMoney = staffShifts.some((l) => l.money)
+               const used = PAYMENT_METHODS.filter((id) =>
+                    staffShifts.some((l) => l.money?.byMethod.some((x) => x.method === id)),
+               )
+               const of = (l: StaffShiftLine, id: PaymentMethod) =>
+                    l.money ? (l.money.byMethod.find((x) => x.method === id)?.total ?? null) : null
+               const moneyColumns: Column[] = withMoney
+                    ? [
+                           int(c.bills),
+                           ...used.map((id) => money(t.methods[id])),
+                           money(c.collected),
+                           money(c.refunds),
+                           money(c.netTaken),
+                      ]
+                    : []
+               const moneyCells = (l: StaffShiftLine): Cell[] =>
+                    withMoney
+                         ? [
+                                l.money?.bills ?? null,
+                                ...used.map((id) => of(l, id)),
+                                l.money?.collected ?? null,
+                                l.money?.refunded || null,
+                                l.money?.net ?? null,
+                           ]
+                         : []
+               const moneyTotals: Cell[] = withMoney
+                    ? [
+                           staffShifts.reduce((n, l) => n + (l.money?.bills ?? 0), 0),
+                           ...used.map((id) => sumOf(staffShifts.map((l) => of(l, id) ?? 0))),
+                           sumOf(staffShifts.map((l) => l.money?.collected ?? 0)),
+                           sumOf(staffShifts.map((l) => l.money?.refunded ?? 0)),
+                           sumOf(staffShifts.map((l) => l.money?.net ?? 0)),
+                      ]
+                    : []
+               return {
+                    columns: [
+                         text(c.day),
+                         ...branchColumn,
+                         text(c.member),
+                         text(c.role),
+                         text(c.shift),
+                         text(c.clockIn),
+                         text(c.clockOut),
+                         text(c.worked),
+                         text(c.breaks),
+                         int(c.served),
+                         money(c.net),
+                         money(c.total),
+                         ...moneyColumns,
+                         text(c.status),
+                    ],
+                    rows: [
+                         ...staffShifts.map((l) => ({
+                              cells: [
+                                   l.day,
+                                   ...branch(l.branch),
+                                   l.staff,
+                                   l.role,
+                                   l.shift,
+                                   timeOf(l.clockIn),
+                                   l.clockOut === null ? '' : timeOf(l.clockOut),
+                                   l.workedMinutes === null ? '' : hoursClock(l.workedMinutes),
+                                   l.breakMinutes === null ? '' : hoursClock(l.breakMinutes),
+                                   l.served,
+                                   l.net,
+                                   l.total,
+                                   ...moneyCells(l),
+                                   l.status,
+                              ],
+                         })),
+                         {
+                              cells: [
+                                   t.grandTotal,
+                                   ...branch(''),
+                                   '',
+                                   '',
+                                   '',
+                                   '',
+                                   '',
+                                   hoursClock(
+                                        staffShifts.reduce((n, l) => n + (l.workedMinutes ?? 0), 0),
+                                   ),
+                                   hoursClock(
+                                        staffShifts.reduce((n, l) => n + (l.breakMinutes ?? 0), 0),
+                                   ),
+                                   staffShifts.reduce((n, l) => n + (l.served ?? 0), 0),
+                                   sumOf(staffShifts.map((l) => l.net ?? 0)),
+                                   sumOf(staffShifts.map((l) => l.total ?? 0)),
+                                   ...moneyTotals,
+                                   '',
+                              ],
+                              style: 'total' as const,
+                         },
+                    ],
+               }
+          },
           journal: () => ({
                columns: [
                     text(c.day),
