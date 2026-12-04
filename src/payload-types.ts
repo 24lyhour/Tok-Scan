@@ -72,6 +72,7 @@ export interface Config {
     users: User;
     organizations: Organization;
     outlets: Outlet;
+    'staff-devices': StaffDevice;
     tables: Table;
     menus: Menu;
     categories: Category;
@@ -98,6 +99,7 @@ export interface Config {
     users: UsersSelect<false> | UsersSelect<true>;
     organizations: OrganizationsSelect<false> | OrganizationsSelect<true>;
     outlets: OutletsSelect<false> | OutletsSelect<true>;
+    'staff-devices': StaffDevicesSelect<false> | StaffDevicesSelect<true>;
     tables: TablesSelect<false> | TablesSelect<true>;
     menus: MenusSelect<false> | MenusSelect<true>;
     categories: CategoriesSelect<false> | CategoriesSelect<true>;
@@ -396,6 +398,27 @@ export interface Outlet {
     epoch?: number | null;
   };
   status?: ('active' | 'temporarily_closed' | 'archived') | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "staff-devices".
+ */
+export interface StaffDevice {
+  id: number;
+  tenant?: (number | null) | Organization;
+  deviceId: string;
+  outlet: number | Outlet;
+  label: string;
+  startedBy?: (number | null) | User;
+  startedByName?: string | null;
+  startedAt: string;
+  lastSeenAt?: string | null;
+  staffName?: string | null;
+  staffAt?: string | null;
+  endedAt?: string | null;
+  endedReason?: ('exited' | 'signedOut' | 'signedOutAll') | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -887,6 +910,10 @@ export interface PayloadLockedDocument {
         value: number | Outlet;
       } | null)
     | ({
+        relationTo: 'staff-devices';
+        value: number | StaffDevice;
+      } | null)
+    | ({
         relationTo: 'tables';
         value: number | Table;
       } | null)
@@ -1181,6 +1208,26 @@ export interface OutletsSelect<T extends boolean = true> {
         epoch?: T;
       };
   status?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "staff-devices_select".
+ */
+export interface StaffDevicesSelect<T extends boolean = true> {
+  tenant?: T;
+  deviceId?: T;
+  outlet?: T;
+  label?: T;
+  startedBy?: T;
+  startedByName?: T;
+  startedAt?: T;
+  lastSeenAt?: T;
+  staffName?: T;
+  staffAt?: T;
+  endedAt?: T;
+  endedReason?: T;
   updatedAt?: T;
   createdAt?: T;
 }

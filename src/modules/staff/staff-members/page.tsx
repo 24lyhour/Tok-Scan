@@ -17,7 +17,7 @@ export async function staffMembersMetadata(): Promise<Metadata> {
 }
 
 /**
- * /staff — the owner's team page (Module 12 spec §6): the branch's staff and who is working,
+ * /staff — the owner's team page (Module 12 spec §6): the restaurant's staff (every branch) and who is working,
  * add / edit / switch off, the roles & permissions matrix, and staff mode for a device.
  */
 export async function StaffMembersPage() {
@@ -34,9 +34,9 @@ export async function StaffMembersPage() {
                <div className="space-y-6">
                     <StaffWorkspace
                          rows={view.rows}
-                         shifts={view.shifts}
+                         branches={view.branches}
+                         currentBranch={view.currentBranch}
                          seats={view.seats}
-                         branch={view.branch}
                     />
                     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
                          <PermissionsCard
@@ -49,7 +49,11 @@ export async function StaffMembersPage() {
                                    )
                               }
                          />
-                         <DeviceCard branch={view.branch} />
+                         <DeviceCard
+                              branch={view.branch}
+                              devices={view.devices}
+                              branches={view.branches}
+                         />
                     </div>
                </div>
           </TranslationsProvider>

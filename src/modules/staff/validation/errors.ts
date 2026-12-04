@@ -11,6 +11,8 @@ export const STAFF_ERROR_CODES = [
      'pinTaken',
      'seatLimit',
      'branchInvalid',
+     /** Moved to another branch: a PIN works in one branch only — a new one is needed */
+     'pinNewBranch',
      'pinWrong',
      'pinLocked',
      'passwordWrong',

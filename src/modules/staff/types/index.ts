@@ -25,6 +25,8 @@ export type { ShiftReport } from '../logic/shift-sales'
 
 /** Screens: a row of the /staff team list */
 export type StaffMemberRow = Pick<StaffMember, 'id' | 'name' | 'role' | 'shiftKey'> & {
+     /** The branch they work in (their PIN signs in on its devices) */
+     outletId: number
      autoClock: boolean
      active: boolean
      presence: StaffPresence
@@ -35,3 +37,21 @@ export type StaffMemberRow = Pick<StaffMember, 'id' | 'name' | 'role' | 'shiftKe
 
 /** A shift the owner can give someone (the branch's shifts, not "All day") */
 export type ShiftOption = { key: string; name: string; from: string; to: string }
+
+/** A browser in staff mode, in the Staff page's device list (decided 2026-12-04) */
+export type StaffDeviceRow = {
+     id: number
+     /** "Chrome · Mac" */
+     label: string
+     outletId: number
+     startedByName: string
+     startedAt: number
+     lastSeenAt: number | null
+     /** Used in the last few minutes */
+     activeNow: boolean
+     /** Who is signed in with their PIN now (signed in less than 12 h ago), else null */
+     staffNow: string | null
+}
+
+/** A branch of the restaurant, with the shifts it works (Staff form: Branch, then Work shift) */
+export type BranchOption = { id: number; name: string; shifts: ShiftOption[] }

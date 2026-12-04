@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from 'next'
-import { Inter, Kantumruy_Pro } from 'next/font/google'
 import React from 'react'
 
 import { TranslationsProvider } from '@/i18n/provider'
@@ -7,27 +6,11 @@ import { getTranslations } from '@/i18n/server'
 import { Toaster } from '@/shared/components/toast'
 import { shareMetadata } from '@/modules/marketing'
 import { COLORS } from '@/shared/config/colors'
+import { fontClasses } from '@/shared/config/fonts'
 import { getServerURL } from '@/shared/config/server-url'
 import { getLocaleConfig } from '@/shared/i18n/locales'
 
 import './styles.css'
-
-// Inter (with optical sizing so large headings render like Inter Display) + Khmer fallback — guide p.03
-const inter = Inter({
-     subsets: ['latin'],
-     axes: ['opsz'],
-     variable: '--font-inter',
-     display: 'swap',
-})
-
-const khmer = Kantumruy_Pro({
-     subsets: ['khmer'],
-     variable: '--font-kantumruy',
-     display: 'swap',
-     // Not preloaded: English and Chinese pages only need it for the "ខ្មែរ" button. It still
-     // loads as soon as Khmer text is on screen (swap: text shows at once in a fallback font).
-     preload: false,
-})
 
 // Site-wide defaults in the visitor's language; pages override `title` / `description`.
 export async function generateMetadata(): Promise<Metadata> {
@@ -62,10 +45,7 @@ export const viewport: Viewport = {
 export default async function FrontendLayout({ children }: { children: React.ReactNode }) {
      const { locale } = await getTranslations('common')
      return (
-          <html
-               lang={getLocaleConfig(locale).htmlLang}
-               className={`${inter.variable} ${khmer.variable}`}
-          >
+          <html lang={getLocaleConfig(locale).htmlLang} className={fontClasses}>
                <head>
                     {/* Scroll-reveal content must stay visible when JavaScript is off */}
                     <noscript

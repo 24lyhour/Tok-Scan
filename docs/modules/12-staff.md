@@ -44,6 +44,11 @@ The owner (org `owner` / `admin`, signed in with email) is **Admin**. Staff have
   Cash drawer). No Kitchen screen; staff devices never list "Soon" items.
 - Settings, Tables and QR codes are the owner's, in their own browser only (`canSetUp`): a device in
   staff mode is sent to My shift, even for a manager.
+- **Branch (decided 2026-12-04):** the Staff page lists the whole restaurant's staff, with a
+  Branch column and filter once there are 2+ branches. Add / Edit has a **Branch** field (only
+  with 2+ branches), preset to the person's branch, or for a new person the branch the owner is
+  working in; the Work shift list follows that branch's shifts. A PIN works in one branch, so
+  **moving someone needs a new PIN**, and their open shift at the old branch closes then.
 - Every staff member has **My shift**. The owner has no My shift (they are not a staff member).
 - 🛡 "PIN re-entry" for sensitive actions comes with Billing / Payments; in this version the 🛡 rows
   are simply refused to the roles without them.
@@ -54,23 +59,34 @@ The owner (org `owner` / `admin`, signed in with email) is **Admin**. Staff have
   on that device** and the device keeps a signed **device pass** (httpOnly cookie, 30 days) for that
   restaurant and branch. Deleting the cookie gives no access at all — never the owner's.
 - The **PIN pad** (`/staff-sign-in`) is the only page without a staff member signed in.
+- **Opening `/staff-sign-in` on a browser that isn't a staff device yet (decided 2026-12-04):**
+  signed out → the login page, then back to `/staff-sign-in`; the owner signed in → asked right
+  there "Use this device for staff sign-in?" (the same action as on Staff); anyone else → the
+  dashboard.
 - PIN sign-in sets a second signed cookie (the staff member, 12 h). **Switch staff** / **Sign out**
   goes back to the PIN pad.
 - Wrong PINs: after 5 wrong tries the pad locks for 60 s (per device).
 - **Exit staff mode** needs the owner's email password; it signs the owner back in.
 - The owner can **sign out every staff device** of a branch (Staff page); passes from before stop
   working at once (`outlets.staffDevices.epoch`).
+- **Staff devices list (decided 2026-12-04)** on the Staff page, every branch: the browser label
+  ("Chrome · Mac"), branch, **Active now** (seen in the last 10 min, green dot) or "Last active …",
+  who is signed in (PIN sign-in in the last 12 h), who started it and when. **Sign out** ends one
+  device at once. A device's row ends on Exit staff mode, on its own Sign out, or on "sign out every
+  staff device"; an ended row makes its pass stop working. "Last active" is written at most every
+  5 min. Devices started before the list existed get their row the next time they are used.
 - PINs: 4 digits, unique in a branch, never stored as such — only an HMAC of branch + PIN with the
   server secret (so a PIN can be looked up, and checked as unique, without storing it).
 
 ## 4. Data
 
-| Collection      | Scope  | Fields                                                                                                                                                                                                   |
-| --------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `staff-members` | outlet | name · role · outlet · shiftKey (the shift they work, `''` = none) · autoClock · active · pinDigest (hidden, unique per outlet) · lastActiveAt                                                           |
-| `staff-shifts`  | outlet | staff · outlet · businessDay · shift {key, name} · mode (auto / manual) · planned {from, to} · clockIn · clockOut · breaks [{start, end}] · status (open / closed) · closedAt · closedBy · report (json) |
-| `orders`        | —      | `activity[].staff` (→ staff-members) next to the existing `by` name                                                                                                                                      |
-| `outlets`       | —      | `staffDevices.epoch` (sign out every staff device)                                                                                                                                                       |
+| Collection      | Scope  | Fields                                                                                                                                                                                                                |
+| --------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `staff-members` | outlet | name · role · outlet · shiftKey (the shift they work, `''` = none) · autoClock · active · pinDigest (hidden, unique per outlet) · lastActiveAt                                                                        |
+| `staff-shifts`  | outlet | staff · outlet · businessDay · shift {key, name} · mode (auto / manual) · planned {from, to} · clockIn · clockOut · breaks [{start, end}] · status (open / closed) · closedAt · closedBy · report (json)              |
+| `orders`        | —      | `activity[].staff` (→ staff-members) next to the existing `by` name                                                                                                                                                   |
+| `outlets`       | —      | `staffDevices.epoch` (sign out every staff device)                                                                                                                                                                    |
+| `staff-devices` | org    | deviceId (unique, in the pass) · outlet · label · startedBy · startedByName · startedAt · lastSeenAt · staffName · staffAt · endedAt · endedReason (exited / signedOut / signedOutAll). Server-written; managers read |
 
 - Staff are never deleted (their name stays on orders): the owner **deactivates** them. Inactive
   staff can't sign in and don't take a plan seat (free trial 3 · Starter 5 · Growth 25 · Premium 50).

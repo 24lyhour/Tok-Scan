@@ -84,6 +84,13 @@ export const common = {
           collapse: 'Collapse menu',
           expand: 'Expand menu',
      },
+     /** The 404 page (any address that doesn't exist) */
+     notFound: {
+          title: 'Page not found',
+          body: 'This address doesn’t exist. Check it for a typo, such as a full stop at the end.',
+          home: 'Go to tok-scan home',
+          dashboard: 'Open my dashboard',
+     },
      states: {
           loading: 'Loading…',
           saving: 'Saving…',
