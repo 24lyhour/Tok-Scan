@@ -15,7 +15,7 @@ const money = (v: number) => formatMoney(v, 'USD', { cents: true })
 
 /**
  * Top of the POS ticket: whose it is (tile + name), a line under it (since when, or what a new
- * sale / free table means), Bill requested, and — on a bill — % Discount.
+ * sale / free table means), Bill requested, and — on a bill — Move table and % Discount.
  */
 export function TicketHeader({
      tag,
@@ -32,7 +32,7 @@ export function TicketHeader({
      sub: string
      requested?: boolean
      requestedLabel?: string
-     /** The bill's % Discount button */
+     /** The bill's buttons: Move table, % Discount */
      discount?: ReactNode
      tone?: 'brand' | 'free'
 }) {
@@ -62,7 +62,9 @@ export function TicketHeader({
                          </span>
                     )}
                </span>
-               {discount}
+               {discount && (
+                    <span className="flex shrink-0 flex-wrap justify-end gap-2">{discount}</span>
+               )}
           </header>
      )
 }

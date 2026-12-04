@@ -23,10 +23,13 @@ import { DrawerLedger } from '../drawer/components/drawer-ledger'
 import { MovementButton } from '../drawer/components/movement-button'
 import { OpenDrawerButton } from '../drawer/components/open-drawer-button'
 import { loadOpenDrawer } from '../drawer/data'
+import { loadReceipt } from '../receipt/data'
 import { isStarted } from '../logic/edit-bill'
 import { CloseVisitButton } from './components/close-visit-button'
 import { CancelBill } from './components/edit-bill'
+import { MoveTable } from './components/move-table'
 import { PosSheet } from './components/pos-sheet'
+import { PaidSheet } from './components/paid-sheet'
 import { PaySheet } from './components/pay-sheet'
 import { PosFrame } from './components/pos-frame'
 import { earlierDays, TablesStrip, TablesSummary, VisitList } from './components/tables-strip'
@@ -55,7 +58,8 @@ const idParam = (v: string | string[] | undefined) => {
  *     Cancel (the table is free again) — taking off what the kitchen started needs a reason + a
  *     manager's approval; a takeaway not paid is held from the kitchen, so never;
  *   - Charge opens Take payment over it (`pay=1`): Cash (keypad, change in USD + Riel) / KHQR /
- *     Card / Other; paid → the next sale;
+ *     Card / Other; paid → "Paid" (`paid=INV-…`): the change, Print receipt (80 mm), Next sale;
+ *   - Move table on a table's bill: to a free table, or onto guests (one bill);
  *   - Dining and Takeaway are one chip each in the strip: they open their list from the right
  *     (`panel=dining|takeaway`); visits left open from an earlier business day go under a red
  *     Earlier days chip (`panel=earlier`), never mixed with today's;
@@ -81,9 +85,12 @@ export async function PosPage({
      const visit = idParam(params.visit)
      const table = visit === null ? idParam(params.table) : null
      const panel = posPanelOf(params.panel)
-     const [{ tables, free, held, bill, freeTable, rate }, drawer] = await Promise.all([
+     const paidNumber = typeof params.paid === 'string' ? params.paid : null
+     const [{ tables, free, held, bill, freeTable, rate }, drawer, paid] = await Promise.all([
           loadPos(ctx, { visit, table }, locale),
           loadOpenDrawer(ctx),
+          // Just paid: "Paid" with the change and Print receipt
+          paidNumber ? loadReceipt(ctx, paidNumber, locale) : null,
      ])
      // The ticket: a bill, a free table, or a new sale with no table
      const tableId = bill ? (bill.takeaway ? null : bill.tableId) : (freeTable?.tableId ?? null)
@@ -108,7 +115,30 @@ export async function PosPage({
                requestedLabel={m.desk.requested}
                discount={
                     bill.state !== 'empty' && !bill.prepaid ? (
-                         <TicketDiscount bill={bill} staffMode={ctx.staffMode} />
+                         <>
+                              {/* A table's bill not paid yet: to another table, or onto guests */}
+                              {!bill.takeaway && (
+                                   <MoveTable
+                                        sessionId={bill.sessionId}
+                                        name={name}
+                                        free={free.filter((t) => t.tableId !== bill.tableId)}
+                                        seated={tables
+                                             .filter(
+                                                  (t) =>
+                                                       !t.takeaway &&
+                                                       !t.earlier &&
+                                                       t.sessionId !== bill.sessionId &&
+                                                       t.tableId !== bill.tableId,
+                                             )
+                                             .map((t) => ({
+                                                  tableId: t.tableId,
+                                                  label: t.label,
+                                                  total: t.total,
+                                             }))}
+                                   />
+                              )}
+                              <TicketDiscount bill={bill} staffMode={ctx.staffMode} />
+                         </>
                     ) : undefined
                }
           />
@@ -297,6 +327,17 @@ export async function PosPage({
                          drawerOpen={drawer !== null}
                          rielInDrawer={drawer?.totals.khr.expected ?? 0}
                          note={bill.takeaway ? copy.payFirst : undefined}
+                    />
+               )}
+               {paid && (
+                    <PaidSheet
+                         invoice={paid.number}
+                         total={paid.total}
+                         method={paid.payment?.method ?? null}
+                         change={{
+                              usd: paid.payment?.change ?? 0,
+                              khr: paid.payment?.changeKhr ?? 0,
+                         }}
                     />
                )}
                {/* One sheet each, so a closing one keeps its content while it slides out */}

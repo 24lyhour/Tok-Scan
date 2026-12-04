@@ -11,7 +11,7 @@ import { posHref } from '../href'
 /**
  * "Charge" on the POS ticket (guide p.14 Take payment, decision #43): the payment over the
  * register — Cash (dollars and / or Riel, keypad, change in $ / ៛ / both) / KHQR / Card / Other. Open while the address
- * has `pay=1`; once paid, the POS goes back to a new sale (the next customer).
+ * has `pay=1`; once paid, "Paid" with Print receipt, then a new sale (the next customer).
  */
 export function PaySheet({
      open,
@@ -55,7 +55,9 @@ export function PaySheet({
                          rate={rate}
                          drawerOpen={drawerOpen}
                          rielInDrawer={rielInDrawer}
-                         onPaid={() => router.replace(posHref(), { scroll: false })}
+                         onPaid={({ invoice }) =>
+                              router.replace(posHref({ paid: invoice }), { scroll: false })
+                         }
                     />
                </ModalBody>
           </TokScanModal>

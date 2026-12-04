@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { startOfRestaurantDay } from '@/modules/ordering/rules'
+import { isEarlierVisit, startOfRestaurantDay } from '@/modules/ordering/rules'
 import type { OrgContext } from '@/modules/tenancy'
 import { businessDayStart, shiftsFor } from '@/modules/tenancy/rules'
 import type { Locale } from '@/shared/i18n/locales'
@@ -41,8 +41,8 @@ export type DeskTable = {
 export type FreeTable = { tableId: number; label: string }
 
 /**
- * A table still held by a visit left open from an earlier business day: not free until that bill
- * is charged or cancelled (never mixed with today's guests). Its latest such visit.
+ * A table with a visit left open from an earlier business day and none today: free for new guests,
+ * the old bill waits under Earlier days until it is charged or cancelled. Its latest such visit.
  */
 export type HeldTable = FreeTable & { sessionId: number; startedAt: string }
 
@@ -167,9 +167,12 @@ export async function loadPos(
      const shortOf = (id: number) => ofSession(id)[0]?.number.slice(-4) ?? ''
      // Today's business day began at the first shift's start (Phnom Penh)
      const dayStart = businessDayStart(Date.now(), shiftsFor(organization, outlet))
-     const before = (iso: string) => new Date(iso).getTime() < dayStart
      const isEarlier = (s: (typeof sessions.docs)[number]) =>
-          before(s.startedAt) && ofSession(s.id).every((o) => before(o.placedAt))
+          isEarlierVisit(
+               s.startedAt,
+               ofSession(s.id).map((o) => o.placedAt),
+               dayStart,
+          )
 
      const list: DeskTable[] = sessions.docs
           .map((s) => ({
@@ -190,11 +193,13 @@ export async function loadPos(
           }))
           .sort((a, b) => Number(b.requested) - Number(a.requested))
      const busy = new Set(list.filter((t) => !t.takeaway).map((t) => t.tableId))
-     const free: FreeTable[] = tables
-          .filter((t) => t.active !== false && !busy.has(t.id))
-          .map((t) => ({ tableId: t.id, label: t.label }))
-     // Busy only with visits from an earlier day: shown with that visit, to settle it
+     // A table busy only with a visit from an earlier day is free for new guests (decided
+     // 2026-12-04): the old bill waits under Earlier days, never mixed with theirs
      const today = new Set(list.filter((t) => !t.takeaway && !t.earlier).map((t) => t.tableId))
+     const free: FreeTable[] = tables
+          .filter((t) => t.active !== false && !today.has(t.id))
+          .map((t) => ({ tableId: t.id, label: t.label }))
+     // …and is named under Dining, to settle that old bill
      const held: HeldTable[] = tables.flatMap((t) => {
           if (t.active === false || !busy.has(t.id) || today.has(t.id)) return []
           const latest = list
@@ -212,10 +217,13 @@ export async function loadPos(
                : []
      })
 
+     // A table picked: its visit of today, the newest (an earlier day's one is opened by its id)
      const chosen =
           sessions.docs.find((s) => s.id === pick.visit) ??
           (pick.visit === null && pick.table !== null
-               ? sessions.docs.find((s) => relationId(s.table) === pick.table)
+               ? [...sessions.docs]
+                      .reverse()
+                      .find((s) => relationId(s.table) === pick.table && !isEarlier(s))
                : undefined) ??
           null
      const freeTable =

@@ -6,6 +6,7 @@
 import type { StaffMember, StaffShift } from '@/payload-types'
 
 import type { StaffPresence } from '../collections/staff-members/constants'
+import type { SignOutKind } from '../collections/staff-sign-ins/constants'
 
 /** Database */
 export type { StaffMember, StaffShift }
@@ -13,6 +14,7 @@ export type { StaffMember, StaffShift }
 /** Allowed values */
 export type { ClockMode, StaffPresence, StaffRole } from '../collections/staff-members/constants'
 export type { ShiftCloser, StaffShiftStatus } from '../collections/staff-shifts/constants'
+export type { SignOutKind } from '../collections/staff-sign-ins/constants'
 
 /** Errors and form results */
 export type { StaffErrorCode, StaffFormState, StaffResult } from '../validation/errors'
@@ -33,6 +35,21 @@ export type StaffMemberRow = Pick<StaffMember, 'id' | 'name' | 'role' | 'shiftKe
      /** Their open shift: when it started (ms) and its id (the owner can close it) */
      openShift: { id: number; since: number } | null
      lastActiveAt: number | null
+     /** Their latest PIN sign-in (last 14 days): still on, or when and how it ended */
+     signIn: SignInEntry | null
+}
+
+/** One PIN sign-in on a staff device (decided 2026-12-04), times in ms */
+export type SignInEntry = {
+     id: number
+     staffId: number
+     outletId: number
+     /** "Chrome · Mac" */
+     deviceLabel: string
+     signedInAt: number
+     /** Null while still signed in */
+     signedOutAt: number | null
+     how: SignOutKind | 'open'
 }
 
 /** A shift the owner can give someone (the branch's shifts, not "All day") */

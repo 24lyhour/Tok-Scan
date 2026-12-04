@@ -45,7 +45,7 @@ export function earlierDays(tables: readonly DeskTable[], locale: Locale): strin
  * many wait to pay, opening its list from the right; **Earlier days** (red) only when visits were
  * left open from a previous business day — to charge them or cancel their orders; then the free
  * tables (a walk-in sits down: tap it, then the dishes). Dining always shows, even with none open
- * (its panel says when tables are held by earlier days' bills).
+ * (its panel says when free tables still have an earlier day's bill).
  */
 export function TablesStrip({
      tables,
@@ -238,7 +238,7 @@ export function VisitList({
 }: {
      kind: Kind
      tables: DeskTable[]
-     /** Dining: the free tables, and those held by earlier days' bills (counted only) */
+     /** Dining: the free tables; how many of them also have an earlier day's unpaid bill */
      free?: FreeTable[]
      held?: HeldTable[]
      /** The visit on the ticket now */
@@ -273,7 +273,7 @@ export function VisitList({
                               </ul>
                          </>
                     )}
-                    {/* Held by earlier days' bills: listed there only, never twice */}
+                    {/* An earlier day's bill on a free table: settled under Earlier days */}
                     {held.length > 0 && (
                          <p className="rounded-2xl border border-error/30 bg-error/5 px-4 py-3 text-sm text-ink">
                               {plural(locale, held.length, copy.held)}{' '}

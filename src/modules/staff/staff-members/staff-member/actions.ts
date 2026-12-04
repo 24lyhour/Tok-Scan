@@ -12,6 +12,8 @@ import { formValues } from '@/shared/lib/validation'
 import { staffErrorFrom } from '../../server/errors'
 import { pinDigest } from '../../server/pin'
 import { closeShift } from '../../server/shifts'
+import { loadSignIns } from '../../server/sign-ins'
+import type { SignInEntry } from '../../types'
 import { type StaffFormState, type StaffResult, validate } from '../../validation/errors'
 import { type StaffMemberField, staffMemberSchema } from '../../validation/staff-member.schema'
 
@@ -215,4 +217,32 @@ export async function closeStaffShift(rawShiftId: unknown): Promise<StaffResult>
           return { ok: false, error: 'generic' }
      }
      return saved()
+}
+
+/** How far back a person's sign-in log goes */
+const LOG_DAYS_MS = 30 * 24 * 3600_000
+
+/**
+ * A staff member's PIN sign-ins, the last 30 days, newest first (decided 2026-12-04): the Staff
+ * page's sign-in log, opened from their row.
+ */
+export async function staffSignIns(
+     rawId: unknown,
+): Promise<{ ok: true; entries: SignInEntry[] } | { ok: false }> {
+     const ctx = await owner()
+     const id = idSchema.safeParse(rawId)
+     if (!ctx || !id.success) return { ok: false }
+     const { totalDocs } = await ctx.payload.count({
+          collection: 'staff-members',
+          where: { id: { equals: id.data }, tenant: { equals: ctx.organization.id } },
+          user: ctx.user,
+          overrideAccess: false,
+     })
+     if (!totalDocs) return { ok: false }
+     const entries = await loadSignIns(ctx.payload, {
+          organizationId: ctx.organization.id,
+          since: Date.now() - LOG_DAYS_MS,
+          staffId: id.data,
+     })
+     return { ok: true, entries }
 }

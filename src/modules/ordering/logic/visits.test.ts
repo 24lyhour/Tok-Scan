@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { canCloseVisit, isSettled, isStaleVisit, lastActivity } from './visits'
+import { canCloseVisit, isEarlierVisit, isSettled, isStaleVisit, lastActivity } from './visits'
 
 const HOUR = 3600_000
 const t = new Date('2026-12-01T10:00:00Z').getTime()
@@ -54,5 +54,26 @@ describe('visits', () => {
                     old,
                ),
           ).toBe(false)
+     })
+})
+
+describe('isEarlierVisit', () => {
+     const dayStart = Date.parse('2026-12-04T00:00:00Z')
+     it('is earlier when it started before today and nothing was ordered since', () => {
+          expect(isEarlierVisit('2026-12-03T10:00:00Z', ['2026-12-03T10:05:00Z'], dayStart)).toBe(
+               true,
+          )
+     })
+     it('is today’s once an order was placed today', () => {
+          expect(
+               isEarlierVisit(
+                    '2026-12-03T23:00:00Z',
+                    ['2026-12-03T23:05:00Z', '2026-12-04T00:30:00Z'],
+                    dayStart,
+               ),
+          ).toBe(false)
+     })
+     it('is today’s when it started today', () => {
+          expect(isEarlierVisit('2026-12-04T08:00:00Z', [], dayStart)).toBe(false)
      })
 })

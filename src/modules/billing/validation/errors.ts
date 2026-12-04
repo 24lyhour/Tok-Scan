@@ -42,6 +42,10 @@ export type BillingErrorCode =
      | 'tooMuch'
      /** KHQR / card / other: the wallet or reference is needed (Other) */
      | 'referenceRequired'
+     /** Move table: not a free table of this branch (or the same table) */
+     | 'tableInvalid'
+     /** Move table onto guests: either bill has a discount (it would cover the other's dishes) */
+     | 'mergeDiscount'
 
 /** Validate any billing form schema → `{ ok, data }` or `{ ok: false, fieldErrors }`. */
 export const validate = createValidator<BillingErrorCode>()

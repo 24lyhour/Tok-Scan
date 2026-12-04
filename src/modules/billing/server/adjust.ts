@@ -2,9 +2,16 @@ import 'server-only'
 
 import { randomBytes } from 'node:crypto'
 
-import { changeOrderItems, closeVisit, voidOrder } from '@/modules/ordering'
+import {
+     changeOrderItems,
+     closeVisit,
+     findCurrentVisit,
+     moveVisitToTable,
+     voidOrder,
+} from '@/modules/ordering'
 import { isActive } from '@/modules/ordering/rules'
 import type { OrgContext } from '@/modules/tenancy'
+import { relationId } from '@/shared/lib/payload'
 
 import type { RefundReason } from '../collections/refunds/constants'
 import { discountPermission } from '../logic/approval'
@@ -277,6 +284,79 @@ export async function cancelBill(
           return { ok: false, error: 'generic' }
      }
      return { ok: true }
+}
+
+export type MoveTableResult =
+     { ok: true; sessionId: number; joined: boolean } | { ok: false; error: BillingErrorCode }
+
+/**
+ * "Move table" on the POS (decided 2026-12-04): a table's bill, not paid yet, goes to another
+ * table of the branch. A free table: the same bill, now there. A table with guests: it joins their
+ * bill (one bill for both) — refused while either bill has a discount, which would then cover the
+ * other's dishes. A takeaway has no table to move. No approval: nothing is taken off.
+ */
+export async function moveTable(
+     ctx: Counter,
+     input: { sessionId: number; tableId: number },
+): Promise<MoveTableResult> {
+     const { payload, organization, outlet } = ctx
+     const found = await openVisitBill(ctx, input.sessionId)
+     if (!found) return { ok: false, error: 'billChanged' }
+     const { session, bill } = found
+     if (bill.payFirst) return { ok: false, error: 'tableInvalid' }
+     if (bill.prepaid || bill.invoices.length > 0) return { ok: false, error: 'alreadyPaid' }
+     const fromId = relationId(session.table)
+     if (fromId === input.tableId) return { ok: false, error: 'tableInvalid' }
+     const { docs: tables } = await payload.find({
+          collection: 'tables',
+          where: {
+               ...scopeOf(ctx),
+               id: { in: [input.tableId, fromId ?? 0] },
+          },
+          select: { label: true, active: true },
+          pagination: false,
+          depth: 0,
+          overrideAccess: true,
+     })
+     const to = tables.find((t) => t.id === input.tableId)
+     if (!to || to.active === false) return { ok: false, error: 'tableInvalid' }
+     const fromLabel = tables.find((t) => t.id === fromId)?.label ?? '?'
+
+     const ref = { organizationId: organization.id, outletId: outlet.id }
+     const { current: into } = await findCurrentVisit(payload, { ...ref, tableId: to.id })
+     if (into) {
+          const { totalDocs } = await payload.count({
+               collection: 'discounts',
+               where: {
+                    ...scopeOf(ctx),
+                    session: { in: [session.id, into.id] },
+                    percent: { greater_than: 0 },
+               },
+               overrideAccess: true,
+          })
+          if (totalDocs > 0) return { ok: false, error: 'mergeDiscount' }
+     }
+     const who = await whoChanges(ctx, false, { reason: '', pin: '' })
+     if (!who.ok) return who
+     try {
+          await moveVisitToTable(
+               payload,
+               ref,
+               {
+                    session,
+                    to: { id: to.id, label: to.label },
+                    into,
+                    note: into
+                         ? `Joined ${to.label}’s bill (from ${fromLabel})`
+                         : `Moved ${fromLabel} → ${to.label}`,
+               },
+               { by: who.by, staff: who.staff },
+          )
+     } catch (error) {
+          payload.logger.error({ err: error, msg: 'Billing: moving a table failed' })
+          return { ok: false, error: 'generic' }
+     }
+     return { ok: true, sessionId: into?.id ?? session.id, joined: Boolean(into) }
 }
 
 /**

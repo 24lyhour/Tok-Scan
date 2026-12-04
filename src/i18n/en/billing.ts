@@ -174,9 +174,25 @@ export type BillingContent = {
           newSaleHint: string
           /** A free table's chip */
           free: string
-          /** Dining panel: tables still held by earlier days' bills (`{count}`) */
+          /** Dining panel: free tables that also have an earlier day's unpaid bill (`{count}`) */
           held: PluralForms
           heldOpen: string
+          /** Move table (decided 2026-12-04): `{name}` · `{label}` */
+          move: {
+               button: string
+               title: string
+               free: string
+               seated: string
+               seatedHint: string
+               none: string
+               moveTo: string
+               joinTo: string
+               joinNote: string
+               moved: string
+               joined: string
+          }
+          /** After the payment: print the receipt, then the next sale (`{invoice}`) */
+          paid: { title: string; print: string; next: string }
           freeHint: string
           /** A sale with no table can't take more dishes */
           locked: string
@@ -294,6 +310,25 @@ export type BillingContent = {
                counted: string
                difference: string
           }
+     }
+     /** The printed receipt (80 mm): these, and the guest receipt's labels (`guest`) */
+     receipt: {
+          /** `{invoice}` */
+          metaTitle: string
+          cashier: string
+          takeaway: string
+          orders: string
+          reference: string
+          /** `{tin}` */
+          vatTin: string
+          /** `{phone}` */
+          phone: string
+          thanks: string
+          print: string
+          back: string
+          /** Paid today: open / print an invoice's receipt */
+          reprint: string
+          notFound: string
      }
      methods: { cash: string; khqr: string; aba: string; card: string; other: string }
      errors: Record<BillingErrorCode, string>
@@ -467,10 +502,29 @@ export const billing: BillingContent = {
           newSaleHint: 'No table · its own bill, no service charge, paid first',
           free: 'Free',
           held: {
-               one: '1 table is still held by a bill from an earlier day: settle it under Earlier days to free it.',
-               other: '{count} tables are still held by bills from earlier days: settle them under Earlier days to free them.',
+               one: '1 table also has an unpaid bill from an earlier day. New guests get their own bill; settle the old one under Earlier days.',
+               other: '{count} tables also have unpaid bills from earlier days. New guests get their own bill; settle the old ones under Earlier days.',
           },
           heldOpen: 'Open Earlier days',
+          move: {
+               button: 'Move table',
+               title: 'Move {name}',
+               free: 'Free tables',
+               seated: 'Tables with guests',
+               seatedHint: 'Joins their bill: one bill for both tables.',
+               none: 'No other table to move to.',
+               moveTo: 'Move to {label}',
+               joinTo: 'Join {label}’s bill',
+               joinNote:
+                    'Every dish on this bill joins {label}’s bill, and this table becomes free. A bill with a discount can’t join.',
+               moved: 'Moved to {label}.',
+               joined: 'Joined {label}’s bill.',
+          },
+          paid: {
+               title: 'Paid · {invoice}',
+               print: 'Print receipt',
+               next: 'Next sale',
+          },
           freeHint: 'Free table · tap dishes to start its order',
           locked: 'A sale with no table is one order. For more dishes, start a New sale.',
           charge: 'Charge {amount}',
@@ -600,6 +654,20 @@ export const billing: BillingContent = {
                difference: 'Difference',
           },
      },
+     receipt: {
+          metaTitle: 'Receipt {invoice}',
+          cashier: 'Cashier',
+          takeaway: 'Takeaway',
+          orders: 'Orders',
+          reference: 'Reference',
+          vatTin: 'VAT TIN {tin}',
+          phone: 'Tel. {phone}',
+          thanks: 'Thank you! Please come again.',
+          print: 'Print',
+          back: 'Back',
+          reprint: 'Receipt',
+          notFound: 'This invoice was not found.',
+     },
      methods: { cash: 'Cash', khqr: 'KHQR', aba: 'ABA Pay', card: 'Card', other: 'Other' },
      errors: {
           generic: 'Something went wrong. Please try again.',
@@ -627,5 +695,8 @@ export const billing: BillingContent = {
           tooMuch: 'More than what is left to refund.',
           referenceRequired: 'Say which wallet, and its reference.',
           billChanged: 'This bill changed meanwhile. Check it and try again.',
+          tableInvalid: 'Choose another table of this branch.',
+          mergeDiscount:
+               'One of these bills has a discount. Remove it first, join the bills, then give the discount again.',
      },
 }

@@ -23,6 +23,7 @@ import { formValues } from '@/shared/lib/validation'
 
 import { lockedFor, rightPin, wrongPin } from '../server/attempts'
 import { staffByPin } from '../server/pin'
+import { recordSignIn, recordSignOut } from '../server/sign-ins'
 import { openAutoShift, openShiftOf } from '../server/shifts'
 import type { StaffErrorCode } from '../validation/errors'
 import { exitStaffModeSchema, pinSchema } from '../validation/staff-member.schema'
@@ -58,6 +59,7 @@ export async function pinSignIn(rawPin: unknown): Promise<PinResult> {
      let home: string = APP_ROUTES.myShift
      try {
           await signInStaff(payload, device, { id: member.id, name: member.name })
+          await recordSignIn(payload, device, member.id)
           await payload.update({
                collection: 'staff-members',
                id: member.id,
@@ -80,6 +82,11 @@ export async function pinSignIn(rawPin: unknown): Promise<PinResult> {
 
 /** "Switch staff": the person signs out, the device stays in staff mode (→ PIN pad) */
 export async function switchStaff(): Promise<never> {
+     const device = await getStaffDevice()
+     if (device) {
+          const { payload } = await getCurrentUser()
+          await recordSignOut(payload, { deviceId: device.deviceId }, 'signedOut')
+     }
      await signOutStaff()
      redirect(APP_ROUTES.staffSignIn)
 }
@@ -109,6 +116,7 @@ export async function exitStaffMode(_prev: ExitState, formData: FormData): Promi
           payload.logger.error({ err: error, msg: 'Staff: exit staff mode failed' })
           return { error: 'generic' }
      }
+     await recordSignOut(payload, { deviceId: device.deviceId }, 'deviceEnded')
      await endStaffDevice(payload)
      redirect(APP_ROUTES.staff)
 }
@@ -150,6 +158,7 @@ export async function signOutStaffDevices(): Promise<{ ok: boolean }> {
                overrideAccess: true,
           })
           await endDeviceRows(payload, { outletId: outlet.id }, 'signedOutAll')
+          await recordSignOut(payload, { outletId: outlet.id }, 'deviceEnded')
      } catch (error) {
           payload.logger.error({ err: error, msg: 'Staff: signing out devices failed' })
           return { ok: false }
@@ -166,12 +175,23 @@ export async function signOutStaffDevice(rawId: unknown): Promise<{ ok: boolean 
      const id = z.number().int().positive().safeParse(rawId)
      if (staffMode || !can.manageStaff || !id.success) return { ok: false }
      try {
+          const { docs } = await payload.find({
+               collection: 'staff-devices',
+               where: { id: { equals: id.data }, tenant: { equals: organization.id } },
+               select: { deviceId: true },
+               limit: 1,
+               depth: 0,
+               overrideAccess: true,
+          })
           const ended = await endDeviceRows(
                payload,
                { organizationId: organization.id, id: id.data },
                'signedOut',
           )
           if (ended === 0) return { ok: false }
+          if (docs[0]) {
+               await recordSignOut(payload, { deviceId: docs[0].deviceId }, 'deviceEnded')
+          }
      } catch (error) {
           payload.logger.error({ err: error, msg: 'Staff: signing out a device failed' })
           return { ok: false }

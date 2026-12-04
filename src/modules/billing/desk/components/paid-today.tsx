@@ -1,4 +1,7 @@
+import { Printer } from 'lucide-react'
+
 import type { BillingContent } from '@/i18n/en/billing'
+import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formatMoney, formatTime, interpolate } from '@/shared/i18n/format'
 import type { Locale } from '@/shared/i18n/locales'
 import { clockAtRestaurant } from '@/shared/lib/time'
@@ -22,7 +25,7 @@ export function cashLine(
 
 /**
  * Today's paid invoices (guide p.11–12): number, table, total, method (cash: what was handed over
- * and the change given back), time — and Refund 🛡
+ * and the change given back), time — its Receipt (80 mm, to print again) and Refund 🛡
  */
 export function PaidToday({
      paid,
@@ -31,6 +34,7 @@ export function PaidToday({
      copy,
      methods,
      takeaway,
+     receiptLabel,
 }: {
      paid: PaidInvoice[]
      locale: Locale
@@ -39,6 +43,8 @@ export function PaidToday({
      methods: BillingContent['methods']
      /** The Table cell of a takeaway (no table) */
      takeaway: string
+     /** Each row's Receipt link */
+     receiptLabel: string
 }) {
      const cols = copy.columns
      return (
@@ -102,7 +108,16 @@ export function PaidToday({
                                                        locale,
                                                   )}
                                              </td>
-                                             <td className="px-4 py-2 text-right">
+                                             <td className="space-x-1 px-4 py-2 text-right whitespace-nowrap">
+                                                  <a
+                                                       href={APP_ROUTES.receipt(inv.number)}
+                                                       target="_blank"
+                                                       rel="noopener"
+                                                       className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line px-3 text-sm font-semibold text-ink hover:bg-paper"
+                                                  >
+                                                       <Printer aria-hidden className="size-4" />
+                                                       {receiptLabel}
+                                                  </a>
                                                   {inv.paymentId && inv.refundable > 0 && (
                                                        <RefundButton
                                                             paymentId={inv.paymentId}

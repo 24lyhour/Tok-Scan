@@ -47,6 +47,7 @@ export async function BillingPage() {
                          copy={m.desk}
                          methods={m.methods}
                          takeaway={m.pos.takeaway}
+                         receiptLabel={m.receipt.reprint}
                     />
                </div>
           </TranslationsProvider>

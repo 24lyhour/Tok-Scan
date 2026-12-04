@@ -33,6 +33,8 @@ export const APP_ROUTES = {
      /** Billing (Module 3): today's paid invoices (refunds) */
      billing: '/billing',
      cashDrawer: '/billing/drawer',
+     /** One paid invoice's 80 mm receipt, full page (`?print=1` prints it at once) */
+     receipt: (number: string) => `/receipt/${encodeURIComponent(number)}`,
      tables: '/tables',
      /** Sales Reports (Module 11) → Summary: the closing report per business day and shift
       *  (`?from=&to=&scope=all`; the other report tabs take the same query) */

@@ -10,6 +10,7 @@ import { relationId } from '@/shared/lib/payload'
 
 import { presenceOf } from '../logic/shift-time'
 import { recordOf, settleBranch } from '../server/shifts'
+import { loadSignIns } from '../server/sign-ins'
 import type { BranchOption, ShiftOption, StaffDeviceRow, StaffMemberRow } from '../types'
 
 const DEVICE_DAYS_MS = 30 * 24 * 3600_000
@@ -17,6 +18,8 @@ const DEVICE_DAYS_MS = 30 * 24 * 3600_000
 const ACTIVE_MS = 10 * 60_000
 /** A PIN sign-in lasts 12 h */
 const STAFF_MS = 12 * 3600_000
+/** Each person's latest sign-in, if within this long */
+const SIGN_IN_DAYS_MS = 14 * 24 * 3600_000
 
 /**
  * The Staff page (Module 12 spec §6), owner only: the restaurant's team — every branch, each
@@ -41,7 +44,7 @@ export async function loadStaffPage() {
      })
      for (const o of outlets.docs) await settleBranch(payload, o.id, now)
 
-     const [members, open, seatsUsed, deviceDocs] = await Promise.all([
+     const [members, open, seatsUsed, deviceDocs, signIns] = await Promise.all([
           payload.find({
                collection: 'staff-members',
                where: { tenant: { equals: organization.id } },
@@ -79,7 +82,13 @@ export async function loadStaffPage() {
                user,
                overrideAccess: false,
           }),
+          loadSignIns(payload, { organizationId: organization.id, since: now - SIGN_IN_DAYS_MS }),
      ])
+     // Newest first: each person's first one is their latest
+     const latestSignIn = new Map<number, (typeof signIns)[number]>()
+     for (const entry of signIns) {
+          if (!latestSignIn.has(entry.staffId)) latestSignIn.set(entry.staffId, entry)
+     }
      const devices: StaffDeviceRow[] = deviceDocs.docs.map((d) => {
           const seen = d.lastSeenAt ? Date.parse(d.lastSeenAt) : null
           const staffAt = d.staffAt ? Date.parse(d.staffAt) : null
@@ -111,6 +120,7 @@ export async function loadStaffPage() {
                presence: presenceOf(active, record, now),
                openShift: shift && record ? { id: shift.id, since: record.clockIn } : null,
                lastActiveAt: doc.lastActiveAt ? Date.parse(doc.lastActiveAt) : null,
+               signIn: latestSignIn.get(doc.id) ?? null,
           }
      })
 

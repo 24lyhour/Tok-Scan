@@ -70,8 +70,8 @@ export function PaymentPanel({
      drawerOpen: boolean
      /** Riel the open drawer should hold: change in Riel can't be more (with what was handed over) */
      rielInDrawer: number
-     /** Once paid (the POS moves on to a new sale); else the page reloads */
-     onPaid?: () => void
+     /** Once paid (the POS shows "Paid" with Print receipt); else the page reloads */
+     onPaid?: (paid: { invoice: string }) => void
 }) {
      const { m } = useTranslations('billing')
      const copy = m.desk
@@ -115,14 +115,20 @@ export function PaymentPanel({
                     toast.error(m.errors[result.error])
                     return
                }
-               const back = result.change
-               toast.success(interpolate(copy.paid, { invoice: result.invoice }), {
-                    description:
-                         back.usd > 0 || back.khr > 0
-                              ? interpolate(copy.giveBack, { amount: cashPair(back.usd, back.khr) })
-                              : undefined,
-               })
-               onPaid?.()
+               // The POS shows "Paid" itself (change, Print receipt); elsewhere a toast says it
+               if (onPaid) {
+                    onPaid({ invoice: result.invoice })
+               } else {
+                    const back = result.change
+                    toast.success(interpolate(copy.paid, { invoice: result.invoice }), {
+                         description:
+                              back.usd > 0 || back.khr > 0
+                                   ? interpolate(copy.giveBack, {
+                                          amount: cashPair(back.usd, back.khr),
+                                     })
+                                   : undefined,
+                    })
+               }
                router.refresh()
           })
 

@@ -7,6 +7,7 @@
  *   desk/     /billing: today's paid invoices, refunds; the bill / payment pieces the POS uses
  *   drawer/   /billing/drawer: open (float), pay in / out, count and close the cash drawer
  *   guest/    /r/{org}/t/{label}/bill?k=: the guest's bill, Request bill, the receipt once paid
+ *   receipt/  /receipt/{INV-…}: a paid invoice's 80 mm receipt to print (`?print=1`)
  *
  * Public API — what routes in src/app import.
  */
@@ -15,3 +16,4 @@ export { CounterOrdersPage } from './pos/orders-page'
 export { BillingPage, billingMetadata } from './desk/page'
 export { CashDrawerPage, cashDrawerMetadata } from './drawer/page'
 export { GuestBillPage, guestBillMetadata } from './guest/page'
+export { ReceiptPage, receiptMetadata } from './receipt/page'

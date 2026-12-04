@@ -1,0 +1,84 @@
+'use client'
+
+import { ArrowRight, CircleCheck, Printer } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+
+import { useTranslations } from '@/i18n/client'
+import { ModalBody, TokScanModal } from '@/shared/components/tok-scan-modal'
+import { APP_ROUTES } from '@/shared/config/app-routes'
+import { formatMoney, interpolate } from '@/shared/i18n/format'
+
+import type { PaymentMethod } from '../../collections/payments/constants'
+import { cashPair } from '../../drawer/components/drawer-ui'
+import { openReceipt } from '../../receipt/components/print-controls'
+import { posHref } from '../href'
+
+/**
+ * Just paid (decided 2026-12-04, guide p.14 "Receipt"): the total, how it was paid, the change to
+ * give back, then **Print receipt** (80 mm, a new tab that prints at once) or **Next sale**.
+ * Open while the address has `paid={invoice}`; closing it starts the next sale.
+ */
+export function PaidSheet({
+     invoice,
+     total,
+     method,
+     change,
+}: {
+     invoice: string
+     total: number
+     method: PaymentMethod | null
+     /** Cash given back, dollars and Riel */
+     change: { usd: number; khr: number }
+}) {
+     const { m } = useTranslations('billing')
+     const copy = m.pos.paid
+     const router = useRouter()
+     const next = () => router.replace(posHref(), { scroll: false })
+     return (
+          <TokScanModal
+               title={interpolate(copy.title, { invoice })}
+               placement="center"
+               size="sm"
+               isOpen
+               onOpenChange={(open) => {
+                    if (!open) next()
+               }}
+          >
+               <ModalBody className="space-y-4 pb-5 text-center">
+                    <CircleCheck aria-hidden className="mx-auto size-12 text-success" />
+                    <p>
+                         <span className="tabular block text-3xl font-bold text-ink">
+                              {formatMoney(total, 'USD', { cents: true })}
+                         </span>
+                         {method && <span className="text-sm text-ink-2">{m.methods[method]}</span>}
+                    </p>
+                    {(change.usd > 0 || change.khr > 0) && (
+                         <p className="rounded-2xl bg-saffron-50 px-4 py-3 text-base font-semibold text-ink">
+                              {interpolate(m.desk.giveBack, {
+                                   amount: cashPair(change.usd, change.khr),
+                              })}
+                         </p>
+                    )}
+                    <div className="grid gap-2 sm:grid-cols-2">
+                         <button
+                              type="button"
+                              onClick={() => openReceipt(APP_ROUTES.receipt(invoice))}
+                              className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-line px-4 text-sm font-semibold text-ink hover:bg-paper"
+                         >
+                              <Printer aria-hidden className="size-4" />
+                              {copy.print}
+                         </button>
+                         <button
+                              type="button"
+                              autoFocus
+                              onClick={next}
+                              className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800"
+                         >
+                              {copy.next}
+                              <ArrowRight aria-hidden className="size-4" />
+                         </button>
+                    </div>
+               </ModalBody>
+          </TokScanModal>
+     )
+}

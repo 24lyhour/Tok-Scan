@@ -11,6 +11,8 @@ import {
      type AdjustResult,
      cancelBill,
      editBillItems,
+     moveTable,
+     type MoveTableResult,
      refundPayment,
      setDiscount,
      voidBillOrder,
@@ -151,4 +153,18 @@ export async function cancelBillAction(
      return toState(await cancelBill(ctx, { sessionId: sessionId.data, ...result.data }), {
           required: 'reason',
      })
+}
+
+/** "Move table" on the POS: to a free table, or onto a table with guests (one bill for both) */
+export async function moveTableAction(
+     rawSessionId: number,
+     rawTableId: number,
+): Promise<MoveTableResult> {
+     const ctx = await counterContext()
+     const sessionId = idSchema.safeParse(rawSessionId)
+     const tableId = idSchema.safeParse(rawTableId)
+     if (!ctx || !sessionId.success || !tableId.success) return { ok: false, error: 'generic' }
+     const result = await moveTable(ctx, { sessionId: sessionId.data, tableId: tableId.data })
+     if (result.ok) toState({ ok: true })
+     return result
 }

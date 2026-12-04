@@ -81,6 +81,7 @@ export interface Config {
     orders: Order;
     'staff-members': StaffMember;
     'staff-shifts': StaffShift;
+    'staff-sign-ins': StaffSignIn;
     invoices: Invoice;
     payments: Payment;
     'cash-drawers': CashDrawer;
@@ -108,6 +109,7 @@ export interface Config {
     orders: OrdersSelect<false> | OrdersSelect<true>;
     'staff-members': StaffMembersSelect<false> | StaffMembersSelect<true>;
     'staff-shifts': StaffShiftsSelect<false> | StaffShiftsSelect<true>;
+    'staff-sign-ins': StaffSignInsSelect<false> | StaffSignInsSelect<true>;
     invoices: InvoicesSelect<false> | InvoicesSelect<true>;
     payments: PaymentsSelect<false> | PaymentsSelect<true>;
     'cash-drawers': CashDrawersSelect<false> | CashDrawersSelect<true>;
@@ -714,6 +716,23 @@ export interface StaffShift {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "staff-sign-ins".
+ */
+export interface StaffSignIn {
+  id: number;
+  tenant?: (number | null) | Organization;
+  staff: number | StaffMember;
+  outlet: number | Outlet;
+  deviceId: string;
+  deviceLabel?: string | null;
+  signedInAt: string;
+  signedOutAt?: string | null;
+  endedHow?: ('signedOut' | 'switched' | 'expired' | 'deviceEnded') | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "invoices".
  */
 export interface Invoice {
@@ -944,6 +963,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'staff-shifts';
         value: number | StaffShift;
+      } | null)
+    | ({
+        relationTo: 'staff-sign-ins';
+        value: number | StaffSignIn;
       } | null)
     | ({
         relationTo: 'invoices';
@@ -1488,6 +1511,22 @@ export interface StaffShiftsSelect<T extends boolean = true> {
   closedAt?: T;
   closedBy?: T;
   report?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "staff-sign-ins_select".
+ */
+export interface StaffSignInsSelect<T extends boolean = true> {
+  tenant?: T;
+  staff?: T;
+  outlet?: T;
+  deviceId?: T;
+  deviceLabel?: T;
+  signedInAt?: T;
+  signedOutAt?: T;
+  endedHow?: T;
   updatedAt?: T;
   createdAt?: T;
 }

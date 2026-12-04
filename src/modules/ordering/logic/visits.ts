@@ -29,6 +29,20 @@ export function lastActivity(startedAt: string, orderTimes: readonly string[]): 
 }
 
 /**
+ * Left open from an earlier business day (decided 2026-12-04): it started before today's business
+ * day and no order was placed since. Never the table's current visit — new guests start their own
+ * — and it stays open on the POS under "Earlier days" until its bill is charged or cancelled.
+ */
+export function isEarlierVisit(
+     startedAt: string,
+     placedAts: readonly string[],
+     dayStart: number,
+): boolean {
+     const before = (iso: string) => new Date(iso).getTime() < dayStart
+     return before(startedAt) && placedAts.every(before)
+}
+
+/**
  * Is an open visit over by itself? Only when it is plainly abandoned: still `open` (not waiting
  * for its bill), nothing in progress, and nothing happened for SESSION_STALE_HOURS.
  */
