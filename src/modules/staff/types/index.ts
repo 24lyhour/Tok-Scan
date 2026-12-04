@@ -39,6 +39,26 @@ export type StaffMemberRow = Pick<StaffMember, 'id' | 'name' | 'role' | 'shiftKe
      signIn: SignInEntry | null
 }
 
+/** One shift of a person, in their detail (decided 2026-12-04), times in ms; numbers once closed */
+export type ShiftEntry = {
+     id: number
+     outletId: number
+     /** The shift's name ("Lunch"), '' when they clocked in by hand */
+     shiftName: string
+     /** The shift's planned window that day (ms), when it had one */
+     planned: { from: number; to: number } | null
+     /** Minutes late at clock-in / left early, once closed */
+     lateMinutes: number | null
+     earlyMinutes: number | null
+     clockIn: number
+     clockOut: number | null
+     open: boolean
+     workedMinutes: number | null
+     breakMinutes: number | null
+     served: number | null
+     total: number | null
+}
+
 /** One PIN sign-in on a staff device (decided 2026-12-04), times in ms */
 export type SignInEntry = {
      id: number

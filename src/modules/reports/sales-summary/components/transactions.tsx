@@ -48,6 +48,8 @@ export function Transactions({
      defaults,
      m,
      locale,
+     base = APP_ROUTES.reportsTransactions,
+     payments,
 }: {
      orders: readonly SummaryOrder[]
      filters: SummaryFilters
@@ -62,6 +64,10 @@ export function Transactions({
      defaults: Partial<SummaryFilters>
      m: ReportsContent['sales']
      locale: Locale
+     /** Where the list lives: Sales Reports, or the counter's Transactions tab (today, this branch) */
+     base?: string
+     /** Paid orders: "Cash · INV-…" and their receipt — the Payment column (else "—") */
+     payments?: Readonly<Record<number, { label: string; href: string }>>
 }) {
      const copy = m.transactions
      const c = m.columns
@@ -71,7 +77,7 @@ export function Transactions({
      // The report's own filters, kept by every transactions link and form
      const keep = Object.fromEntries(new URLSearchParams(summaryQuery(filters)))
      const href = (change: Partial<TransactionsQuery>) =>
-          transactionsHref(APP_ROUTES.reportsTransactions, keep, query, change)
+          transactionsHref(base, keep, query, change)
      // The rows per page ride along with the search form (the default is left out)
      const size = query.size === TRANSACTIONS_PAGE_SIZE ? undefined : String(query.size)
 
@@ -82,7 +88,7 @@ export function Transactions({
           ...reportChips.map((chip) => ({
                label: chip.label,
                value: chip.value,
-               href: transactionsHref(APP_ROUTES.reportsTransactions, keepOf(chip.change), query),
+               href: transactionsHref(base, keepOf(chip.change), query),
           })),
           ...(query.tab !== 'all'
                ? [{ label: copy.status, value: copy.tabs[query.tab], href: href({ tab: 'all' }) }]
@@ -147,12 +153,26 @@ export function Transactions({
           {
                id: 'payment',
                header: c.payment,
-               // Cash / KHQR / card arrive with Billing & Payments (Modules 3–4)
-               cell: () => (
-                    <span className="text-ink-3" title={copy.paymentSoon}>
-                         —
-                    </span>
-               ),
+               cell: (o) => {
+                    const paid = payments?.[o.id]
+                    return paid ? (
+                         <a
+                              href={paid.href}
+                              target="_blank"
+                              rel="noopener"
+                              className="font-medium whitespace-nowrap text-brand-700 hover:underline"
+                         >
+                              {paid.label}
+                         </a>
+                    ) : (
+                         <span
+                              className="text-ink-3"
+                              title={payments ? undefined : copy.paymentSoon}
+                         >
+                              —
+                         </span>
+                    )
+               },
           },
           {
                id: 'total',
@@ -181,12 +201,14 @@ export function Transactions({
                     </h2>
                     <ActiveFilters
                          chips={chips}
-                         clearHref={transactionsHref(
-                              APP_ROUTES.reportsTransactions,
-                              keepOf(defaults),
-                              query,
-                              { tab: 'all', q: '', shift: '', fromTime: '', toTime: '', staff: '' },
-                         )}
+                         clearHref={transactionsHref(base, keepOf(defaults), query, {
+                              tab: 'all',
+                              q: '',
+                              shift: '',
+                              fromTime: '',
+                              toTime: '',
+                              staff: '',
+                         })}
                          copy={copy}
                     />
                </div>
@@ -204,7 +226,7 @@ export function Transactions({
                     search={{
                          // Every filter of this row: a change (or "Clear filters") resets the inputs
                          resetKey: href({ page: result.page }),
-                         action: APP_ROUTES.reportsTransactions,
+                         action: base,
                          placeholder: copy.search,
                          defaultValue: query.q,
                          keep: {
@@ -247,12 +269,14 @@ export function Transactions({
                                         </option>
                                    ))}
                               </Select>
-                              <TableToolButton disabled title={copy.paymentSoon}>
-                                   {copy.paymentMethod}
-                                   <span className="rounded-full bg-paper px-1.5 text-[0.625rem] font-semibold">
-                                        {copy.soon}
-                                   </span>
-                              </TableToolButton>
+                              {!payments && (
+                                   <TableToolButton disabled title={copy.paymentSoon}>
+                                        {copy.paymentMethod}
+                                        <span className="rounded-full bg-paper px-1.5 text-[0.625rem] font-semibold">
+                                             {copy.soon}
+                                        </span>
+                                   </TableToolButton>
+                              )}
                               <button
                                    type="submit"
                                    className="h-10 rounded-xl border border-line bg-white px-4 text-sm font-semibold text-ink hover:bg-paper"

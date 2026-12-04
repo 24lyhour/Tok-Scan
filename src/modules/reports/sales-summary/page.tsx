@@ -38,7 +38,7 @@ import { loadDrawerReport } from '../server/cash-drawers'
 import { ExportDialog } from './components/export-dialog'
 import { SheetTable } from './components/sheet-table'
 import { Transactions } from './components/transactions'
-import { salesSummaryFor } from './data'
+import { salesSummaryFor, transactionPayments } from './data'
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>
 
@@ -420,6 +420,7 @@ export async function SalesSummaryPage({
                          defaults={defaults}
                          m={s}
                          locale={locale}
+                         payments={await transactionPayments(view)}
                     />
                ) : section === 'staff' ? (
                     <div className="space-y-4">

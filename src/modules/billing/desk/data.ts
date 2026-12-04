@@ -344,3 +344,123 @@ export async function loadPaidToday(ctx: Ctx): Promise<PaidInvoice[]> {
           }
      })
 }
+
+/** One line of the counter's payments ledger: a payment, or a refund (its own entry) */
+export type LedgerRow = {
+     /** "p12" / "r5" */
+     key: string
+     kind: 'payment' | 'refund'
+     /** TXN-… / RFD-… */
+     number: string
+     invoice: string
+     /** The table's label; '' for a takeaway */
+     label: string
+     method: PaymentMethod
+     reference: string
+     /** A refund is negative */
+     amount: number
+     /** A payment: paid, or (partly) refunded since; a refund: refund */
+     status: 'paid' | 'refunded' | 'partlyRefunded' | 'refund'
+     by: string
+     /** Refunds: who approved it */
+     approvedBy: string
+     at: string
+}
+
+/**
+ * The counter's Transactions tab (decided 2026-12-04, guide p.12): today's payments and refunds at
+ * this branch, newest first — a ledger: a payment is never changed, a refund is its own entry.
+ */
+export async function loadLedgerToday(ctx: Ctx): Promise<LedgerRow[]> {
+     const { payload } = ctx
+     const readAs = readAsOf(ctx)
+     const scope = scopeOf(ctx)
+     const since = { greater_than_equal: startOfRestaurantDay().toISOString() }
+     const [payments, refunds, tables] = await Promise.all([
+          payload.find({
+               collection: 'payments',
+               where: { ...scope, at: since },
+               sort: '-at',
+               pagination: false,
+               depth: 0,
+               ...readAs,
+          }),
+          payload.find({
+               collection: 'refunds',
+               where: { ...scope, at: since },
+               sort: '-at',
+               pagination: false,
+               depth: 0,
+               ...readAs,
+          }),
+          loadTables(ctx),
+     ])
+     const invoiceIds = [
+          ...new Set(
+               [...payments.docs, ...refunds.docs].flatMap((d) => relationId(d.invoice) ?? []),
+          ),
+     ]
+     const invoices = invoiceIds.length
+          ? await payload.find({
+                 collection: 'invoices',
+                 where: { ...scope, id: { in: invoiceIds } },
+                 select: { number: true, table: true, status: true, refunded: true },
+                 pagination: false,
+                 depth: 0,
+                 ...readAs,
+            })
+          : null
+     const invoiceOf = new Map((invoices?.docs ?? []).map((i) => [i.id, i]))
+     const labelOf = new Map(tables.map((t) => [t.id, t.label]))
+     const about = (invoiceId: number | null | undefined) => {
+          const inv = invoiceOf.get(invoiceId ?? 0)
+          return {
+               invoice: inv?.number ?? '',
+               label: labelOf.get(relationId(inv?.table) ?? 0) ?? '',
+               status: inv?.status,
+               refunded: inv?.refunded ?? 0,
+          }
+     }
+     const rows: LedgerRow[] = [
+          ...payments.docs.map((p): LedgerRow => {
+               const inv = about(relationId(p.invoice))
+               return {
+                    key: `p${p.id}`,
+                    kind: 'payment',
+                    number: p.number,
+                    invoice: inv.invoice,
+                    label: inv.label,
+                    method: p.method,
+                    reference: p.reference ?? '',
+                    amount: p.amount,
+                    status:
+                         inv.status === 'refunded'
+                              ? 'refunded'
+                              : inv.refunded > 0
+                                ? 'partlyRefunded'
+                                : 'paid',
+                    by: p.by,
+                    approvedBy: '',
+                    at: p.at,
+               }
+          }),
+          ...refunds.docs.map((r): LedgerRow => {
+               const inv = about(relationId(r.invoice))
+               return {
+                    key: `r${r.id}`,
+                    kind: 'refund',
+                    number: r.number,
+                    invoice: inv.invoice,
+                    label: inv.label,
+                    method: r.method,
+                    reference: r.note ?? '',
+                    amount: -r.amount,
+                    status: 'refund',
+                    by: r.by,
+                    approvedBy: r.approvedBy,
+                    at: r.at,
+               }
+          }),
+     ]
+     return rows.sort((a, b) => b.at.localeCompare(a.at))
+}

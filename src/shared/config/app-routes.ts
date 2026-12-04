@@ -33,6 +33,8 @@ export const APP_ROUTES = {
      /** Billing (Module 3): today's paid invoices (refunds) */
      billing: '/billing',
      cashDrawer: '/billing/drawer',
+     /** Counter → Transactions: today's orders at this branch, filtered (`?tab=&q=&staff=&page=`) */
+     counterTransactions: '/billing/transactions',
      /** One paid invoice's 80 mm receipt, full page (`?print=1` prints it at once) */
      receipt: (number: string) => `/receipt/${encodeURIComponent(number)}`,
      tables: '/tables',

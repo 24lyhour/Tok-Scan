@@ -75,18 +75,27 @@ The owner (org `owner` / `admin`, signed in with email) is **Admin**. Staff have
   device at once. A device's row ends on Exit staff mode, on its own Sign out, or on "sign out every
   staff device"; an ended row makes its pass stop working. "Last active" is written at most every
   5 min. Devices started before the list existed get their row the next time they are used.
+- **Sign-in log (decided 2026-12-04):** every PIN sign-in is saved (`staff-sign-ins`): who, which
+  device, signed in, signed out and how — Sign out / Switch staff, the next person signed in on that
+  device, the 12 h pass ran out, or the device left staff mode. The Staff list has a **Sign-in**
+  column (green "Signed in · 09:12" + device, or "Signed out · 17:05" + how); tapping a name or that
+  cell — or the row's 👁 **View** — opens their detail: role, presence, branch, work shift with its
+  hours (Auto clock-in), sign-in, last active; then the last 30 days day by day: each shift (planned
+  hours, clock in → out, late / left early, worked, breaks, orders served, collected) and each
+  sign-in (in → out, how long, device, how it ended), with the day's time signed in.
 - PINs: 4 digits, unique in a branch, never stored as such — only an HMAC of branch + PIN with the
   server secret (so a PIN can be looked up, and checked as unique, without storing it).
 
 ## 4. Data
 
-| Collection      | Scope  | Fields                                                                                                                                                                                                                |
-| --------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `staff-members` | outlet | name · role · outlet · shiftKey (the shift they work, `''` = none) · autoClock · active · pinDigest (hidden, unique per outlet) · lastActiveAt                                                                        |
-| `staff-shifts`  | outlet | staff · outlet · businessDay · shift {key, name} · mode (auto / manual) · planned {from, to} · clockIn · clockOut · breaks [{start, end}] · status (open / closed) · closedAt · closedBy · report (json)              |
-| `orders`        | —      | `activity[].staff` (→ staff-members) next to the existing `by` name                                                                                                                                                   |
-| `outlets`       | —      | `staffDevices.epoch` (sign out every staff device)                                                                                                                                                                    |
-| `staff-devices` | org    | deviceId (unique, in the pass) · outlet · label · startedBy · startedByName · startedAt · lastSeenAt · staffName · staffAt · endedAt · endedReason (exited / signedOut / signedOutAll). Server-written; managers read |
+| Collection       | Scope  | Fields                                                                                                                                                                                                                |
+| ---------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `staff-members`  | outlet | name · role · outlet · shiftKey (the shift they work, `''` = none) · autoClock · active · pinDigest (hidden, unique per outlet) · lastActiveAt                                                                        |
+| `staff-shifts`   | outlet | staff · outlet · businessDay · shift {key, name} · mode (auto / manual) · planned {from, to} · clockIn · clockOut · breaks [{start, end}] · status (open / closed) · closedAt · closedBy · report (json)              |
+| `orders`         | —      | `activity[].staff` (→ staff-members) next to the existing `by` name                                                                                                                                                   |
+| `outlets`        | —      | `staffDevices.epoch` (sign out every staff device)                                                                                                                                                                    |
+| `staff-sign-ins` | outlet | staff · outlet · deviceId · deviceLabel · signedInAt · signedOutAt · endedHow (signedOut / switched / expired / deviceEnded). Server-written; managers read                                                           |
+| `staff-devices`  | org    | deviceId (unique, in the pass) · outlet · label · startedBy · startedByName · startedAt · lastSeenAt · staffName · staffAt · endedAt · endedReason (exited / signedOut / signedOutAll). Server-written; managers read |
 
 - Staff are never deleted (their name stays on orders): the owner **deactivates** them. Inactive
   staff can't sign in and don't take a plan seat (free trial 3 · Starter 5 · Growth 25 · Premium 50).

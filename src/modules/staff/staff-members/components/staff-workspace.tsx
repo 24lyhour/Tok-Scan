@@ -15,6 +15,7 @@ import type { BranchOption, StaffMemberRow } from '../../types'
 import { StaffMemberFormModal } from '../staff-member/form'
 import { AutoSwitch } from './auto-switch'
 import { RowActions } from './row-actions'
+import { SignInCell, useStaffDetail } from './staff-detail'
 
 const TABS = ['all', 'working', 'inactive'] as const
 type Tab = (typeof TABS)[number]
@@ -54,6 +55,8 @@ export function StaffWorkspace({
      const [editing, setEditing] = useState<{ open: boolean; member?: StaffMemberRow }>({
           open: false,
      })
+     // 👁 View, a name or a Sign-in cell: their detail — shifts and sign-ins, day by day
+     const signInLog = useStaffDetail(branches)
 
      const shown = useMemo(() => {
           const needle = q.trim().toLowerCase()
@@ -95,11 +98,17 @@ export function StaffWorkspace({
                          >
                               {r.name.trim().charAt(0).toUpperCase()}
                          </span>
-                         <span
-                              className={cn('font-semibold', r.active ? 'text-ink' : 'text-ink-3')}
+                         <button
+                              type="button"
+                              onClick={() => signInLog.open(r)}
+                              aria-label={`${copy.view} · ${r.name}`}
+                              className={cn(
+                                   'rounded font-semibold outline-none hover:underline focus-visible:ring-3 focus-visible:ring-brand-300',
+                                   r.active ? 'text-ink' : 'text-ink-3',
+                              )}
                          >
                               {r.name}
-                         </span>
+                         </button>
                     </span>
                ),
           },
@@ -145,6 +154,11 @@ export function StaffWorkspace({
                ),
           },
           {
+               id: 'signIn',
+               header: copy.columns.signIn,
+               cell: (r) => <SignInCell row={r} onOpen={() => signInLog.open(r)} />,
+          },
+          {
                id: 'lastActive',
                header: copy.columns.lastActive,
                className: 'whitespace-nowrap',
@@ -161,9 +175,13 @@ export function StaffWorkspace({
                header: copy.columns.actions,
                srOnlyHeader: true,
                align: 'right',
-               className: 'w-28',
+               className: 'w-36',
                cell: (r) => (
-                    <RowActions row={r} onEdit={() => setEditing({ open: true, member: r })} />
+                    <RowActions
+                         row={r}
+                         onView={() => signInLog.open(r)}
+                         onEdit={() => setEditing({ open: true, member: r })}
+                    />
                ),
           },
      ]
@@ -286,7 +304,7 @@ export function StaffWorkspace({
                          rowKey={(r) => r.id}
                          columns={columns}
                          caption={copy.title}
-                         minWidth="52rem"
+                         minWidth="60rem"
                          empty={rows.length === 0 ? copy.empty : copy.noMatch}
                     />
                </TableCard>
@@ -299,6 +317,7 @@ export function StaffWorkspace({
                     branches={branches}
                     currentBranch={currentBranch}
                />
+               {signInLog.drawer}
           </div>
      )
 }

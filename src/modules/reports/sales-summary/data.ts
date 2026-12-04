@@ -1,8 +1,10 @@
 import 'server-only'
 
 import { getTranslations } from '@/i18n/server'
+import type { OrderingContent, ReportsContent } from '@/i18n/messages'
 import { loadStaffShifts } from '@/modules/staff'
 import { getOrgContext } from '@/modules/tenancy'
+import { APP_ROUTES } from '@/shared/config/app-routes'
 
 import {
      buildSheets,
@@ -12,6 +14,7 @@ import {
      type StaffShiftLine,
 } from '../logic/export-sheets'
 import { parseSummaryFilters } from '../logic/summary-filters'
+import { paymentsOfOrders } from '../server/order-payments'
 import { branchesOf, businessDayOf, loadSalesSummary } from '../server/sales-summary'
 
 type Params = Record<string, string | string[] | undefined>
@@ -21,6 +24,23 @@ const stampOf = (ms: number) =>
      new Date(ms + 7 * 3_600_000).toISOString().slice(0, 16).replace('T', ' ')
 /** "14:05" at the restaurant */
 const clockOf = (ms: number) => stampOf(ms).slice(11)
+
+/** The labels the report's sheets and its Transactions list use */
+function sheetTextsOf(s: ReportsContent['sales'], ordering: OrderingContent): SheetTexts {
+     return {
+          sheets: s.sheets,
+          columns: s.columns,
+          allDay: s.allDay,
+          outside: s.outside,
+          dayTotal: s.dayTotal,
+          grandTotal: s.grandTotal,
+          nobody: s.nobody,
+          noLongerOnMenu: s.noLongerOnMenu,
+          accounts: s.accounts,
+          memo: s.memo,
+          status: ordering.staff.status,
+     }
+}
 
 /**
  * The Sales summary for an address query — what the page shows, the preview previews and the
@@ -54,20 +74,7 @@ export async function salesSummaryFor(params: Params) {
           locale,
      })
 
-     const s = m.sales
-     const texts: SheetTexts = {
-          sheets: s.sheets,
-          columns: s.columns,
-          allDay: s.allDay,
-          outside: s.outside,
-          dayTotal: s.dayTotal,
-          grandTotal: s.grandTotal,
-          nobody: s.nobody,
-          noLongerOnMenu: s.noLongerOnMenu,
-          accounts: s.accounts,
-          memo: s.memo,
-          status: ordering.staff.status,
-     }
+     const texts = sheetTextsOf(m.sales, ordering)
      // Every staff shift of the period (Module 12), in the shifts the filter keeps
      const branchName = new Map(data.outlets.map((o) => [o.id, o.name]))
      const staffShifts: StaffShiftLine[] = (
@@ -117,3 +124,28 @@ export async function salesSummaryFor(params: Params) {
      }
 }
 export type SalesSummaryView = NonNullable<Awaited<ReturnType<typeof salesSummaryFor>>>
+
+/**
+ * Sales Reports → Transactions → Payment (decided 2026-12-04): how each paid order of the list was
+ * paid — "Cash · INV-…", opening its receipt.
+ */
+export async function transactionPayments(view: SalesSummaryView) {
+     const methods = (await getTranslations('billing', view.locale)).m.methods
+     const paid = await paymentsOfOrders(
+          view.payload,
+          view.user,
+          view.organization.id,
+          view.report.orders.map((o) => o.id),
+     )
+     return Object.fromEntries(
+          Object.entries(paid).map(([id, p]) => [
+               Number(id),
+               {
+                    label: [p.method ? methods[p.method] : '', p.invoice]
+                         .filter(Boolean)
+                         .join(' · '),
+                    href: APP_ROUTES.receipt(p.invoice),
+               },
+          ]),
+     )
+}

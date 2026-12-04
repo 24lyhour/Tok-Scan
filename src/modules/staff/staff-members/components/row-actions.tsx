@@ -1,6 +1,6 @@
 'use client'
 
-import { LogOut, Pencil, Power, PowerOff } from 'lucide-react'
+import { Eye, LogOut, Pencil, Power, PowerOff } from 'lucide-react'
 import { useTransition } from 'react'
 import { Button } from 'react-aria-components'
 
@@ -15,8 +15,16 @@ import { closeStaffShift, setStaffActive } from '../staff-member/actions'
 const iconButton =
      'flex size-8 cursor-pointer items-center justify-center rounded-lg text-ink-3 outline-none hover:bg-paper hover:text-ink data-focus-visible:ring-3 data-focus-visible:ring-brand-300 disabled:opacity-50'
 
-/** A team row's actions: Edit · Close shift (when working) · Switch off / on */
-export function RowActions({ row, onEdit }: { row: StaffMemberRow; onEdit: () => void }) {
+/** A team row's actions: 👁 View (their detail) · Edit · Close shift (when working) · Switch off / on */
+export function RowActions({
+     row,
+     onView,
+     onEdit,
+}: {
+     row: StaffMemberRow
+     onView: () => void
+     onEdit: () => void
+}) {
      const { m } = useTranslations('staff')
      const common = useTranslations('common').m
      const [pending, startTransition] = useTransition()
@@ -73,6 +81,15 @@ export function RowActions({ row, onEdit }: { row: StaffMemberRow; onEdit: () =>
 
      return (
           <span className="flex justify-end gap-0.5">
+               <button
+                    type="button"
+                    onClick={onView}
+                    aria-label={`${m.team.view} · ${row.name}`}
+                    title={m.team.view}
+                    className={iconButton}
+               >
+                    <Eye aria-hidden className="size-4" />
+               </button>
                <button
                     type="button"
                     onClick={onEdit}

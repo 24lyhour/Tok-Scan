@@ -138,6 +138,8 @@ export const billing: BillingContent = {
           refundedAll: '已退款',
           refundedPart: '已退 {amount}',
           paidToday: '今日已付',
+          autoTotal: '自动合计',
+          invoices: '发票',
           columns: {
                invoice: '发票',
                table: '桌台',
@@ -208,6 +210,9 @@ export const billing: BillingContent = {
           closeHint: '付款后（余额 $0.00）桌台会自动关闭。',
      },
      tabs: {
+          transactions: '交易记录',
+          transactionsIntro:
+               '本分店今天的所有付款和退款。付款记录不会被修改：退款是单独的一条记录。点击发票可打开收据。',
           label: '账单',
           pos: '收银台 POS',
           orders: '订单',
@@ -304,6 +309,37 @@ export const billing: BillingContent = {
                counted: '实点',
                difference: '差额',
           },
+     },
+     ledger: {
+          tabs: {
+               all: '全部',
+               payments: '付款',
+               refunds: '退款',
+          },
+          search: '搜索交易、发票、餐桌或员工',
+          allMethods: '所有方式',
+          columns: {
+               transaction: '交易',
+               invoice: '发票',
+               table: '餐桌',
+               method: '方式',
+               amount: '金额',
+               status: '状态',
+               by: '操作人',
+               time: '时间',
+          },
+          status: {
+               paid: '已付款',
+               refunded: '已退款',
+               partlyRefunded: '部分退款',
+               refund: '退款',
+          },
+          approved: '✓ {name}',
+          empty: '今天还没有付款。',
+          noMatch: '没有匹配的交易。',
+          collected: '收款',
+          refunded: '退款',
+          net: '净额',
      },
      receipt: {
           metaTitle: '收据 {invoice}',

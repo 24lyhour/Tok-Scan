@@ -8,6 +8,7 @@ import { clockAtRestaurant } from '@/shared/lib/time'
 
 import { cashPair } from '../../drawer/components/drawer-ui'
 import type { PaidInvoice } from '../data'
+import { PaidTodayHeader, type PaidTotals } from './paid-totals'
 import { RefundButton } from './refund-button'
 
 const money = (v: number) => formatMoney(v, 'USD', { cents: true })
@@ -25,7 +26,8 @@ export function cashLine(
 
 /**
  * Today's paid invoices (guide p.11–12): number, table, total, method (cash: what was handed over
- * and the change given back), time — its Receipt (80 mm, to print again) and Refund 🛡
+ * and the change given back), time — its Receipt (80 mm, to print again) and Refund 🛡; Auto total
+ * (a switch) adds today's totals on top
  */
 export function PaidToday({
      paid,
@@ -47,14 +49,24 @@ export function PaidToday({
      receiptLabel: string
 }) {
      const cols = copy.columns
+     // Auto total: today's invoices, what came in and went back, by method
+     const cents = (v: number) => Math.round(v * 100) / 100
+     const totals: PaidTotals = {
+          invoices: paid.length,
+          collected: cents(paid.reduce((s, inv) => s + inv.total, 0)),
+          refunded: cents(paid.reduce((s, inv) => s + inv.refunded, 0)),
+          byMethod: [...new Set(paid.flatMap((inv) => inv.method ?? []))].map((method) => ({
+               method,
+               total: cents(
+                    paid
+                         .filter((inv) => inv.method === method)
+                         .reduce((s, inv) => s + inv.total, 0),
+               ),
+          })),
+     }
      return (
           <section aria-labelledby="paid-today" className="rounded-3xl border border-line bg-white">
-               <h2
-                    id="paid-today"
-                    className="border-b border-line px-4 py-3 font-semibold text-ink"
-               >
-                    {copy.paidToday}
-               </h2>
+               <PaidTodayHeader title={copy.paidToday} totals={totals} />
                {paid.length ? (
                     <div className="overflow-x-auto">
                          <table aria-labelledby="paid-today" className="w-full text-sm">

@@ -2,10 +2,7 @@
  * Staff sign-ins (decided 2026-12-04), pure: how a PIN sign-in stands — still signed in, or ended
  * (and how). A sign-in nobody closed ends by itself when its 12 h pass runs out.
  */
-import {
-     SIGN_IN_HOURS,
-     type SignOutKind,
-} from '../collections/staff-sign-ins/constants'
+import { SIGN_IN_HOURS, type SignOutKind } from '../collections/staff-sign-ins/constants'
 
 const PASS_MS = SIGN_IN_HOURS * 3600_000
 

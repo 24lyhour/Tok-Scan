@@ -1,6 +1,6 @@
 /** English — the source of truth for Staff (Module 12): km and zh must have the same keys. */
 import type { Permission } from '@/modules/core'
-import type { StaffErrorCode, StaffPresence, StaffRole } from '@/modules/staff'
+import type { SignOutKind, StaffErrorCode, StaffPresence, StaffRole } from '@/modules/staff'
 
 export const staff = {
      meta: { title: 'Staff', myShift: 'My shift' },
@@ -36,6 +36,7 @@ export const staff = {
                auto: 'Auto clock-in',
                status: 'Status',
                lastActive: 'Last active',
+               signIn: 'Sign-in',
                actions: 'Actions',
           },
           add: 'Add staff',
@@ -62,6 +63,39 @@ export const staff = {
           closeShiftTitle: 'Close {name}’s shift?',
           closeShiftBody: 'Their end-of-shift report is saved with the time and sales so far.',
           saved: 'Saved',
+          view: 'View details',
+          /** 👁 View: a person's detail (decided 2026-12-04) */
+          detail: {
+               intro: 'Shifts and PIN sign-ins, day by day: the last 30 days.',
+               byHand: 'Clocked in by hand',
+               onShift: 'On shift now',
+               worked: 'Worked {duration}',
+               breaks: 'Breaks {duration}',
+               served: '{count} served',
+               collected: '{amount} collected',
+               empty: 'No shifts or sign-ins in the last 30 days.',
+          },
+          /** Each person's PIN sign-ins on staff devices (decided 2026-12-04) */
+          signIns: {
+               on: 'Signed in · {time}',
+               off: 'Signed out · {time}',
+               none: 'No sign-in yet',
+               how: {
+                    open: 'Still signed in',
+                    signedOut: 'Signed out',
+                    switched: 'Next person signed in',
+                    expired: 'Ended after 12 h',
+                    deviceEnded: 'Device left staff mode',
+               } satisfies Record<SignOutKind | 'open', string>,
+               title: '{name} · sign-ins',
+               intro: 'Each PIN sign-in on a staff device, the last 30 days.',
+               empty: 'No sign-ins in the last 30 days.',
+               now: 'now',
+               dayTotal: '{duration} signed in',
+               view: 'Sign-ins of {name}',
+               loading: 'Loading…',
+               failed: 'Could not load the sign-ins. Try again.',
+          },
      },
      form: {
           addTitle: 'Add staff',

@@ -146,6 +146,9 @@ export type BillingContent = {
           /** `{amount}` */
           refundedPart: string
           paidToday: string
+          /** Paid today: the totals switch, and its invoice count */
+          autoTotal: string
+          invoices: string
           columns: {
                invoice: string
                table: string
@@ -227,7 +230,16 @@ export type BillingContent = {
           /** `{name}` */
           closed: string
      }
-     tabs: { label: string; pos: string; orders: string; pay: string; drawer: string }
+     tabs: {
+          label: string
+          pos: string
+          orders: string
+          pay: string
+          drawer: string
+          /** Today's orders at this branch (decided 2026-12-04) */
+          transactions: string
+          transactionsIntro: string
+     }
      /** /billing/drawer — open, pay in / out, count and close (Module 3 spec §4) */
      drawer: {
           metaTitle: string
@@ -310,6 +322,30 @@ export type BillingContent = {
                counted: string
                difference: string
           }
+     }
+     /** The counter's Transactions tab: today's payments and refunds (decided 2026-12-04) */
+     ledger: {
+          tabs: { all: string; payments: string; refunds: string }
+          search: string
+          allMethods: string
+          columns: {
+               transaction: string
+               invoice: string
+               table: string
+               method: string
+               amount: string
+               status: string
+               by: string
+               time: string
+          }
+          status: { paid: string; refunded: string; partlyRefunded: string; refund: string }
+          /** `{name}` who approved a refund */
+          approved: string
+          empty: string
+          noMatch: string
+          collected: string
+          refunded: string
+          net: string
      }
      /** The printed receipt (80 mm): these, and the guest receipt's labels (`guest`) */
      receipt: {
@@ -478,6 +514,8 @@ export const billing: BillingContent = {
           refundedAll: 'Refunded',
           refundedPart: 'Refunded {amount}',
           paidToday: 'Paid today',
+          autoTotal: 'Auto total',
+          invoices: 'Invoices',
           columns: {
                invoice: 'Invoice',
                table: 'Table',
@@ -549,6 +587,9 @@ export const billing: BillingContent = {
           closeHint: 'The table closes by itself once paid (balance $0.00).',
      },
      tabs: {
+          transactions: 'Transactions',
+          transactionsIntro:
+               'Every payment and refund of today at this branch. A payment is never changed: a refund is its own entry. Tap an invoice to open its receipt.',
           label: 'Billing',
           pos: 'POS',
           orders: 'Orders',
@@ -653,6 +694,37 @@ export const billing: BillingContent = {
                counted: 'Counted',
                difference: 'Difference',
           },
+     },
+     ledger: {
+          tabs: {
+               all: 'All',
+               payments: 'Payments',
+               refunds: 'Refunds',
+          },
+          search: 'Search transaction, invoice, table or staff',
+          allMethods: 'Every method',
+          columns: {
+               transaction: 'Transaction',
+               invoice: 'Invoice',
+               table: 'Table',
+               method: 'Method',
+               amount: 'Amount',
+               status: 'Status',
+               by: 'By',
+               time: 'Time',
+          },
+          status: {
+               paid: 'Paid',
+               refunded: 'Refunded',
+               partlyRefunded: 'Partly refunded',
+               refund: 'Refund',
+          },
+          approved: '✓ {name}',
+          empty: 'No payments yet today.',
+          noMatch: 'No transactions match.',
+          collected: 'Collected',
+          refunded: 'Refunded',
+          net: 'Net',
      },
      receipt: {
           metaTitle: 'Receipt {invoice}',

@@ -13,7 +13,8 @@ import { staffErrorFrom } from '../../server/errors'
 import { pinDigest } from '../../server/pin'
 import { closeShift } from '../../server/shifts'
 import { loadSignIns } from '../../server/sign-ins'
-import type { SignInEntry } from '../../types'
+import { asShiftReport } from '../../logic/shift-sales'
+import type { ShiftEntry, SignInEntry } from '../../types'
 import { type StaffFormState, type StaffResult, validate } from '../../validation/errors'
 import { type StaffMemberField, staffMemberSchema } from '../../validation/staff-member.schema'
 
@@ -219,30 +220,67 @@ export async function closeStaffShift(rawShiftId: unknown): Promise<StaffResult>
      return saved()
 }
 
-/** How far back a person's sign-in log goes */
-const LOG_DAYS_MS = 30 * 24 * 3600_000
+/** How far back a person's detail goes */
+const DETAIL_DAYS_MS = 30 * 24 * 3600_000
 
 /**
- * A staff member's PIN sign-ins, the last 30 days, newest first (decided 2026-12-04): the Staff
- * page's sign-in log, opened from their row.
+ * A staff member's detail (decided 2026-12-04), the last 30 days, newest first: their shifts (clock
+ * in / out, worked, breaks, served, collected) and their PIN sign-ins — the Staff page's 👁 View.
  */
-export async function staffSignIns(
+export async function staffDetail(
      rawId: unknown,
-): Promise<{ ok: true; entries: SignInEntry[] } | { ok: false }> {
+): Promise<{ ok: true; signIns: SignInEntry[]; shifts: ShiftEntry[] } | { ok: false }> {
      const ctx = await owner()
      const id = idSchema.safeParse(rawId)
      if (!ctx || !id.success) return { ok: false }
-     const { totalDocs } = await ctx.payload.count({
+     const { payload, user, organization } = ctx
+     const { totalDocs } = await payload.count({
           collection: 'staff-members',
-          where: { id: { equals: id.data }, tenant: { equals: ctx.organization.id } },
-          user: ctx.user,
+          where: { id: { equals: id.data }, tenant: { equals: organization.id } },
+          user,
           overrideAccess: false,
      })
      if (!totalDocs) return { ok: false }
-     const entries = await loadSignIns(ctx.payload, {
-          organizationId: ctx.organization.id,
-          since: Date.now() - LOG_DAYS_MS,
-          staffId: id.data,
-     })
-     return { ok: true, entries }
+     const since = Date.now() - DETAIL_DAYS_MS
+     const [signIns, shifts] = await Promise.all([
+          loadSignIns(payload, { organizationId: organization.id, since, staffId: id.data }),
+          payload.find({
+               collection: 'staff-shifts',
+               where: {
+                    tenant: { equals: organization.id },
+                    staff: { equals: id.data },
+                    clockIn: { greater_than_equal: new Date(since).toISOString() },
+               },
+               sort: '-clockIn',
+               pagination: false,
+               depth: 0,
+               user,
+               overrideAccess: false,
+          }),
+     ])
+     return {
+          ok: true,
+          signIns,
+          shifts: shifts.docs.map((d) => {
+               const report = d.status === 'closed' ? asShiftReport(d.report) : null
+               return {
+                    id: d.id,
+                    outletId: relationId(d.outlet) ?? 0,
+                    shiftName: d.shift?.name ?? '',
+                    planned:
+                         d.planned?.from && d.planned.to
+                              ? { from: Date.parse(d.planned.from), to: Date.parse(d.planned.to) }
+                              : null,
+                    lateMinutes: report?.lateMinutes ?? null,
+                    earlyMinutes: report?.earlyMinutes ?? null,
+                    clockIn: Date.parse(d.clockIn),
+                    clockOut: d.clockOut ? Date.parse(d.clockOut) : null,
+                    open: d.status === 'open',
+                    workedMinutes: report?.workedMinutes ?? null,
+                    breakMinutes: report?.breakMinutes ?? null,
+                    served: report?.served ?? null,
+                    total: report?.total ?? null,
+               }
+          }),
+     }
 }

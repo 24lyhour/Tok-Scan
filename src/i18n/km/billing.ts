@@ -138,6 +138,8 @@ export const billing: BillingContent = {
           refundedAll: 'បានសងប្រាក់',
           refundedPart: 'បានសង {amount}',
           paidToday: 'បានបង់ថ្ងៃនេះ',
+          autoTotal: 'សរុបស្វ័យប្រវត្តិ',
+          invoices: 'វិក្កយបត្រ',
           columns: {
                invoice: 'វិក្កយបត្រ',
                table: 'តុ',
@@ -208,6 +210,9 @@ export const billing: BillingContent = {
           closeHint: 'តុបិទដោយខ្លួនឯងពេលបង់រួច (សមតុល្យ $0.00)។',
      },
      tabs: {
+          transactions: 'ប្រតិបត្តិការ',
+          transactionsIntro:
+               'ការបង់ប្រាក់ និងការសងប្រាក់វិញទាំងអស់ថ្ងៃនេះនៅសាខានេះ។ ការបង់ប្រាក់មិនត្រូវបានកែប្រែទេ៖ ការសងវិញជាកំណត់ត្រាដាច់ដោយឡែក។ ចុចវិក្កយបត្រ ដើម្បីបើកបង្កាន់ដៃ។',
           label: 'វិក្កយបត្រ',
           pos: 'POS',
           orders: 'ការកុម្ម៉ង់',
@@ -309,6 +314,37 @@ export const billing: BillingContent = {
                counted: 'រាប់បាន',
                difference: 'ខុសគ្នា',
           },
+     },
+     ledger: {
+          tabs: {
+               all: 'ទាំងអស់',
+               payments: 'ការបង់ប្រាក់',
+               refunds: 'ការសងវិញ',
+          },
+          search: 'ស្វែងរកប្រតិបត្តិការ វិក្កយបត្រ តុ ឬបុគ្គលិក',
+          allMethods: 'គ្រប់វិធីបង់',
+          columns: {
+               transaction: 'ប្រតិបត្តិការ',
+               invoice: 'វិក្កយបត្រ',
+               table: 'តុ',
+               method: 'វិធីបង់',
+               amount: 'ចំនួន',
+               status: 'ស្ថានភាព',
+               by: 'ដោយ',
+               time: 'ម៉ោង',
+          },
+          status: {
+               paid: 'បានបង់',
+               refunded: 'បានសងវិញ',
+               partlyRefunded: 'សងវិញខ្លះ',
+               refund: 'ការសងវិញ',
+          },
+          approved: '✓ {name}',
+          empty: 'មិនទាន់មានការបង់ប្រាក់ថ្ងៃនេះទេ។',
+          noMatch: 'គ្មានប្រតិបត្តិការត្រូវគ្នាទេ។',
+          collected: 'ប្រមូលបាន',
+          refunded: 'បានសងវិញ',
+          net: 'សុទ្ធ',
      },
      receipt: {
           metaTitle: 'បង្កាន់ដៃ {invoice}',

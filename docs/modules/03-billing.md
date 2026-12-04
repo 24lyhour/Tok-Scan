@@ -109,6 +109,26 @@ invoice status (#25), rounding (#26), Served → Completed when the bill is paid
     display_ leaves the sidebar. Guest QR orders are unchanged (Pending, accepted on the Orders
     page). Logic: `usesKitchen(outlet)` (ordering rules).
 
+12. **Receipt (decided 2026-12-04, guide p.14 "Receipt", p.28 "80 mm receipts"):** after Confirm, the
+    POS shows **Paid** (`paid=INV-…`): the total, the method, the change to give back ($ / ៛),
+    **Print receipt** and **Next sale**. Print receipt opens `/receipt/{INV-…}?print=1` in a new tab,
+    which prints at once (80 mm page) and closes. The receipt: restaurant, branch, address, phone,
+    VAT TIN; invoice, date, table / Takeaway, cashier, orders; dishes; subtotal, discount (✓ who),
+    service charge, VAT, total, ≈ Riel; method, reference, received and change in $ / ៛, refunded.
+    **Paid today** has a **Receipt** button per invoice (to print again).
+13. **Move table (decided 2026-12-04):** on a table's bill not paid yet. To a **free table**: the same
+    bill, now there. Onto a **table with guests**: every order joins their bill and this table is
+    free (a bill asked for stays asked for). Refused while either bill has a discount (it would cover
+    the other's dishes), or anything on it is paid. Each order's activity says "Moved T03 → T07" /
+    "Joined T07's bill (from T03)". No approval: nothing is taken off.
+14. **Transactions tab (decided 2026-12-04, guide p.12):** `/billing/transactions`, next to Paid
+    today — today's **payments and refunds** at this branch as a ledger (a payment is never
+    changed; a refund is its own entry, negative): transaction (TXN / RFD), invoice (→ its receipt),
+    table, method (+ reference), amount, status (Paid · Partly refunded · Refunded · Refund), who
+    (✓ approver on a refund), time. Tabs All / Payments / Refunds, a method filter and a search;
+    totals collected, refunded, net and by method. Sales Reports → Transactions' **Payment** column
+    shows "Cash · INV-…" and opens the receipt.
+
 ## 2. Rules
 
 - **Who:** the owner, or staff with **Process payments** (Manager, Cashier — guide p.17). The guest
@@ -120,6 +140,10 @@ invoice status (#25), rounding (#26), Served → Completed when the bill is paid
   they are sent; the orders get `paidAt`; when the kitchen marks a paid order Served it goes on to
   Completed and the visit closes by itself (the POS shows "Paid · in the kitchen" until then). A
   paid order is off the bill (no Void): if the kitchen rejects it, refund it from Paid today.
+- **Visits left from an earlier business day (decided 2026-12-04)** are never a table's current
+  visit: new guests (QR or POS) start their own bill, and the table counts as free on the POS. The
+  old bill stays open under **Earlier days** until charged or cancelled. An abandoned visit closes
+  by itself only when nothing is left to pay (it never marks unpaid dishes Completed).
 - **Close table only at $0** (guide p.14 "Close unlocks when balance = $0.00", p.15 "Sessions
   cannot end with an unpaid balance"): staff close a table by hand only when nothing is in progress
   and no served order is left to pay (e.g. every order cancelled). Paying closes it by itself. On the POS, a bill with nothing left to pay (every order cancelled or voided — also a takeaway) gets **🔒 Close** (`closeSettledVisit`).
@@ -149,4 +173,4 @@ invoice status (#25), rounding (#26), Served → Completed when the bill is paid
 - Split and partial payments (Growth plan), Invoice status _Partial_.
 - Several drawers / counters per branch, the drawer per staff shift, a cash-up report in Sales
   Reports.
-- Printed / PDF receipt, receipt verify QR.
+- PDF / emailed receipt, receipt verify QR, printing straight to a printer without the browser dialog.

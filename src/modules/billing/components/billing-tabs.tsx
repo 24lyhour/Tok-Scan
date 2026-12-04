@@ -1,4 +1,4 @@
-import { Calculator, ClipboardList, ReceiptText, Wallet } from 'lucide-react'
+import { Calculator, ClipboardList, ListOrdered, ReceiptText, Wallet } from 'lucide-react'
 
 import { getTranslations } from '@/i18n/server'
 import { getOrgContext } from '@/modules/tenancy'
@@ -9,10 +9,15 @@ import { localizeDigits } from '@/shared/i18n/format'
 import { loadCounterCounts } from '../server/counter-counts'
 
 /**
- * Top of the counter pages: POS · Orders (the Orders page) · Paid today · Cash drawer, each with
+ * Top of the counter pages: POS · Orders (the Orders page) · Paid today · Transactions (today's
+ * orders) · Cash drawer, each with
  * its count — tables with guests, orders in progress, invoices paid today.
  */
-export async function BillingTabs({ active }: { active: 'pos' | 'orders' | 'pay' | 'drawer' }) {
+export async function BillingTabs({
+     active,
+}: {
+     active: 'pos' | 'orders' | 'pay' | 'transactions' | 'drawer'
+}) {
      const [{ m, locale }, counts] = await Promise.all([
           getTranslations('billing'),
           getOrgContext().then(loadCounterCounts),
@@ -43,6 +48,12 @@ export async function BillingTabs({ active }: { active: 'pos' | 'orders' | 'pay'
                          href: APP_ROUTES.billing,
                          icon: ReceiptText,
                          count: count(counts.pay),
+                    },
+                    {
+                         id: 'transactions',
+                         label: m.tabs.transactions,
+                         href: APP_ROUTES.counterTransactions,
+                         icon: ListOrdered,
                     },
                     {
                          id: 'drawer',
