@@ -9,10 +9,14 @@ import { formatDate, formatMoney, interpolate, localizeDigits } from '@/shared/i
 import type { PaymentMethod } from '@/modules/billing/rules'
 
 import type { ShiftCloser } from '../collections/staff-shifts/constants'
+import type { TakenRow } from '../logic/money-taken'
 import type { ShiftReport } from '../logic/shift-sales'
 import { clockLabel, durationLabel } from './staff-ui'
+import { TakenList } from './taken-list'
 
 export type ReportShift = {
+     /** The shift's id (View report loads its transactions) */
+     id?: number
      businessDay: string
      shiftName: string
      clockIn: number
@@ -29,9 +33,12 @@ export function ShiftReportCard({
      staffName,
      shift,
      methods,
+     transactions,
 }: {
      staffName: string
      shift: ReportShift
+     /** Each payment and refund they took in it (null: still loading; absent: not shown) */
+     transactions?: TakenRow[] | null
      /** The payment methods' names (billing's texts) */
      methods: Record<PaymentMethod, string>
 }) {
@@ -129,6 +136,18 @@ export function ShiftReportCard({
                          </div>
                     ))}
                </dl>
+               {transactions !== undefined && (
+                    <div className="mt-4">
+                         <h4 className="mb-2 text-sm font-semibold text-ink">{m.taken.title}</h4>
+                         {transactions === null ? (
+                              <p className="text-sm text-ink-3">{m.taken.loading}</p>
+                         ) : (
+                              <div className="overflow-hidden rounded-xl border border-line">
+                                   <TakenList rows={transactions} methods={methods} paged={false} />
+                              </div>
+                         )}
+                    </div>
+               )}
           </article>
      )
 }

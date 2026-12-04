@@ -22,7 +22,13 @@ import { DrawerLedger } from './components/drawer-ledger'
 import { cashPair, DIFFERENCE_TONE, money, signedMoney } from './components/drawer-ui'
 import { MovementButton } from './components/movement-button'
 import { OpenDrawerButton } from './components/open-drawer-button'
-import { type ClosedDrawer, loadClosedDrawers, loadOpenDrawer, type OpenDrawer } from './data'
+import {
+     type ClosedDrawer,
+     loadClosedDrawers,
+     loadOpenDrawer,
+     loadOtherOpenDrawers,
+     type OpenDrawer,
+} from './data'
 
 export async function cashDrawerMetadata(): Promise<Metadata> {
      const { m } = await getTranslations('billing')
@@ -47,7 +53,11 @@ export async function CashDrawerPage() {
      }
      const { m, locale } = await getTranslations('billing')
      const copy = m.drawer
-     const [open, closed] = await Promise.all([loadOpenDrawer(ctx), loadClosedDrawers(ctx)])
+     const [open, others, closed] = await Promise.all([
+          loadOpenDrawer(ctx),
+          loadOtherOpenDrawers(ctx),
+          loadClosedDrawers(ctx),
+     ])
 
      return (
           <TranslationsProvider namespaces={['billing']}>
@@ -60,19 +70,51 @@ export async function CashDrawerPage() {
                     ) : (
                          <section
                               aria-labelledby="drawer-closed"
-                              className="flex flex-wrap items-center gap-4 rounded-3xl border border-line bg-white p-5"
+                              className="space-y-4 rounded-3xl border border-line bg-white p-5"
                          >
-                              <span className="flex size-12 items-center justify-center rounded-2xl bg-paper text-ink-2">
-                                   <Wallet aria-hidden className="size-6" />
-                              </span>
-                              <div className="min-w-0 flex-1">
-                                   <h2 id="drawer-closed" className="font-semibold text-ink">
-                                        {copy.closedTitle}
-                                   </h2>
-                                   <p className="text-sm text-ink-2">{copy.closedBody}</p>
+                              <div className="flex flex-wrap items-center gap-4">
+                                   <span className="flex size-12 items-center justify-center rounded-2xl bg-paper text-ink-2">
+                                        <Wallet aria-hidden className="size-6" />
+                                   </span>
+                                   <div className="min-w-0 flex-1">
+                                        <h2 id="drawer-closed" className="font-semibold text-ink">
+                                             {copy.closedTitle}
+                                        </h2>
+                                        <p className="text-sm text-ink-2">{copy.closedBody}</p>
+                                   </div>
+                                   <OpenDrawerButton />
                               </div>
-                              <OpenDrawerButton />
+                              {/* A handover (decided 2026-12-04): go on with someone's open drawer */}
+                              {others.length > 0 && (
+                                   <div className="space-y-3 border-t border-line pt-4">
+                                        <div>
+                                             <h3 className="text-sm font-semibold text-ink">
+                                                  {copy.handover}
+                                             </h3>
+                                             <p className="text-sm text-ink-2">
+                                                  {copy.handoverHint}
+                                             </p>
+                                        </div>
+                                        <ul className="flex flex-wrap gap-2">
+                                             {others.map((d) => (
+                                                  <li key={d.id}>
+                                                       <CloseDrawerButton
+                                                            drawerId={d.id}
+                                                            expected={{
+                                                                 usd: d.totals.expected,
+                                                                 khr: d.totals.khr.expected,
+                                                            }}
+                                                            handoverFrom={d.openedBy}
+                                                       />
+                                                  </li>
+                                             ))}
+                                        </ul>
+                                   </div>
+                              )}
                          </section>
+                    )}
+                    {ctx.can.viewReports && others.length > 0 && (
+                         <OtherDrawers drawers={others} locale={locale} copy={copy} />
                     )}
                     <History drawers={closed} locale={locale} copy={copy} />
                </div>
@@ -81,6 +123,59 @@ export async function CashDrawerPage() {
 }
 
 type DrawerCopy = BillingContent['drawer']
+
+/**
+ * Owner / managers: each cashier's open drawer (a drawer per cashier, decided 2026-12-04) — who,
+ * since when, what it should hold — and Close for one left open (count its cash)
+ */
+function OtherDrawers({
+     drawers,
+     locale,
+     copy,
+}: {
+     drawers: OpenDrawer[]
+     locale: Locale
+     copy: DrawerCopy
+}) {
+     return (
+          <section
+               aria-labelledby="drawer-others"
+               className="space-y-3 rounded-3xl border border-line bg-white p-5"
+          >
+               <div>
+                    <h2 id="drawer-others" className="font-semibold text-ink">
+                         {copy.others}
+                    </h2>
+                    <p className="text-sm text-ink-2">{copy.othersHint}</p>
+               </div>
+               <ul className="divide-y divide-line">
+                    {drawers.map((d) => (
+                         <li key={d.id} className="flex flex-wrap items-center gap-3 py-3">
+                              <div className="min-w-0 flex-1">
+                                   <p className="font-semibold text-ink">{d.openedBy}</p>
+                                   <p className="text-sm text-ink-2">
+                                        {interpolate(copy.openSince, {
+                                             time: timeOf(d.openedAt, locale),
+                                             name: plural(locale, d.sales, copy.salesCount),
+                                        })}
+                                   </p>
+                              </div>
+                              <p className="tabular text-right">
+                                   <span className="block text-xs text-ink-3">{copy.expected}</span>
+                                   <span className="font-bold text-ink">
+                                        {cashPair(d.totals.expected, d.totals.khr.expected)}
+                                   </span>
+                              </p>
+                              <CloseDrawerButton
+                                   drawerId={d.id}
+                                   expected={{ usd: d.totals.expected, khr: d.totals.khr.expected }}
+                              />
+                         </li>
+                    ))}
+               </ul>
+          </section>
+     )
+}
 
 /** The open drawer: totals (dollars, Riel), Pay in / out, Close, and its pay ins and outs */
 function OpenDrawerCard({
@@ -108,6 +203,8 @@ function OpenDrawerCard({
                                    time: timeOf(drawer.openedAt, locale),
                                    name: drawer.openedBy,
                               })}
+                              {drawer.continuedFromBy &&
+                                   ` · ${interpolate(copy.continuedFrom, { name: drawer.continuedFromBy })}`}
                          </p>
                     </div>
                     <MovementButton />
@@ -262,6 +359,7 @@ function History({
                          head={
                               <thead>
                                    <tr className="border-b border-line bg-paper/60 text-left text-xs text-ink-3">
+                                        <th className="px-4 py-2 font-medium">{cols.cashier}</th>
                                         <th className="px-4 py-2 font-medium">{cols.opened}</th>
                                         <th className="px-4 py-2 font-medium">{cols.closed}</th>
                                         <th className="px-4 py-2 font-medium">{cols.by}</th>
@@ -288,6 +386,10 @@ function History({
                                    : [['USD', d.difference ?? 0]]
                               return (
                                    <tr key={d.id} className="border-b border-line last:border-0">
+                                        <td className="px-4 py-2 font-medium text-ink">
+                                             {d.openedBy}
+                                             <HandoverNote drawer={d} copy={copy} />
+                                        </td>
                                         <td className="tabular px-4 py-2 whitespace-nowrap">
                                              {formatDate(d.openedAt, locale)} ·{' '}
                                              {timeOf(d.openedAt, locale)}
@@ -343,4 +445,24 @@ function History({
                )}
           </section>
      )
+}
+
+/** "Continued from Dara's drawer" · "Handed to Sophea" (a handover, decided 2026-12-04) */
+function HandoverNote({
+     drawer,
+     copy,
+}: {
+     drawer: Pick<ClosedDrawer, 'continuedFromBy' | 'handedTo'>
+     copy: DrawerCopy
+}) {
+     const lines = [
+          drawer.continuedFromBy &&
+               interpolate(copy.continuedFrom, { name: drawer.continuedFromBy }),
+          drawer.handedTo && interpolate(copy.handedTo, { name: drawer.handedTo }),
+     ].filter(Boolean)
+     return lines.map((line) => (
+          <span key={line as string} className="block text-xs font-normal text-ink-2">
+               {line}
+          </span>
+     ))
 }

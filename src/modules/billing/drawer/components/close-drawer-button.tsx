@@ -1,6 +1,6 @@
 'use client'
 
-import { Banknote, Keyboard, Lock } from 'lucide-react'
+import { ArrowRightLeft, Banknote, Keyboard, Lock } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from 'react-aria-components'
 
@@ -27,43 +27,57 @@ import {
      closeDrawerSchema,
 } from '../../validation/drawer.schema'
 import { type BillingErrorCode, validate } from '../../validation/errors'
-import { closeCashDrawer } from '../actions'
-import { DIFFERENCE_TONE, money, PRIMARY, signedMoney } from './drawer-ui'
+import { closeCashDrawer, continueCashDrawer } from '../actions'
+import { DIFFERENCE_TONE, money, PRIMARY, SECONDARY, signedMoney } from './drawer-ui'
 
 /**
  * "Close drawer": count the dollars and the Riel. Each is checked against what that currency
  * should be (decision 2026-12-03: never mixed at the rate) and shows live — Even, Over or Short,
  * e.g. "Dollars short −$1.00 · Riel even". A difference in either needs a note. The count is done
  * by hand — by notes (the total adds itself up) or by typing the totals — never filled in.
+ * `handoverFrom` (decided 2026-12-04): "Continue {name}'s drawer" — the same count closes that
+ * person's drawer and opens the signed-in person's with the counted cash.
  */
 export function CloseDrawerButton({
      drawerId,
      expected,
+     handoverFrom,
 }: {
      drawerId: number
      /** What should be in it: dollars, Riel */
      expected: { usd: number; khr: number }
+     /** Whose drawer this person goes on with (a handover), instead of closing their own */
+     handoverFrom?: string
 }) {
      const { m } = useTranslations('billing')
      const copy = m.drawer
+     const handover = handoverFrom !== undefined
+     const name = { name: handoverFrom ?? '' }
      return (
           <TokScanFormModal
-               title={copy.closeTitle}
-               description={copy.closeBody}
+               title={handover ? interpolate(copy.continueTitle, name) : copy.closeTitle}
+               description={handover ? copy.continueBody : copy.closeBody}
                placement="center"
                size="lg"
                trigger={
-                    <Button className={PRIMARY}>
-                         <Lock aria-hidden className="size-4" />
-                         {copy.close}
-                    </Button>
+                    handover ? (
+                         <Button className={SECONDARY}>
+                              <ArrowRightLeft aria-hidden className="size-4" />
+                              {interpolate(copy.continue, name)}
+                         </Button>
+                    ) : (
+                         <Button className={PRIMARY}>
+                              <Lock aria-hidden className="size-4" />
+                              {copy.close}
+                         </Button>
+                    )
                }
-               action={closeCashDrawer}
+               action={handover ? continueCashDrawer : closeCashDrawer}
                validate={(data) => validate(closeDrawerSchema, formValues(data))}
                fields={CLOSE_DRAWER_FIELDS}
-               submitLabel={copy.close}
-               pendingLabel={copy.closing}
-               successMessage={copy.closedToast}
+               submitLabel={handover ? copy.continueSubmit : copy.close}
+               pendingLabel={handover ? copy.continuing : copy.closing}
+               successMessage={handover ? copy.continuedToast : copy.closedToast}
                errorText={(code) => m.errors[code]}
           >
                {(form) => <CountFields form={form} drawerId={drawerId} expected={expected} />}

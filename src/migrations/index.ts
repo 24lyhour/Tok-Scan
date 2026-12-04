@@ -27,6 +27,7 @@ import * as migration_20261204_061917_staff_devices from './20261204_061917_staf
 import * as migration_20261204_064427_staff_sign_ins from './20261204_064427_staff_sign_ins';
 import * as migration_20261204_071434_pos_tables from './20261204_071434_pos_tables';
 import * as migration_20261204_081702_guest_tag from './20261204_081702_guest_tag';
+import * as migration_20261204_100731_drawer_handover from './20261204_100731_drawer_handover';
 
 export const migrations = [
   {
@@ -172,6 +173,11 @@ export const migrations = [
   {
     up: migration_20261204_081702_guest_tag.up,
     down: migration_20261204_081702_guest_tag.down,
-    name: '20261204_081702_guest_tag'
+    name: '20261204_081702_guest_tag',
+  },
+  {
+    up: migration_20261204_100731_drawer_handover.up,
+    down: migration_20261204_100731_drawer_handover.down,
+    name: '20261204_100731_drawer_handover'
   },
 ];

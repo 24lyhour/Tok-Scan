@@ -18,6 +18,7 @@ const T: SheetTexts = {
           orders: 'Order list',
           staff: 'Sales by staff',
           collected: 'Collected by staff',
+          payments: 'Payments by staff',
           shifts: 'Staff shifts',
           journal: 'Journal',
      },
@@ -59,7 +60,14 @@ const T: SheetTexts = {
           bills: 'Bills paid',
           collected: 'Collected',
           netTaken: 'Net taken',
+          kind: 'Type',
+          transaction: 'Transaction',
+          invoice: 'Invoice',
+          method: 'Method',
+          amount: 'Amount',
+          takenBy: 'Taken by',
      },
+     kinds: { payment: 'Payment', refund: 'Refund' },
      methods: { cash: 'Cash', khqr: 'KHQR', aba: 'ABA PayWay', card: 'Card', other: 'Other' },
      allDay: 'All day',
      outside: 'Outside shifts',
@@ -132,7 +140,7 @@ describe('buildSheets', () => {
           expect(
                buildSheets(report, ['journal', 'summary'], T, options).map((s) => s.name),
           ).toEqual(['Summary by shift', 'Journal'])
-          expect(buildSheets(report, EXPORT_SHEETS, T, options)).toHaveLength(7)
+          expect(buildSheets(report, EXPORT_SHEETS, T, options)).toHaveLength(8)
      })
 
      it('summary: a row per shift, the day total, the grand total', () => {
@@ -362,6 +370,59 @@ describe('the Collected by staff sheet', () => {
                ['Dara', 3, 25, 15, null, 40, 5, 35],
                ['Owner', 1, null, null, 8.5, 8.5, null, 8.5],
                ['Total', 4, 25, 15, 8.5, 48.5, 5, 43.5],
+          ])
+     })
+})
+
+describe('the Payments by staff sheet', () => {
+     it('a line per payment and refund (refunds minus), with who took it, and the total', () => {
+          const [sheet] = buildSheets(report, ['payments'], T, {
+               multiBranch: false,
+               timeOf: () => '12:00',
+               payments: [
+                    {
+                         day: '2026-12-04',
+                         branch: 'Main',
+                         at: 1,
+                         kind: 'payment',
+                         number: 'TXN-1',
+                         invoice: 'INV-1',
+                         table: 'T1',
+                         eatIn: false,
+                         method: 'cash',
+                         amount: 12,
+                         takenBy: 'Dara',
+                    },
+                    {
+                         day: '2026-12-04',
+                         branch: 'Main',
+                         at: 2,
+                         kind: 'refund',
+                         number: 'RFD-1',
+                         invoice: 'INV-2',
+                         table: '',
+                         eatIn: false,
+                         method: 'khqr',
+                         amount: -3,
+                         takenBy: 'Owner',
+                    },
+               ],
+          })
+          expect(sheet.columns.map((c) => c.header)).toEqual([
+               'Business day',
+               'Time',
+               'Type',
+               'Transaction',
+               'Invoice',
+               'Table',
+               'Method',
+               'Amount',
+               'Taken by',
+          ])
+          expect(sheet.rows.map((r) => r.cells)).toEqual([
+               ['2026-12-04', '12:00', 'Payment', 'TXN-1', 'INV-1', 'T1', 'Cash', 12, 'Dara'],
+               ['2026-12-04', '12:00', 'Refund', 'RFD-1', 'INV-2', 'Takeaway', 'KHQR', -3, 'Owner'],
+               ['Total', '', '', '', '', '', '', 9, ''],
           ])
      })
 })

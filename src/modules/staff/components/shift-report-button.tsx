@@ -7,6 +7,8 @@ import { useTranslations } from '@/i18n/client'
 import type { PaymentMethod } from '@/modules/billing/rules'
 import { ModalBody, TokScanModal } from '@/shared/components/tok-scan-modal'
 
+import type { TakenRow } from '../logic/money-taken'
+import { shiftTransactionsAction } from '../my-shift/actions'
 import { type ReportShift, ShiftReportCard } from './shift-report-card'
 
 /**
@@ -25,11 +27,19 @@ export function ShiftReportButton({
 }) {
      const { m } = useTranslations('staff')
      const [open, setOpen] = useState(false)
+     // Its transactions, loaded when the report is first opened (null: loading)
+     const [transactions, setTransactions] = useState<TakenRow[] | null>(null)
+     const show = () => {
+          setOpen(true)
+          if (transactions === null && shift.id) {
+               void shiftTransactionsAction(shift.id).then((rows) => setTransactions(rows ?? []))
+          }
+     }
      return (
           <>
                <button
                     type="button"
-                    onClick={() => setOpen(true)}
+                    onClick={show}
                     className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line px-2.5 text-xs font-semibold text-ink hover:bg-paper print:hidden"
                >
                     <FileText aria-hidden className="size-3.5" />
@@ -42,7 +52,12 @@ export function ShiftReportButton({
                     description={m.report.title}
                >
                     <ModalBody>
-                         <ShiftReportCard staffName={staffName} shift={shift} methods={methods} />
+                         <ShiftReportCard
+                              staffName={staffName}
+                              shift={shift}
+                              methods={methods}
+                              transactions={shift.id ? transactions : undefined}
+                         />
                     </ModalBody>
                </TokScanModal>
           </>

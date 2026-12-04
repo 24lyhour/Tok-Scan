@@ -195,6 +195,8 @@ export const staff: StaffContent = {
           exitSubmit: '退出员工模式',
      },
      myShift: {
+          drawerOpen: '您的钱箱仍在开启中。关闭班次前，请先清点现金并关闭钱箱。',
+          drawerOpenLink: '关闭我的钱箱',
           hello: '您好，{name}',
           noShift: '无固定班次',
           autoChip: '自动打卡',
@@ -240,6 +242,22 @@ export const staff: StaffContent = {
           },
           history: '我最近的班次',
           historyEmpty: '已结束的班次及其报告会显示在这里。',
+     },
+     taken: {
+          title: '交易明细',
+          empty: '尚无收款。',
+          columns: {
+               time: '时间',
+               number: '交易号',
+               invoice: '发票',
+               where: '桌台',
+               method: '方式',
+               amount: '金额',
+          },
+          takeaway: '外带',
+          dineIn: '堂食',
+          refund: '退款',
+          loading: '正在加载交易…',
      },
      report: {
           title: '交班报告',

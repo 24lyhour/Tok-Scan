@@ -22,6 +22,7 @@ import { formatMoney, formatTime, interpolate, localizeDigits } from '@/shared/i
 import { cn } from '@/shared/lib/utils'
 
 import { ShiftReportCard } from '../components/shift-report-card'
+import { TakenList } from '../components/taken-list'
 import { clockLabel, durationLabel, PresencePill, RoleChip } from '../components/staff-ui'
 import { ShiftButtons } from './components/shift-buttons'
 import { loadMyShift } from './data'
@@ -117,6 +118,18 @@ export async function MyShiftPage() {
                                    m={m}
                               />
                          </div>
+
+                         {current && view.drawerOpen && (
+                              <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-saffron-50 px-3 py-2 text-sm text-ink">
+                                   <span className="min-w-0 flex-1">{copy.drawerOpen}</span>
+                                   <Link
+                                        href={APP_ROUTES.cashDrawer}
+                                        className="font-semibold text-brand-700 underline"
+                                   >
+                                        {copy.drawerOpenLink}
+                                   </Link>
+                              </p>
+                         )}
 
                          <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
                               <div className="space-y-1">
@@ -257,6 +270,12 @@ export async function MyShiftPage() {
                                    </dl>
                               )}
                               <p className="text-xs text-ink-3">{copy.money.note}</p>
+                              <TableCard>
+                                   <h3 className="px-4 pt-3 pb-2 text-sm font-semibold text-ink">
+                                        {m.taken.title}
+                                   </h3>
+                                   <TakenList rows={current.transactions} methods={methods} />
+                              </TableCard>
                          </section>
                     )}
 
@@ -383,6 +402,7 @@ export async function MyShiftPage() {
                                              staffName={member.name}
                                              shift={shift}
                                              methods={methods}
+                                             transactions={shift.transactions}
                                         />
                                    ))}
                               </div>

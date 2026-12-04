@@ -206,6 +206,9 @@ export const staff = {
           exitSubmit: 'Exit staff mode',
      },
      myShift: {
+          drawerOpen:
+               'Your cash drawer is still open. Count the cash and close it before you close your shift.',
+          drawerOpenLink: 'Close my drawer',
           hello: 'Hello, {name}',
           noShift: 'No fixed shift',
           autoChip: 'Auto clock-in',
@@ -253,6 +256,23 @@ export const staff = {
           },
           history: 'My last shifts',
           historyEmpty: 'Your closed shifts and their reports appear here.',
+     },
+     /** Each payment / refund a person took (My shift, end-of-shift report) */
+     taken: {
+          title: 'Transactions',
+          empty: 'No payments taken yet.',
+          columns: {
+               time: 'Time',
+               number: 'Transaction',
+               invoice: 'Invoice',
+               where: 'Table',
+               method: 'Method',
+               amount: 'Amount',
+          },
+          takeaway: 'Takeaway',
+          dineIn: 'Dine-in',
+          refund: 'Refund',
+          loading: 'Loading the transactions…',
      },
      report: {
           title: 'End-of-shift report',

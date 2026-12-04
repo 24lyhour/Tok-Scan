@@ -188,6 +188,14 @@ export function DrawersReport({
                                                   <span className="block text-xs text-ink-2">
                                                        {d.openedBy}
                                                   </span>
+                                                  {/* A handover (decided 2026-12-04) */}
+                                                  {d.continuedFromBy && (
+                                                       <span className="mt-0.5 block w-fit rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">
+                                                            {interpolate(copy.continuedFrom, {
+                                                                 name: d.continuedFromBy,
+                                                            })}
+                                                       </span>
+                                                  )}
                                              </td>
                                              <td className="py-2 pr-3 whitespace-nowrap">
                                                   {d.closedAt ? (
@@ -198,6 +206,13 @@ export function DrawersReport({
                                                             <span className="block text-xs text-ink-2">
                                                                  {d.closedBy}
                                                             </span>
+                                                            {d.handedTo && (
+                                                                 <span className="mt-0.5 block w-fit rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">
+                                                                      {interpolate(copy.handedTo, {
+                                                                           name: d.handedTo,
+                                                                      })}
+                                                                 </span>
+                                                            )}
                                                        </>
                                                   ) : (
                                                        <span className="rounded-full bg-saffron-100 px-2 py-0.5 text-xs font-semibold text-ink">

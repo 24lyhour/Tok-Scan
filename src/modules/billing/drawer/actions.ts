@@ -7,7 +7,7 @@ import { getOrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formValues } from '@/shared/lib/validation'
 
-import { addMovement, closeDrawer, openDrawer } from '../server/drawer'
+import { addMovement, closeDrawer, continueDrawer, openDrawer } from '../server/drawer'
 import {
      type CloseDrawerField,
      closeDrawerSchema,
@@ -79,11 +79,38 @@ export async function closeCashDrawer(
      const result = validate(closeDrawerSchema, formValues(formData))
      if (!result.ok) return { status: 'error', fieldErrors: result.fieldErrors }
 
-     const closed = await closeDrawer(ctx, drawerId.data, result.data)
+     // The owner and managers may close anyone's open drawer (a cashier who left without closing)
+     const closed = await closeDrawer(ctx, drawerId.data, result.data, {
+          anyDrawer: ctx.can.viewReports,
+     })
      if (!closed.ok) {
           return closed.field
                ? { status: 'error', fieldErrors: { [closed.field]: closed.error } }
                : { status: 'error', formError: closed.error }
+     }
+     refresh()
+     return { status: 'idle' }
+}
+
+/**
+ * "Continue {name}'s drawer": count the cash in another person's open drawer — it closes with that
+ * count and the signed-in person's opens with it (a handover)
+ */
+export async function continueCashDrawer(
+     _prev: BillingFormState<CloseDrawerField>,
+     formData: FormData,
+): Promise<BillingFormState<CloseDrawerField>> {
+     const ctx = await cashierContext()
+     const drawerId = drawerIdSchema.safeParse(formData.get('drawerId'))
+     if (!ctx || !drawerId.success) return { status: 'error', formError: 'generic' }
+     const result = validate(closeDrawerSchema, formValues(formData))
+     if (!result.ok) return { status: 'error', fieldErrors: result.fieldErrors }
+
+     const taken = await continueDrawer(ctx, drawerId.data, result.data)
+     if (!taken.ok) {
+          return taken.field
+               ? { status: 'error', fieldErrors: { [taken.field]: taken.error } }
+               : { status: 'error', formError: taken.error }
      }
      refresh()
      return { status: 'idle' }

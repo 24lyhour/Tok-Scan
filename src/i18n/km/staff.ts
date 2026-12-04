@@ -196,6 +196,8 @@ export const staff: StaffContent = {
           exitSubmit: 'ចាកចេញពីរបៀបបុគ្គលិក',
      },
      myShift: {
+          drawerOpen: 'ថតប្រាក់របស់អ្នកនៅតែបើក។ សូមរាប់សាច់ប្រាក់ ហើយបិទវា មុនពេលបិទវេនរបស់អ្នក។',
+          drawerOpenLink: 'បិទថតប្រាក់របស់ខ្ញុំ',
           hello: 'សួស្ដី {name}',
           noShift: 'គ្មានវេនថេរ',
           autoChip: 'ចូលវេនស្វ័យប្រវត្តិ',
@@ -242,6 +244,22 @@ export const staff: StaffContent = {
           },
           history: 'វេនចុងក្រោយរបស់ខ្ញុំ',
           historyEmpty: 'វេនដែលបានបិទ និងរបាយការណ៍របស់វានឹងបង្ហាញនៅទីនេះ។',
+     },
+     taken: {
+          title: 'ប្រតិបត្តិការ',
+          empty: 'មិនទាន់មានការបង់ប្រាក់ទេ។',
+          columns: {
+               time: 'ម៉ោង',
+               number: 'ប្រតិបត្តិការ',
+               invoice: 'វិក្កយបត្រ',
+               where: 'តុ',
+               method: 'វិធីបង់',
+               amount: 'ចំនួន',
+          },
+          takeaway: 'ខ្ចប់យកទៅ',
+          dineIn: 'ញ៉ាំនៅហាង',
+          refund: 'សងប្រាក់វិញ',
+          loading: 'កំពុងផ្ទុកប្រតិបត្តិការ…',
      },
      report: {
           title: 'របាយការណ៍ចុងវេន',

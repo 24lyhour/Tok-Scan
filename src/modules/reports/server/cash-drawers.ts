@@ -30,6 +30,8 @@ export type DrawerReportRow = Pick<
      | 'difference'
      | 'differenceKhr'
      | 'note'
+     | 'handedTo'
+     | 'continuedFromBy'
 > & { outletId: number }
 
 /**
@@ -82,5 +84,7 @@ export async function loadDrawerReport(
           difference: d.difference,
           differenceKhr: d.differenceKhr,
           note: d.note,
+          handedTo: d.handedTo,
+          continuedFromBy: d.continuedFromBy,
      }))
 }

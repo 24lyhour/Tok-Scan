@@ -22,7 +22,7 @@ import { canRefund, refundableLeft, statusAfterRefund } from '../logic/refund'
 import type { BillingErrorCode } from '../validation/errors'
 import { approve } from './approve'
 import { loadVisitBill } from './bill'
-import { findOpenDrawer, loadDrawerActivity } from './drawer'
+import { findOpenDrawer, holderOf, loadDrawerActivity } from './drawer'
 
 /** Someone at the counter: the caller checked they may take payments */
 export type Counter = Pick<
@@ -407,6 +407,8 @@ export async function refundPayment(
                  payload,
                  { organizationId: organization.id, outletId: outlet.id },
                  { overrideAccess: true },
+                 // The cash goes back from the drawer of whoever is at the till
+                 holderOf(ctx),
             )
           : null
      if (cash && !drawer) return { ok: false, error: 'drawerClosed' }

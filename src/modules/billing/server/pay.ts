@@ -20,7 +20,7 @@ import {
 import type { SplitPart } from '../validation/billing.schema'
 import type { BillingErrorCode } from '../validation/errors'
 import { loadVisitBill } from './bill'
-import { findOpenDrawer, loadDrawerActivity } from './drawer'
+import { findOpenDrawer, holderOf, loadDrawerActivity } from './drawer'
 
 export type PayResult =
      | {
@@ -68,7 +68,7 @@ async function nextInvoiceNumber({ payload, organization }: Payer, now: Date) {
  * "Confirm cash / KHQR / card / other" (Module 3 spec §1–2, §6), for a payer already allowed to
  * take payments: bills the visit's served orders not paid yet, less the visit's discount — refused
  * while an order is still in progress, when too little cash was received, or when cash is taken
- * with the branch's drawer closed (§4). KHQR, card and other are confirmed by staff (they checked
+ * with their own drawer closed (§4; a drawer per cashier). KHQR, card and other are confirmed by staff (they checked
  * the bank app or terminal; bank callbacks come with Module 4). Saves the invoice (Paid) and the
  * payment (the ledger; cash into the open drawer), marks the orders paid, then closes the visit:
  * its served orders become Completed and the table is free. Invoice, payment and paid orders are
@@ -116,7 +116,10 @@ export async function payBill(
      }
      // Cash goes into the branch's open drawer (Module 3 spec §4)
      const scope = { organizationId: organization.id, outletId: outlet.id }
-     const drawer = cash ? await findOpenDrawer(payload, scope, { overrideAccess: true }) : null
+     // Their own drawer (a drawer per cashier, decided 2026-12-04)
+     const drawer = cash
+          ? await findOpenDrawer(payload, scope, { overrideAccess: true }, holderOf(payer))
+          : null
      if (cash && !drawer) return { ok: false, error: 'drawerClosed' }
      // Change in Riel: only the Riel the drawer holds (with what the guest just handed over)
      if (drawer && change.khr > 0 && cash) {

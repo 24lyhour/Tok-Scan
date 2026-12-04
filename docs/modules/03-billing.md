@@ -173,6 +173,26 @@ invoice status (#25), rounding (#26), Served → Completed when the bill is paid
     dropped, and drafts over a day old go. The New sale's Name or number is kept with its cart.
     Nothing is saved on the server before Confirm.
 
+20. **A drawer per cashier (decided 2026-12-04):** each staff member opens, works and closes
+    **their own** cash drawer (the owner and admins share one). Only their cash payments, cash
+    refunds and pay ins / outs go into it, so closing it is that person's cash-up; switching
+    cashier = the first closes theirs, the next opens theirs. One open drawer per branch and person
+    (`openKey` = `<branch>:s<staff>` or `<branch>:owner`; drawers opened before, keyed by the
+    branch alone, still count for whoever opened them). The owner and managers also see
+    **Other open drawers** (who, since, expected) and can close one a cashier left open; the
+    history lists everyone's drawers for them, a cashier's own for a cashier. My shift warns a
+    cashier whose drawer is still open. **On a cashier's device, Paid today, Transactions and the
+    Paid today badge show only what they took** (`staff` on invoices, payments, refunds); the
+    owner and managers see the whole branch.
+21. **Drawer handover (decided 2026-12-04 — who comes and goes is not planned):** while a person's
+    own drawer is closed, the Cash drawer page lists the branch's other open drawers with
+    **Continue {name}'s drawer**. The incoming cashier counts its cash (the same count as Close:
+    notes or totals, expected shown, a note when over / short). That drawer closes with the count —
+    closed by them, `handedTo` / `handedToStaff` them — and theirs opens with the counted dollars
+    and Riel as its float (`continuedFrom` / `continuedFromBy`). The close only happens while the
+    drawer is still open, so two devices can't hand it over twice. Both drawers show "Handed to …"
+    / "Continued from …'s drawer" in the drawer history and in **Sales Reports → Cash drawers**.
+
 ## 2. Rules
 
 - **A payment is one database transaction (decided 2026-12-04):** the invoice, its payment and the
@@ -221,6 +241,5 @@ invoice status (#25), rounding (#26), Served → Completed when the bill is paid
 - Payment methods, discounts and refunds in Sales Reports (they still read the orders).
 - Split by items into separate invoices (one per guest), and an invoice left part-paid
   (status _Partial_): a split payment is paid in full at once.
-- Several drawers / counters per branch, the drawer per staff shift, a cash-up report in Sales
-  Reports.
+- Several physical counters per branch (a drawer per cashier is done, item 20).
 - PDF / emailed receipt, receipt verify QR, printing straight to a printer without the browser dialog.

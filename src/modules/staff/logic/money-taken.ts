@@ -9,6 +9,22 @@ import { PAYMENT_METHODS, type PaymentMethod } from '@/modules/billing/rules'
 export type TakenPayment = { invoice: number; method: PaymentMethod; amount: number }
 export type TakenRefund = { method: PaymentMethod; amount: number }
 
+/** One line of what a person took (My shift, the end-of-shift report): a payment, or a refund (−) */
+export type TakenRow = {
+     key: string
+     kind: 'payment' | 'refund'
+     at: number
+     /** TXN-… / RFD-… */
+     number: string
+     invoice: string
+     /** The table's label; '' = no table (then `eatIn`: Dine-in, else Takeaway) */
+     table: string
+     eatIn: boolean
+     method: PaymentMethod
+     /** Refunds negative */
+     amount: number
+}
+
 export type MoneyTaken = {
      /** Bills paid (a split payment is one bill) */
      bills: number

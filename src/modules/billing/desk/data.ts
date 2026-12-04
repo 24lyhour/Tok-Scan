@@ -1,5 +1,7 @@
 import 'server-only'
 
+import type { Where } from 'payload'
+
 import { loadOutletOrders, type StaffOrder } from '@/modules/ordering'
 import { isEarlierVisit, startOfRestaurantDay } from '@/modules/ordering/rules'
 import type { OrgContext } from '@/modules/tenancy'
@@ -101,7 +103,15 @@ export type PaidInvoice = {
      cash: { received: number; receivedKhr: number; change: number; changeKhr: number } | null
 }
 
-type Ctx = Pick<OrgContext, 'payload' | 'user' | 'organization' | 'outlet'>
+type Ctx = Pick<OrgContext, 'payload' | 'user' | 'organization' | 'outlet'> &
+     Partial<Pick<OrgContext, 'member' | 'can'>>
+
+/**
+ * A cashier sees only what they took (decided 2026-12-04): their invoices, payments and refunds.
+ * The owner and managers see the whole branch.
+ */
+export const onlyMine = ({ member, can }: Ctx): Where =>
+     member && can && !can.viewReports ? { staff: { equals: member.id } } : {}
 
 const readAsOf = ({ user }: Ctx) => ({ user, overrideAccess: false }) as const
 const scopeOf = ({ organization, outlet }: Ctx) => ({
@@ -338,11 +348,12 @@ export async function loadPaidToday(ctx: Ctx): Promise<PaidInvoice[]> {
                collection: 'invoices',
                where: {
                     ...scope,
+                    ...onlyMine(ctx),
                     status: { in: ['paid', 'refunded'] },
                     paidAt: { greater_than_equal: startOfRestaurantDay().toISOString() },
                },
                sort: '-paidAt',
-               limit: 100,
+               pagination: false,
                depth: 0,
                ...readAs,
           }),
@@ -458,7 +469,7 @@ export async function loadLedgerToday(ctx: Ctx): Promise<LedgerRow[]> {
      const [payments, refunds, tables] = await Promise.all([
           payload.find({
                collection: 'payments',
-               where: { ...scope, at: since },
+               where: { ...scope, ...onlyMine(ctx), at: since },
                sort: '-at',
                pagination: false,
                depth: 0,
@@ -466,7 +477,7 @@ export async function loadLedgerToday(ctx: Ctx): Promise<LedgerRow[]> {
           }),
           payload.find({
                collection: 'refunds',
-               where: { ...scope, at: since },
+               where: { ...scope, ...onlyMine(ctx), at: since },
                sort: '-at',
                pagination: false,
                depth: 0,

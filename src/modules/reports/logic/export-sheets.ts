@@ -14,6 +14,7 @@ export const EXPORT_SHEETS = [
      'orders',
      'staff',
      'collected',
+     'payments',
      'shifts',
      'journal',
 ] as const
@@ -72,7 +73,15 @@ export type SheetTexts = {
           bills: string
           collected: string
           netTaken: string
+          kind: string
+          transaction: string
+          invoice: string
+          method: string
+          amount: string
+          takenBy: string
      }
+     /** A payments line's kind */
+     kinds: { payment: string; refund: string }
      /** The payment methods' names (Collected by staff) */
      methods: Record<PaymentMethod, string>
      allDay: string
@@ -108,6 +117,24 @@ export type StaffShiftLine = {
      total: number | null
      /** The money they took (null: still open, or a report saved before 2026-12-04) */
      money?: MoneyTaken | null
+}
+
+/** One payment or refund of the period (the "Payments" sheet), who took it */
+export type PaymentLine = {
+     day: string
+     branch: string
+     at: number
+     kind: 'payment' | 'refund'
+     /** TXN-… / RFD-… */
+     number: string
+     invoice: string
+     /** '' = no table (then `eatIn`: Dine-in, else Takeaway) */
+     table: string
+     eatIn: boolean
+     method: PaymentMethod
+     /** Refunds negative */
+     amount: number
+     takenBy: string
 }
 
 /** One person's money in the period (the "Collected by staff" sheet): who, then what they took */
@@ -146,6 +173,7 @@ export function buildSheets(
           timeOf,
           staffShifts = [],
           collected = [],
+          payments = [],
      }: {
           multiBranch: boolean
           timeOf: (ms: number) => string
@@ -153,6 +181,8 @@ export function buildSheets(
           staffShifts?: readonly StaffShiftLine[]
           /** The money each person took (the "Collected by staff" sheet) */
           collected?: readonly CollectedLine[]
+          /** Every payment and refund (the "Payments" sheet) */
+          payments?: readonly PaymentLine[]
      },
 ): Sheet[] {
      const c = t.columns
@@ -320,6 +350,51 @@ export function buildSheets(
                     ],
                }
           },
+          payments: () => ({
+               columns: [
+                    text(c.day),
+                    ...branchColumn,
+                    text(c.time),
+                    text(c.kind),
+                    text(c.transaction),
+                    text(c.invoice),
+                    text(c.table),
+                    text(c.method),
+                    money(c.amount),
+                    text(c.takenBy),
+               ],
+               rows: [
+                    ...payments.map((l) => ({
+                         cells: [
+                              l.day,
+                              ...branch(l.branch),
+                              timeOf(l.at),
+                              t.kinds[l.kind],
+                              l.number,
+                              l.invoice,
+                              l.table || (l.eatIn && c.dining ? c.dining : c.takeaway),
+                              t.methods[l.method],
+                              l.amount,
+                              l.takenBy,
+                         ],
+                    })),
+                    {
+                         cells: [
+                              t.grandTotal,
+                              ...branch(''),
+                              '',
+                              '',
+                              '',
+                              '',
+                              '',
+                              '',
+                              sumOf(payments.map((l) => l.amount)),
+                              '',
+                         ],
+                         style: 'total' as const,
+                    },
+               ],
+          }),
           shifts: () => {
                // The money they took: only when a shift of the period has it (reports saved
                // before 2026-12-04 don't), a column per method used

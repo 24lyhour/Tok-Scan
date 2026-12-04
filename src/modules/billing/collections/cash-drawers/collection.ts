@@ -8,7 +8,8 @@ import { DRAWER_STATUSES } from './constants'
  * Cash drawers (Module 3 spec §4): each opening of a branch's drawer — the float it started with,
  * who opened it and when; once closed, the cash counted and what was expected (float + cash sales
  * + pay ins − pay outs − cash refunds) with the difference — dollars and Riel each on their own
- * (rows closed before 2026-12-03: one total, Riel counted at the day's rate). Outlet-scoped. Written
+ * (rows closed before 2026-12-03: one total, Riel counted at the day's rate). A drawer handed over
+ * to the next cashier names them; the one it went on as names it. Outlet-scoped. Written
  * only by tok-scan's server after it checked who may take payments; never deleted.
  */
 export const CashDrawers: CollectionConfig = {
@@ -63,5 +64,14 @@ export const CashDrawers: CollectionConfig = {
           { name: 'expectedKhr', type: 'number' },
           { name: 'differenceKhr', type: 'number' },
           { name: 'note', type: 'textarea' },
+          /**
+           * Handover (decided 2026-12-04): the next cashier counted this drawer's cash and went on
+           * with it — this one closed with their count, theirs opened with that cash as its float
+           */
+          { name: 'handedTo', type: 'text' },
+          { name: 'handedToStaff', type: 'relationship', relationTo: 'staff-members' },
+          /** On the drawer that went on: the one it continued, and who held it */
+          { name: 'continuedFrom', type: 'relationship', relationTo: 'cash-drawers' },
+          { name: 'continuedFromBy', type: 'text' },
      ],
 }

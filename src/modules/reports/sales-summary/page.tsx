@@ -440,6 +440,53 @@ export async function SalesSummaryPage({
                               )}
                               <p className="mt-3 text-xs text-ink-3">{s.collectedNote}</p>
                          </ReportCard>
+                         {/* Every payment and refund, one per line, with who took it (one person's: ?taker=) */}
+                         <ReportCard title={s.sheets.payments}>
+                              <form
+                                   method="get"
+                                   action={base}
+                                   className="mb-3 flex flex-wrap items-end gap-2"
+                              >
+                                   {[...new URLSearchParams(query)].map(([key, value], i) => (
+                                        <input
+                                             key={`${key}-${i}`}
+                                             type="hidden"
+                                             name={key}
+                                             value={value}
+                                        />
+                                   ))}
+                                   <label className="space-y-1 text-xs font-medium text-ink-2">
+                                        <span className="block">{s.taker}</span>
+                                        <select
+                                             name="taker"
+                                             defaultValue={view.taker}
+                                             className={cn(inputClass, 'h-10 w-56')}
+                                        >
+                                             <option value="">{s.everyone}</option>
+                                             {view.takers.map((name) => (
+                                                  <option key={name} value={name}>
+                                                       {name}
+                                                  </option>
+                                             ))}
+                                        </select>
+                                   </label>
+                                   <button
+                                        type="submit"
+                                        className="h-10 rounded-xl bg-ink px-4 text-sm font-semibold text-white hover:bg-ink-2"
+                                   >
+                                        {s.show}
+                                   </button>
+                              </form>
+                              {sheet('payments') && sheet('payments')!.rows.length > 1 ? (
+                                   <SheetTable
+                                        sheet={sheet('payments')!}
+                                        label={s.sheets.payments}
+                                   />
+                              ) : (
+                                   <p className="text-sm text-ink-3">{s.paymentsEmpty}</p>
+                              )}
+                              <p className="mt-3 text-xs text-ink-3">{s.paymentsNote}</p>
+                         </ReportCard>
                          {empty ? (
                               <Note>{s.empty}</Note>
                          ) : (

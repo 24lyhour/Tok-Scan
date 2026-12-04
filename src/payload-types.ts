@@ -825,6 +825,10 @@ export interface CashDrawer {
   expectedKhr?: number | null;
   differenceKhr?: number | null;
   note?: string | null;
+  handedTo?: string | null;
+  handedToStaff?: (number | null) | StaffMember;
+  continuedFrom?: (number | null) | CashDrawer;
+  continuedFromBy?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1623,6 +1627,10 @@ export interface CashDrawersSelect<T extends boolean = true> {
   expectedKhr?: T;
   differenceKhr?: T;
   note?: T;
+  handedTo?: T;
+  handedToStaff?: T;
+  continuedFrom?: T;
+  continuedFromBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }

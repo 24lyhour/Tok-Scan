@@ -5,13 +5,15 @@ import type { CashDrawer } from '@/payload-types'
 
 import type { CashCurrency, MovementKind } from '../collections/cash-movements/constants'
 import type { DrawerTotals } from '../logic/drawer'
-import { findOpenDrawer, loadDrawerActivity } from '../server/drawer'
+import { findOpenDrawer, findOpenDrawers, holderOf, loadDrawerActivity } from '../server/drawer'
 
 /** The open drawer, as the Cash drawer page and the Billing page show it */
 export type OpenDrawer = {
      id: number
      openedAt: string
      openedBy: string
+     /** A handover: whose drawer it went on from */
+     continuedFromBy: string | null
      totals: DrawerTotals
      /** Cash payments taken into it */
      sales: number
@@ -40,6 +42,7 @@ export type ClosedDrawer = Pick<
      CashDrawer,
      | 'id'
      | 'openedAt'
+     | 'openedBy'
      | 'closedAt'
      | 'closedBy'
      | 'float'
@@ -51,21 +54,51 @@ export type ClosedDrawer = Pick<
      | 'expectedKhr'
      | 'differenceKhr'
      | 'note'
+     | 'handedTo'
+     | 'continuedFromBy'
 >
 
-type Reader = Pick<OrgContext, 'payload' | 'user' | 'organization' | 'outlet'>
+type Reader = Pick<OrgContext, 'payload' | 'user' | 'organization' | 'outlet' | 'member' | 'can'>
 
-/** The branch's open drawer with its running totals and pay ins / outs, or null when closed */
-export async function loadOpenDrawer({
-     payload,
-     user,
-     organization,
-     outlet,
-}: Reader): Promise<OpenDrawer | null> {
+/**
+ * The signed-in person's open drawer (a drawer per cashier, decided 2026-12-04) with its running
+ * totals and pay ins / outs, or null when theirs is closed
+ */
+export async function loadOpenDrawer(reader: Reader): Promise<OpenDrawer | null> {
+     const { payload, user, organization, outlet } = reader
+     const scope = { organizationId: organization.id, outletId: outlet.id }
+     const drawer = await findOpenDrawer(
+          payload,
+          scope,
+          { user, overrideAccess: false },
+          holderOf(reader),
+     )
+     return drawer ? describeDrawer(reader, drawer) : null
+}
+
+/**
+ * The branch's other open drawers (each cashier's). The owner and managers always see them — what
+ * each should hold, Close for one a cashier left open. Everyone else only while their own is
+ * closed: to go on with one (a handover, decided 2026-12-04).
+ */
+export async function loadOtherOpenDrawers(reader: Reader): Promise<OpenDrawer[]> {
+     const { payload, user, organization, outlet } = reader
      const scope = { organizationId: organization.id, outletId: outlet.id }
      const readAs = { user, overrideAccess: false } as const
-     const drawer = await findOpenDrawer(payload, scope, readAs)
-     if (!drawer) return null
+     const [mine, all] = await Promise.all([
+          findOpenDrawer(payload, scope, readAs, holderOf(reader)),
+          findOpenDrawers(payload, scope, readAs),
+     ])
+     if (mine && !reader.can.viewReports) return []
+     return Promise.all(all.filter((d) => d.id !== mine?.id).map((d) => describeDrawer(reader, d)))
+}
+
+async function describeDrawer(
+     { payload, user, organization, outlet }: Reader,
+     drawer: CashDrawer,
+): Promise<OpenDrawer> {
+     const scope = { organizationId: organization.id, outletId: outlet.id }
+     const readAs = { user, overrideAccess: false } as const
      const { movements, payments, sales, totals } = await loadDrawerActivity(
           payload,
           scope,
@@ -88,6 +121,7 @@ export async function loadOpenDrawer({
           id: drawer.id,
           openedAt: drawer.openedAt,
           openedBy: drawer.openedBy,
+          continuedFromBy: drawer.continuedFromBy ?? null,
           totals,
           sales,
           payments: payments.map(({ invoiceId, ...p }) => ({
@@ -105,10 +139,12 @@ export async function loadOpenDrawer({
      }
 }
 
-/** The branch's last closed drawers, newest first */
+/**
+ * The last closed drawers, newest first: a cashier's own; the owner and managers see everyone's
+ */
 export async function loadClosedDrawers(
-     { payload, user, organization, outlet }: Reader,
-     limit = 20,
+     { payload, user, organization, outlet, member, can }: Reader,
+     limit = 50,
 ): Promise<ClosedDrawer[]> {
      const { docs } = await payload.find({
           collection: 'cash-drawers',
@@ -116,6 +152,7 @@ export async function loadClosedDrawers(
                tenant: { equals: organization.id },
                outlet: { equals: outlet.id },
                status: { equals: 'closed' },
+               ...(can.viewReports ? {} : { openedStaff: { equals: member?.id ?? 0 } }),
           },
           sort: '-closedAt',
           limit,
@@ -126,6 +163,7 @@ export async function loadClosedDrawers(
      return docs.map((d) => ({
           id: d.id,
           openedAt: d.openedAt,
+          openedBy: d.openedBy,
           closedAt: d.closedAt,
           closedBy: d.closedBy,
           float: d.float,
@@ -138,5 +176,7 @@ export async function loadClosedDrawers(
           expectedKhr: d.expectedKhr,
           differenceKhr: d.differenceKhr,
           note: d.note,
+          handedTo: d.handedTo,
+          continuedFromBy: d.continuedFromBy,
      }))
 }

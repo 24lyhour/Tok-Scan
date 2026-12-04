@@ -289,6 +289,20 @@ export type BillingContent = {
      drawer: {
           metaTitle: string
           intro: string
+          /** Owner / managers: each cashier's open drawer */
+          others: string
+          othersHint: string
+          /** Handover: go on with another person's open drawer (decided 2026-12-04) */
+          handover: string
+          handoverHint: string
+          continue: string
+          continueTitle: string
+          continueBody: string
+          continueSubmit: string
+          continuing: string
+          continuedToast: string
+          handedTo: string
+          continuedFrom: string
           closedTitle: string
           /** POS drawer panel: link to the full Cash drawer page */
           seeAll: string
@@ -359,6 +373,7 @@ export type BillingContent = {
           history: string
           noHistory: string
           historyColumns: {
+               cashier: string
                opened: string
                closed: string
                by: string
@@ -487,7 +502,7 @@ export const billing: BillingContent = {
           cashLine: 'Received {received} · change {change}',
           cashExact: 'Received {received} · no change',
           drawerOpen: 'Drawer: {amount} · open since {time} by {name}',
-          drawerClosed: 'The cash drawer is closed: open it to take cash.',
+          drawerClosed: 'Your cash drawer is closed: open it to take cash.',
           openDrawerLink: 'Open the cash drawer',
           pay: 'Take payment',
           method: 'Payment method',
@@ -679,11 +694,26 @@ export const billing: BillingContent = {
      },
      drawer: {
           metaTitle: 'Cash drawer',
-          intro: 'Open the drawer with the cash already in it, note any cash put in or taken out, and count it when you close. Cash payments go into the open drawer.',
-          closedTitle: 'The cash drawer is closed',
+          intro: 'Your own cash drawer: open it with the cash in it when you start, note any cash put in or taken out, and count it when you finish. Only the cash you take goes into it.',
+          others: 'Other open drawers',
+          othersHint:
+               'Each cashier’s own drawer. If someone left without closing theirs, count its cash and close it here.',
+          handover: 'Or go on with a drawer that is open',
+          handoverHint:
+               'Someone else’s drawer is still open here. Count its cash, together if you can: their drawer closes with your count, and yours opens with that cash.',
+          continue: 'Continue {name}’s drawer',
+          continueTitle: 'Continue {name}’s drawer',
+          continueBody:
+               'Count the cash in it. Their drawer closes with your count (over or short shows on it), and your drawer opens with this cash as its float.',
+          continueSubmit: 'Count and continue',
+          continuing: 'Continuing…',
+          continuedToast: 'Your drawer is open with the counted cash',
+          handedTo: 'Handed to {name}',
+          continuedFrom: 'Continued from {name}’s drawer',
+          closedTitle: 'Your cash drawer is closed',
           seeAll: 'Payments and past drawers',
           closedBody:
-               'Open it with the cash already inside (the float) before taking cash payments.',
+               'Open your drawer with the cash inside (the float) before taking cash payments.',
           open: 'Open drawer',
           openTitle: 'Open the cash drawer',
           float: 'Starting cash (float, USD)',
@@ -767,6 +797,7 @@ export const billing: BillingContent = {
           history: 'Closed drawers',
           noHistory: 'No closed drawer yet.',
           historyColumns: {
+               cashier: 'Cashier',
                opened: 'Opened',
                closed: 'Closed',
                by: 'Closed by',
@@ -832,7 +863,7 @@ export const billing: BillingContent = {
           alreadyPaid: 'This bill has just been paid.',
           invalidTable:
                'This QR code doesn’t work any more. Please scan the code on your table again.',
-          drawerClosed: 'The cash drawer is closed. Open it first (Billing → Cash drawer).',
+          drawerClosed: 'Your cash drawer is closed. Open it first (Orders → Cash drawer).',
           drawerOpen: 'The cash drawer is already open.',
           notEnoughCash: 'There isn’t that much cash in the drawer.',
           notEnoughRiel: 'Not enough Riel in the drawer for this change: give it in dollars.',

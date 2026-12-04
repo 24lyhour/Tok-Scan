@@ -36,6 +36,7 @@ function sheetTextsOf(
           sheets: s.sheets,
           columns: s.columns,
           methods: billing.methods,
+          kinds: s.kinds,
           allDay: s.allDay,
           outside: s.outside,
           dayTotal: s.dayTotal,
@@ -83,13 +84,21 @@ export async function salesSummaryFor(params: Params) {
 
      const texts = sheetTextsOf(m.sales, ordering, billing)
      // The money each person took (Collected by staff), in the same days, branches and shifts
-     const collected = filters.sheets.includes('collected')
-          ? await loadCollected(payload, user, {
-                 organizationId: organization.id,
-                 outlets: data.outlets,
-                 filters,
-            })
-          : []
+     // and each payment / refund on its own line (Payments by staff, ?taker= keeps one person's)
+     const taken =
+          filters.sheets.includes('collected') || filters.sheets.includes('payments')
+               ? await loadCollected(payload, user, {
+                      organizationId: organization.id,
+                      outlets: data.outlets,
+                      filters,
+                 })
+               : { collected: [], payments: [] }
+     const collected = taken.collected
+     const takers = [...new Set(taken.payments.map((l) => l.takenBy))].sort((a, b) =>
+          a.localeCompare(b),
+     )
+     const taker = [params.taker].flat()[0] ?? ''
+     const payments = taker ? taken.payments.filter((l) => l.takenBy === taker) : taken.payments
      // Every staff shift of the period (Module 12), in the shifts the filter keeps
      const branchName = new Map(data.outlets.map((o) => [o.id, o.name]))
      const shiftRows = (
@@ -124,6 +133,7 @@ export async function salesSummaryFor(params: Params) {
           (row) => ({
                staffName: row.staff.name,
                shift: {
+                    id: row.id,
                     businessDay: row.businessDay,
                     shiftName: shiftLabel(row.shift.key === 'outside' ? null : row.shift, texts),
                     clockIn: row.clockIn,
@@ -138,6 +148,7 @@ export async function salesSummaryFor(params: Params) {
           timeOf: clockOf,
           staffShifts,
           collected,
+          payments,
      })
      return {
           ...data,
@@ -151,6 +162,8 @@ export async function salesSummaryFor(params: Params) {
           texts,
           sheets,
           staffShiftReports,
+          takers,
+          taker,
           stampOf,
      }
 }

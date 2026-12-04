@@ -7,7 +7,7 @@ import { shiftsFor, timeOf } from '@/modules/tenancy/rules'
 import type { StaffShift } from '@/payload-types'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 
-import type { MoneyTaken } from '../logic/money-taken'
+import type { MoneyTaken, TakenRow } from '../logic/money-taken'
 import { asShiftReport, type ShiftReport, type ShiftSales } from '../logic/shift-sales'
 import {
      breakMs,
@@ -24,8 +24,8 @@ import {
      openShiftOf,
      plannedNow,
      recordOf,
-     moneyIn,
      salesIn,
+     takenIn,
 } from '../server/shifts'
 
 /** A closed shift with its saved report (My shift → My last shifts) */
@@ -37,9 +37,11 @@ export type PastShift = {
      clockOut: number | null
      report: ShiftReport | null
      closedBy: StaffShift['closedBy']
+     /** What they took in it, each payment and refund (newest first) */
+     transactions: TakenRow[]
 }
 
-const pastShift = (doc: StaffShift): PastShift => ({
+const pastShift = (doc: StaffShift, transactions: TakenRow[]): PastShift => ({
      id: doc.id,
      businessDay: doc.businessDay,
      shiftName: doc.shift?.name ?? '',
@@ -47,6 +49,7 @@ const pastShift = (doc: StaffShift): PastShift => ({
      clockOut: doc.clockOut ? Date.parse(doc.clockOut) : null,
      report: asShiftReport(doc.report),
      closedBy: doc.closedBy,
+     transactions,
 })
 
 /**
@@ -83,13 +86,14 @@ export async function loadMyShift() {
           earlyMinutes: number
           sales: ShiftSales
           money: MoneyTaken
+          transactions: TakenRow[]
      } | null = null
      if (open) {
           const record = recordOf(open)
           const window = { from: record.clockIn, to: endOf(record, now) }
-          const [sales, money] = await Promise.all([
+          const [sales, { money, rows }] = await Promise.all([
                salesIn(payload, outlet.id, member.id, window),
-               moneyIn(payload, outlet.id, member.id, window),
+               takenIn(payload, outlet.id, member.id, window),
           ])
           current = {
                record,
@@ -101,6 +105,7 @@ export async function loadMyShift() {
                earlyMinutes: earlyMinutes(record),
                sales,
                money,
+               transactions: rows,
           }
      }
 
@@ -113,7 +118,23 @@ export async function loadMyShift() {
           overrideAccess: true,
      })
 
+     // Their own cash drawer still open (a drawer per cashier): count and close it before leaving
+     const drawerOpen =
+          (
+               await payload.count({
+                    collection: 'cash-drawers',
+                    where: {
+                         tenant: { equals: organization.id },
+                         outlet: { equals: outlet.id },
+                         status: { equals: 'open' },
+                         openedStaff: { equals: member.id },
+                    },
+                    overrideAccess: true,
+               })
+          ).totalDocs > 0
+
      return {
+          drawerOpen,
           member: {
                id: doc.id,
                name: doc.name,
@@ -133,7 +154,15 @@ export async function loadMyShift() {
           /** Their shift's window around now (Auto opens it from 30 min before) */
           plan: plan ? { from: plan.window.from, to: plan.window.to } : null,
           current,
-          history: closed.map(pastShift),
+          // Each past shift with what they took in it (for its report card and print)
+          history: await Promise.all(
+               closed.map(async (doc) => {
+                    const from = Date.parse(doc.clockIn)
+                    const to = doc.clockOut ? Date.parse(doc.clockOut) : now
+                    const { rows } = await takenIn(payload, outlet.id, member.id, { from, to })
+                    return pastShift(doc, rows)
+               }),
+          ),
           now,
      }
 }

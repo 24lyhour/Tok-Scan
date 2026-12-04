@@ -5,6 +5,8 @@ import type { OrgContext } from '@/modules/tenancy'
 import { businessDayStart, shiftsFor } from '@/modules/tenancy/rules'
 import { relationId } from '@/shared/lib/payload'
 
+import { onlyMine } from '../desk/data'
+
 /** The counter tabs' badges: open tables (POS), orders in progress, invoices paid today */
 export type CounterCounts = { pos: number; orders: number; pay: number }
 
@@ -14,12 +16,10 @@ export type CounterCounts = { pos: number; orders: number; pay: number }
  * pages: a visit left open from an earlier day (started before today, no order since) is under
  * "Earlier days", never in the badge.
  */
-export async function loadCounterCounts({
-     payload,
-     user,
-     organization,
-     outlet,
-}: Pick<OrgContext, 'payload' | 'user' | 'organization' | 'outlet'>): Promise<CounterCounts> {
+export async function loadCounterCounts(
+     ctx: Pick<OrgContext, 'payload' | 'user' | 'organization' | 'outlet' | 'member' | 'can'>,
+): Promise<CounterCounts> {
+     const { payload, user, organization, outlet } = ctx
      const readAs = { user, overrideAccess: false } as const
      const scope = { tenant: { equals: organization.id }, outlet: { equals: outlet.id } }
      const since = new Date(
@@ -54,6 +54,8 @@ export async function loadCounterCounts({
                collection: 'invoices',
                where: {
                     ...scope,
+                    // A cashier: only theirs, like the Paid today list
+                    ...onlyMine(ctx),
                     status: { in: ['paid', 'refunded'] },
                     paidAt: { greater_than_equal: startOfRestaurantDay().toISOString() },
                },

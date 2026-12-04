@@ -33,6 +33,11 @@ with a 4-digit PIN". Decisions taken with the product owner on 2026-12-02 are ma
      bills paid, a column per method, collected, refunds, net taken (blank for shifts closed
      before 2026-12-04). Each closed shift has **View report**: the same end-of-shift card as My
      shift, with Print, for the owner.
+   - **Every transaction (decided 2026-12-04):** each payment and refund a person took, one per
+     line — time, TXN / RFD number, invoice (opens its receipt), table or Takeaway / Dine-in,
+     method, amount (refunds minus). On **My shift** (Payments I took), inside the end-of-shift
+     report (My shift history, the owner's View report), and in **Sales Reports → By staff →
+     Payments by staff** (with a Taken by filter) and its Excel sheet **Payments by staff**.
    One calculation for both (`moneyTaken`, staff/logic/money-taken.ts).
 
 ## 2. Roles & permissions (decided: the guide's roles)

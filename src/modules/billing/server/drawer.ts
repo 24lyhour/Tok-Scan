@@ -39,11 +39,29 @@ const whoIs = ({ member, user }: Pick<Cashier, 'member' | 'user'>) => ({
      staff: member?.id ?? null,
 })
 
-/** The branch's open drawer, if any */
+/**
+ * Whose drawer (decided 2026-12-04: **a drawer per cashier**): each staff member opens, works and
+ * closes their own; the owner (and the restaurant's admins) share one. Only their cash goes in it,
+ * so closing it is that person's cash-up.
+ */
+export type DrawerHolder = { staff: number | null }
+export const holderOf = ({ member }: Pick<Cashier, 'member'>): DrawerHolder => ({
+     staff: member?.id ?? null,
+})
+
+/** While open, unique: one open drawer per branch and person (two taps at once can't open two) */
+const openKeyOf = (outletId: number, holder: DrawerHolder) =>
+     `${outletId}:${holder.staff ? `s${holder.staff}` : 'owner'}`
+
+/**
+ * This person's open drawer at the branch, if any. Drawers opened before 2026-12-04 were keyed by
+ * the branch alone: they still count for whoever opened them.
+ */
 export async function findOpenDrawer(
      payload: Payload,
      scope: Scope,
      readAs: ReadAs,
+     holder: DrawerHolder,
 ): Promise<CashDrawer | null> {
      const { docs } = await payload.find({
           collection: 'cash-drawers',
@@ -51,6 +69,17 @@ export async function findOpenDrawer(
                tenant: { equals: scope.organizationId },
                outlet: { equals: scope.outletId },
                status: { equals: 'open' },
+               or: [
+                    { openKey: { equals: openKeyOf(scope.outletId, holder) } },
+                    {
+                         and: [
+                              { openKey: { equals: String(scope.outletId) } },
+                              holder.staff
+                                   ? { openedStaff: { equals: holder.staff } }
+                                   : { openedStaff: { exists: false } },
+                         ],
+                    },
+               ],
           },
           sort: '-openedAt',
           limit: 1,
@@ -58,6 +87,27 @@ export async function findOpenDrawer(
           ...readAs,
      })
      return docs[0] ?? null
+}
+
+/** Every open drawer at the branch (whoever holds it), oldest first */
+export async function findOpenDrawers(
+     payload: Payload,
+     scope: Scope,
+     readAs: ReadAs,
+): Promise<CashDrawer[]> {
+     const { docs } = await payload.find({
+          collection: 'cash-drawers',
+          where: {
+               tenant: { equals: scope.organizationId },
+               outlet: { equals: scope.outletId },
+               status: { equals: 'open' },
+          },
+          sort: 'openedAt',
+          pagination: false,
+          depth: 0,
+          ...readAs,
+     })
+     return docs
 }
 
 /** A drawer's pay ins / outs (oldest first) and its running totals (cash sales, refunds…) */
@@ -144,15 +194,18 @@ const scopeOf = ({ organization, outlet }: Pick<Cashier, 'organization' | 'outle
 })
 
 /**
- * "Open drawer" with its float, in dollars and in Riel. Refused when the branch's drawer is already open — also when two
- * devices tap at once (`openKey` is unique per branch while open).
+ * "Open drawer" with its float, in dollars and in Riel — the person's own drawer. Refused when
+ * theirs is already open — also when two devices tap at once (`openKey` is unique while open).
  */
 export async function openDrawer(
      cashier: Cashier,
      float: { float: number; floatKhr: number },
+     /** A handover: the drawer this one goes on from */
+     from?: { id: number; by: string },
 ): Promise<{ ok: true } | { ok: false; error: BillingErrorCode }> {
      const { payload, organization, outlet } = cashier
-     if (await findOpenDrawer(payload, scopeOf(cashier), { overrideAccess: true })) {
+     const holder = holderOf(cashier)
+     if (await findOpenDrawer(payload, scopeOf(cashier), { overrideAccess: true }, holder)) {
           return { ok: false, error: 'drawerOpen' }
      }
      const { by, staff } = whoIs(cashier)
@@ -163,17 +216,18 @@ export async function openDrawer(
                     tenant: organization.id,
                     outlet: outlet.id,
                     status: 'open',
-                    openKey: String(outlet.id),
+                    openKey: openKeyOf(outlet.id, holder),
                     ...float,
                     openedAt: new Date().toISOString(),
                     openedBy: by,
                     openedStaff: staff,
+                    ...(from ? { continuedFrom: from.id, continuedFromBy: from.by } : {}),
                },
                depth: 0,
                overrideAccess: true,
           })
      } catch (error) {
-          if (await findOpenDrawer(payload, scopeOf(cashier), { overrideAccess: true })) {
+          if (await findOpenDrawer(payload, scopeOf(cashier), { overrideAccess: true }, holder)) {
                return { ok: false, error: 'drawerOpen' }
           }
           payload.logger.error({ err: error, msg: 'Billing: opening the cash drawer failed' })
@@ -182,14 +236,19 @@ export async function openDrawer(
      return { ok: true }
 }
 
-/** Pay in / pay out (dollars or Riel) on the open drawer; never more out than it holds of it */
+/** Pay in / pay out (dollars or Riel) on their open drawer; never more out than it holds of it */
 export async function addMovement(
      cashier: Cashier,
      movement: { kind: MovementKind; currency: CashCurrency; amount: number; reason: string },
 ): Promise<{ ok: true } | { ok: false; error: BillingErrorCode }> {
      const { payload, organization, outlet } = cashier
      const scope = scopeOf(cashier)
-     const drawer = await findOpenDrawer(payload, scope, { overrideAccess: true })
+     const drawer = await findOpenDrawer(
+          payload,
+          scope,
+          { overrideAccess: true },
+          holderOf(cashier),
+     )
      if (!drawer) return { ok: false, error: 'drawerClosed' }
      if (movement.kind === 'out') {
           const { totals } = await loadDrawerActivity(payload, scope, drawer, {
@@ -231,19 +290,43 @@ export type CloseResult =
  * "Close drawer": the dollars counted against the dollars expected, the Riel against the Riel
  * (decision 2026-12-03 — never one mixed at the rate). The totals are saved with it, so the closed
  * drawer reads the same forever. A difference in either needs a note (why it is over or short).
+ * Their own drawer — or, for the owner and managers (`anyDrawer`), anyone's open drawer at the
+ * branch (a cashier who left without closing).
  */
 export async function closeDrawer(
      cashier: Cashier,
      drawerId: number,
-     count: { countedUsd: number; countedKhr: number; note: string },
+     count: DrawerCount,
+     { anyDrawer = false }: { anyDrawer?: boolean } = {},
 ): Promise<CloseResult> {
-     const { payload, outlet } = cashier
+     const { payload } = cashier
      const scope = scopeOf(cashier)
-     const drawer = await findOpenDrawer(payload, scope, { overrideAccess: true })
+     const drawer = anyDrawer
+          ? ((await findOpenDrawers(payload, scope, { overrideAccess: true })).find(
+                 (d) => d.id === drawerId,
+            ) ?? null)
+          : await findOpenDrawer(payload, scope, { overrideAccess: true }, holderOf(cashier))
      // Closed meanwhile on another device (or a different one is open now)
      if (!drawer || drawer.id !== drawerId) return { ok: false, error: 'drawerClosed' }
+     return closeCounted(cashier, drawer, count)
+}
 
-     const { totals } = await loadDrawerActivity(payload, scope, drawer, { overrideAccess: true })
+type DrawerCount = { countedUsd: number; countedKhr: number; note: string }
+
+/**
+ * Close an open drawer with the cash counted. Only while it is still open: two devices closing it
+ * at once close it once (the other is told it is closed).
+ */
+async function closeCounted(
+     cashier: Cashier,
+     drawer: CashDrawer,
+     count: DrawerCount,
+     handedTo?: { by: string; staff: number | null },
+): Promise<CloseResult> {
+     const { payload, outlet } = cashier
+     const { totals } = await loadDrawerActivity(payload, scopeOf(cashier), drawer, {
+          overrideAccess: true,
+     })
      const rate = outlet.currency?.exchangeRate ?? 0
      const difference = cashDifference(count.countedUsd, totals.expected)
      const differenceKhr = cashDifference(count.countedKhr, totals.khr.expected, 'KHR')
@@ -252,9 +335,9 @@ export async function closeDrawer(
      }
      const { by, staff } = whoIs(cashier)
      try {
-          await payload.update({
+          const { docs, errors } = await payload.update({
                collection: 'cash-drawers',
-               id: drawer.id,
+               where: { id: { equals: drawer.id }, status: { equals: 'open' } },
                data: {
                     status: 'closed',
                     openKey: null,
@@ -277,13 +360,48 @@ export async function closeDrawer(
                     expectedKhr: totals.khr.expected,
                     differenceKhr,
                     note: count.note || null,
+                    ...(handedTo ? { handedTo: handedTo.by, handedToStaff: handedTo.staff } : {}),
                },
                depth: 0,
                overrideAccess: true,
           })
+          if (errors.length) throw errors[0]
+          if (docs.length === 0) return { ok: false, error: 'drawerClosed' }
      } catch (error) {
           payload.logger.error({ err: error, msg: 'Billing: closing the cash drawer failed' })
           return { ok: false, error: 'generic' }
      }
      return { ok: true, difference, differenceKhr }
+}
+
+/**
+ * "Continue {name}'s drawer" (decided 2026-12-04 — who comes and goes is not planned): the next
+ * cashier counts the cash in another person's open drawer at the branch. That drawer closes with
+ * the count (closed by them, "handed to" them — over / short shows on it, with a note), and theirs
+ * opens with the counted cash as its float, naming the drawer it went on from. Both stay in
+ * Sales Reports → Cash drawers. Refused while their own drawer is open.
+ */
+export async function continueDrawer(
+     cashier: Cashier,
+     fromDrawerId: number,
+     count: DrawerCount,
+): Promise<CloseResult> {
+     const { payload } = cashier
+     const scope = scopeOf(cashier)
+     const holder = holderOf(cashier)
+     if (await findOpenDrawer(payload, scope, { overrideAccess: true }, holder)) {
+          return { ok: false, error: 'drawerOpen' }
+     }
+     const from = (await findOpenDrawers(payload, scope, { overrideAccess: true })).find(
+          (d) => d.id === fromDrawerId,
+     )
+     if (!from) return { ok: false, error: 'drawerClosed' }
+     const closed = await closeCounted(cashier, from, count, whoIs(cashier))
+     if (!closed.ok) return closed
+     const opened = await openDrawer(
+          cashier,
+          { float: count.countedUsd, floatKhr: count.countedKhr },
+          { id: from.id, by: from.openedBy },
+     )
+     return opened.ok ? closed : opened
 }
