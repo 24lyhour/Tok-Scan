@@ -3,6 +3,7 @@ import React from 'react'
 
 import { TranslationsProvider } from '@/i18n/provider'
 import { getTranslations } from '@/i18n/server'
+import { DevConsoleFilter } from '@/shared/components/dev-console-filter'
 import { Toaster } from '@/shared/components/toast'
 import { shareMetadata } from '@/modules/marketing'
 import { COLORS } from '@/shared/config/colors'
@@ -56,6 +57,8 @@ export default async function FrontendLayout({ children }: { children: React.Rea
                </head>
                {/* Browser extensions (e.g. WOT) inject attributes on <body> before React hydrates */}
                <body suppressHydrationWarning>
+                    {/* Development only: hides the React DevTools extension's own console error */}
+                    {process.env.NODE_ENV === 'development' && <DevConsoleFilter />}
                     {/* Only `common` here — each page adds its own namespaces */}
                     <TranslationsProvider namespaces={['common']}>
                          {children}

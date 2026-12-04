@@ -8,7 +8,7 @@ import { isTranslatedText, pickText } from '@/shared/i18n/translated-text'
 import { ORDER_LIMITS } from '../collections/orders/constants'
 import { SERVER_WRITE } from '../collections/server-write'
 import { isActive, STATUS_TIME_FIELD } from '../logic/lifecycle'
-import { lineTotal, orderTotals, taxSettingsOf } from '../logic/totals'
+import { lineTotal, orderTotals, taxesFor, taxSettingsOf } from '../logic/totals'
 import { keepActivity } from './visits'
 
 export type ChangeItemsResult = 'changed' | 'notChangeable' | 'notFound'
@@ -94,7 +94,10 @@ export async function changeOrderItems(
           id: order.id,
           data: {
                items: kept,
-               ...orderTotals(kept, order.table ? taxes : { ...taxes, serviceChargePercent: 0 }),
+               ...orderTotals(
+                    kept,
+                    taxesFor(taxes, order.type === 'takeaway' ? 'takeaway' : 'dine_in'),
+               ),
                activity: [...keepActivity(order.activity), { ...entry, status: order.status }],
           },
           depth: 0,

@@ -48,7 +48,9 @@ export function TicketCard({
           <article
                aria-label={
                     ticket.takeaway
-                         ? interpolate(copy.ticketTakeaway, { number: ticket.short })
+                         ? interpolate(ticket.eatIn ? copy.ticketDining : copy.ticketTakeaway, {
+                                number: ticket.short,
+                           })
                          : interpolate(copy.ticketLabel, {
                                 number: ticket.short,
                                 table: ticket.table,
@@ -69,7 +71,11 @@ export function TicketCard({
                               TONE[column].tag,
                          )}
                     >
-                         {ticket.takeaway ? m.staff.takeaway : ticket.table}
+                         {ticket.takeaway
+                              ? ticket.eatIn
+                                   ? m.staff.dining
+                                   : m.staff.takeaway
+                              : ticket.table}
                     </span>
                     <span className="min-w-0 flex-1 text-sm text-white/70">
                          {interpolate(copy.ticket, {

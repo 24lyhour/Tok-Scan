@@ -128,6 +128,26 @@ invoice status (#25), rounding (#26), Served → Completed when the bill is paid
     (✓ approver on a refund), time. Tabs All / Payments / Refunds, a method filter and a search;
     totals collected, refunded, net and by method. Sales Reports → Transactions' **Payment** column
     shows "Cash · INV-…" and opens the receipt.
+15. **Tables optional · New sale Takeaway / Dine-in (decided 2026-12-04; industry names "Dine-in" / "Takeaway"):** guests don't always pick
+    a table, so Settings → Kitchen & service has **Seat guests at tables on the POS**
+    (`outlets.posTables`, on by default). Off: the POS shows no free tables, and the Dine-in chip
+    only while a Dine-in sale or a table's bill is open; guests' QR orders at a table still work. **New sale** has two
+    tabs (`/pos?eat=takeaway|dine_in`): only how the guest eats, saved as the order's and the
+    visit's `type`. No table either way, its own bill, paid first. **Takeaway** has no service
+    charge; **Dine-in** has it. Tables off: New sale starts on Dine-in. A no-table dining visit is
+    "Dine-in #0007" (tag DI, session `DI-…`) on the POS, the kitchen ticket, Orders, the receipt,
+    Paid today, Transactions and the Sales summary; on the POS strip it is under the
+    **Dine-in** chip (with the tables), takeaways under **Takeaway**.
+
+     The summary above the strip counts every sale **waiting to pay** (a table that asked for its
+     bill, a Takeaway or Dine-in not paid yet) and says "Open sales" with tables off ("Hide open
+     sales"). The last New sale tab is remembered on the device (cookie `tok-pos-eat`).
+
+16. **Orders on the POS (decided 2026-12-04):** an **Orders** button next to Hide tables opens
+    today's orders at this branch from the right (`/pos?panel=orders`), without leaving the POS:
+    tabs All / In progress / Served / Cancelled, a search (number, table, dish), newest first. Tap
+    an order for its dishes and actions: **Open bill** (its ticket, while not paid) and **Receipt**
+    (the 80 mm receipt in a new tab, once paid).
 
 ## 2. Rules
 

@@ -29,8 +29,10 @@ export type SummaryOrder = {
      shift: { key: string; name: string; position: number } | null
      /** The table's label; '' for a takeaway */
      table: string
-     /** No table: a takeaway taken on the POS */
+     /** No table: taken on the POS (Takeaway, or Dining with `eatIn`) */
      takeaway: boolean
+     /** No table, but the guest ate here (the POS New sale Dining tab) */
+     eatIn?: boolean
      status: OrderStatus
      subtotal: number
      serviceCharge: number

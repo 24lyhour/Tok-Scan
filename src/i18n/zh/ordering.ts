@@ -67,6 +67,7 @@ export const ordering: OrderingContent = {
      },
      staff: {
           takeaway: '外带',
+          dining: '堂食',
           metaTitle: '订单',
           tabs: {
                label: '订单状态',
@@ -143,6 +144,7 @@ export const ordering: OrderingContent = {
           },
           ticket: '{number} · {items} · {source}',
           ticketTakeaway: '订单 {number} · 外带',
+          ticketDining: '订单 {number} · 堂食',
           ticketLabel: '订单 {number} · 桌台 {table}',
           source: { qr: '扫码', waiter: '服务员' },
           elapsed: '已用时 {time}',
@@ -160,6 +162,7 @@ export const ordering: OrderingContent = {
           sound: { on: '声音开', off: '声音关' },
           back: { orders: '订单', myShift: '我的班次' },
           newTakeaway: '新外带订单 · {number}',
+          newDining: '新堂食订单 · {number}',
           newTicket: '新订单 · 桌台 {table}',
      },
      pad: {

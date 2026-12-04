@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { loadOutletOrders, type StaffOrder } from '@/modules/ordering'
 import { isEarlierVisit, startOfRestaurantDay } from '@/modules/ordering/rules'
 import type { OrgContext } from '@/modules/tenancy'
 import { businessDayStart, shiftsFor } from '@/modules/tenancy/rules'
@@ -22,6 +23,8 @@ export type DeskTable = {
      label: string
      /** No table: "Takeaway #0007" (its first order's last 4 digits) */
      takeaway: boolean
+     /** No table, but eats here (the New sale Dining tab): "Dining #0007" */
+     eatIn: boolean
      short: string
      /** No table, paid first: the kitchen is still on it (it closes once served) */
      prepaid: boolean
@@ -52,7 +55,10 @@ export type DeskBill = {
      /** 0 for a takeaway */
      tableId: number
      label: string
+     /** No table (paid first) */
      takeaway: boolean
+     /** No table, but eats here (the New sale Dining tab) */
+     eatIn: boolean
      short: string
      /** No table, paid first: the kitchen is still on it (it closes once served) */
      prepaid: boolean
@@ -69,8 +75,10 @@ export type DeskBill = {
 
 export type PaidInvoice = {
      number: string
-     /** The table's label; '' for a takeaway */
+     /** The table's label; '' with no table */
      label: string
+     /** No table, but the guest ate here (New sale Dining): "Dining", not "Takeaway" */
+     eatIn: boolean
      total: number
      method: PaymentMethod | null
      paidAt: string
@@ -91,6 +99,29 @@ const scopeOf = ({ organization, outlet }: Ctx) => ({
      tenant: { equals: organization.id },
      outlet: { equals: outlet.id },
 })
+
+/**
+ * Of these visits, the ones with no table where the guest ate here (the New sale Dining tab): their
+ * invoices say "Dining", not "Takeaway"
+ */
+async function eatInVisits(ctx: Ctx, sessionIds: (number | null | undefined)[]) {
+     const ids = [...new Set(sessionIds.filter((id): id is number => Boolean(id)))]
+     if (!ids.length) return new Set<number>()
+     const { docs } = await ctx.payload.find({
+          collection: 'table-sessions',
+          where: {
+               ...scopeOf(ctx),
+               id: { in: ids },
+               type: { equals: 'dine_in' },
+               table: { exists: false },
+          },
+          select: { type: true },
+          pagination: false,
+          depth: 0,
+          ...readAsOf(ctx),
+     })
+     return new Set(docs.map((d) => d.id))
+}
 
 /** The branch's tables by id → label (inactive ones too: old visits and invoices name them) */
 async function loadTables(ctx: Ctx) {
@@ -164,6 +195,9 @@ export async function loadPos(
 
      const isTakeaway = (s: (typeof sessions.docs)[number]) =>
           s.type === 'takeaway' || relationId(s.table) == null
+     // No table, but the guest eats here (the New sale Dining tab)
+     const isEatIn = (s: (typeof sessions.docs)[number]) =>
+          relationId(s.table) == null && s.type === 'dine_in'
      const shortOf = (id: number) => ofSession(id)[0]?.number.slice(-4) ?? ''
      // Today's business day began at the first shift's start (Phnom Penh)
      const dayStart = businessDayStart(Date.now(), shiftsFor(organization, outlet))
@@ -180,6 +214,7 @@ export async function loadPos(
                tableId: relationId(s.table) ?? 0,
                label: label(s.table),
                takeaway: isTakeaway(s),
+               eatIn: isEatIn(s),
                short: shortOf(s.id),
                prepaid:
                     isTakeaway(s) &&
@@ -245,6 +280,7 @@ export async function loadPos(
                tableId: relationId(chosen.table) ?? 0,
                label: label(chosen.table),
                takeaway: isTakeaway(chosen),
+               eatIn: isEatIn(chosen),
                short: visitBill.orders[0]?.number.slice(-4) ?? shortOf(chosen.id),
                prepaid: visitBill.prepaid,
                requested: chosen.status === 'awaiting_payment',
@@ -317,12 +353,17 @@ export async function loadPaidToday(ctx: Ctx): Promise<PaidInvoice[]> {
      const paymentOf = new Map(
           (payments?.docs ?? []).map((p) => [relationId(p.invoice), p] as const),
      )
+     const eatIn = await eatInVisits(
+          ctx,
+          invoices.docs.filter((i) => !relationId(i.table)).map((i) => relationId(i.session)),
+     )
      return invoices.docs.map((inv) => {
           const payment = paymentOf.get(inv.id)
           const refunded = inv.refunded ?? 0
           return {
                number: inv.number,
                label: labelOf.get(relationId(inv.table) ?? 0) ?? '',
+               eatIn: eatIn.has(relationId(inv.session) ?? 0),
                total: inv.total,
                method: payment?.method ?? null,
                paidAt: inv.paidAt ?? inv.issuedAt,
@@ -353,8 +394,10 @@ export type LedgerRow = {
      /** TXN-… / RFD-… */
      number: string
      invoice: string
-     /** The table's label; '' for a takeaway */
+     /** The table's label; '' with no table */
      label: string
+     /** No table, but the guest ate here (New sale Dining) */
+     eatIn: boolean
      method: PaymentMethod
      reference: string
      /** A refund is negative */
@@ -404,7 +447,7 @@ export async function loadLedgerToday(ctx: Ctx): Promise<LedgerRow[]> {
           ? await payload.find({
                  collection: 'invoices',
                  where: { ...scope, id: { in: invoiceIds } },
-                 select: { number: true, table: true, status: true, refunded: true },
+                 select: { number: true, table: true, session: true, status: true, refunded: true },
                  pagination: false,
                  depth: 0,
                  ...readAs,
@@ -412,11 +455,18 @@ export async function loadLedgerToday(ctx: Ctx): Promise<LedgerRow[]> {
           : null
      const invoiceOf = new Map((invoices?.docs ?? []).map((i) => [i.id, i]))
      const labelOf = new Map(tables.map((t) => [t.id, t.label]))
+     const eatIn = await eatInVisits(
+          ctx,
+          (invoices?.docs ?? [])
+               .filter((i) => !relationId(i.table))
+               .map((i) => relationId(i.session)),
+     )
      const about = (invoiceId: number | null | undefined) => {
           const inv = invoiceOf.get(invoiceId ?? 0)
           return {
                invoice: inv?.number ?? '',
                label: labelOf.get(relationId(inv?.table) ?? 0) ?? '',
+               eatIn: eatIn.has(relationId(inv?.session) ?? 0),
                status: inv?.status,
                refunded: inv?.refunded ?? 0,
           }
@@ -430,6 +480,7 @@ export async function loadLedgerToday(ctx: Ctx): Promise<LedgerRow[]> {
                     number: p.number,
                     invoice: inv.invoice,
                     label: inv.label,
+                    eatIn: inv.eatIn,
                     method: p.method,
                     reference: p.reference ?? '',
                     amount: p.amount,
@@ -452,6 +503,7 @@ export async function loadLedgerToday(ctx: Ctx): Promise<LedgerRow[]> {
                     number: r.number,
                     invoice: inv.invoice,
                     label: inv.label,
+                    eatIn: inv.eatIn,
                     method: r.method,
                     reference: r.note ?? '',
                     amount: -r.amount,
@@ -463,4 +515,83 @@ export async function loadLedgerToday(ctx: Ctx): Promise<LedgerRow[]> {
           }),
      ]
      return rows.sort((a, b) => b.at.localeCompare(a.at))
+}
+
+/** An order in the POS Orders panel: what it is, where, and what can be done with it */
+export type PosOrderRow = Pick<
+     StaffOrder,
+     | 'id'
+     | 'number'
+     | 'short'
+     | 'takeaway'
+     | 'eatIn'
+     | 'status'
+     | 'source'
+     | 'items'
+     | 'itemCount'
+     | 'total'
+     | 'placedAt'
+     | 'note'
+> & {
+     /** The table's label; '' with no table */
+     label: string
+     /** Its visit, while it is still open on the POS (Open bill) */
+     openVisit: number | null
+     /** Its invoice once paid (Receipt) */
+     invoice: string | null
+}
+
+/**
+ * The POS Orders panel (decided 2026-12-04): today's orders at this branch, newest first — each
+ * with its table (or Takeaway / Dine-in), status, dishes and total, and what can be done with it:
+ * Open bill while its visit is open and it isn't paid, Receipt once paid. Read as the signed-in
+ * person (access rules apply).
+ */
+export async function loadPosOrders(ctx: Ctx, locale: Locale): Promise<PosOrderRow[]> {
+     const { payload, user, organization, outlet } = ctx
+     const [{ orders, sessions }, tables] = await Promise.all([
+          loadOutletOrders(payload, user, outlet.id, locale, shiftsFor(organization, outlet)),
+          loadTables(ctx),
+     ])
+     const labelOf = new Map(tables.map((t) => [t.id, t.label]))
+     const open = new Set(sessions.map((s) => s.id))
+     const paidIds = orders.filter((o) => o.paidAt).map((o) => o.id)
+     const invoices = paidIds.length
+          ? await payload.find({
+                 collection: 'invoices',
+                 where: {
+                      ...scopeOf(ctx),
+                      orders: { in: paidIds },
+                      status: { in: ['paid', 'refunded'] },
+                 },
+                 select: { number: true, orders: true },
+                 pagination: false,
+                 depth: 0,
+                 ...readAsOf(ctx),
+            })
+          : null
+     const invoiceOf = new Map<number, string>()
+     for (const inv of invoices?.docs ?? []) {
+          for (const o of inv.orders ?? []) {
+               const id = relationId(o)
+               if (id) invoiceOf.set(id, inv.number)
+          }
+     }
+     return orders.map((o) => ({
+          id: o.id,
+          number: o.number,
+          short: o.short,
+          takeaway: o.takeaway,
+          eatIn: o.eatIn,
+          status: o.status,
+          source: o.source,
+          items: o.items,
+          itemCount: o.itemCount,
+          total: o.total,
+          placedAt: o.placedAt,
+          note: o.note,
+          label: labelOf.get(o.tableId) ?? '',
+          openVisit: !o.paidAt && open.has(o.sessionId) ? o.sessionId : null,
+          invoice: invoiceOf.get(o.id) ?? null,
+     }))
 }

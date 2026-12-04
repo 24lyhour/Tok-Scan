@@ -36,6 +36,7 @@ export function PaidToday({
      copy,
      methods,
      takeaway,
+     dining,
      receiptLabel,
 }: {
      paid: PaidInvoice[]
@@ -43,8 +44,9 @@ export function PaidToday({
      staffMode: boolean
      copy: BillingContent['desk']
      methods: BillingContent['methods']
-     /** The Table cell of a takeaway (no table) */
+     /** The Table cell with no table: Takeaway, or Dining (the guest ate here) */
      takeaway: string
+     dining: string
      /** Each row's Receipt link */
      receiptLabel: string
 }) {
@@ -93,7 +95,9 @@ export function PaidToday({
                                              <td className="tabular px-4 py-2 font-medium text-ink">
                                                   {inv.number}
                                              </td>
-                                             <td className="px-4 py-2">{inv.label || takeaway}</td>
+                                             <td className="px-4 py-2">
+                                                  {inv.label || (inv.eatIn ? dining : takeaway)}
+                                             </td>
                                              <td className="tabular px-4 py-2 text-right">
                                                   {money(inv.total)}
                                                   {inv.refunded > 0 && (

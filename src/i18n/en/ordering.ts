@@ -64,6 +64,8 @@ export type OrderingContent = {
      staff: {
           /** An order with no table (POS takeaway) */
           takeaway: string
+          /** An order with no table that eats here (the POS New sale Dining tab) */
+          dining: string
           metaTitle: string
           tabs: {
                label: string
@@ -139,6 +141,7 @@ export type OrderingContent = {
           ticketLabel: string
           /** `{number}` */
           ticketTakeaway: string
+          ticketDining: string
           source: { qr: string; waiter: string }
           /** `{time}` — "0:42 elapsed" */
           elapsed: string
@@ -165,6 +168,7 @@ export type OrderingContent = {
           newTicket: string
           /** `{number}` — "#0007" */
           newTakeaway: string
+          newDining: string
      }
      /** Staff order pad on the POS (guide p.14 "Edit order"): walk-ins, guests without a phone */
      pad: {
@@ -282,6 +286,7 @@ export const ordering: OrderingContent = {
      },
      staff: {
           takeaway: 'Takeaway',
+          dining: 'Dine-in',
           metaTitle: 'Orders',
           tabs: {
                label: 'Order status',
@@ -359,6 +364,7 @@ export const ordering: OrderingContent = {
           },
           ticket: '{number} · {items} · {source}',
           ticketTakeaway: 'Order {number} · Takeaway',
+          ticketDining: 'Order {number} · Dine-in',
           ticketLabel: 'Order {number} · Table {table}',
           source: { qr: 'QR', waiter: 'Waiter' },
           elapsed: '{time} elapsed',
@@ -376,6 +382,7 @@ export const ordering: OrderingContent = {
           sound: { on: 'Sound on', off: 'Sound off' },
           back: { orders: 'Orders', myShift: 'My shift' },
           newTakeaway: 'New takeaway · {number}',
+          newDining: 'New dine-in · {number}',
           newTicket: 'New order · Table {table}',
      },
      pad: {

@@ -19,9 +19,13 @@ import type { DeskTable, FreeTable, HeldTable } from '../../desk/data'
 import { posHref } from '../href'
 import { visitName } from '../name'
 
-/** The strip's groups: today's tables, today's takeaways, and what was left from earlier days */
+/**
+ * The strip's groups, as the New sale tabs say it: Dining (eats here: at a table, or with no table
+ * chosen), Takeaway, and what was left from earlier days
+ */
 type Kind = 'dining' | 'takeaway' | 'earlier'
-const kindOf = (t: DeskTable): Kind => (t.earlier ? 'earlier' : t.takeaway ? 'takeaway' : 'dining')
+const kindOf = (t: DeskTable): Kind =>
+     t.earlier ? 'earlier' : t.takeaway && !t.eatIn ? 'takeaway' : 'dining'
 /** Needs the cashier: a table that asked for its bill, a takeaway not paid yet */
 const waiting = (t: DeskTable) => (t.takeaway ? !t.prepaid : t.requested)
 const usd = (v: number) => formatMoney(v, 'USD', { cents: true })
@@ -41,7 +45,7 @@ export function earlierDays(tables: readonly DeskTable[], locale: Locale): strin
 /**
  * Top of the POS register (guide p.14 "Active tables", decision #43): one short row (scrolls
  * sideways if it must, stays at the top) — New sale (no table), **Dining** (the tables with
- * guests) and **Takeaway** (sales with no table): each one chip with how many are open and how
+ * guests, and "Dining #0007" sales with no table) and **Takeaway**: each one chip with how many are open and how
  * many wait to pay, opening its list from the right; **Earlier days** (red) only when visits were
  * left open from a previous business day — to charge them or cancel their orders; then the free
  * tables (a walk-in sits down: tap it, then the dishes). Dining always shows, even with none open
@@ -54,6 +58,7 @@ export function TablesStrip({
      copy,
      desk,
      locale,
+     tablesOn = true,
 }: {
      tables: DeskTable[]
      free: FreeTable[]
@@ -62,6 +67,8 @@ export function TablesStrip({
      copy: BillingContent['pos']
      desk: BillingContent['desk']
      locale: Locale
+     /** Settings → Kitchen & service "Tables on the POS": off = no Dining chip unless a table has a bill */
+     tablesOn?: boolean
 }) {
      const here = current === 'new' ? {} : current
      const onVisit = 'visit' in here ? here.visit : null
@@ -70,8 +77,8 @@ export function TablesStrip({
 
      const group = (kind: Kind) => {
           const list = tables.filter((t) => kindOf(t) === kind)
-          // Dining stays: its panel lists every table (free ones to start an order)
-          if (!list.length && kind !== 'dining') return null
+          // Dining stays (tables on): its panel lists every table (free ones to start an order)
+          if (!list.length && (kind !== 'dining' || !tablesOn)) return null
           const toPay = list.filter(waiting).length
           // The visit on the ticket now, if it is one of these: the chip shows it
           const mine = list.find((t) => t.sessionId === onVisit)
@@ -112,7 +119,7 @@ export function TablesStrip({
                          <span className="leading-snug">
                               <span className="block font-semibold text-ink">
                                    {kind === 'dining'
-                                        ? desk.dining
+                                        ? copy.saleType.dining
                                         : kind === 'takeaway'
                                           ? copy.takeaway
                                           : copy.earlier}
@@ -341,7 +348,9 @@ export function VisitList({
                                                        : 'bg-brand-700 text-white',
                                              )}
                                         >
-                                             {t.takeaway ? (
+                                             {t.eatIn ? (
+                                                  <UtensilsCrossed aria-hidden className="size-4" />
+                                             ) : t.takeaway ? (
                                                   <ShoppingBag aria-hidden className="size-4" />
                                              ) : (
                                                   t.label
@@ -390,23 +399,31 @@ export function VisitList({
      )
 }
 
-/** Above the strip (and all that's left of it when folded away): "Tables · 10 open · 1 to pay" */
+/**
+ * Above the strip (and all that's left of it when folded away): "Tables · 10 open · 2 to pay", or
+ * "Open sales · …" with tables off. To pay = every sale waiting for the cashier, as on the chips:
+ * a table that asked for its bill, a Takeaway or Dine-in sale not paid yet.
+ */
 export function TablesSummary({
      tables,
      locale,
      copy,
+     tablesOn = true,
 }: {
      tables: DeskTable[]
      locale: Locale
      copy: BillingContent['pos']
+     tablesOn?: boolean
 }) {
      // Today's only: what was left from earlier days has its own chip
      const today = tables.filter((t) => !t.earlier)
-     const toPay = today.filter((t) => t.requested).length
+     const toPay = today.filter(waiting).length
      return (
           <p className="tabular text-xs text-ink-2">
-               <span className="font-semibold text-ink">{copy.tables}</span> ·{' '}
-               {plural(locale, today.length, copy.open)}
+               <span className="font-semibold text-ink">
+                    {tablesOn ? copy.tables : copy.openSales}
+               </span>{' '}
+               · {plural(locale, today.length, copy.open)}
                {toPay > 0 && (
                     <>
                          {' '}

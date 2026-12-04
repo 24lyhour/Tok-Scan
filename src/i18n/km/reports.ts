@@ -221,6 +221,7 @@ export const reports: ReportsContent = {
                time: 'ម៉ោង',
                table: 'តុ',
                takeaway: 'ខ្ចប់យកទៅ',
+               dining: 'ញ៉ាំនៅហាង',
                status: 'ស្ថានភាព',
                code: 'លេខកូដ',
                account: 'គណនី',

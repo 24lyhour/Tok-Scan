@@ -164,6 +164,7 @@ export async function loadSalesSummary({
                     },
                     table: labelOf.get(relationId(o.table) ?? 0) ?? '',
                     takeaway: o.type === 'takeaway' || relationId(o.table) == null,
+                    eatIn: o.type === 'dine_in' && relationId(o.table) == null,
                     status: o.status,
                     subtotal: o.subtotal,
                     serviceCharge: o.serviceCharge,

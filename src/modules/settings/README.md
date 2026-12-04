@@ -48,4 +48,8 @@ Routes: `/settings` → `/settings/profile` (the sidebar's Settings item) · `/s
 Kitchen Display? Off = counter service (coffee shop, bakery): staff orders on the POS are saved
 Served at once and charged straight away, and _Kitchen display_ leaves the sidebar
 (`usesKitchen` in `src/modules/ordering/logic/kitchen.ts`; decision 2026-12-03). Guest QR orders
-still wait on the Orders page.
+still wait on the Orders page. **Seat guests at tables on the POS** (`outlets.posTables`, on by
+default; `usesPosTables`, decision 2026-12-04): off = guests sit where they like, so the POS shows
+no tables and every sale is a New sale (Dine-in or Takeaway), paid first. Both switches **save the
+moment they are flipped** (`saveServiceSwitch`, one field at a time; decision 2026-12-04): no Save
+button, so a page left open can't put an old value back.

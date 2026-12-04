@@ -158,11 +158,15 @@ export function openVisit(payload: Payload, ref: TableRef, tableLabel: string, n
      })
 }
 
-/** Starts a takeaway's own visit: no table, one order, its own bill (paid on the POS) */
+/**
+ * Starts a visit with no table: one order, its own bill (paid first on the POS). Takeaway ("TA-…")
+ * or Dining — eats here, no table chosen ("DI-…", the New sale Dining tab).
+ */
 export function openTakeaway(
      payload: Payload,
      where: { organizationId: number; outletId: number },
      now = new Date(),
+     type: 'dine_in' | 'takeaway' = 'takeaway',
 ) {
      return payload.create({
           collection: 'table-sessions',
@@ -170,8 +174,8 @@ export function openTakeaway(
                tenant: where.organizationId,
                outlet: where.outletId,
                table: null,
-               type: 'takeaway',
-               number: sessionNumber('TA', now),
+               type,
+               number: sessionNumber(type === 'takeaway' ? 'TA' : 'DI', now),
                status: 'open',
                startedAt: now.toISOString(),
           },

@@ -14,8 +14,10 @@ export type ReceiptData = {
      number: string
      status: InvoiceStatus
      paidAt: string
-     /** The table's label; '' for a takeaway */
+     /** The table's label; '' with no table */
      tableLabel: string
+     /** No table, but the guest ate here (New sale Dining): "Dining", not "Takeaway" */
+     eatIn: boolean
      /** Who took the payment */
      by: string
      /** Its orders' short numbers ("0147") */
@@ -71,7 +73,8 @@ export async function loadReceipt(
           return id ? [id] : []
      })
      const tableId = relationId(invoice.table)
-     const [orders, payments, table] = await Promise.all([
+     const sessionId = relationId(invoice.session)
+     const [orders, payments, table, session] = await Promise.all([
           orderIds.length
                ? payload.find({
                       collection: 'orders',
@@ -95,6 +98,17 @@ export async function loadReceipt(
                       .findByID({ collection: 'tables', id: tableId, depth: 0, ...readAs })
                       .catch(() => null)
                : null,
+          !tableId && sessionId
+               ? payload
+                      .findByID({
+                           collection: 'table-sessions',
+                           id: sessionId,
+                           select: { type: true },
+                           depth: 0,
+                           ...readAs,
+                      })
+                      .catch(() => null)
+               : null,
      ])
      const payment = payments.docs[0]
      const billOrders = (orders?.docs ?? []).map((o) => toBillOrder(o, locale))
@@ -103,6 +117,7 @@ export async function loadReceipt(
           status: invoice.status,
           paidAt: invoice.paidAt ?? invoice.issuedAt,
           tableLabel: table?.label ?? '',
+          eatIn: !tableId && session?.type === 'dine_in',
           by: invoice.by,
           orders: billOrders.map((o) => o.number.slice(-4)),
           lines: billLines(billOrders),

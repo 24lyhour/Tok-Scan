@@ -70,6 +70,12 @@ export const settings = {
                'On: the kitchen accepts each order, cooks it and marks it ready, then it is served. A table’s bill can be charged once everything is served.',
           kitchenOff:
                'Off, counter service (coffee shop, bakery): orders taken on the POS are served at once and charged straight away. QR orders still wait on the Orders page for staff to accept. Kitchen display leaves the menu.',
+          tables: 'Tables',
+          tablesLabel: 'Seat guests at tables on the POS',
+          tablesOn:
+               'On: the POS shows your tables. Pick the guest’s table, and the table’s bill is paid at the end.',
+          tablesOff:
+               'Off, guests sit where they like: the POS shows no tables. Every sale is a New sale, Dine-in or Takeaway, paid first. Guests can still order from a table’s QR code.',
      },
      shifts: {
           title: 'Shifts & accounting',

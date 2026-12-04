@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation'
 
 import { TranslationsProvider } from '@/i18n/provider'
 import { getTranslations } from '@/i18n/server'
-import { usesKitchen } from '@/modules/ordering/rules'
+import { usesKitchen, usesPosTables } from '@/modules/ordering/rules'
 import { getOrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 
@@ -33,9 +33,11 @@ export async function ServiceSettingsPage() {
                          title={m.service.title}
                          subtitle={m.service.subtitle}
                     />
+                    {/* Re-mounts with the saved values when the branch changes elsewhere */}
                     <ServiceEditor
-                         version={outlet.updatedAt}
+                         key={outlet.updatedAt}
                          kitchenDisplay={usesKitchen(outlet)}
+                         posTables={usesPosTables(outlet)}
                          branch={outlet.name}
                          canEdit={canEdit}
                     />

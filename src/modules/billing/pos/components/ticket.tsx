@@ -210,7 +210,7 @@ export function TicketTotals({
                          <dt>{copy.vat}</dt>
                          <dd>{money(totals.vat)}</dd>
                     </div>
-                    <div className="flex items-baseline justify-between pt-1 text-lg font-bold text-ink">
+                    <div className="mt-2 flex items-baseline justify-between rounded-xl bg-brand-50 px-3 py-2 text-lg font-bold text-ink">
                          <dt>{copy.total}</dt>
                          <dd className="text-right">
                               {money(totals.total)}

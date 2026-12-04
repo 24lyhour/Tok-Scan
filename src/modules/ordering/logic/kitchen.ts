@@ -68,3 +68,10 @@ export function ticketClock(ms: number): string {
  */
 export const usesKitchen = (outlet: { kitchenDisplay?: boolean | null }) =>
      outlet.kitchenDisplay !== false
+
+/**
+ * Does this branch seat guests at tables on the POS (Settings → Kitchen & service)? On unless
+ * switched off: off = guests sit where they like, so the POS shows no tables and every sale is a
+ * New sale (Dining or Takeaway), paid first. Guests' QR orders at a table still work.
+ */
+export const usesPosTables = (outlet: { posTables?: boolean | null }) => outlet.posTables !== false

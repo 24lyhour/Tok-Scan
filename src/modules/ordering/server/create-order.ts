@@ -4,12 +4,12 @@ import type { Payload } from 'payload'
 
 import type { Organization, Outlet, Table, TableSession } from '@/payload-types'
 
-import type { OrderSource } from '../collections/orders/constants'
+import type { OrderSource, OrderType } from '../collections/orders/constants'
 import { SERVER_WRITE } from '../collections/server-write'
 import { SESSION_STALE_HOURS } from '../collections/table-sessions/constants'
 import { nextSequence, orderDay, orderNumber, orderPrefix } from '../logic/numbers'
 import type { PricedLine } from '../logic/price-lines'
-import { orderTotals, taxSettingsOf } from '../logic/totals'
+import { orderTotals, taxesFor, taxSettingsOf } from '../logic/totals'
 import { closeVisit, findCurrentVisit, openTakeaway, openVisit, type TableRef } from './visits'
 
 /** Ends an abandoned visit (best effort: a failure here must not stop the new order) */
@@ -82,8 +82,8 @@ const NUMBER_ATTEMPTS = 3
  * - At a table: joins the table's current visit, or starts one; a visit left abandoned for hours
  *   (staff forgot "Close table") is closed first, so new guests never see the previous guests'
  *   orders.
- * - Takeaway (`table: null`): its own visit and bill, no service charge (guide p.18 "Dine-in
- *   only").
+ * - No table (`table: null`): its own visit and bill, paid first — Takeaway (no service charge,
+ *   guide p.18 "Dine-in only") or Dining (eats here, no table chosen: with the service charge).
  */
 export async function createOrder(
      payload: Payload,
@@ -98,11 +98,13 @@ export async function createOrder(
           staff?: number | null
           /** No kitchen step: Served at once (counter service) */
           servedAtOnce?: boolean
+          /** With no table: Takeaway (default) or Dining — eats here without a table chosen */
+          type?: OrderType
      },
 ): Promise<{ id: number; number: string; sessionId: number }> {
      const { organization, outlet, table } = where
-     const taxes = taxSettingsOf(outlet.taxes)
-     const totals = orderTotals(order.lines, table ? taxes : { ...taxes, serviceChargePercent: 0 })
+     const type: OrderType = table ? 'dine_in' : (order.type ?? 'takeaway')
+     const totals = orderTotals(order.lines, taxesFor(taxSettingsOf(outlet.taxes), type))
      const now = new Date()
      const ref = table
           ? { organizationId: organization.id, outletId: outlet.id, tableId: table.id }
@@ -117,6 +119,7 @@ export async function createOrder(
                payload,
                { organizationId: organization.id, outletId: outlet.id },
                now,
+               type,
           )
      }
 
@@ -149,7 +152,7 @@ export async function createOrder(
                          tenant: organization.id,
                          outlet: outlet.id,
                          table: table?.id ?? null,
-                         type: table ? 'dine_in' : 'takeaway',
+                         type,
                          session: session.id,
                          number,
                          status: order.servedAtOnce ? 'served' : 'pending',

@@ -47,3 +47,10 @@ export function taxSettingsOf(
                     : null,
      }
 }
+
+/**
+ * The taxes an order pays: a Takeaway has no service charge (guide p.18 "Dine-in only"); Dining
+ * does, at a table or not (the New sale Dining tab, decided 2026-12-04).
+ */
+export const taxesFor = (taxes: TaxSettings, type: 'dine_in' | 'takeaway'): TaxSettings =>
+     type === 'takeaway' ? { ...taxes, serviceChargePercent: 0 } : taxes

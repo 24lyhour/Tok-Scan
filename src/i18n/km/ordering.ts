@@ -67,6 +67,7 @@ export const ordering: OrderingContent = {
      },
      staff: {
           takeaway: 'ខ្ចប់យកទៅ',
+          dining: 'ញ៉ាំនៅហាង',
           metaTitle: 'ការកុម្ម៉ង់',
           tabs: {
                label: 'ស្ថានភាពការកុម្ម៉ង់',
@@ -144,6 +145,7 @@ export const ordering: OrderingContent = {
           },
           ticket: '{number} · {items} · {source}',
           ticketTakeaway: 'ការកុម្ម៉ង់ {number} · ខ្ចប់យកទៅ',
+          ticketDining: 'ការកុម្ម៉ង់ {number} · ញ៉ាំនៅហាង',
           ticketLabel: 'ការកុម្ម៉ង់ {number} · តុ {table}',
           source: { qr: 'QR', waiter: 'អ្នករត់តុ' },
           elapsed: 'កន្លងផុត {time}',
@@ -161,6 +163,7 @@ export const ordering: OrderingContent = {
           sound: { on: 'បើកសំឡេង', off: 'បិទសំឡេង' },
           back: { orders: 'ការកុម្ម៉ង់', myShift: 'វេនរបស់ខ្ញុំ' },
           newTakeaway: 'ខ្ចប់យកទៅថ្មី · {number}',
+          newDining: 'ញ៉ាំនៅហាងថ្មី · {number}',
           newTicket: 'ការកុម្ម៉ង់ថ្មី · តុ {table}',
      },
      pad: {

@@ -5,7 +5,8 @@ import type { OrgContext } from '@/modules/tenancy'
 import type { Table } from '@/payload-types'
 
 import { usesKitchen } from '../logic/kitchen'
-import { type TaxSettings, taxSettingsOf } from '../logic/totals'
+import type { OrderType } from '../collections/orders/constants'
+import { type TaxSettings, taxesFor, taxSettingsOf } from '../logic/totals'
 import { loadStaffMenu } from '../server/table-menu'
 
 type Ctx = Pick<OrgContext, 'payload' | 'user' | 'organization' | 'outlet'>
@@ -48,7 +49,12 @@ export type OrderPadData = {
  * restaurant's menus (loadStaffMenu — the same list "Send to kitchen" checks, whichever table is
  * chosen). Null when the table isn't one of this branch's.
  */
-export async function loadOrderPad(ctx: Ctx, tableId: number | null): Promise<OrderPadData | null> {
+export async function loadOrderPad(
+     ctx: Ctx,
+     tableId: number | null,
+     /** With no table: the New sale tab (Takeaway has no service charge, Dining has) */
+     type: OrderType = 'takeaway',
+): Promise<OrderPadData | null> {
      const table = tableId === null ? null : await findStaffTable(ctx, tableId)
      if (tableId !== null && !table) return null
      const { categories } = await loadStaffMenu(ctx.payload, ctx.organization.id)
@@ -57,6 +63,6 @@ export async function loadOrderPad(ctx: Ctx, tableId: number | null): Promise<Or
           tableId: table?.id ?? null,
           categories: categories.filter((c) => c.dishes.length > 0),
           kitchen: usesKitchen(ctx.outlet),
-          taxes: table ? taxes : { ...taxes, serviceChargePercent: 0 },
+          taxes: taxesFor(taxes, table ? 'dine_in' : type),
      }
 }

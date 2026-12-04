@@ -56,6 +56,11 @@ export const settings: SettingsContent = {
           kitchenOn: '开启：厨房接单、制作并标记完成，然后上菜。桌台账单在全部上菜后即可收款。',
           kitchenOff:
                '关闭，柜台服务（咖啡店、面包店）：POS 下的订单即刻完成并可立即收款。扫码订单仍在订单页等待员工接单。厨房显示屏将从菜单中隐藏。',
+          tables: '桌台',
+          tablesLabel: '在 POS 上为客人安排桌台',
+          tablesOn: '开启：POS 显示您的桌台。选择客人的桌台，桌台账单在最后结账。',
+          tablesOff:
+               '关闭，客人随意就座：POS 不显示桌台。每笔销售都是新销售（堂食或外带），先付款。客人仍可扫描桌台二维码点餐。',
      },
      shifts: {
           title: '班次与会计',

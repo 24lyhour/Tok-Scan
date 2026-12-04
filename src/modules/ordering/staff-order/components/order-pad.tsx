@@ -12,7 +12,7 @@ import { formatMoney, interpolate } from '@/shared/i18n/format'
 import { pickText } from '@/shared/i18n/translated-text'
 import { cn } from '@/shared/lib/utils'
 
-import { ORDER_LIMITS } from '../../collections/orders/constants'
+import { ORDER_LIMITS, type OrderType } from '../../collections/orders/constants'
 import { orderTotals } from '../../logic/totals'
 import { CartProvider, useCart } from '../../guest/components/cart'
 import { DishSheet } from '../../guest/components/dish-sheet'
@@ -39,6 +39,7 @@ export function OrderPad({
      ticketTop,
      ticketIdle,
      charge = false,
+     orderType = 'takeaway',
      locked,
      doneHref,
 }: {
@@ -54,6 +55,8 @@ export function OrderPad({
      ticketIdle?: ReactNode
      /** No table: "Send & charge" (the payment opens once sent) */
      charge?: boolean
+     /** No table: how the guest eats (the New sale tab) — Takeaway or Dining */
+     orderType?: OrderType
      /** Dishes can't be added to this ticket: why (the dishes stay visible, greyed) */
      locked?: string
      /** Where to go once sent: `{visit}` is replaced by the order's visit */
@@ -68,6 +71,7 @@ export function OrderPad({
                     ticketTop={ticketTop}
                     ticketIdle={ticketIdle}
                     charge={charge}
+                    orderType={orderType}
                     locked={locked}
                     doneHref={doneHref}
                />
@@ -82,6 +86,7 @@ function Pad({
      ticketTop,
      ticketIdle,
      charge,
+     orderType,
      locked,
      doneHref,
 }: Omit<Parameters<typeof OrderPad>[0], 'cartKey'>) {
@@ -101,7 +106,7 @@ function Pad({
           .filter((c) => category === null || c.id === category)
           .flatMap((c) => c.dishes)
           .filter((d) => !q || pickText(d.name, locale).toLowerCase().includes(q))
-     // The new items' totals as the server will price them (service charge at a table only, VAT)
+     // The new items' totals as the server will price them (no service charge on a takeaway, VAT)
      const totals = orderTotals(
           lines.map((l) => ({ lineTotal: l.unitPrice * l.quantity })),
           pad.taxes,
@@ -127,6 +132,7 @@ function Pad({
           startTransition(async () => {
                const result = await placeStaffOrder({
                     tableId,
+                    type: orderType,
                     lines: lines.map(({ dish, quantity, choices, note }) => ({
                          dish,
                          quantity,
@@ -170,7 +176,7 @@ function Pad({
                     className="min-w-0 space-y-3 rounded-3xl border border-line bg-white p-4"
                >
                     {/* Stays under the POS header (`--register-top`) while the dishes scroll */}
-                    <div className="sticky top-[calc(3.5rem+var(--register-top,0px))] z-20 -mx-4 -mt-4 space-y-3 rounded-t-3xl bg-white px-4 pt-4 pb-2 lg:top-[var(--register-top,0px)]">
+                    <div className="sticky top-[calc(3.5rem+var(--register-top,0px))] z-20 -mx-4 -mt-4 space-y-3 rounded-t-3xl bg-white px-4 pt-4 pb-2 lg:top-(--register-top,0px)">
                          <div className="relative">
                               <Search
                                    aria-hidden
@@ -418,7 +424,7 @@ function Pad({
                                              <dd>{money(totals.vat)}</dd>
                                         </div>
                                    )}
-                                   <div className="flex items-baseline justify-between pt-1 font-bold text-ink">
+                                   <div className="mt-2 flex items-baseline justify-between rounded-xl bg-brand-50 px-3 py-2 font-bold text-ink">
                                         <dt>{ticketTop ? copy.totalNew : copy.total}</dt>
                                         <dd className="text-lg">{money(totals.total)}</dd>
                                    </div>

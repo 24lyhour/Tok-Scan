@@ -22,6 +22,8 @@ export type StaffOrder = {
      tableId: number
      /** No table: taken on the POS, its own bill */
      takeaway: boolean
+     /** No table, but the guest eats here (the POS New sale Dining tab) */
+     eatIn: boolean
      sessionId: number
      status: OrderStatus
      source: OrderSource
@@ -66,6 +68,7 @@ function toStaffOrder(o: Order, locale: Locale, now: number): StaffOrder {
           short: shortOrderNumber(o.number),
           tableId: relationId(o.table) ?? 0,
           takeaway: o.type === 'takeaway' || relationId(o.table) == null,
+          eatIn: o.type === 'dine_in' && relationId(o.table) == null,
           sessionId: relationId(o.session) ?? 0,
           status: o.status,
           source: o.source,

@@ -134,7 +134,11 @@ export function Transactions({
                ? [{ id: 'branch', header: c.branch, cell: (o: SummaryOrder) => o.outlet.name }]
                : []),
           { id: 'shift', header: c.shift, cell: (o) => shiftLabel(o.shift, texts) },
-          { id: 'table', header: c.table, cell: (o) => (o.takeaway ? c.takeaway : o.table) },
+          {
+               id: 'table',
+               header: c.table,
+               cell: (o) => (o.takeaway ? (o.eatIn ? c.dining : c.takeaway) : o.table),
+          },
           {
                id: 'status',
                header: c.status,

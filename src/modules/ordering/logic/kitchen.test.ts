@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
 import { ORDER_STATUSES } from '../collections/orders/constants'
-import { columnOf, isOverdue, kitchenSteps, ticketClock, usesKitchen } from './kitchen'
+import {
+     columnOf,
+     isOverdue,
+     kitchenSteps,
+     ticketClock,
+     usesKitchen,
+     usesPosTables,
+} from './kitchen'
+import { taxesFor } from './totals'
 
 describe('kitchen display', () => {
      it('puts each active order in one column', () => {
@@ -70,5 +78,22 @@ describe('usesKitchen', () => {
           expect(usesKitchen({ kitchenDisplay: null })).toBe(true)
           expect(usesKitchen({})).toBe(true)
           expect(usesKitchen({ kitchenDisplay: false })).toBe(false)
+     })
+})
+
+describe('usesPosTables', () => {
+     it('is on unless the branch switched it off', () => {
+          expect(usesPosTables({ posTables: true })).toBe(true)
+          expect(usesPosTables({ posTables: null })).toBe(true)
+          expect(usesPosTables({})).toBe(true)
+          expect(usesPosTables({ posTables: false })).toBe(false)
+     })
+})
+
+describe('taxesFor', () => {
+     const taxes = { vatPercent: 10, serviceChargePercent: 5 }
+     it('takes the service charge off a takeaway only', () => {
+          expect(taxesFor(taxes, 'takeaway').serviceChargePercent).toBe(0)
+          expect(taxesFor(taxes, 'dine_in')).toEqual(taxes)
      })
 })

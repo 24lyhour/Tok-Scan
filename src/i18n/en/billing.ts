@@ -171,10 +171,18 @@ export type BillingContent = {
           unpaid: string
           hideTables: string
           showTables: string
+          /** Tables off (Settings → Kitchen & service): the summary and the fold button */
+          openSales: string
+          hideSales: string
+          showSales: string
           fullScreen: string
           exitFullScreen: string
           newSale: string
           newSaleHint: string
+          /** New sale, Dining tab: no table, eats here */
+          newSaleDiningHint: string
+          /** New sale tabs (decided 2026-12-04): how the guest eats; no table either way */
+          saleType: { label: string; takeaway: string; dining: string }
           /** A free table's chip */
           free: string
           /** Dining panel: free tables that also have an earlier day's unpaid bill (`{count}`) */
@@ -213,6 +221,21 @@ export type BillingContent = {
           takeawayName: string
           /** On the table tile */
           takeawayTag: string
+          /** `{number}` — no table, eats here */
+          diningName: string
+          diningTag: string
+          /** The POS Orders panel (decided 2026-12-04): today's orders, Open bill / Receipt */
+          orders: {
+               button: string
+               title: string
+               tabs: { all: string; active: string; done: string; cancelled: string }
+               search: string
+               empty: string
+               noMatch: string
+               openBill: string
+               receipt: string
+               paid: string
+          }
           /** Visits left open from an earlier business day: the chip / panel, and its hint */
           earlier: string
           earlierHint: string
@@ -352,6 +375,7 @@ export type BillingContent = {
           /** `{invoice}` */
           metaTitle: string
           cashier: string
+          dining: string
           takeaway: string
           orders: string
           reference: string
@@ -534,10 +558,15 @@ export const billing: BillingContent = {
           unpaid: 'To pay',
           hideTables: 'Hide tables',
           showTables: 'Show tables',
+          openSales: 'Open sales',
+          hideSales: 'Hide open sales',
+          showSales: 'Show open sales',
           fullScreen: 'Full screen',
           exitFullScreen: 'Exit full screen',
           newSale: 'New sale',
           newSaleHint: 'No table · its own bill, no service charge, paid first',
+          newSaleDiningHint: 'No table · eats here, its own bill, paid first',
+          saleType: { label: 'How the guest eats', takeaway: 'Takeaway', dining: 'Dine-in' },
           free: 'Free',
           held: {
                one: '1 table also has an unpaid bill from an earlier day. New guests get their own bill; settle the old one under Earlier days.',
@@ -573,6 +602,19 @@ export const billing: BillingContent = {
           takeaway: 'Takeaway',
           takeawayName: 'Takeaway #{number}',
           takeawayTag: 'TA',
+          diningName: 'Dine-in #{number}',
+          diningTag: 'DI',
+          orders: {
+               button: 'Orders',
+               title: 'Today’s orders',
+               tabs: { all: 'All', active: 'In progress', done: 'Served', cancelled: 'Cancelled' },
+               search: 'Order number, table or dish',
+               empty: 'No orders yet today.',
+               noMatch: 'No order matches.',
+               openBill: 'Open bill',
+               receipt: 'Receipt',
+               paid: 'Paid',
+          },
           earlier: 'Earlier days',
           earlierHint:
                'Left open from an earlier day. Open each one to charge it or cancel its orders, so today starts clean.',
@@ -729,6 +771,7 @@ export const billing: BillingContent = {
      receipt: {
           metaTitle: 'Receipt {invoice}',
           cashier: 'Cashier',
+          dining: 'Dine-in',
           takeaway: 'Takeaway',
           orders: 'Orders',
           reference: 'Reference',

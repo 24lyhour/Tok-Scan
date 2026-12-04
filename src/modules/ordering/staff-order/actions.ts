@@ -18,7 +18,7 @@ export type StaffOrderResult =
 
 /**
  * Staff "Send to kitchen" from the POS (guide p.14 "Edit order"): walk-ins, guests without a
- * phone, one more round of drinks — or an order with no table (its own bill, no service charge). Owner, or a staff member who may work orders; only a table of
+ * phone, one more round of drinks — or an order with no table (its own bill, paid first; Takeaway or Dining). Owner, or a staff member who may work orders; only a table of
  * their own branch. Priced from the database like the guest's "Send order" (any menu's dish, at
  * any time — staff sell what the customer asks for; sold-out dishes refused) and saved as Pending, so the kitchen gets it the same way.
  * The activity log keeps who took it.
@@ -36,7 +36,7 @@ export async function placeStaffOrder(input: unknown): Promise<StaffOrderResult>
                     : 'generic',
           }
      }
-     const { tableId, lines, note } = parsed.data
+     const { tableId, type, lines, note } = parsed.data
 
      const table = tableId === null ? null : await findStaffTable(ctx, tableId)
      if (tableId !== null && !table) return { ok: false, error: 'invalidTable' }
@@ -55,6 +55,8 @@ export async function placeStaffOrder(input: unknown): Promise<StaffOrderResult>
                     source: 'waiter',
                     by: member?.name ?? (user.name?.trim() || user.email),
                     staff: member?.id ?? null,
+                    // At a table it is always Dining; with none, the New sale tab says
+                    type: table ? 'dine_in' : type,
                     // Counter service: no kitchen step, charged straight away
                     servedAtOnce: !usesKitchen(outlet),
                },

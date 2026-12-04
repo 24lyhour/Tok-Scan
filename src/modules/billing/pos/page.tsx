@@ -1,13 +1,14 @@
 import { Banknote, ChevronRight, Plus } from 'lucide-react'
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 
 import { TranslationsProvider } from '@/i18n/provider'
 import { getNamespace } from '@/i18n/messages'
 import { getTranslations } from '@/i18n/server'
 import { loadOrderPad, OrderPad } from '@/modules/ordering'
-import { usesKitchen } from '@/modules/ordering/rules'
+import { usesKitchen, usesPosTables } from '@/modules/ordering/rules'
 import { getOrgContext } from '@/modules/tenancy'
 import { LiveRefresh } from '@/shared/components/live-refresh'
 import { Note } from '@/shared/components/ui/note'
@@ -17,7 +18,7 @@ import { clockAtRestaurant } from '@/shared/lib/time'
 
 import { BillingTabs } from '../components/billing-tabs'
 import { DrawerBar } from '../desk/components/drawer-bar'
-import { loadPos } from '../desk/data'
+import { loadPos, loadPosOrders } from '../desk/data'
 import { CloseDrawerButton } from '../drawer/components/close-drawer-button'
 import { DrawerLedger } from '../drawer/components/drawer-ledger'
 import { MovementButton } from '../drawer/components/movement-button'
@@ -28,13 +29,15 @@ import { isStarted } from '../logic/edit-bill'
 import { CloseVisitButton } from './components/close-visit-button'
 import { CancelBill } from './components/edit-bill'
 import { MoveTable } from './components/move-table'
+import { OrdersPanel } from './components/orders-panel'
 import { PosSheet } from './components/pos-sheet'
 import { PaidSheet } from './components/paid-sheet'
 import { PaySheet } from './components/pay-sheet'
 import { PosFrame } from './components/pos-frame'
 import { earlierDays, TablesStrip, TablesSummary, VisitList } from './components/tables-strip'
+import { SaleTypeTabs } from './components/sale-type-tabs'
 import { TicketDiscount, TicketHeader, TicketSent, TicketTotals } from './components/ticket'
-import { posHref, posPanelOf } from './href'
+import { posHref, posPanelOf, SALE_TYPE_COOKIE, saleTypeOf } from './href'
 import { visitName } from './name'
 
 export async function posMetadata(): Promise<Metadata> {
@@ -60,9 +63,15 @@ const idParam = (v: string | string[] | undefined) => {
  *   - Charge opens Take payment over it (`pay=1`): Cash (keypad, change in USD + Riel) / KHQR /
  *     Card / Other; paid → "Paid" (`paid=INV-…`): the change, Print receipt (80 mm), Next sale;
  *   - Move table on a table's bill: to a free table, or onto guests (one bill);
- *   - Dining and Takeaway are one chip each in the strip: they open their list from the right
- *     (`panel=dining|takeaway`); visits left open from an earlier business day go under a red
+ *   - New sale has two tabs (`eat=takeaway|dine_in`, decided 2026-12-04): how the guest eats, no
+ *     table either way, paid first — Dining has the service charge, Takeaway doesn't;
+ *   - Settings → Kitchen & service "Tables on the POS" off (guests sit where they like): no free
+ *     tables; the Dining chip only while something is open under it; New sale starts on Dining;
+ *   - Dining (tables, and Dining sales with no table) and Takeaway are one chip each in the strip:
+ *     they open their list from the right (`panel=dining|takeaway`); visits left open from an earlier business day go under a red
  *     Earlier days chip (`panel=earlier`), never mixed with today's;
+ *   - **Orders** (next to Hide tables) opens today's orders from the right (`panel=orders`): tabs,
+ *     search, each order's dishes, **Open bill** (not paid yet) and **Receipt** (paid);
  *   - the drawer bar opens the cash drawer from the right (`panel=drawer`): its cards (dollars, Riel),
  *     Pay in / out, Close — the register stays where it was.
  * The owner, or staff who may take payments (Manager, Cashier); the menu and Send only for those
@@ -86,16 +95,27 @@ export async function PosPage({
      const table = visit === null ? idParam(params.table) : null
      const panel = posPanelOf(params.panel)
      const paidNumber = typeof params.paid === 'string' ? params.paid : null
-     const [{ tables, free, held, bill, freeTable, rate }, drawer, paid] = await Promise.all([
+     // Guests sit where they like (tables off): no table to pick, New sale starts on Dining
+     const tablesOn = usesPosTables(ctx.outlet)
+     // The tab picked, else this device's last one, else by the setting
+     const eat =
+          saleTypeOf(params.eat) ??
+          saleTypeOf((await cookies()).get(SALE_TYPE_COOKIE)?.value) ??
+          (tablesOn ? 'takeaway' : 'dine_in')
+     const [pos, drawer, paid, orderRows] = await Promise.all([
           loadPos(ctx, { visit, table }, locale),
           loadOpenDrawer(ctx),
           // Just paid: "Paid" with the change and Print receipt
           paidNumber ? loadReceipt(ctx, paidNumber, locale) : null,
+          // Today's orders: only while their panel is open
+          panel === 'orders' ? loadPosOrders(ctx, locale) : null,
      ])
+     const { tables, held, bill, freeTable, rate } = pos
+     const free = tablesOn ? pos.free : []
      // The ticket: a bill, a free table, or a new sale with no table
      const tableId = bill ? (bill.takeaway ? null : bill.tableId) : (freeTable?.tableId ?? null)
      const newSale = !bill && !freeTable
-     const pad = ctx.can.workOrders ? await loadOrderPad(ctx, tableId) : null
+     const pad = ctx.can.workOrders ? await loadOrderPad(ctx, tableId, eat) : null
      const name = bill
           ? visitName(bill, m)
           : freeTable
@@ -108,7 +128,7 @@ export async function PosPage({
 
      const header = bill ? (
           <TicketHeader
-               tag={bill.takeaway ? copy.takeawayTag : bill.label}
+               tag={bill.takeaway ? (bill.eatIn ? copy.diningTag : copy.takeawayTag) : bill.label}
                name={name}
                sub={since(bill.startedAt)}
                requested={bill.requested}
@@ -145,11 +165,14 @@ export async function PosPage({
      ) : freeTable ? (
           <TicketHeader tag={freeTable.label} name={name} sub={copy.freeHint} tone="free" />
      ) : (
-          <TicketHeader
-               tag={<Plus aria-hidden className="size-5" />}
-               name={name}
-               sub={copy.newSaleHint}
-          />
+          <>
+               <TicketHeader
+                    tag={<Plus aria-hidden className="size-5" />}
+                    name={name}
+                    sub={eat === 'dine_in' ? copy.newSaleDiningHint : copy.newSaleHint}
+               />
+               {pad && <SaleTypeTabs current={eat} copy={copy.saleType} />}
+          </>
      )
      // A bill not paid yet (table or takeaway): − qty + on what was sent, or Cancel it all
      const editable = Boolean(bill && !bill.prepaid && bill.orders.length > 0)
@@ -217,7 +240,11 @@ export async function PosPage({
           </TicketTotals>
      ) : undefined
      // The same ticket, for the drawer panel's open / close addresses
-     const here = bill ? { visit: bill.sessionId } : freeTable ? { table: freeTable.tableId } : {}
+     const here = bill
+          ? { visit: bill.sessionId }
+          : freeTable
+            ? { table: freeTable.tableId }
+            : { eat }
      const dc = m.drawer
      const drawerPanel = drawer ? (
           <>
@@ -267,7 +294,16 @@ export async function PosPage({
                <LiveRefresh />
                <PosFrame
                     tabs={<BillingTabs active="pos" />}
-                    summary={<TablesSummary tables={tables} locale={locale} copy={copy} />}
+                    summary={
+                         <TablesSummary
+                              tables={tables}
+                              locale={locale}
+                              copy={copy}
+                              tablesOn={tablesOn}
+                         />
+                    }
+                    ordersHref={posHref({ ...here, panel: 'orders' })}
+                    tablesOn={tablesOn}
                     panel={
                          <>
                               <DrawerBar
@@ -289,6 +325,7 @@ export async function PosPage({
                                    copy={copy}
                                    desk={m.desk}
                                    locale={locale}
+                                   tablesOn={tablesOn}
                               />
                          </>
                     }
@@ -298,11 +335,18 @@ export async function PosPage({
                               key={bill?.sessionId ?? `t${tableId ?? 'new'}`}
                               pad={pad}
                               cartKey={tableId !== null ? `table-${tableId}` : 'new'}
-                              sentTo={tableId !== null ? name : ordering.staff.takeaway}
+                              sentTo={
+                                   tableId !== null
+                                        ? name
+                                        : eat === 'dine_in'
+                                          ? ordering.staff.dining
+                                          : ordering.staff.takeaway
+                              }
                               ticketLabel={name}
                               ticketTop={ticketTop}
                               ticketIdle={ticketIdle}
                               charge={newSale}
+                              orderType={eat}
                               // A sale with no table is one order (it is paid on its own)
                               locked={bill?.takeaway ? copy.locked : undefined}
                               doneHref={doneHref}
@@ -341,6 +385,13 @@ export async function PosPage({
                     />
                )}
                {/* One sheet each, so a closing one keeps its content while it slides out */}
+               <PosSheet
+                    open={panel === 'orders'}
+                    title={copy.orders.title}
+                    closeHref={posHref(here)}
+               >
+                    {orderRows && <OrdersPanel rows={orderRows} />}
+               </PosSheet>
                <PosSheet open={panel === 'drawer'} title={dc.metaTitle} closeHref={posHref(here)}>
                     {drawerPanel}
                </PosSheet>
@@ -350,7 +401,7 @@ export async function PosPage({
                          open={panel === kind}
                          title={
                               kind === 'dining'
-                                   ? m.desk.dining
+                                   ? copy.saleType.dining
                                    : kind === 'takeaway'
                                      ? copy.takeaway
                                      : // "Earlier days · 2 Dec – 3 Dec"

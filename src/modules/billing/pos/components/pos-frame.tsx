@@ -1,6 +1,7 @@
 'use client'
 
-import { ChevronDown, ChevronUp, Maximize2, Minimize2 } from 'lucide-react'
+import { ChevronDown, ChevronUp, ClipboardList, Maximize2, Minimize2 } from 'lucide-react'
+import Link from 'next/link'
 import {
      type CSSProperties,
      type ReactNode,
@@ -40,7 +41,8 @@ const TOOL =
 
 /**
  * The POS page frame: the top (`tabs`, a line with `summary` and the tools, then `panel`: cash
- * drawer + tables strip) stays at the top while the dishes scroll. **Hide tables** folds the panel
+ * drawer + tables strip) stays at the top while the dishes scroll. **Orders** opens today's orders
+ * from the right (Open bill, Receipt). **Hide tables** folds the panel
  * away to give the dishes the room (remembered on this device); **Full screen** hides the
  * browser's own bars. The top's height is shared as `--register-top`, so the register's search,
  * categories and ticket stick just under it (it changes as tables open and close, or fold away).
@@ -49,9 +51,15 @@ export function PosFrame({
      tabs,
      summary,
      panel,
+     ordersHref,
+     tablesOn = true,
      children,
 }: {
      tabs: ReactNode
+     /** Opens today's orders from the right (`panel=orders`) */
+     ordersHref: string
+     /** Tables off (Settings → Kitchen & service): "Hide open sales", not "Hide tables" */
+     tablesOn?: boolean
      /** "Tables · 10 open · 1 to pay" */
      summary: ReactNode
      /** The cash drawer and the tables strip: the part that folds away */
@@ -102,6 +110,10 @@ export function PosFrame({
                     {tabs}
                     <div className="flex items-center gap-2">
                          <div className="min-w-0 flex-1 truncate">{summary}</div>
+                         <Link href={ordersHref} scroll={false} className={TOOL}>
+                              <ClipboardList aria-hidden className="size-4" />
+                              {copy.orders.button}
+                         </Link>
                          <button
                               type="button"
                               aria-expanded={!hidden}
@@ -114,7 +126,13 @@ export function PosFrame({
                               ) : (
                                    <ChevronUp aria-hidden className="size-4" />
                               )}
-                              {hidden ? copy.showTables : copy.hideTables}
+                              {tablesOn
+                                   ? hidden
+                                        ? copy.showTables
+                                        : copy.hideTables
+                                   : hidden
+                                     ? copy.showSales
+                                     : copy.hideSales}
                          </button>
                          {canFull && (
                               <button

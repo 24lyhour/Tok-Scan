@@ -219,6 +219,7 @@ export const reports = {
                time: 'Time',
                table: 'Table',
                takeaway: 'Takeaway',
+               dining: 'Dine-in',
                status: 'Status',
                code: 'Code',
                account: 'Account',

@@ -122,7 +122,9 @@ export function OrdersWorkspace({
                          toast.info(
                               interpolate(copy.newOrder, {
                                    table: o.takeaway
-                                        ? copy.takeaway
+                                        ? o.eatIn
+                                             ? copy.dining
+                                             : copy.takeaway
                                         : interpolate(copy.table, {
                                                label: labelOf.get(o.tableId) ?? '',
                                           }),
@@ -180,7 +182,12 @@ export function OrdersWorkspace({
           (tableId === null || o.tableId === tableId) &&
           (!search ||
                o.number.toLowerCase().includes(search) ||
-               (o.takeaway ? copy.takeaway : (labelOf.get(o.tableId) ?? ''))
+               (o.takeaway
+                    ? o.eatIn
+                         ? copy.dining
+                         : copy.takeaway
+                    : (labelOf.get(o.tableId) ?? '')
+               )
                     .toLowerCase()
                     .includes(search) ||
                o.items.some((i) => i.name.toLowerCase().includes(search)))
@@ -511,7 +518,9 @@ export function OrdersWorkspace({
                                                                  </span>
                                                                  <span className="rounded-full bg-paper px-2 py-0.5 text-xs font-semibold text-ink">
                                                                       {o.takeaway
-                                                                           ? copy.takeaway
+                                                                           ? o.eatIn
+                                                                                ? copy.dining
+                                                                                : copy.takeaway
                                                                            : labelOf.get(o.tableId)}
                                                                  </span>
                                                                  <span

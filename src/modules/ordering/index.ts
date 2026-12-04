@@ -28,3 +28,5 @@ export { markOrdersPaid } from './server/paid'
 // For the POS (billing, Module 7): staff take an order for a table
 export { OrderPad } from './staff-order/components/order-pad'
 export { loadOrderPad, type OrderPadData } from './staff-order/data'
+// …and today's orders, in the POS Orders panel
+export { loadOutletOrders, type StaffOrder } from './orders/data'

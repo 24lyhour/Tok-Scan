@@ -99,7 +99,11 @@ export function PaymentsLedger({ rows }: { rows: LedgerRow[] }) {
                          '–'
                     ),
           },
-          { id: 'table', header: c.table, cell: (r) => r.label || m.pos.takeaway },
+          {
+               id: 'table',
+               header: c.table,
+               cell: (r) => r.label || (r.eatIn ? m.pos.saleType.dining : m.pos.takeaway),
+          },
           {
                id: 'method',
                header: c.method,

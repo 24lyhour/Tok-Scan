@@ -125,7 +125,13 @@ export async function ReceiptPage({
                          <dl className="space-y-0.5">
                               <Row label={g.invoice} value={receipt.number} />
                               <Row label={g.date} value={when(receipt.paidAt)} />
-                              <Row label={g.tableColumn} value={receipt.tableLabel || r.takeaway} />
+                              <Row
+                                   label={g.tableColumn}
+                                   value={
+                                        receipt.tableLabel ||
+                                        (receipt.eatIn ? r.dining : r.takeaway)
+                                   }
+                              />
                               <Row label={r.cashier} value={receipt.by} />
                               {receipt.orders.length > 0 && (
                                    <Row label={r.orders} value={receipt.orders.join(', ')} />
