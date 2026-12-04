@@ -178,6 +178,7 @@ export const billing: BillingContent = {
           metaTitle: '钱箱',
           intro: '开启钱箱时录入箱内已有现金，记录存入或取出的现金，关闭时清点。现金收款计入当前开启的钱箱。',
           closedTitle: '钱箱已关闭',
+          seeAll: '收款记录和以往钱箱',
           closedBody: '收现金前，请先按箱内已有现金（备用金）开启钱箱。',
           open: '开启钱箱',
           openTitle: '开启钱箱',
@@ -190,6 +191,8 @@ export const billing: BillingContent = {
           openSince: '{time} 开启 · {name}',
           floatLabel: '备用金',
           cashSales: '现金销售',
+          changeGiven: '已找零',
+          changeGivenNote: '已从现金销售中扣除',
           salesCount: {
                other: '{count} 笔付款',
           },

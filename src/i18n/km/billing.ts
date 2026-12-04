@@ -178,6 +178,7 @@ export const billing: BillingContent = {
           metaTitle: 'ថតប្រាក់',
           intro: 'បើកថតប្រាក់ជាមួយសាច់ប្រាក់ដែលមានស្រាប់ កត់ត្រាប្រាក់ដាក់ចូល ឬដកចេញ ហើយរាប់ប្រាក់ពេលបិទ។ ការបង់ជាសាច់ប្រាក់ចូលក្នុងថតដែលកំពុងបើក។',
           closedTitle: 'ថតប្រាក់កំពុងបិទ',
+          seeAll: 'ការបង់ប្រាក់ និងថតមុនៗ',
           closedBody: 'សូមបើកវាជាមួយសាច់ប្រាក់ដែលមានស្រាប់ (ប្រាក់ដើម) មុនពេលទទួលការបង់ជាសាច់ប្រាក់។',
           open: 'បើកថតប្រាក់',
           openTitle: 'បើកថតប្រាក់',
@@ -190,6 +191,8 @@ export const billing: BillingContent = {
           openSince: 'បើកតាំងពី {time} · {name}',
           floatLabel: 'ប្រាក់ដើម',
           cashSales: 'លក់ជាសាច់ប្រាក់',
+          changeGiven: 'លុយអាប់ឲ្យភ្ញៀវ',
+          changeGivenNote: 'បានដកចេញពីការលក់រួចហើយ',
           salesCount: {
                other: '{count} ការបង់',
           },

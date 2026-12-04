@@ -193,6 +193,8 @@ export type BillingContent = {
           metaTitle: string
           intro: string
           closedTitle: string
+          /** POS drawer panel: link to the full Cash drawer page */
+          seeAll: string
           closedBody: string
           open: string
           openTitle: string
@@ -207,6 +209,9 @@ export type BillingContent = {
           openSince: string
           floatLabel: string
           cashSales: string
+          /** Drawer: the change handed back, and the note under it */
+          changeGiven: string
+          changeGivenNote: string
           salesCount: PluralForms
           payIns: string
           payOuts: string
@@ -443,6 +448,7 @@ export const billing: BillingContent = {
           metaTitle: 'Cash drawer',
           intro: 'Open the drawer with the cash already in it, note any cash put in or taken out, and count it when you close. Cash payments go into the open drawer.',
           closedTitle: 'The cash drawer is closed',
+          seeAll: 'Payments and past drawers',
           closedBody:
                'Open it with the cash already inside (the float) before taking cash payments.',
           open: 'Open drawer',
@@ -456,6 +462,8 @@ export const billing: BillingContent = {
           openSince: 'Open since {time} · {name}',
           floatLabel: 'Float',
           cashSales: 'Cash sales',
+          changeGiven: 'Change given',
+          changeGivenNote: 'Already taken off cash sales',
           salesCount: {
                one: '{count} payment',
                other: '{count} payments',

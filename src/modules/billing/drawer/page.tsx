@@ -13,11 +13,11 @@ import type { Locale } from '@/shared/i18n/locales'
 import { clockAtRestaurant } from '@/shared/lib/time'
 import { cn } from '@/shared/lib/utils'
 
+import type { CashCurrency } from '../collections/cash-movements/constants'
 import { BillingTabs } from '../components/billing-tabs'
 import { differenceKind } from '../logic/drawer'
 import { CloseDrawerButton } from './components/close-drawer-button'
-import type { CashCurrency } from '../collections/cash-movements/constants'
-import type { CurrencyTotals } from '../logic/drawer'
+import { DrawerLedger } from './components/drawer-ledger'
 import { cashPair, DIFFERENCE_TONE, money, signedMoney } from './components/drawer-ui'
 import { MovementButton } from './components/movement-button'
 import { OpenDrawerButton } from './components/open-drawer-button'
@@ -81,60 +81,6 @@ export async function CashDrawerPage() {
 
 type DrawerCopy = BillingContent['drawer']
 
-/** One currency's totals: float, cash sales, pay ins / outs, (refunds), then what it should hold */
-function Ledger({
-     currency,
-     totals,
-     sub,
-     copy,
-}: {
-     currency: CashCurrency
-     totals: CurrencyTotals
-     /** Under the cash sales: how many payments */
-     sub?: string
-     copy: DrawerCopy
-}) {
-     const stats: [string, number, string | undefined][] = [
-          [copy.floatLabel, totals.float, undefined],
-          [copy.cashSales, totals.cashSales, sub],
-          [copy.payIns, totals.payIns, undefined],
-          [copy.payOuts, totals.payOuts, undefined],
-     ]
-     // Cash refunds are given in dollars
-     if (currency === 'USD') stats.push([copy.refunds, totals.refunds, undefined])
-     const label = currency === 'USD' ? copy.dollars : copy.riel
-     return (
-          <div>
-               <h3 className="mb-2 text-sm font-semibold text-ink">{label}</h3>
-               <dl
-                    aria-label={label}
-                    className={cn(
-                         'tabular grid gap-3 sm:grid-cols-2',
-                         currency === 'USD' ? 'lg:grid-cols-6' : 'lg:grid-cols-5',
-                    )}
-               >
-                    {stats.map(([name, value, note]) => (
-                         <div key={name} className="rounded-2xl border border-line px-4 py-3">
-                              <dt className="text-xs text-ink-3">{name}</dt>
-                              <dd className="text-lg font-semibold text-ink">
-                                   {money(value, currency)}
-                                   {note && (
-                                        <span className="block text-xs font-normal text-ink-2">
-                                             {note}
-                                        </span>
-                                   )}
-                              </dd>
-                         </div>
-                    ))}
-                    <div className="rounded-2xl bg-brand-700 px-4 py-3 text-white">
-                         <dt className="text-xs text-white/80">{copy.expected}</dt>
-                         <dd className="text-2xl font-bold">{money(totals.expected, currency)}</dd>
-                    </div>
-               </dl>
-          </div>
-     )
-}
-
 /** The open drawer: totals (dollars, Riel), Pay in / out, Close, and its pay ins and outs */
 function OpenDrawerCard({
      drawer,
@@ -170,13 +116,13 @@ function OpenDrawerCard({
                     />
                </div>
 
-               <Ledger
+               <DrawerLedger
                     currency="USD"
                     totals={totals}
                     sub={plural(locale, drawer.sales, copy.salesCount)}
                     copy={copy}
                />
-               <Ledger currency="KHR" totals={totals.khr} copy={copy} />
+               <DrawerLedger currency="KHR" totals={totals.khr} copy={copy} />
 
                <div>
                     <h3 className="mb-2 text-sm font-semibold text-ink">{copy.payments}</h3>

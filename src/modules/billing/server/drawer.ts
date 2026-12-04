@@ -10,6 +10,7 @@ import {
      canPayOut,
      cashDifference,
      cashFlowOf,
+     changeOf,
      type DrawerTotals,
      drawerTotals,
 } from '../logic/drawer'
@@ -132,6 +133,7 @@ export async function loadDrawerActivity(
                sales: payments.docs.map(cashFlowOf),
                movements: movements.docs,
                refunds: refunds.docs.map((r) => r.amount),
+               change: payments.docs.map(changeOf),
           }),
      }
 }

@@ -16,6 +16,15 @@ export const DIFFERENCE_TONE: Record<DifferenceKind, string> = {
      short: 'bg-error/10 text-error',
 }
 
+/** Which way a drawer card's cash goes: into the drawer (green) or out of it (red) */
+export type CashDirection = 'in' | 'out'
+
+/** Drawer card looks per direction: the card, its amount, its arrow (only when not zero) */
+export const DIRECTION_TONE: Record<CashDirection, { card: string; text: string }> = {
+     in: { card: 'border-success/30 bg-success/5', text: 'text-brand-700' },
+     out: { card: 'border-error/30 bg-error/5', text: 'text-error' },
+}
+
 /** $7.77 / KHR 41,000 */
 export const money = (v: number, currency: CashCurrency = 'USD') =>
      formatMoney(v, currency, { cents: true })

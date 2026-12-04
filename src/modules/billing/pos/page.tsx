@@ -1,4 +1,4 @@
-import { Banknote, Plus } from 'lucide-react'
+import { Banknote, ChevronRight, Plus } from 'lucide-react'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
@@ -12,19 +12,24 @@ import { getOrgContext } from '@/modules/tenancy'
 import { LiveRefresh } from '@/shared/components/live-refresh'
 import { Note } from '@/shared/components/ui/note'
 import { APP_ROUTES } from '@/shared/config/app-routes'
-import { formatMoney, formatTime, interpolate } from '@/shared/i18n/format'
+import { formatMoney, formatTime, interpolate, plural } from '@/shared/i18n/format'
 import { clockAtRestaurant } from '@/shared/lib/time'
 
 import { BillingTabs } from '../components/billing-tabs'
 import { DrawerBar } from '../desk/components/drawer-bar'
 import { loadPos } from '../desk/data'
+import { CloseDrawerButton } from '../drawer/components/close-drawer-button'
+import { DrawerLedger } from '../drawer/components/drawer-ledger'
+import { MovementButton } from '../drawer/components/movement-button'
+import { OpenDrawerButton } from '../drawer/components/open-drawer-button'
 import { loadOpenDrawer } from '../drawer/data'
 import { CloseVisitButton } from './components/close-visit-button'
+import { PosSheet } from './components/pos-sheet'
 import { PaySheet } from './components/pay-sheet'
 import { PosFrame } from './components/pos-frame'
-import { TablesStrip, TablesSummary } from './components/tables-strip'
+import { TablesStrip, TablesSummary, VisitList } from './components/tables-strip'
 import { TicketDiscount, TicketHeader, TicketSent, TicketTotals } from './components/ticket'
-import { posHref } from './href'
+import { posHref, posPanelOf } from './href'
 import { visitName } from './name'
 
 export async function posMetadata(): Promise<Metadata> {
@@ -45,7 +50,11 @@ const idParam = (v: string | string[] | undefined) => {
  *     (each order can be voided 🛡, % Discount), the new items → "Send to kitchen"; with no table
  *     "Send & charge" (paid first); nothing new → the totals and "Charge $x";
  *   - Charge opens Take payment over it (`pay=1`): Cash (keypad, change in USD + Riel) / KHQR /
- *     Card / Other; paid → the next sale.
+ *     Card / Other; paid → the next sale;
+ *   - Dining and Takeaway are one chip each in the strip: they open their list from the right
+ *     (`panel=dining|takeaway`);
+ *   - the drawer bar opens the cash drawer from the right (`panel=drawer`): its cards (dollars, Riel),
+ *     Pay in / out, Close — the register stays where it was.
  * The owner, or staff who may take payments (Manager, Cashier); the menu and Send only for those
  * who may work orders. 🛡 actions ask a manager's PIN on a staff device. Updates every 10 s.
  */
@@ -65,6 +74,7 @@ export async function PosPage({
      const params = await searchParams
      const visit = idParam(params.visit)
      const table = visit === null ? idParam(params.table) : null
+     const panel = posPanelOf(params.panel)
      const [{ tables, free, bill, freeTable, rate }, drawer] = await Promise.all([
           loadPos(ctx, { visit, table }, locale),
           loadOpenDrawer(ctx),
@@ -155,6 +165,49 @@ export async function PosPage({
                )}
           </TicketTotals>
      ) : undefined
+     // The same ticket, for the drawer panel's open / close addresses
+     const here = bill ? { visit: bill.sessionId } : freeTable ? { table: freeTable.tableId } : {}
+     const dc = m.drawer
+     const drawerPanel = drawer ? (
+          <>
+               <p className="text-sm text-ink-2">
+                    {interpolate(dc.openSince, {
+                         time: formatTime(
+                              clockAtRestaurant(new Date(drawer.openedAt)).time,
+                              locale,
+                         ),
+                         name: drawer.openedBy,
+                    })}
+               </p>
+               <div className="flex flex-wrap gap-2">
+                    <MovementButton />
+                    <CloseDrawerButton
+                         drawerId={drawer.id}
+                         expected={{ usd: drawer.totals.expected, khr: drawer.totals.khr.expected }}
+                    />
+               </div>
+               <DrawerLedger
+                    currency="USD"
+                    totals={drawer.totals}
+                    sub={plural(locale, drawer.sales, dc.salesCount)}
+                    copy={dc}
+               />
+               <DrawerLedger currency="KHR" totals={drawer.totals.khr} copy={dc} />
+               <Link
+                    href={APP_ROUTES.cashDrawer}
+                    className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline"
+               >
+                    {dc.seeAll}
+                    <ChevronRight aria-hidden className="size-4" />
+               </Link>
+          </>
+     ) : (
+          <>
+               <Note>{dc.closedBody}</Note>
+               <OpenDrawerButton />
+          </>
+     )
+
      // Once sent: its bill — with no table, straight to Take payment (paid first)
      const doneHref = `${APP_ROUTES.pos}?visit={visit}${newSale ? '&pay=1' : ''}`
 
@@ -166,7 +219,12 @@ export async function PosPage({
                     summary={<TablesSummary tables={tables} locale={locale} copy={copy} />}
                     panel={
                          <>
-                              <DrawerBar drawer={drawer} locale={locale} copy={m.desk} />
+                              <DrawerBar
+                                   drawer={drawer}
+                                   locale={locale}
+                                   copy={m.desk}
+                                   href={posHref({ ...here, panel: 'drawer' })}
+                              />
                               <TablesStrip
                                    tables={tables}
                                    free={free}
@@ -179,6 +237,7 @@ export async function PosPage({
                                    }
                                    copy={copy}
                                    desk={m.desk}
+                                   locale={locale}
                               />
                          </>
                     }
@@ -219,6 +278,27 @@ export async function PosPage({
                          note={bill.takeaway ? copy.payFirst : undefined}
                     />
                )}
+               {/* One sheet each, so a closing one keeps its content while it slides out */}
+               <PosSheet open={panel === 'drawer'} title={dc.metaTitle} closeHref={posHref(here)}>
+                    {drawerPanel}
+               </PosSheet>
+               {(['dining', 'takeaway'] as const).map((kind) => (
+                    <PosSheet
+                         key={kind}
+                         open={panel === kind}
+                         title={kind === 'dining' ? m.desk.dining : copy.takeaway}
+                         closeHref={posHref(here)}
+                    >
+                         <VisitList
+                              kind={kind}
+                              tables={tables}
+                              current={bill?.sessionId ?? null}
+                              locale={locale}
+                              copy={copy}
+                              desk={m.desk}
+                         />
+                    </PosSheet>
+               ))}
           </TranslationsProvider>
      )
 }

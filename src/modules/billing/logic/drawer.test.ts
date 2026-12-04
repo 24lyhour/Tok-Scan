@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { canPayOut, cashDifference, cashFlowOf, differenceKind, drawerTotals } from './drawer'
+import {
+     canPayOut,
+     cashDifference,
+     cashFlowOf,
+     changeOf,
+     differenceKind,
+     drawerTotals,
+} from './drawer'
 
 describe('drawerTotals', () => {
      const usd = (...values: number[]) => values.map((v) => ({ usd: v, khr: 0 }))
@@ -45,11 +52,27 @@ describe('drawerTotals', () => {
           expect(totals.khr).toEqual({
                float: 40_000,
                cashSales: 17_700,
+               changeGiven: 0,
                payIns: 10_000,
                payOuts: 5_000,
                refunds: 0,
                expected: 62_700,
           })
+     })
+
+     it('change given: per currency, shown only (cash sales already net of it)', () => {
+          const totals = drawerTotals({
+               float: 10,
+               floatKhr: 5_000,
+               sales: [
+                    { usd: 15.44, khr: 0 },
+                    { usd: 16, khr: -2_300 },
+               ],
+               movements: [],
+               change: [changeOf({ change: 4.56 }), changeOf({ change: 4, changeKhr: 2_300 })],
+          })
+          expect(totals).toMatchObject({ changeGiven: 8.56, expected: 41.44 })
+          expect(totals.khr).toMatchObject({ changeGiven: 2_300, expected: 2_700 })
      })
 
      it('cash refunds come out of the dollars', () => {

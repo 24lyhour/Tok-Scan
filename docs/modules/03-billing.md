@@ -38,7 +38,8 @@ invoice status (#25), rounding (#26), Served → Completed when the bill is paid
        market), who, when. Never more out than the drawer holds of that currency. Ledger: never
        edited or deleted.
      - **Expected in drawer**, per currency = float + cash sales (handed over − change given back in
-       it) + pay ins − pay outs; cash refunds come out of the dollars.
+       it) + pay ins − pay outs; cash refunds come out of the dollars. A **Change given** card per
+       currency shows the change handed back (already off cash sales, so not counted again).
      - **Close drawer**: count the dollars and the Riel; each is checked against its own expected
        amount — **Even / Over / Short** per currency ("Dollars short −$1.00 · Riel even"); a
        difference in either needs a **note**. The totals are saved with the closed drawer, so it

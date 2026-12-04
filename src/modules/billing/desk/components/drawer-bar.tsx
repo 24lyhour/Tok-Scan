@@ -1,4 +1,4 @@
-import { Wallet } from 'lucide-react'
+import { ChevronRight, Wallet } from 'lucide-react'
 import Link from 'next/link'
 
 import type { BillingContent } from '@/i18n/en/billing'
@@ -15,22 +15,26 @@ import type { OpenDrawer } from '../../drawer/data'
  * Top of the Billing page (guide p.14 header "Drawer: $412.50"): what the open drawer should hold
  * (dollars, and Riel when it has some),
  * since when and who opened it — or, closed, a warning with the way to open it (cash can't be
- * taken until then).
+ * taken until then). Opens the Cash drawer page, or (`href`, on the POS) its panel over the register.
  */
 export function DrawerBar({
      drawer,
      locale,
      copy,
+     href = APP_ROUTES.cashDrawer,
 }: {
      drawer: OpenDrawer | null
      locale: Locale
      copy: BillingContent['desk']
+     /** Where it goes (default: the Cash drawer page) */
+     href?: string
 }) {
      return (
           <Link
-               href={APP_ROUTES.cashDrawer}
+               href={href}
+               scroll={false}
                className={cn(
-                    'flex items-center gap-3 rounded-2xl border px-4 py-3 text-sm hover:bg-paper',
+                    'group flex items-center gap-3 rounded-2xl border px-4 py-3 text-sm transition-colors hover:border-brand-700/40 hover:bg-paper',
                     drawer
                          ? 'border-line bg-white text-ink'
                          : 'border-saffron-300 bg-saffron-50 font-medium text-ink',
@@ -57,6 +61,10 @@ export function DrawerBar({
                          {copy.openDrawerLink}
                     </span>
                )}
+               <ChevronRight
+                    aria-hidden
+                    className="size-4 shrink-0 text-ink-3 transition-transform group-hover:translate-x-0.5"
+               />
           </Link>
      )
 }
