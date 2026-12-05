@@ -4,7 +4,7 @@ import { AssistantWidget } from '@/modules/agents'
 import { getServerURL } from '@/shared/config/server-url'
 
 import { CookieBanner, getConsent } from '../consent'
-import { faqAnswer, links, startingPrice } from './data'
+import { faqAnswer, featureGuides, featureIds, links, startingPrice } from './data'
 
 import { Hero } from './components/hero'
 import { Pricing } from './components/pricing'
@@ -16,7 +16,6 @@ import {
      HowItWorks,
      QrMenuSection,
      SiteFooter,
-     SocialProof,
 } from './components/sections'
 import { SiteHeader } from './components/site-header'
 import { guidePath } from '../guides/data'
@@ -43,6 +42,7 @@ export async function LandingPage() {
                     data={landingStructuredData({
                          url: siteUrl(getServerURL()),
                          description: m.meta.description,
+                         features: featureIds.map((id) => m.features.items[id].title),
                     })}
                />
                <StructuredData
@@ -52,10 +52,15 @@ export async function LandingPage() {
                />
                <main id="main">
                     <Hero m={m.hero} />
-                    <SocialProof m={m.socialProof} />
                     <HowItWorks m={m.how} locale={locale} />
-                    <Features m={m.features} />
-                    <Chains m={m.chains} locale={locale} />
+                    <Features
+                         m={m.features}
+                         guideHref={(id) => {
+                              const guide = featureGuides[id]
+                              return guide ? guidePath(guide, locale) : null
+                         }}
+                    />
+                    <Chains m={m.chains} />
                     <Pricing />
                     <QrMenuSection m={m.qrMenu} guideHref={guidePath('digitalMenu', locale)} />
                     <Faq m={m.faq} />

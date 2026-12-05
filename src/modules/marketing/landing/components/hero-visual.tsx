@@ -78,7 +78,7 @@ function KhqrScreen({ m }: { m: VisualCopy }) {
                     </div>
                     <div className="p-2.5 sm:p-3">
                          <p className="text-[0.5rem] font-medium tracking-wider text-ink-2 uppercase sm:text-[0.5625rem]">
-                              Tok-Scans
+                              tok-scan
                          </p>
                          <p className="tabular text-sm font-bold text-ink sm:text-lg">
                               {formatMoney(30.67)}

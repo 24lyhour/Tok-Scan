@@ -7,61 +7,29 @@ import {
      CookingPot,
      MapPin,
      MonitorSmartphone,
+     ShoppingBag,
      Plus,
      QrCode,
      ScanLine,
      Split,
      Store,
+     UsersRound,
+     Wallet,
      type LucideIcon,
 } from 'lucide-react'
 
 import { Logo } from '@/shared/components/brand/logo'
 import { LanguageLinks } from '@/shared/components/i18n/language-links'
 import { Reveal } from '@/shared/components/motion/reveal'
-import { interpolate, localizeDigits, plural } from '@/shared/i18n/format'
+import { interpolate, localizeDigits } from '@/shared/i18n/format'
 import type { Locale } from '@/shared/i18n/locales'
 import { cn } from '@/shared/lib/utils'
 
 import type { LandingContent } from '@/i18n/messages'
 import { COPYRIGHT_HOLDER } from '@/shared/config/contact'
-import {
-     customerNames,
-     faqAnswer,
-     featureIds,
-     footerColumns,
-     links,
-     footerHref,
-     sampleOutlets,
-     stepIds,
-} from '../data'
+import { faqAnswer, featureIds, footerColumns, links, footerHref, stepIds } from '../data'
 import { FakeQr } from './fake-qr'
 import { Container, CtaLink, Eyebrow, SectionHeading } from './primitives'
-
-/* ───────────────────────────── Social proof ───────────────────────────── */
-
-export function SocialProof({ m }: { m: LandingContent['socialProof'] }) {
-     return (
-          <section aria-label={m.region} className="border-b border-line bg-white py-8">
-               <Reveal>
-                    <Container>
-                         <p className="text-center text-[0.6875rem] font-semibold tracking-[0.18em] text-ink-3 uppercase">
-                              {m.label}
-                         </p>
-                         <ul className="mt-5 flex flex-wrap items-center justify-center gap-x-10 gap-y-3">
-                              {customerNames.map((name) => (
-                                   <li
-                                        key={name}
-                                        className="text-base font-semibold tracking-tight text-ink-3"
-                                   >
-                                        {name}
-                                   </li>
-                              ))}
-                         </ul>
-                    </Container>
-               </Reveal>
-          </section>
-     )
-}
 
 /* ───────────────────────────── How it works ───────────────────────────── */
 
@@ -137,14 +105,24 @@ export function HowItWorks({ m, locale }: { m: LandingContent['how']; locale: Lo
 // Keyed by feature id — the same ids as `features.items` in content.ts
 const featureIcons: Record<(typeof featureIds)[number], LucideIcon> = {
      menu: MonitorSmartphone,
+     pos: ShoppingBag,
      kitchen: CookingPot,
      split: Split,
      khqr: QrCode,
+     drawer: Wallet,
+     staff: UsersRound,
      outlets: Store,
      reports: ChartColumn,
 }
 
-export function Features({ m }: { m: LandingContent['features'] }) {
+export function Features({
+     m,
+     guideHref,
+}: {
+     m: LandingContent['features']
+     /** A feature's guide page in the reader's language, if it has one */
+     guideHref: (id: (typeof featureIds)[number]) => string | null
+}) {
      return (
           <section
                id="features"
@@ -183,6 +161,19 @@ export function Features({ m }: { m: LandingContent['features'] }) {
                                              <p className="mt-1.5 text-sm leading-relaxed text-ink-2">
                                                   {f.body}
                                              </p>
+                                             {guideHref(id) && (
+                                                  <a
+                                                       href={guideHref(id)!}
+                                                       className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline"
+                                                  >
+                                                       {m.learnMore}
+                                                       <span className="sr-only">: {f.title}</span>
+                                                       <ArrowRight
+                                                            aria-hidden
+                                                            className="size-3.5"
+                                                       />
+                                                  </a>
+                                             )}
                                         </div>
                                    </Reveal>
                               )
@@ -195,7 +186,7 @@ export function Features({ m }: { m: LandingContent['features'] }) {
 
 /* ───────────────────────────── For chains ───────────────────────────── */
 
-export function Chains({ m, locale }: { m: LandingContent['chains']; locale: Locale }) {
+export function Chains({ m }: { m: LandingContent['chains'] }) {
      return (
           <section id="chains" aria-labelledby="chains-title" className="py-20 sm:py-24">
                <Container className="grid items-center gap-12 lg:grid-cols-2">
@@ -239,27 +230,23 @@ export function Chains({ m, locale }: { m: LandingContent['chains']; locale: Loc
                               <p className="text-xs text-white/70">{m.organizationSub}</p>
                          </div>
                          <div aria-hidden className="mx-auto h-4 w-px bg-line" />
-                         <ul className="grid gap-3 sm:grid-cols-3">
-                              {sampleOutlets.map((o) => (
-                                   <li
-                                        key={o.id}
-                                        className="rounded-xl border border-brand-100 p-3"
-                                   >
-                                        <p className="flex items-center justify-between text-sm font-semibold text-ink">
-                                             {o.name}
-                                             <MapPin
-                                                  aria-hidden
-                                                  className="size-4 text-brand-500"
-                                             />
-                                        </p>
-                                        <p className="text-xs text-ink-3">{m.areas[o.id]}</p>
-                                        <p className="mt-3 text-xs text-ink-2 tabular">
-                                             {plural(locale, o.tables, m.tables)} ·{' '}
-                                             {plural(locale, o.staff, m.staff)}
-                                        </p>
-                                   </li>
-                              ))}
-                         </ul>
+                         {/* What every branch has of its own — no sample branches (decided 2026-12-05) */}
+                         <div className="rounded-xl border border-brand-100 p-3">
+                              <p className="flex items-center gap-2 text-sm font-semibold text-ink">
+                                   <MapPin aria-hidden className="size-4 text-brand-500" />
+                                   {m.branch.title}
+                              </p>
+                              <ul className="mt-2 grid gap-2 sm:grid-cols-3">
+                                   {m.branch.items.map((item) => (
+                                        <li
+                                             key={item}
+                                             className="rounded-lg bg-paper px-3 py-2 text-xs text-ink-2"
+                                        >
+                                             {item}
+                                        </li>
+                                   ))}
+                              </ul>
+                         </div>
                          <p className="mt-4 flex items-start gap-2 rounded-lg bg-brand-50 px-3 py-2 text-xs text-brand-700">
                               <Check aria-hidden className="mt-px size-3.5 shrink-0" />
                               {m.note}

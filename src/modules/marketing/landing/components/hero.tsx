@@ -38,6 +38,22 @@ export function Hero({ m }: { m: LandingContent['hero'] }) {
                               <span className="hidden sm:inline">{m.body}</span>
                          </p>
 
+                         {/* All in one: QR menu, POS, kitchen, cash drawer, staff, reports, branches */}
+                         <ul
+                              aria-label={m.includesLabel}
+                              className="mt-5 flex max-w-xl flex-wrap gap-2"
+                         >
+                              {m.includes.map((item) => (
+                                   <li
+                                        key={item}
+                                        className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-white"
+                                   >
+                                        <Check aria-hidden className="size-3.5 text-saffron-300" />
+                                        {item}
+                                   </li>
+                              ))}
+                         </ul>
+
                          {/* Stacked full-width on mobile so the CTA sits in the thumb zone (guide L01) */}
                          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                               <CtaLink

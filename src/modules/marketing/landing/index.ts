@@ -9,7 +9,6 @@ export {
      LEGAL_PATHS,
      links as landingLinks,
      navItems,
-     sampleOutlets,
      sectionHref,
      stepIds,
      type PlanId,

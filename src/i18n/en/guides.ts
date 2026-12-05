@@ -183,4 +183,288 @@ export const guides: GuidesContent = {
                cta: 'Start my free trial',
           },
      },
+     restaurantPos: {
+          meta: {
+               title: 'Restaurant POS System in Cambodia | tok-scan',
+               description:
+                    'A restaurant POS for Cambodia that runs in the browser: counter sales for takeaway and dine-in, QR ordering, kitchen display, KHQR, ABA, card and cash, split bills and receipts. Free 14-day trial.',
+          },
+          breadcrumb: 'Restaurant POS',
+          eyebrow: 'Restaurant POS · Cambodia',
+          title: 'Restaurant POS system for Cambodia',
+          intro: 'Take orders at the counter, send them to the kitchen and get paid by cash, KHQR, ABA or card, on the phones, tablets and laptops you already have. With a QR menu on every table, guests can order too.',
+          primaryCta: 'Try the POS free',
+          secondaryCta: 'See prices',
+          what: {
+               title: 'What is a restaurant POS?',
+               body: [
+                    'A POS (point of sale) is where your restaurant takes orders and payments. Older POS systems need a special terminal, a cash register and a technician to set them up.',
+                    'tok-scan is a cloud POS: it runs in the browser on any device. Staff ring up takeaway and dine-in orders at the counter, guests can order from the QR menu on their table, and every order reaches the same kitchen screen and the same bill.',
+               ],
+          },
+          compare: {
+               title: 'tok-scan vs a traditional POS',
+               topic: '',
+               ours: 'tok-scan (cloud POS)',
+               theirs: 'Traditional POS terminal',
+               rows: [
+                    {
+                         topic: 'Hardware',
+                         ours: 'Any phone, tablet or laptop',
+                         theirs: 'A special terminal to buy',
+                    },
+                    {
+                         topic: 'Setup',
+                         ours: 'Yourself, in an afternoon',
+                         theirs: 'A technician visit',
+                    },
+                    {
+                         topic: 'Guest ordering',
+                         ours: 'A QR menu on every table',
+                         theirs: 'A waiter takes every order',
+                    },
+                    {
+                         topic: 'Payments',
+                         ours: 'Cash, KHQR, ABA and card, split as guests like',
+                         theirs: 'Often cash and card only',
+                    },
+                    {
+                         topic: 'Dollars and riel',
+                         ours: 'Change shown in both',
+                         theirs: 'Worked out by hand',
+                    },
+                    {
+                         topic: 'Reports',
+                         ours: 'Live, from anywhere, export to Excel',
+                         theirs: 'Printed at the till',
+                    },
+               ],
+          },
+          features: {
+               title: 'Everything your counter needs',
+               items: [
+                    {
+                         title: 'Counter sales',
+                         body: 'Ring up takeaway or dine-in orders in a few taps, name the guest, add notes and send them to the kitchen.',
+                    },
+                    {
+                         title: 'Tables or counter service',
+                         body: 'Give each table its own QR code, or run counter service without tables. Move a table, or add orders to a bill that is still open.',
+                    },
+                    {
+                         title: 'Kitchen display',
+                         body: 'Orders appear on the kitchen screen at once, with their notes. No kitchen screen? Counter orders count as served straight away.',
+                    },
+                    {
+                         title: 'Payments and split bills',
+                         body: 'Cash, KHQR, ABA or card. Split a bill equally or pay it in parts with different methods. Discounts and refunds are recorded with a reason.',
+                    },
+                    {
+                         title: 'Receipts and invoices',
+                         body: 'Print 80 mm receipts and invoices from the browser to the printer you already have.',
+                    },
+                    {
+                         title: 'Staff and cash drawer',
+                         body: 'Each staff member signs in with a 4-digit PIN. Cashiers open their own cash drawer in dollars and riel and get an end-of-shift report.',
+                    },
+               ],
+          },
+          steps: {
+               title: 'Start selling in 3 steps',
+               items: [
+                    {
+                         title: 'Add your menu',
+                         body: 'Type your categories, dishes and prices. Photos and translations can come later.',
+                    },
+                    {
+                         title: 'Add your staff',
+                         body: 'Give each person a role (manager, cashier, waiter or kitchen) and a 4-digit PIN.',
+                    },
+                    {
+                         title: 'Open the POS',
+                         body: 'Sign in on the counter device, open your cash drawer and take the first order.',
+                    },
+               ],
+          },
+          price: {
+               title: 'How much does a restaurant POS cost?',
+               body: 'Plans start at {price} per month, with the POS, QR menu, kitchen display and billing included. No terminal to buy and no setup fee: start with a 14-day free trial, no card needed.',
+          },
+          faq: {
+               title: 'Restaurant POS questions',
+               items: [
+                    {
+                         q: 'Do I need to buy POS hardware?',
+                         a: 'No. tok-scan runs in the browser on any phone, tablet or laptop, and receipts print to the printer you already have.',
+                    },
+                    {
+                         q: 'Does it work for takeaway and counter service?',
+                         a: 'Yes. Take takeaway or dine-in orders at the counter, with or without tables, and with or without a kitchen screen.',
+                    },
+                    {
+                         q: 'Which payments can I take?',
+                         a: 'Cash in US dollars or riel, KHQR, ABA PayWay and card. A bill can be split equally or paid in parts with different methods.',
+                    },
+                    {
+                         q: 'Can I see what each cashier sold?',
+                         a: 'Yes. Every payment names who took it. Each person gets an end-of-shift report, and Sales Reports show the money taken per person, with an Excel export.',
+                    },
+                    {
+                         q: 'Does it work in Khmer?',
+                         a: 'Yes. tok-scan works in Khmer, English and Chinese, and your menu can be in all three.',
+                    },
+                    {
+                         q: 'How much does a restaurant POS cost in Cambodia?',
+                         a: 'tok-scan plans start at {price} per month, after a 14-day free trial. There is no setup fee and no hardware to buy.',
+                    },
+               ],
+          },
+          final: {
+               title: 'Start selling with tok-scan today',
+               body: 'Free for 14 days. Set up your menu and staff this afternoon and take your first order tonight.',
+               cta: 'Start my free trial',
+          },
+     },
+     cashDrawer: {
+          meta: {
+               title: 'Restaurant Cash Drawer in USD & Riel | tok-scan',
+               description:
+                    "Count your restaurant's cash drawer in US dollars and riel: a drawer per cashier, cash counted by notes, over or short per currency, pay ins and outs, and handover between shifts. Free trial.",
+          },
+          breadcrumb: 'Cash drawer',
+          eyebrow: 'Cash drawer · USD & riel',
+          title: 'Cash drawer in US dollars and riel for restaurants',
+          intro: 'Know exactly how much cash should be in the drawer, in dollars and in riel, each on its own. Every cashier has their own drawer, counts it at the end of the shift, and hands it to the next person in one tap.',
+          primaryCta: 'Try it free',
+          secondaryCta: 'See prices',
+          what: {
+               title: 'How does the tok-scan cash drawer work?',
+               body: [
+                    'When a cashier starts, they open their drawer with the cash already in it (the float), in dollars and riel. Every cash payment, the change given back, pay ins, pay outs and cash refunds update what the drawer should hold.',
+                    'At the end of the shift they count the notes. tok-scan compares the count with what should be there, dollars with dollars and riel with riel, never mixed at a rate, and shows Even, Over or Short. A difference needs a note, so you always know why.',
+               ],
+          },
+          compare: {
+               title: 'tok-scan vs a notebook and calculator',
+               topic: '',
+               ours: 'tok-scan cash drawer',
+               theirs: 'Notebook and calculator',
+               rows: [
+                    {
+                         topic: 'Expected cash',
+                         ours: 'Worked out live from every sale',
+                         theirs: 'Added up by hand at night',
+                    },
+                    {
+                         topic: 'Dollars and riel',
+                         ours: 'Counted each on its own',
+                         theirs: 'Mixed at a rough rate',
+                    },
+                    {
+                         topic: 'Change given',
+                         ours: 'Recorded with each payment',
+                         theirs: 'Not recorded',
+                    },
+                    {
+                         topic: 'Who held the cash',
+                         ours: 'A drawer per cashier',
+                         theirs: 'One drawer, many hands',
+                    },
+                    {
+                         topic: 'Shift change',
+                         ours: 'Handover in one tap, both counts kept',
+                         theirs: 'Counted again, or not at all',
+                    },
+                    {
+                         topic: 'Over or short',
+                         ours: 'Shown at once, with a reason',
+                         theirs: 'Found days later',
+                    },
+               ],
+          },
+          features: {
+               title: 'Everything your cash-up needs',
+               items: [
+                    {
+                         title: 'A drawer per cashier',
+                         body: 'Each cashier opens, works and closes their own drawer. Only their cash goes in it, so closing it is their cash-up.',
+                    },
+                    {
+                         title: 'Count by notes',
+                         body: 'Type how many of each dollar and riel note you have and the total adds itself up, or type the totals straight in.',
+                    },
+                    {
+                         title: 'Change in dollars and riel',
+                         body: 'When a guest pays in riel and gets dollars back, or the other way round, the drawer knows exactly what went in and out.',
+                    },
+                    {
+                         title: 'Pay ins and pay outs',
+                         body: 'Record cash put in (more change) or taken out (ice, a supplier) with a reason. Never more out than the drawer holds.',
+                    },
+                    {
+                         title: 'Handover between shifts',
+                         body: 'The next cashier taps Continue, checks the cash (already filled in) and can add their own. The first drawer closes, theirs opens, and both are recorded.',
+                    },
+                    {
+                         title: 'Reports for the owner',
+                         body: 'Every drawer with its float, cash sales, pay ins and outs, count and difference, in Sales Reports, from anywhere.',
+                    },
+               ],
+          },
+          steps: {
+               title: 'Your first cash-up in 3 steps',
+               items: [
+                    {
+                         title: 'Open the drawer',
+                         body: 'Enter the cash in the drawer when you start, in dollars and riel.',
+                    },
+                    {
+                         title: 'Take payments',
+                         body: 'Cash payments, change, refunds, pay ins and pay outs are added up for you.',
+                    },
+                    {
+                         title: 'Count and close',
+                         body: 'Count the notes at the end of the shift, see Even, Over or Short, and close, or hand over to the next cashier.',
+                    },
+               ],
+          },
+          price: {
+               title: 'How much does it cost?',
+               body: 'Plans start at {price} per month, with the cash drawer, POS, QR menu and kitchen display included. Try it free for 14 days, no card needed.',
+          },
+          faq: {
+               title: 'Cash drawer questions',
+               items: [
+                    {
+                         q: 'Can I count dollars and riel separately?',
+                         a: 'Yes. tok-scan keeps dollars and riel apart: the float, the expected cash, the count and the difference are each in their own currency, never converted at a rate.',
+                    },
+                    {
+                         q: 'Can each cashier have their own drawer?',
+                         a: 'Yes. Every cashier opens and closes their own drawer and sees only their own sales. The owner and managers see every drawer.',
+                    },
+                    {
+                         q: 'What if a cashier leaves without closing their drawer?',
+                         a: 'The owner or a manager can count and close it, or the next cashier can continue it: their count closes the first drawer and opens theirs with the same cash.',
+                    },
+                    {
+                         q: 'What happens when the cash is over or short?',
+                         a: 'tok-scan shows Over or Short with the amount, per currency, and asks for a note. The difference stays on the drawer, in the history and in Sales Reports.',
+                    },
+                    {
+                         q: 'Can I record cash taken out for expenses?',
+                         a: 'Yes. A pay out with a reason (ice, gas, a supplier) comes off what the drawer should hold. Pay ins work the same way.',
+                    },
+                    {
+                         q: 'Do I need a cash register?',
+                         a: 'No. Any drawer or cash box works: tok-scan keeps the count on your phone, tablet or laptop.',
+                    },
+               ],
+          },
+          final: {
+               title: 'Close every shift to the cent and the riel',
+               body: 'Free for 14 days. Open your first drawer today.',
+               cta: 'Start my free trial',
+          },
+     },
 }

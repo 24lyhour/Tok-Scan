@@ -5,9 +5,19 @@ import { BRAND_ALTERNATE_NAMES, BRAND_NAME } from './brand'
 
 /**
  * Structured data (JSON-LD) for the home page — what Google uses for the brand: the official
- * name + every spelling, the logo, the site name in results, and the product with its prices.
+ * name + every spelling, the logo, the site name in results, and the product with its features
+ * and prices.
  */
-export function landingStructuredData({ url, description }: { url: string; description: string }) {
+export function landingStructuredData({
+     url,
+     description,
+     features,
+}: {
+     url: string
+     description: string
+     /** What it does, one line each (the Features cards: QR menu, POS, cash drawer…) */
+     features: string[]
+}) {
      const organization = `${url}/#organization`
      const prices = plans.flatMap((p) => (p.monthly === null ? [] : [p.monthly]))
      return {
@@ -40,6 +50,7 @@ export function landingStructuredData({ url, description }: { url: string; descr
                     operatingSystem: 'Web',
                     url,
                     description,
+                    featureList: features,
                     publisher: { '@id': organization },
                     offers: {
                          '@type': 'AggregateOffer',

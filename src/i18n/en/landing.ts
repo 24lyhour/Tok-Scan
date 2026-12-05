@@ -2,21 +2,11 @@
  * Shape of the landing page copy. Items are keyed by the ids in data.ts, so reordering or adding
  * an item can't attach the wrong icon or link.
  */
-import type { PluralForms } from '@/shared/i18n/format'
-
-import type {
-     featureIds,
-     footerColumns,
-     navItems,
-     PlanId,
-     sampleOutlets,
-     stepIds,
-} from '@/modules/marketing'
+import type { featureIds, footerColumns, navItems, PlanId, stepIds } from '@/modules/marketing'
 
 type StepId = (typeof stepIds)[number]
 type FeatureId = (typeof featureIds)[number]
 type NavId = (typeof navItems)[number]['id']
-type OutletId = (typeof sampleOutlets)[number]['id']
 type FooterColumnId = (typeof footerColumns)[number]['id']
 type FooterLinkId = (typeof footerColumns)[number]['links'][number]['id']
 type TitleBody = { title: string; body: string }
@@ -44,6 +34,9 @@ export type LandingContent = {
           titleLine2: string
           body: string
           bodyShort: string
+          /** "All in one": what tok-scan covers, one chip each (updated 2026-12-05) */
+          includesLabel: string
+          includes: string[]
           primaryCta: string
           secondaryCta: string
           checks: string[]
@@ -62,12 +55,13 @@ export type LandingContent = {
                markReady: string
           }
      }
-     socialProof: { label: string; region: string }
      how: { eyebrow: string; title: string; body: string; steps: Record<StepId, TitleBody> }
      features: {
           eyebrow: string
           title: string
           compare: string
+          /** Under a card with its own guide page */
+          learnMore: string
           items: Record<FeatureId, TitleBody>
      }
      chains: {
@@ -80,9 +74,8 @@ export type LandingContent = {
           platformSub: string
           organization: string
           organizationSub: string
-          tables: PluralForms
-          staff: PluralForms
-          areas: Record<OutletId, string>
+          /** What every branch has of its own (no sample branches: decided 2026-12-05) */
+          branch: { title: string; items: string[] }
           note: string
      }
      pricing: {
@@ -131,9 +124,9 @@ export type LandingContent = {
 
 export const landing: LandingContent = {
      meta: {
-          title: 'tok-scan: QR Menu & Ordering for Cambodian Restaurants',
+          title: 'tok-scan: QR Menu, POS & Billing for Cambodian Restaurants',
           description:
-               'Turn your menu into a digital QR menu: guests scan, order from their phone and pay by KHQR. Manage tables, orders and the kitchen in real time. Free 14-day trial.',
+               'QR menu, ordering, POS and KHQR billing for Cambodian restaurants: kitchen display, split bills, USD & riel cash drawer, staff shifts and Excel reports. Free trial.',
      },
      header: {
           nav: {
@@ -155,17 +148,27 @@ export const landing: LandingContent = {
           questions: 'Questions? Telegram',
      },
      hero: {
-          eyebrow: 'QR menu, ordering & billing for Cambodian restaurants',
+          eyebrow: 'QR menu, POS & billing for Cambodian restaurants',
           titleLine1: 'Scan. Order. Pay.',
           titleLine2: 'Every table.',
-          body: 'Guests order from their phone, the kitchen sees it instantly, and bills are paid by KHQR before they ask for the check — across one restaurant or twenty outlets.',
+          body: "Guests order from the QR menu on their table, staff ring up takeaway at the POS, and the kitchen sees every order at once. Take cash, KHQR or card, and close each cashier's drawer in dollars and riel — for one restaurant or many branches.",
           bodyShort:
-               'Guests order from their phone and pay by KHQR — no app, no waiting for the check.',
+               'QR menu, POS, kitchen display and billing in one app — for one restaurant or many branches.',
+          includesLabel: 'All in one',
+          includes: [
+               'QR menu',
+               'POS',
+               'Kitchen display',
+               'Cash drawer',
+               'Staff & shifts',
+               'Sales reports',
+               'Multi-branch',
+          ],
           primaryCta: 'Start 14-day free trial',
           secondaryCta: 'Book a demo',
-          checks: ['No card needed', 'Set up in 15 minutes', 'Khmer & English'],
+          checks: ['No card needed', 'Set up in 15 minutes', 'Khmer, English & Chinese'],
           paymentsLabel: 'Supported payments',
-          payments: ['KHQR', 'ABA PayWay', 'Visa · Mastercard', 'Cash'],
+          payments: ['KHQR', 'Visa · Mastercard', 'Cash · USD & riel'],
           visualLabel:
                "tok-scan on a guest's phone: a Fish Amok menu card, a KHQR bill marked Paid, and the kitchen ticket for table 7",
           visual: {
@@ -178,10 +181,6 @@ export const landing: LandingContent = {
                ticketNote: 'No chilli · extra rice',
                markReady: 'Mark ready',
           },
-     },
-     socialProof: {
-          label: 'Restaurants already serving with tok·scan',
-          region: 'Customers',
      },
      how: {
           eyebrow: 'How it works',
@@ -206,30 +205,43 @@ export const landing: LandingContent = {
           eyebrow: 'Features',
           title: 'Everything a busy floor needs',
           compare: 'Compare plans',
+          learnMore: 'Learn more',
           items: {
                menu: {
                     title: 'QR menu & ordering',
-                    body: 'Photos, options, add-ons, sold-out states and a cart that sits in the thumb zone.',
+                    body: 'Photos, options, add-ons, sold-out states and a cart that sits in the thumb zone. Menus in Khmer, English and Chinese.',
+               },
+               pos: {
+                    title: 'POS & counter sales',
+                    body: 'Take orders at the counter for takeaway or dine-in, name the guest, and send them to the kitchen. Works with or without tables.',
                },
                kitchen: {
                     title: 'Kitchen display',
                     body: 'Live tickets by station, overdue alerts, and a sound on every new order.',
                },
                split: {
-                    title: 'Cashier & split bills',
-                    body: 'Split equally, by item or custom. Change is shown in USD and riel.',
+                    title: 'Cashier & split payments',
+                    body: 'Split a bill equally or pay it in parts by cash, KHQR and card. Discounts, refunds and 80 mm receipts. Change in USD and riel.',
                },
                khqr: {
                     title: 'KHQR & ABA PayWay',
                     body: 'Dynamic QR per bill, auto-verified. Duplicate payments are blocked.',
+               },
+               drawer: {
+                    title: 'Cash drawer in USD & riel',
+                    body: 'Each cashier opens their own drawer and counts it by notes at closing, over or short per currency. Hand it to the next cashier in one tap.',
+               },
+               staff: {
+                    title: 'Staff, roles & shifts',
+                    body: 'Manager, cashier, waiter and kitchen roles with a 4-digit PIN on shared devices. Shifts and an end-of-shift report with every payment taken.',
                },
                outlets: {
                     title: 'Multi-outlet',
                     body: 'One menu for the whole group, with prices and stock per branch.',
                },
                reports: {
-                    title: 'Sales reports',
-                    body: 'Revenue, best sellers, peak hours and payment mix — export to CSV or PDF.',
+                    title: 'Sales reports & Excel',
+                    body: 'Sales by day and shift, best sellers, sales by staff, every payment each cashier took, cash drawers and a journal for your accountant.',
                },
           },
      },
@@ -246,14 +258,15 @@ export const landing: LandingContent = {
           diagramLabel: 'Example organization with three outlets',
           platform: 'tok·scan platform',
           platformSub: 'Plans · approvals · payment partners',
-          organization: 'Organization — “Mahob Group”',
+          organization: 'Your organization',
           organizationSub: 'Owner & members · shared menu · logo & colours',
-          tables: { one: '{count} table', other: '{count} tables' },
-          staff: { one: '{count} staff', other: '{count} staff' },
-          areas: {
-               bkk1: 'Street 240, Phnom Penh',
-               riverside: 'Sisowath Quay',
-               aeon: 'Sen Sok, food court',
+          branch: {
+               title: 'Each branch',
+               items: [
+                    'Its own tables and QR codes',
+                    'Its own staff, shifts and cash drawers',
+                    'Its own kitchen and sales reports',
+               ],
           },
           note: 'A single restaurant is simply an organization with one outlet — no migration when you open a second branch.',
      },
@@ -362,6 +375,14 @@ export const landing: LandingContent = {
                     q: 'What happens when the 14-day trial ends?',
                     a: 'Choose a plan to keep going — nothing is deleted. You can build your menu and take cash orders straight away; online payments switch on after a quick verification by our team.',
                },
+               {
+                    q: 'Can tok-scan be my restaurant POS?',
+                    a: 'Yes. Besides the QR menu, staff take orders at the counter for takeaway or dine-in, send them to the kitchen and take payment by cash, KHQR, ABA or card, with split payments, discounts, refunds and printed receipts.',
+               },
+               {
+                    q: 'Can I see what each cashier sold and the cash they hold?',
+                    a: 'Yes. Each staff member signs in with their own PIN and opens their own cash drawer in USD and riel. Their end-of-shift report lists every payment they took, and Sales Reports show it per person, with an Excel export.',
+               },
           ],
      },
      finalCta: {
@@ -383,6 +404,8 @@ export const landing: LandingContent = {
                terms: 'Terms',
                privacy: 'Privacy',
                digitalMenu: 'Digital menu',
+               restaurantPos: 'Restaurant POS',
+               cashDrawer: 'Cash drawer',
           },
           rights: '© {year} tok-scan · {owner}. All rights reserved.',
           tagline: 'Scan · Order · Pay',

@@ -5,16 +5,20 @@
  */
 import { localizedPath, locales, type Locale } from '@/shared/i18n/locales'
 
-export const GUIDE_IDS = ['digitalMenu'] as const
+export const GUIDE_IDS = ['digitalMenu', 'restaurantPos', 'cashDrawer'] as const
 export type GuideId = (typeof GUIDE_IDS)[number]
 
 export const GUIDES: Record<GuideId, string> = {
      /** "digital menu", "menu digital", "online menu", "food menu" … Cambodia */
      digitalMenu: '/digital-menu-cambodia',
+     /** "restaurant POS", "POS system", "cloud POS" … Cambodia */
+     restaurantPos: '/restaurant-pos-cambodia',
+     /** "cash drawer", "cash register", "cash up" … in dollars and riel */
+     cashDrawer: '/cash-drawer-cambodia',
 }
 
 /** When the guides' text last changed (sitemap <lastmod>) — update it with the text */
-export const GUIDES_UPDATED = '2026-12-01'
+export const GUIDES_UPDATED = '2026-12-05'
 
 /** A guide's URL in a language */
 export const guidePath = (id: GuideId, locale: Locale) => localizedPath(GUIDES[id], locale)

@@ -29,7 +29,7 @@ const PRIVATE_PATHS = [
  * When the public pages' content last changed — the sitemap's <lastmod>. Update it when you change
  * the landing or sign-up text: a date that never moves (or moves on every request) is ignored.
  */
-const SITE_UPDATED = '2026-12-01'
+const SITE_UPDATED = '2026-12-05'
 
 type PublicPage = {
      path: string

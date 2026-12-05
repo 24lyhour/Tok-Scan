@@ -6,7 +6,7 @@
 import { PLAN_NAMES } from '@/modules/core'
 import { localizedPath, type Locale } from '@/shared/i18n/locales'
 
-import { GUIDES } from '../guides/data'
+import { GUIDES, type GuideId } from '../guides/data'
 import { SUPPORT } from '@/shared/config/contact'
 import { formatMoney, interpolate } from '@/shared/i18n/format'
 
@@ -45,7 +45,25 @@ export const footerHref = (href: string, home: string | undefined, locale: Local
           : sectionHref(href, home)
 
 export const stepIds = ['scan', 'cook', 'pay'] as const
-export const featureIds = ['menu', 'kitchen', 'split', 'khqr', 'outlets', 'reports'] as const
+/** Nine cards, three rows: ordering, then the till and the team, then the group (updated 2026-12-05) */
+export const featureIds = [
+     'menu',
+     'pos',
+     'kitchen',
+     'split',
+     'khqr',
+     'drawer',
+     'staff',
+     'outlets',
+     'reports',
+] as const
+
+/** Feature cards with a guide page of their own ("Learn more" → /restaurant-pos-cambodia …) */
+export const featureGuides: Partial<Record<(typeof featureIds)[number], GuideId>> = {
+     menu: 'digitalMenu',
+     pos: 'restaurantPos',
+     drawer: 'cashDrawer',
+}
 
 export type BillingCycle = 'monthly' | 'yearly'
 export type PlanId = 'starter' | 'growth' | 'premium' | 'chain'
@@ -91,22 +109,6 @@ export const startingPrice = Math.min(
 export const faqAnswer = (answer: string) =>
      interpolate(answer, { price: formatMoney(startingPrice) })
 
-// TODO(before launch): replace with real customers who agreed to be listed.
-export const customerNames = [
-     'Mahob Group',
-     'Kafe Sabay',
-     'Lotus Bakery',
-     'Riverside Kitchen Co.',
-     'Sen Sok Eatery',
-]
-
-/** Sample organization in the "For chains" diagram (guide p.20). */
-export const sampleOutlets = [
-     { id: 'bkk1', name: 'BKK1', tables: 16, staff: 9 },
-     { id: 'riverside', name: 'Riverside', tables: 12, staff: 6 },
-     { id: 'aeon', name: 'Aeon Mall 2', tables: 10, staff: 5 },
-] as const
-
 export const footerColumns = [
      {
           id: 'product',
@@ -115,6 +117,8 @@ export const footerColumns = [
                { id: 'pricing', href: '#pricing' },
                { id: 'chains', href: '#chains' },
                { id: 'digitalMenu', href: GUIDES.digitalMenu },
+               { id: 'restaurantPos', href: GUIDES.restaurantPos },
+               { id: 'cashDrawer', href: GUIDES.cashDrawer },
           ],
      },
      {

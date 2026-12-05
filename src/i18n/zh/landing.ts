@@ -3,9 +3,9 @@ import type { LandingContent } from '../en/landing'
 
 export const landing: LandingContent = {
      meta: {
-          title: 'tok-scan：柬埔寨餐厅二维码菜单与点餐系统',
+          title: 'tok-scan：柬埔寨餐厅二维码菜单、POS 与结账系统',
           description:
-               '把菜单变成二维码电子菜单：顾客扫码，用手机点餐并通过 KHQR 付款。实时管理餐桌、订单和厨房。免费试用 14 天。',
+               '为柬埔寨餐厅提供二维码菜单、点餐、POS 与 KHQR 结账：厨房显示屏、分单付款、美元和瑞尔钱箱、员工班次与 Excel 报表。免费试用。',
      },
      header: {
           nav: {
@@ -27,16 +27,19 @@ export const landing: LandingContent = {
           questions: '有疑问？Telegram',
      },
      hero: {
-          eyebrow: '为柬埔寨餐厅打造的二维码菜单、点餐与结账',
+          eyebrow: '为柬埔寨餐厅打造的二维码菜单、POS 与结账',
           titleLine1: '扫码。点餐。支付。',
           titleLine2: '每一张桌。',
-          body: '顾客用手机点餐，厨房即时看到，账单在顾客要求结账前就已通过 KHQR 付清——无论是一家餐厅还是二十家门店。',
-          bodyShort: '顾客用手机点餐并通过 KHQR 支付——无需下载应用，无需等待结账。',
+          body: '顾客用桌上的二维码菜单点餐，员工在 POS 录入外带订单，厨房即时看到每一张订单。收取现金、KHQR 或银行卡，并按美元和瑞尔为每位收银员关闭钱箱——无论一家餐厅还是多家门店。',
+          bodyShort:
+               '二维码菜单、POS、厨房显示屏和结账，一个应用全搞定——一家餐厅或多家门店都适用。',
+          includesLabel: '一站式',
+          includes: ['二维码菜单', 'POS', '厨房显示屏', '钱箱', '员工与班次', '销售报表', '多门店'],
           primaryCta: '免费试用 14 天',
           secondaryCta: '预约演示',
-          checks: ['无需信用卡', '15 分钟完成设置', '支持高棉语和英语'],
+          checks: ['无需信用卡', '15 分钟完成设置', '高棉语、英语和中文'],
           paymentsLabel: '支持的付款方式',
-          payments: ['KHQR', 'ABA PayWay', 'Visa · Mastercard', '现金'],
+          payments: ['KHQR', 'Visa · Mastercard', '现金 · 美元和瑞尔'],
           visualLabel:
                '顾客手机上的 tok-scan：阿莫克鱼菜单卡、已支付的 KHQR 账单，以及 7 号桌的厨房小票',
           visual: {
@@ -49,10 +52,6 @@ export const landing: LandingContent = {
                ticketNote: '不要辣 · 加米饭',
                markReady: '标记完成',
           },
-     },
-     socialProof: {
-          label: '已在使用 tok·scan 的餐厅',
-          region: '客户',
      },
      how: {
           eyebrow: '使用方式',
@@ -77,30 +76,43 @@ export const landing: LandingContent = {
           eyebrow: '功能',
           title: '繁忙餐厅所需的一切',
           compare: '比较方案',
+          learnMore: '了解更多',
           items: {
                menu: {
                     title: '扫码菜单与点餐',
-                    body: '照片、规格、加料、售罄状态，以及拇指易触的购物车。',
+                    body: '照片、规格、加料、售罄状态，以及拇指易触的购物车。菜单支持高棉语、英语和中文。',
+               },
+               pos: {
+                    title: 'POS 与柜台销售',
+                    body: '在柜台为外带或堂食点单，填写顾客名字并发送到厨房。有桌台或无桌台都能用。',
                },
                kitchen: {
                     title: '厨房显示屏',
                     body: '按工位实时显示订单、超时提醒，每个新订单都有提示音。',
                },
                split: {
-                    title: '收银与分单',
-                    body: '可平均分摊、按菜品或自定义金额分单。找零以美元和瑞尔显示。',
+                    title: '收银与分单付款',
+                    body: '账单可平均分摊，或用现金、KHQR 和银行卡分次付款。支持折扣、退款和 80 毫米小票。找零以美元和瑞尔显示。',
                },
                khqr: {
                     title: 'KHQR 与 ABA PayWay',
                     body: '每张账单生成动态二维码，自动核验。重复付款会被拦截。',
+               },
+               drawer: {
+                    title: '美元与瑞尔钱箱',
+                    body: '每位收银员开启自己的钱箱，关闭时按面额清点，按币种显示多出或短缺。一键交接给下一位收银员。',
+               },
+               staff: {
+                    title: '员工、角色与班次',
+                    body: '经理、收银员、服务员和厨房角色，在共用设备上用 4 位 PIN 登录。记录班次，并生成包含每笔收款的交班报告。',
                },
                outlets: {
                     title: '多门店',
                     body: '整个集团共用一份菜单，各门店可设置自己的价格和库存。',
                },
                reports: {
-                    title: '销售报表',
-                    body: '营业额、畅销菜品、高峰时段和付款方式——可导出 CSV 或 PDF。',
+                    title: '销售报表与 Excel',
+                    body: '按营业日和班次的销售、畅销菜品、按员工销售、每位收银员的每笔收款、钱箱记录以及给会计的日记账。',
                },
           },
      },
@@ -117,14 +129,11 @@ export const landing: LandingContent = {
           diagramLabel: '包含三家门店的组织示例',
           platform: 'tok·scan 平台',
           platformSub: '方案 · 审核 · 支付合作伙伴',
-          organization: '组织——“Mahob Group”',
+          organization: '你的组织',
           organizationSub: '所有者和成员 · 共享菜单 · 标志和颜色',
-          tables: { other: '{count} 张桌' },
-          staff: { other: '{count} 名员工' },
-          areas: {
-               bkk1: '金边 240 街',
-               riverside: '西索瓦码头',
-               aeon: '森速 · 美食广场',
+          branch: {
+               title: '每个门店',
+               items: ['自己的桌台和二维码', '自己的员工、班次和钱箱', '自己的厨房和销售报表'],
           },
           note: '单店餐厅就是只有一家门店的组织——开第二家分店时无需迁移数据。',
      },
@@ -225,6 +234,14 @@ export const landing: LandingContent = {
                     q: '14 天试用结束后会怎样？',
                     a: '选择一个方案即可继续使用——不会删除任何数据。您可以立即创建菜单并接受现金订单；我们的团队快速审核后，即可开通在线支付。',
                },
+               {
+                    q: 'tok-scan 可以作为我餐厅的 POS 吗？',
+                    a: '可以。除了二维码菜单，员工还可以在柜台为外带或堂食点单、发送到厨房，并以现金、KHQR、ABA 或银行卡收款，支持分次付款、折扣、退款和打印小票。',
+               },
+               {
+                    q: '我能看到每位收银员卖了多少、手上有多少现金吗？',
+                    a: '可以。每位员工用自己的 PIN 登录，并开启自己的美元和瑞尔钱箱。交班报告列出他们收到的每笔款项，销售报表按人显示，并可导出 Excel。',
+               },
           ],
      },
      finalCta: {
@@ -246,6 +263,8 @@ export const landing: LandingContent = {
                terms: '服务条款',
                privacy: '隐私政策',
                digitalMenu: '电子菜单',
+               restaurantPos: '餐厅 POS',
+               cashDrawer: '钱箱',
           },
           rights: '© {year} tok-scan · {owner}。保留所有权利。',
           tagline: '扫码 · 点餐 · 支付',
