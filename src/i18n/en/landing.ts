@@ -126,7 +126,7 @@ export const landing: LandingContent = {
      meta: {
           title: 'tok-scan: QR Menu, POS & Billing for Cambodian Restaurants',
           description:
-               'QR menu, ordering, POS and KHQR billing for Cambodian restaurants: kitchen display, split bills, USD & riel cash drawer, staff shifts and Excel reports. Free trial.',
+               'QR menu, ordering, POS and billing for Cambodian restaurants: kitchen display, split bills, USD & riel cash drawer, staff shifts, Excel reports. Free trial.',
      },
      header: {
           nav: {
@@ -184,20 +184,32 @@ export const landing: LandingContent = {
      },
      how: {
           eyebrow: 'How it works',
-          title: 'From table to paid in three taps',
-          body: 'No app for guests, no new hardware for you. If you have phones and a tablet, you can start tonight.',
+          title: "From the first order to the day's report",
+          body: 'No app for guests, no new hardware for you. Phones, a tablet and a laptop are enough to start tonight.',
           steps: {
                scan: {
-                    title: 'Guests scan',
-                    body: 'Every table has its own QR code. The menu opens in the browser — nothing to install, table already known.',
+                    title: 'Guests scan and order',
+                    body: 'Every table has its own QR code. The menu opens in the browser in Khmer, English or Chinese, and the table is already known.',
+               },
+               counter: {
+                    title: 'Or order at the counter',
+                    body: 'Staff ring up takeaway or dine-in orders on the POS, with the guest’s name and notes. With or without tables.',
                },
                cook: {
-                    title: 'Kitchen cooks',
-                    body: 'Orders land on the kitchen display in seconds, with notes and allergies in amber. No more lost paper tickets.',
+                    title: 'The kitchen cooks',
+                    body: 'Orders reach the kitchen screen in seconds, with their notes. No kitchen screen? Counter orders count as served at once.',
                },
                pay: {
-                    title: 'Pay by KHQR',
-                    body: 'All orders roll into one bill. Guests pay with KHQR, ABA, card or cash — marked paid only after the bank confirms.',
+                    title: 'Pay your way',
+                    body: 'Cash in dollars or riel with the change shown, KHQR or card. Split the bill, add a discount, print an 80 mm receipt.',
+               },
+               close: {
+                    title: 'Close the shift',
+                    body: 'Each cashier counts their own drawer, over or short per currency, or hands it to the next cashier. Everyone gets an end-of-shift report.',
+               },
+               report: {
+                    title: 'See the whole day',
+                    body: 'Sales by day and shift, best sellers, what each staff member took, cash drawers and a journal, for one branch or all. Export to Excel.',
                },
           },
      },

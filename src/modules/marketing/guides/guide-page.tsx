@@ -16,6 +16,10 @@ import { SiteHeader } from '../landing/components/site-header'
 import { siteUrl } from '../seo/brand'
 import { breadcrumbStructuredData, faqStructuredData, StructuredData } from '../seo/structured-data'
 import { shareMetadata } from '../share/metadata'
+import { SHARE_IMAGE_ALT, SHARE_IMAGE_SIZE } from '../share/share-image'
+
+/** The share picture's fixed address (src/app/(frontend)/share-image) */
+const SHARE_IMAGE_PATH = '/share-image'
 import { type GuideId, guideLanguages, guidePath } from './data'
 
 /** Open Graph locale codes */
@@ -38,7 +42,14 @@ export async function guideMetadata(id: GuideId): Promise<Metadata> {
           description,
           alternates: { canonical: path, languages: guideLanguages(id) },
           ...share,
-          openGraph: { ...share.openGraph, type: 'article', locale: OG_LOCALE[locale] },
+          // Their own Open Graph tags replace the home page's picture: point at the same one
+          openGraph: {
+               ...share.openGraph,
+               type: 'article',
+               locale: OG_LOCALE[locale],
+               images: [{ url: SHARE_IMAGE_PATH, ...SHARE_IMAGE_SIZE, alt: SHARE_IMAGE_ALT }],
+          },
+          twitter: { ...share.twitter, images: [SHARE_IMAGE_PATH] },
      }
 }
 

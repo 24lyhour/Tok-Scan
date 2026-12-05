@@ -126,12 +126,12 @@ export const guides: GuidesContent = {
           meta: {
                title: '柬埔寨餐厅 POS 收银系统 | tok-scan',
                description:
-                    '在浏览器中运行的柬埔寨餐厅 POS：柜台外带和堂食销售、扫码点餐、厨房显示屏、KHQR、ABA、银行卡和现金收款、分单与小票。免费试用 14 天。',
+                    '在浏览器中运行的柬埔寨餐厅 POS：柜台外带和堂食销售、扫码点餐、厨房显示屏、KHQR、银行卡和现金收款、分单与小票。免费试用 14 天。',
           },
           breadcrumb: '餐厅 POS',
           eyebrow: '餐厅 POS · 柬埔寨',
           title: '柬埔寨餐厅 POS 收银系统',
-          intro: '在柜台点单、发送到厨房，并以现金、KHQR、ABA 或银行卡收款，用你现有的手机、平板和电脑即可。每张桌上都有二维码菜单，顾客也能自己点餐。',
+          intro: '在柜台点单、发送到厨房，并以现金、KHQR 或银行卡收款，用你现有的手机、平板和电脑即可。每张桌上都有二维码菜单，顾客也能自己点餐。',
           primaryCta: '免费试用 POS',
           secondaryCta: '查看价格',
           what: {
@@ -164,7 +164,7 @@ export const guides: GuidesContent = {
                     },
                     {
                          topic: '收款',
-                         ours: '现金、KHQR、ABA 和银行卡，可随意分单',
+                         ours: '现金、KHQR 和银行卡，可随意分单',
                          theirs: '通常只有现金和银行卡',
                     },
                     {
@@ -196,7 +196,7 @@ export const guides: GuidesContent = {
                     },
                     {
                          title: '收款与分单',
-                         body: '现金、KHQR、ABA 或银行卡。账单可平均分摊，或用不同方式分次付款。折扣和退款都会记录原因。',
+                         body: '现金、KHQR 或银行卡。账单可平均分摊，或用不同方式分次付款。折扣和退款都会记录原因。',
                     },
                     {
                          title: '小票与发票',
@@ -242,7 +242,7 @@ export const guides: GuidesContent = {
                     },
                     {
                          q: '可以接受哪些付款方式？',
-                         a: '美元或瑞尔现金、KHQR、ABA PayWay 和银行卡。账单可平均分摊，或用不同方式分次付款。',
+                         a: '美元或瑞尔现金、KHQR 和银行卡。账单可平均分摊，或用不同方式分次付款。',
                     },
                     {
                          q: '能看到每位收银员卖了多少吗？',

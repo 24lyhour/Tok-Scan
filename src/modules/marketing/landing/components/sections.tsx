@@ -37,8 +37,11 @@ import { Container, CtaLink, Eyebrow, SectionHeading } from './primitives'
 const stepArt: Record<(typeof stepIds)[number], { icon: LucideIcon; tone: string; qr?: boolean }> =
      {
           scan: { icon: ScanLine, tone: 'bg-brand-50 text-brand-700', qr: true },
+          counter: { icon: ShoppingBag, tone: 'bg-brand-50 text-brand-700' },
           cook: { icon: ChefHat, tone: 'bg-progress/10 text-progress' },
-          pay: { icon: QrCode, tone: 'bg-khqr/10 text-khqr' },
+          pay: { icon: Banknote, tone: 'bg-khqr/10 text-khqr' },
+          close: { icon: Wallet, tone: 'bg-saffron-100 text-ink' },
+          report: { icon: ChartColumn, tone: 'bg-info/10 text-info' },
      }
 
 export function HowItWorks({ m, locale }: { m: LandingContent['how']; locale: Locale }) {

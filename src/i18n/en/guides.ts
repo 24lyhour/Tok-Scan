@@ -45,7 +45,7 @@ export const guides: GuidesContent = {
           meta: {
                title: 'Digital Menu for Restaurants in Cambodia | tok-scan',
                description:
-                    'Make a digital menu for your restaurant in Cambodia: a QR code menu guests open on their phone, with food photos and prices in Khmer, English and Chinese. Free 14-day trial.',
+                    'Make a digital menu for your restaurant in Cambodia: a QR code menu guests open on their phone, with photos and prices in Khmer, English and Chinese. Free trial.',
           },
           breadcrumb: 'Digital menu',
           eyebrow: 'Digital menu · Cambodia',
@@ -187,12 +187,12 @@ export const guides: GuidesContent = {
           meta: {
                title: 'Restaurant POS System in Cambodia | tok-scan',
                description:
-                    'A restaurant POS for Cambodia that runs in the browser: counter sales for takeaway and dine-in, QR ordering, kitchen display, KHQR, ABA, card and cash, split bills and receipts. Free 14-day trial.',
+                    'Restaurant POS for Cambodia in your browser: takeaway and dine-in sales, QR ordering, kitchen display, cash, KHQR and card, split bills, receipts. Free trial.',
           },
           breadcrumb: 'Restaurant POS',
           eyebrow: 'Restaurant POS · Cambodia',
           title: 'Restaurant POS system for Cambodia',
-          intro: 'Take orders at the counter, send them to the kitchen and get paid by cash, KHQR, ABA or card, on the phones, tablets and laptops you already have. With a QR menu on every table, guests can order too.',
+          intro: 'Take orders at the counter, send them to the kitchen and get paid by cash, KHQR or card, on the phones, tablets and laptops you already have. With a QR menu on every table, guests can order too.',
           primaryCta: 'Try the POS free',
           secondaryCta: 'See prices',
           what: {
@@ -225,7 +225,7 @@ export const guides: GuidesContent = {
                     },
                     {
                          topic: 'Payments',
-                         ours: 'Cash, KHQR, ABA and card, split as guests like',
+                         ours: 'Cash, KHQR and card, split as guests like',
                          theirs: 'Often cash and card only',
                     },
                     {
@@ -257,7 +257,7 @@ export const guides: GuidesContent = {
                     },
                     {
                          title: 'Payments and split bills',
-                         body: 'Cash, KHQR, ABA or card. Split a bill equally or pay it in parts with different methods. Discounts and refunds are recorded with a reason.',
+                         body: 'Cash, KHQR or card. Split a bill equally or pay it in parts with different methods. Discounts and refunds are recorded with a reason.',
                     },
                     {
                          title: 'Receipts and invoices',
@@ -303,7 +303,7 @@ export const guides: GuidesContent = {
                     },
                     {
                          q: 'Which payments can I take?',
-                         a: 'Cash in US dollars or riel, KHQR, ABA PayWay and card. A bill can be split equally or paid in parts with different methods.',
+                         a: 'Cash in US dollars or riel, KHQR and card. A bill can be split equally or paid in parts with different methods.',
                     },
                     {
                          q: 'Can I see what each cashier sold?',
@@ -329,7 +329,7 @@ export const guides: GuidesContent = {
           meta: {
                title: 'Restaurant Cash Drawer in USD & Riel | tok-scan',
                description:
-                    "Count your restaurant's cash drawer in US dollars and riel: a drawer per cashier, cash counted by notes, over or short per currency, pay ins and outs, and handover between shifts. Free trial.",
+                    'Restaurant cash drawer in US dollars and riel: a drawer per cashier, count by notes, over or short per currency, pay ins and outs, shift handover. Free trial.',
           },
           breadcrumb: 'Cash drawer',
           eyebrow: 'Cash drawer · USD & riel',

@@ -44,7 +44,8 @@ export const footerHref = (href: string, home: string | undefined, locale: Local
           ? localizedPath(href, locale)
           : sectionHref(href, home)
 
-export const stepIds = ['scan', 'cook', 'pay'] as const
+/** How it works: a whole working day, from the first order to the day's report (updated 2026-12-05) */
+export const stepIds = ['scan', 'counter', 'cook', 'pay', 'close', 'report'] as const
 /** Nine cards, three rows: ordering, then the till and the team, then the group (updated 2026-12-05) */
 export const featureIds = [
      'menu',
