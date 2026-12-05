@@ -106,7 +106,7 @@ export const auth: AuthContent = {
           points: [
                '每张桌的订单几秒内送达',
                '厨房即时看到备注和过敏信息',
-               '银行确认后才标记为已付款',
+               '每位收银员按美元和瑞尔关闭自己的钱箱',
           ],
           ticketTable: 'T07',
           ticketItem: '2× 阿莫克鱼',

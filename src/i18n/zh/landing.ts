@@ -22,7 +22,7 @@ export const landing: LandingContent = {
           closeMenu: '关闭菜单',
           menu: '菜单',
           mainNav: '主导航',
-          premiumTeaser: '5 家门店 · 自定义域名 · 高级分析',
+          premiumTeaser: '5 家门店 · 优先支持',
           perMonth: '/ 月',
           questions: '有疑问？Telegram',
      },
@@ -107,8 +107,8 @@ export const landing: LandingContent = {
                     body: '账单可平均分摊，或用现金、KHQR 和银行卡分次付款。支持折扣、退款和 80 毫米小票。找零以美元和瑞尔显示。',
                },
                khqr: {
-                    title: 'KHQR 与 ABA PayWay',
-                    body: '每张账单生成动态二维码，自动核验。重复付款会被拦截。',
+                    title: 'KHQR、银行卡与现金',
+                    body: '在柜台记录 KHQR、银行卡和现金收款，分次付款的每一部分单独记录。同一张账单不能重复付款。顾客手机付款和 ABA PayWay：即将推出。',
                },
                drawer: {
                     title: '美元与瑞尔钱箱',
@@ -120,7 +120,7 @@ export const landing: LandingContent = {
                },
                outlets: {
                     title: '多门店',
-                    body: '整个集团共用一份菜单，各门店可设置自己的价格和库存。',
+                    body: '整个集团共用一份菜单。每家门店有自己的桌台、员工、钱箱和报表——在侧边栏切换门店。',
                },
                reports: {
                     title: '销售报表与 Excel',
@@ -131,12 +131,12 @@ export const landing: LandingContent = {
      chains: {
           eyebrow: '连锁门店',
           title: '一份菜单。所有门店。一个账号。',
-          body: '在一个组织中管理所有门店：共享菜单并按门店设置价格和库存，每位员工在各门店拥有各自的角色，并可查看整个集团的报表。',
+          body: '在一个组织中管理所有门店：一份共享菜单，员工在所属门店拥有各自角色，每位收银员一个钱箱，报表可看单店或整个集团。',
           points: [
                '在侧边栏中切换门店',
-               '在一家门店当经理，在另一家当收银员——同一个账号',
-               '每家门店可使用自己的 KHQR 商户号',
-               'Premium 和 Chain 方案支持自定义域名',
+               '每家门店有自己的员工、PIN 和班次',
+               '销售报表可看单店或全部门店',
+               'Premium 和 Chain 方案支持自定义域名（即将推出）',
           ],
           diagramLabel: '包含三家门店的组织示例',
           platform: 'tok·scan 平台',
@@ -162,7 +162,7 @@ export const landing: LandingContent = {
           billedMonthly: '按月计费',
           volume: '按规模定价',
           custom: '定制',
-          note: '价格以美元计。顾客付款（KHQR、ABA、银行卡、现金）直接进入您自己的商户账户——tok·scan 只收取订阅费。',
+          note: '价格以美元计。顾客直接付款给您——tok-scan 从不经手这笔钱，只收取订阅费用。',
           plans: {
                starter: {
                     limits: '{outlets} 家门店 · {tables} 张桌 · {staff} 名员工',
@@ -180,16 +180,20 @@ export const landing: LandingContent = {
                     limits: '{outlets} 家门店 · {tables} 张桌 · {staff} 名员工',
                     features: [
                          '包含 Growth 全部功能',
-                         '自定义域名 · 无 tok·scan 页脚',
-                         '高级分析与会员积分',
                          '优先支持',
+                         '自定义域名 · 无 tok-scan 页脚（即将推出）',
+                         '高级分析与会员积分（即将推出）',
                     ],
                     cta: '免费试用',
                     badge: '✦ Premium',
                },
                chain: {
                     limits: '门店数量不限 · API',
-                    features: ['包含 Premium 全部功能', 'API 与会计系统集成', '专属客户经理与 SLA'],
+                    features: [
+                         '包含 Premium 全部功能',
+                         '专属客户经理与 SLA',
+                         'API 与会计系统集成（即将推出）',
+                    ],
                     cta: '联系销售',
                     badge: '',
                },
@@ -198,12 +202,12 @@ export const landing: LandingContent = {
      qrMenu: {
           eyebrow: '柬埔寨餐厅的二维码菜单',
           title: '顾客扫码即可打开的电子菜单',
-          body: 'tok-scan 把纸质菜单变成二维码电子菜单。顾客用手机相机扫描桌上的二维码，用高棉语、英语或中文浏览菜单、点餐，并通过 KHQR 付款——无需下载应用。',
+          body: 'tok-scan 把纸质菜单变成二维码电子菜单。顾客用手机相机扫描桌上的二维码，用高棉语、英语或中文浏览菜单并点餐——无需下载应用。',
           points: [
                '即时修改价格或标记售罄——无需重新印刷菜单',
                '早餐、午餐、晚餐菜单按时间自动切换',
                '订单即时送达厨房，账单自动计算',
-               '顾客可用 KHQR、ABA 或现金付款',
+               '在柜台用现金、KHQR 或银行卡付款',
           ],
           guideLink: '什么是电子菜单？阅读指南',
           citiesLabel: '适用于以下城市的餐厅、咖啡馆和酒吧：',
@@ -216,7 +220,7 @@ export const landing: LandingContent = {
           items: [
                {
                     q: '什么是二维码菜单？',
-                    a: '二维码菜单是一种电子菜单，顾客用手机相机扫描桌上的二维码即可打开——无需安装应用。使用 tok-scan，顾客还能在同一页面点餐并通过 KHQR 付款，您也可以在几秒内修改价格或标记售罄。',
+                    a: '二维码菜单是一种电子菜单，顾客用手机相机扫描桌上的二维码即可打开——无需应用。使用 tok-scan，顾客还可以在同一页面点餐，您几秒钟就能修改价格或售罄菜品。',
                },
                {
                     q: '在柬埔寨，二维码菜单要多少钱？',
@@ -232,11 +236,11 @@ export const landing: LandingContent = {
                },
                {
                     q: '顾客付款的钱什么时候到账？',
-                    a: '通过 KHQR、ABA 或银行卡的付款会直接进入您自己的商户账户——tok·scan 从不经手您的资金。我们只收取每月订阅费。',
+                    a: '立即到账。顾客在您的柜台用现金、KHQR 或银行卡直接付款给您——tok-scan 从不经手您的钱。我们只收取月度订阅费用。',
                },
                {
                     q: '我可以用一份菜单管理多家分店吗？',
-                    a: '可以。一个组织可以有多家门店。菜单共享，每家门店都可以自行调整价格或将菜品标记为售罄。',
+                    a: '可以。一个组织可以有多家门店。菜单共享，每家门店有自己的桌台、员工、钱箱和销售报表。',
                },
                {
                     q: '我需要特殊的打印机或硬件吗？',
@@ -244,11 +248,11 @@ export const landing: LandingContent = {
                },
                {
                     q: '14 天试用结束后会怎样？',
-                    a: '选择一个方案即可继续使用——不会删除任何数据。您可以立即创建菜单并接受现金订单；我们的团队快速审核后，即可开通在线支付。',
+                    a: '选择一个方案即可继续使用——不会删除任何数据。',
                },
                {
                     q: 'tok-scan 可以作为我餐厅的 POS 吗？',
-                    a: '可以。除了二维码菜单，员工还可以在柜台为外带或堂食点单、发送到厨房，并以现金、KHQR、ABA 或银行卡收款，支持分次付款、折扣、退款和打印小票。',
+                    a: '可以。除了二维码菜单，员工还可以在柜台为外带或堂食点单、发送到厨房，并以现金、KHQR 或银行卡收款，支持分次付款、折扣、退款和打印小票。',
                },
                {
                     q: '我能看到每位收银员卖了多少、手上有多少现金吗？',
@@ -264,7 +268,7 @@ export const landing: LandingContent = {
      },
      footer: {
           blurb: '面向柬埔寨餐厅的扫码点餐、厨房显示屏和 KHQR 结账系统。“Tok” 在高棉语中意为“桌子”。',
-          payments: 'KHQR · ABA PayWay · Visa · Mastercard · 现金',
+          payments: 'KHQR · Visa · Mastercard · 现金',
           columns: { product: '产品', company: '公司', legal: '法律' },
           links: {
                features: '功能',

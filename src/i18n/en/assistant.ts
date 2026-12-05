@@ -42,14 +42,14 @@ export const assistant = {
      /** Ready-made answers — `{price}` is filled in from the plan data */
      answers: {
           how: 'Guests scan the QR code on their table, see your menu in English, Khmer or Chinese, and order from their phone. The kitchen sees the order instantly, and the bill is paid by KHQR or at the counter.',
-          khqr: 'Yes! Guests can pay by KHQR / ABA PayWay from their phone, and a bill is marked paid only after the bank confirms. Cash at the counter works too.',
+          khqr: 'Yes, at the counter: staff take KHQR, card or cash (dollars or riel) and record it in tok-scan, with split payments too. Guests paying from their own phone (KHQR / ABA PayWay) is coming soon.',
           pricing: 'Plans start at {price} per month, with a 14-day free trial — no card needed.',
           trial: 'Great choice! Create your account, then add your restaurant, first outlet and tables. It only takes a few minutes.',
           fallback:
                'Thanks for your question! I’m still in preview, so I can only answer a few topics for now. Try a question below, or talk to our team on Telegram.',
           menu: 'Menu Management is coming next: you’ll add dishes with photos and prices, or import them all at once from a CSV file.',
           payments:
-               'KHQR / ABA PayWay setup is coming soon. Until then you can take cash orders — online payments switch on after a quick check by our team.',
+               'Today staff take KHQR, card and cash at the counter and record them in tok-scan — nothing to connect. Online KHQR / ABA PayWay, paid from the guest’s phone, is coming soon.',
           staff: 'Inviting staff is coming soon: each person gets a role per outlet — manager, cashier, kitchen or waiter.',
           qr: 'Once your menu is added, print the table QR codes from “QR Codes” in the menu — so guests never scan to an empty page.',
      } satisfies Record<TopicId | 'fallback', string>,

@@ -110,11 +110,11 @@ export const auth = {
      },
      aside: {
           title: 'Every table, live in one place.',
-          body: 'Orders, kitchen tickets and KHQR payments from all your outlets — the moment they happen.',
+          body: 'Orders, kitchen tickets and payments from all your outlets — the moment they happen.',
           points: [
                'Orders arrive from every table in seconds',
                'The kitchen sees notes and allergies instantly',
-               'Bills are marked paid only after the bank confirms',
+               'Each cashier closes their own drawer, in dollars and riel',
           ],
           ticketTable: 'T07',
           ticketItem: '2× Fish Amok',

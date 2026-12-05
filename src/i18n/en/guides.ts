@@ -50,7 +50,7 @@ export const guides: GuidesContent = {
           breadcrumb: 'Digital menu',
           eyebrow: 'Digital menu · Cambodia',
           title: 'Digital menu for restaurants in Cambodia',
-          intro: 'Put your food menu online in minutes. Guests scan a QR code on the table, see photos and prices in Khmer, English or Chinese, order from their phone and pay by KHQR. No app to download, no menus to reprint.',
+          intro: 'Put your food menu online in minutes. Guests scan a QR code on the table, see photos and prices in Khmer, English or Chinese and order from their phone, then pay by cash, KHQR or card at the counter. No app to download, no menus to reprint.',
           primaryCta: 'Make my digital menu free',
           secondaryCta: 'See prices',
           what: {
@@ -122,8 +122,8 @@ export const guides: GuidesContent = {
                          body: 'Mark a dish sold out and it disappears from the menu instantly. Turn it back on just as fast.',
                     },
                     {
-                         title: 'Orders and KHQR payment',
-                         body: 'Guests order and pay by KHQR, ABA, card or cash. Orders go straight to the kitchen screen.',
+                         title: 'Orders and payment',
+                         body: 'Guests order from the table and orders go straight to the kitchen screen. They pay by cash, KHQR or card at the counter.',
                     },
                ],
           },
@@ -140,7 +140,7 @@ export const guides: GuidesContent = {
                     },
                     {
                          title: 'Guests scan and order',
-                         body: 'Guests scan with their phone camera, order and pay. You see every order live.',
+                         body: 'Guests scan with their phone camera and order. You see every order live, and they pay at the counter.',
                     },
                ],
           },
@@ -157,7 +157,7 @@ export const guides: GuidesContent = {
                     },
                     {
                          q: 'Is a QR menu the same as a digital menu?',
-                         a: 'Yes. A QR menu is a digital menu guests open by scanning a QR code. With tok-scan they can also order and pay from it.',
+                         a: 'Yes. A QR menu is a digital menu guests open by scanning a QR code. With tok-scan they can also order from it.',
                     },
                     {
                          q: 'Can my digital menu be in Khmer?',

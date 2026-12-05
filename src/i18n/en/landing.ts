@@ -143,7 +143,7 @@ export const landing: LandingContent = {
           closeMenu: 'Close menu',
           menu: 'Menu',
           mainNav: 'Main',
-          premiumTeaser: '5 outlets · custom domain · advanced analytics',
+          premiumTeaser: '5 outlets · priority support',
           perMonth: '/ month',
           questions: 'Questions? Telegram',
      },
@@ -236,8 +236,8 @@ export const landing: LandingContent = {
                     body: 'Split a bill equally or pay it in parts by cash, KHQR and card. Discounts, refunds and 80 mm receipts. Change in USD and riel.',
                },
                khqr: {
-                    title: 'KHQR & ABA PayWay',
-                    body: 'Dynamic QR per bill, auto-verified. Duplicate payments are blocked.',
+                    title: 'KHQR, card & cash',
+                    body: 'Record KHQR, card and cash at the counter, each part of a split payment on its own. A bill can’t be paid twice. Guest payment from the phone and ABA PayWay: coming soon.',
                },
                drawer: {
                     title: 'Cash drawer in USD & riel',
@@ -249,7 +249,7 @@ export const landing: LandingContent = {
                },
                outlets: {
                     title: 'Multi-outlet',
-                    body: 'One menu for the whole group, with prices and stock per branch.',
+                    body: 'One menu for the whole group. Each branch has its own tables, staff, cash drawers and reports — switch branch from the sidebar.',
                },
                reports: {
                     title: 'Sales reports & Excel',
@@ -260,12 +260,12 @@ export const landing: LandingContent = {
      chains: {
           eyebrow: 'For chains',
           title: 'One menu. Every branch. One login.',
-          body: 'Run every outlet from one organization: shared menu with per-branch prices and stock, a role per outlet for each staff member, and reports across the whole group.',
+          body: 'Run every outlet from one organization: one shared menu, staff with a role at their branch, a cash drawer per cashier, and reports for one branch or the whole group.',
           points: [
                'Switch between outlets from the sidebar',
-               'Manager at one branch, cashier at another — one account',
-               'Each branch can use its own KHQR merchant ID',
-               'Custom domain on Premium & Chain',
+               'Each branch has its own staff, PINs and shifts',
+               'Sales reports for one branch or all of them',
+               'Custom domain on Premium & Chain (coming soon)',
           ],
           diagramLabel: 'Example organization with three outlets',
           platform: 'tok·scan platform',
@@ -295,7 +295,7 @@ export const landing: LandingContent = {
           billedMonthly: 'Billed monthly',
           volume: 'Volume pricing',
           custom: 'Custom',
-          note: 'Prices in USD. Guest payments (KHQR, ABA, card, cash) go straight to your own merchant account — tok·scan only bills the subscription.',
+          note: 'Prices in USD. Your guests pay you directly — tok-scan never touches that money and only bills the subscription.',
           plans: {
                starter: {
                     limits: '{outlets} outlet · {tables} tables · {staff} staff',
@@ -317,9 +317,9 @@ export const landing: LandingContent = {
                     limits: '{outlets} outlets · {tables} tables · {staff} staff',
                     features: [
                          'Everything in Growth',
-                         'Custom domain · no tok·scan footer',
-                         'Advanced analytics & loyalty',
                          'Priority support',
+                         'Custom domain · no tok-scan footer (coming soon)',
+                         'Advanced analytics & loyalty (coming soon)',
                     ],
                     cta: 'Start free trial',
                     badge: '✦ Premium',
@@ -328,8 +328,8 @@ export const landing: LandingContent = {
                     limits: 'Unlimited outlets · API',
                     features: [
                          'Everything in Premium',
-                         'API & accounting integrations',
                          'Dedicated manager & SLA',
+                         'API & accounting integrations (coming soon)',
                     ],
                     cta: 'Talk to sales',
                     badge: '',
@@ -339,12 +339,12 @@ export const landing: LandingContent = {
      qrMenu: {
           eyebrow: 'QR menu for restaurants in Cambodia',
           title: 'A digital menu your guests open by scanning a QR code',
-          body: 'tok-scan turns your paper menu into a digital QR menu. Guests scan the QR code on the table with their phone camera, read the menu in Khmer, English or Chinese, order, and pay by KHQR — no app to download.',
+          body: 'tok-scan turns your paper menu into a digital QR menu. Guests scan the QR code on the table with their phone camera, read the menu in Khmer, English or Chinese and order — no app to download.',
           points: [
                'Change prices or mark dishes sold out instantly — no reprinting menus',
                'Breakfast, lunch and dinner menus that switch by the clock',
                'Orders reach the kitchen instantly, and the bill adds itself up',
-               'Guests pay by KHQR, ABA or cash',
+               'Pay by cash, KHQR or card at the counter',
           ],
           guideLink: 'What is a digital menu? Read the guide',
           citiesLabel: 'For restaurants, cafés and bars in',
@@ -357,7 +357,7 @@ export const landing: LandingContent = {
           items: [
                {
                     q: 'What is a QR menu?',
-                    a: 'A QR menu is a digital menu that guests open by scanning a QR code on the table with their phone camera — no app needed. With tok-scan they can also order and pay by KHQR from the same page, and you change prices or sold-out dishes in seconds.',
+                    a: 'A QR menu is a digital menu that guests open by scanning a QR code on the table with their phone camera — no app needed. With tok-scan they can also order from the same page, and you change prices or sold-out dishes in seconds.',
                },
                {
                     q: 'How much does a QR menu cost in Cambodia?',
@@ -373,11 +373,11 @@ export const landing: LandingContent = {
                },
                {
                     q: 'When does the money from guest payments reach me?',
-                    a: 'Guest payments by KHQR, ABA or card go straight to your own merchant account — tok·scan never holds your money. We only bill your monthly subscription.',
+                    a: 'Straight away. Guests pay you directly, by cash, KHQR or card at your counter — tok-scan never holds your money. We only bill your monthly subscription.',
                },
                {
                     q: 'Can I run several branches with one menu?',
-                    a: 'Yes. One organization can have many outlets. The menu is shared, and each outlet can change prices or mark items sold out on its own.',
+                    a: 'Yes. One organization can have many outlets. The menu is shared, and each outlet has its own tables, staff, cash drawers and sales reports.',
                },
                {
                     q: 'Do I need special printers or hardware?',
@@ -385,11 +385,11 @@ export const landing: LandingContent = {
                },
                {
                     q: 'What happens when the 14-day trial ends?',
-                    a: 'Choose a plan to keep going — nothing is deleted. You can build your menu and take cash orders straight away; online payments switch on after a quick verification by our team.',
+                    a: 'Choose a plan to keep going — nothing is deleted.',
                },
                {
                     q: 'Can tok-scan be my restaurant POS?',
-                    a: 'Yes. Besides the QR menu, staff take orders at the counter for takeaway or dine-in, send them to the kitchen and take payment by cash, KHQR, ABA or card, with split payments, discounts, refunds and printed receipts.',
+                    a: 'Yes. Besides the QR menu, staff take orders at the counter for takeaway or dine-in, send them to the kitchen and take payment by cash, KHQR or card, with split payments, discounts, refunds and printed receipts.',
                },
                {
                     q: 'Can I see what each cashier sold and the cash they hold?',
@@ -405,7 +405,7 @@ export const landing: LandingContent = {
      },
      footer: {
           blurb: 'QR ordering, kitchen display and KHQR billing for restaurants in Cambodia. “Tok” is Khmer for table.',
-          payments: 'KHQR · ABA PayWay · Visa · Mastercard · Cash',
+          payments: 'KHQR · Visa · Mastercard · Cash',
           columns: { product: 'Product', company: 'Company', legal: 'Legal' },
           links: {
                features: 'Features',
