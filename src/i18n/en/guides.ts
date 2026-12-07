@@ -486,6 +486,290 @@ export const guides: GuidesContent = {
                cta: 'Start my free trial',
           },
      },
+     kitchenDisplay: {
+          meta: {
+               title: 'Kitchen Display System for Restaurants in Cambodia',
+               description:
+                    'Kitchen display for restaurants in Cambodia: orders in seconds with notes, a timer that turns red when late, and a sound on every new order. Any tablet works.',
+          },
+          breadcrumb: 'Kitchen display',
+          eyebrow: 'Kitchen display · Cambodia',
+          title: 'Kitchen display system for restaurants in Cambodia',
+          intro: 'Replace paper tickets with a screen in the kitchen. Every order from the QR menu, the waiters or the counter appears in seconds, with its notes, and a timer shows which table has waited too long.',
+          primaryCta: 'Try it free',
+          secondaryCta: 'See prices',
+          what: {
+               title: 'What is a kitchen display system?',
+               body: [
+                    'A kitchen display system (KDS) is a screen in the kitchen that shows every order instead of paper tickets. Cooks see what to make, in what order, and what is late.',
+                    'With tok-scan, the kitchen display runs in the browser on any tablet, phone or laptop. Orders arrive from the QR menu on the tables, from waiters and from the POS at the counter, all on the same screen.',
+               ],
+          },
+          compare: {
+               title: 'Kitchen display vs paper tickets',
+               topic: '',
+               ours: 'tok-scan kitchen display',
+               theirs: 'Paper tickets',
+               rows: [
+                    {
+                         topic: 'New order',
+                         ours: 'On screen in seconds, with a sound',
+                         theirs: 'Walked to the kitchen by a waiter',
+                    },
+                    {
+                         topic: 'Notes and choices',
+                         ours: 'Highlighted on every ticket',
+                         theirs: 'Hard to read, easy to miss',
+                    },
+                    {
+                         topic: 'Late orders',
+                         ours: 'Timer turns red after 15 minutes',
+                         theirs: 'Nobody knows until the guest asks',
+                    },
+                    {
+                         topic: 'Lost tickets',
+                         ours: 'Never: every order stays on screen',
+                         theirs: 'Lost, wet or torn',
+                    },
+                    {
+                         topic: 'Ready to serve',
+                         ours: 'One tap tells the floor staff',
+                         theirs: 'Shouting across the kitchen',
+                    },
+                    {
+                         topic: 'Hardware',
+                         ours: 'Any tablet you already have',
+                         theirs: 'A ticket printer and paper',
+                    },
+               ],
+          },
+          features: {
+               title: 'Everything your kitchen needs',
+               items: [
+                    {
+                         title: 'Three clear columns',
+                         body: 'New orders, Preparing and Ready to serve. Each ticket moves across with one tap: accept, mark ready, served.',
+                    },
+                    {
+                         title: 'Table first',
+                         body: 'The table number is the biggest text on the ticket, with the order number, item count and where it came from (QR or waiter). Takeaway and dine-in are marked.',
+                    },
+                    {
+                         title: 'Notes and choices',
+                         body: 'Every dish shows its options, and notes like "no chilli" are highlighted so the kitchen never misses them.',
+                    },
+                    {
+                         title: 'Timer and late alerts',
+                         body: 'Each ticket shows how long it has waited. After 15 minutes it turns red and says OVERDUE.',
+                    },
+                    {
+                         title: 'Sound on new orders',
+                         body: 'New tickets chime and pulse, so the kitchen hears them even when busy. Cooks can tick off dishes as they go.',
+                    },
+                    {
+                         title: 'Works on any screen',
+                         body: 'A wall tablet, a phone or a laptop. On phones and portrait tablets, swipe between the columns.',
+                    },
+               ],
+          },
+          steps: {
+               title: 'Start in 3 steps',
+               items: [
+                    {
+                         title: 'Add your menu',
+                         body: 'Type your dishes and their options. The kitchen display is part of tok-scan, nothing extra to install.',
+                    },
+                    {
+                         title: 'Open it in the kitchen',
+                         body: 'Sign in on the kitchen tablet with a kitchen staff PIN and open the kitchen display.',
+                    },
+                    {
+                         title: 'Take orders',
+                         body: 'Orders from the QR menu, waiters and the counter appear on the screen at once.',
+                    },
+               ],
+          },
+          price: {
+               title: 'How much does a kitchen display cost?',
+               body: 'The kitchen display is included in tok-scan, with plans from {price} per month together with the QR menu, POS and billing. Use a tablet you already have. Try it free for 14 days.',
+          },
+          faq: {
+               title: 'Kitchen display questions',
+               items: [
+                    {
+                         q: 'Do I need a special kitchen screen?',
+                         a: 'No. Any tablet, phone or laptop with a browser works. Many restaurants use a cheap Android tablet on the wall.',
+                    },
+                    {
+                         q: 'Where do the orders come from?',
+                         a: 'From the QR menu on the tables, from waiters taking orders, and from the POS at the counter. All of them appear on the same kitchen screen.',
+                    },
+                    {
+                         q: 'How does the kitchen know an order is late?',
+                         a: 'Every ticket has a timer. After 15 minutes it turns red and shows OVERDUE, so the kitchen sees which table to cook for first.',
+                    },
+                    {
+                         q: 'Can the kitchen reject an order?',
+                         a: 'Yes. If a dish is not available, the kitchen can reject the order, which cancels it, and staff can tell the guest.',
+                    },
+                    {
+                         q: "What if we don't want a kitchen screen?",
+                         a: 'You can turn the kitchen display off for a branch. Counter orders then count as served straight away, which suits cafés and counter service.',
+                    },
+                    {
+                         q: 'Does it work in Khmer?',
+                         a: 'Yes. tok-scan works in Khmer, English and Chinese, and dish names show in the language you entered.',
+                    },
+               ],
+          },
+          final: {
+               title: 'No more lost tickets',
+               body: 'Free for 14 days. Put a tablet in the kitchen today.',
+               cta: 'Start my free trial',
+          },
+     },
+     staffShifts: {
+          meta: {
+               title: 'Restaurant Staff Management & Shifts in Cambodia | tok-scan',
+               description:
+                    'Restaurant staff management in Cambodia: roles, 4-digit PIN sign-in, clock in and out, breaks, and an end-of-shift report with every payment each person took.',
+          },
+          breadcrumb: 'Staff & shifts',
+          eyebrow: 'Staff & shifts · Cambodia',
+          title: 'Staff management and shifts for restaurants',
+          intro: "Give every staff member a role and a 4-digit PIN. They sign in on the restaurant's tablets, clock in and out, and close their shift with a report. You see who did what, and who took which payment.",
+          primaryCta: 'Try it free',
+          secondaryCta: 'See prices',
+          what: {
+               title: 'How does staff management work in tok-scan?',
+               body: [
+                    'The owner adds each staff member with a name, a role (manager, cashier, waiter or kitchen), a branch, a work shift and a 4-digit PIN. Staff need no email and no password.',
+                    "On the restaurant's devices, staff sign in with their PIN. Their role decides what they can do, and every order step and payment is saved under their name. At the end of the shift, each person closes their shift and gets a report.",
+               ],
+          },
+          compare: {
+               title: 'tok-scan vs a shared login and a notebook',
+               topic: '',
+               ours: 'tok-scan staff & shifts',
+               theirs: 'Shared login and notebook',
+               rows: [
+                    {
+                         topic: 'Signing in',
+                         ours: 'Each person with their own PIN',
+                         theirs: 'One password everyone knows',
+                    },
+                    {
+                         topic: 'Who can do what',
+                         ours: 'Set by role: cashier, waiter, kitchen, manager',
+                         theirs: 'Everyone can do everything',
+                    },
+                    {
+                         topic: 'Working hours',
+                         ours: 'Clock in, breaks, clock out recorded',
+                         theirs: 'Written by hand, if at all',
+                    },
+                    {
+                         topic: 'Who took the money',
+                         ours: 'Every payment names who took it',
+                         theirs: 'Nobody knows',
+                    },
+                    {
+                         topic: 'End of shift',
+                         ours: 'A report with sales and payments',
+                         theirs: 'Counted together at night',
+                    },
+                    {
+                         topic: 'For the owner',
+                         ours: 'Every shift in Sales Reports, with Excel',
+                         theirs: 'Ask each person',
+                    },
+               ],
+          },
+          features: {
+               title: 'Everything you need to manage your team',
+               items: [
+                    {
+                         title: 'Roles and permissions',
+                         body: 'Manager, cashier, waiter and kitchen roles. A cashier can take payments and small discounts; refunds and bigger discounts need a manager.',
+                    },
+                    {
+                         title: '4-digit PIN sign-in',
+                         body: "The owner puts a tablet or PC in staff mode. Staff sign in with their PIN, only on their own branch's devices.",
+                    },
+                    {
+                         title: 'Clock in, breaks, clock out',
+                         body: 'Each person clocks in and out and starts or ends a break. With Auto on, their time follows their shift with no clicking.',
+                    },
+                    {
+                         title: 'My shift',
+                         body: 'Staff see their own shift: hours, the orders they served, and every payment they took, by cash, KHQR or card.',
+                    },
+                    {
+                         title: 'End-of-shift report',
+                         body: 'Closing a shift saves a report with hours, breaks, orders and the money taken, which the owner can view and print.',
+                    },
+                    {
+                         title: 'Reports for the owner',
+                         body: 'Sales Reports show every staff shift, sales by staff and every payment each person took, with an Excel export.',
+                    },
+               ],
+          },
+          steps: {
+               title: 'Set up your team in 3 steps',
+               items: [
+                    {
+                         title: 'Add your staff',
+                         body: 'Name, role, branch, work shift and a 4-digit PIN for each person.',
+                    },
+                    {
+                         title: 'Turn on staff mode',
+                         body: 'On the counter tablet or the kitchen screen, the owner turns on staff mode once.',
+                    },
+                    {
+                         title: 'Staff sign in',
+                         body: 'Each person signs in with their PIN, works their shift, and closes it with a report.',
+                    },
+               ],
+          },
+          price: {
+               title: 'How much does it cost?',
+               body: 'Staff management is included in tok-scan, with plans from {price} per month together with the QR menu, POS, kitchen display and billing. Try it free for 14 days.',
+          },
+          faq: {
+               title: 'Staff and shift questions',
+               items: [
+                    {
+                         q: 'Do my staff need an email address?',
+                         a: "No. Each staff member only has a 4-digit PIN. They sign in on the restaurant's devices; only the owner signs in with an email.",
+                    },
+                    {
+                         q: 'Can a cashier give refunds?',
+                         a: 'No. Cashiers can take payments and give discounts up to 10%. Refunds, bigger discounts and cancelling a paid order need a manager or the owner.',
+                    },
+                    {
+                         q: 'How are working hours recorded?',
+                         a: 'Staff clock in and out on the device, and start or end their breaks. With Auto on, the first sign-in of a shift starts it and it ends with the shift.',
+                    },
+                    {
+                         q: 'Can I see what each cashier took?',
+                         a: 'Yes. Every payment names who took it. The end-of-shift report and Sales Reports show the money each person took, payment by payment.',
+                    },
+                    {
+                         q: 'Can a staff PIN be used at another branch?',
+                         a: 'No. A PIN signs in only on the devices of the branch the person works at.',
+                    },
+                    {
+                         q: 'Can I export staff shifts to Excel?',
+                         a: 'Yes. The Sales Reports export has sheets for staff shifts, the money collected by staff and every payment by staff.',
+                    },
+               ],
+          },
+          final: {
+               title: 'Know who did what, every shift',
+               body: 'Free for 14 days. Add your team this afternoon.',
+               cta: 'Start my free trial',
+          },
+     },
      about: {
           meta: {
                title: 'About tok-scan: Restaurant App for Cambodia',

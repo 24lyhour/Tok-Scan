@@ -229,7 +229,7 @@ export const landing: LandingContent = {
                },
                kitchen: {
                     title: 'Kitchen display',
-                    body: 'Live tickets by station, overdue alerts, and a sound on every new order.',
+                    body: 'Live tickets in three columns (new, preparing, ready), a timer that turns red when an order is late, and a sound on every new order.',
                },
                split: {
                     title: 'Cashier & split payments',

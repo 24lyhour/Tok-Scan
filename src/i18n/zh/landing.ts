@@ -100,7 +100,7 @@ export const landing: LandingContent = {
                },
                kitchen: {
                     title: '厨房显示屏',
-                    body: '按工位实时显示订单、超时提醒，每个新订单都有提示音。',
+                    body: '实时订单分三列（新订单、制作中、待上菜），超时计时器变红，每个新订单都有提示音。',
                },
                split: {
                     title: '收银与分单付款',
