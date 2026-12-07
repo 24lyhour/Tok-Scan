@@ -48,8 +48,18 @@ export async function GuestTablePage({
      params: GuestParams
      searchParams: GuestSearchParams
 }) {
-     const { payload, entry, key, org, label, locale, preview, ordersHref, languageHref } =
-          await guestEntry(params, searchParams)
+     const {
+          payload,
+          entry,
+          key,
+          org,
+          label,
+          locale,
+          preview,
+          realHref,
+          ordersHref,
+          languageHref,
+     } = await guestEntry(params, searchParams)
      if (entry.kind === 'notFound') notFound()
 
      const m = getNamespace(locale, 'ordering')
@@ -87,7 +97,10 @@ export async function GuestTablePage({
                                    role="status"
                                    className="sticky top-0 z-50 bg-ink px-4 py-2 text-center text-xs font-semibold text-white"
                               >
-                                   {m.guest.previewBanner}
+                                   {m.guest.previewBanner}{' '}
+                                   <a href={realHref} className="underline underline-offset-2">
+                                        {m.guest.previewReal}
+                                   </a>
                               </p>
                          )}
                          <GuestLanguageBar

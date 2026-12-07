@@ -252,7 +252,7 @@ function Pad({
                                                   onClick={() => add(dish)}
                                                   className="flex h-full w-full flex-col overflow-hidden rounded-2xl border border-line bg-white text-left hover:border-brand-700 hover:bg-brand-50 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
                                              >
-                                                  <span className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden bg-paper text-ink-3">
+                                                  <span className="relative flex aspect-4/3 w-full items-center justify-center overflow-hidden bg-paper text-ink-3">
                                                        {dish.photo ? (
                                                             // eslint-disable-next-line @next/next/no-img-element -- stored photo (local or blob storage)
                                                             <img

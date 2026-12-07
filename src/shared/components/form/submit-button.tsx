@@ -40,7 +40,7 @@ export function SubmitButton({
                     aria-describedby={blocked ? hintId : undefined}
                     {...props}
                     className={cn(
-                         'inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl text-[0.9375rem] font-semibold transition-[background-color,opacity] duration-[120ms] outline-none focus-visible:ring-3 focus-visible:ring-brand-300',
+                         'inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl text-[0.9375rem] font-semibold transition-[background-color,opacity] duration-120 outline-none focus-visible:ring-3 focus-visible:ring-brand-300',
                          // Sending → wait cursor; not ready (required fields empty) → faded, not clickable
                          pending
                               ? 'cursor-wait opacity-80'

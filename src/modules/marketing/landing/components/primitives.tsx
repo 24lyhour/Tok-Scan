@@ -92,7 +92,7 @@ export function CtaLink({
      children: ReactNode
 } & Omit<ComponentProps<'a'>, 'href' | 'className' | 'children'>) {
      const classes = cn(
-          'inline-flex shrink-0 items-center justify-center gap-2 font-semibold whitespace-nowrap transition-colors duration-[120ms] outline-none focus-visible:ring-3 [&_svg]:size-4 [&_svg]:shrink-0',
+          'inline-flex shrink-0 items-center justify-center gap-2 font-semibold whitespace-nowrap transition-colors duration-120 outline-none focus-visible:ring-3 [&_svg]:size-4 [&_svg]:shrink-0',
           ctaVariants[variant],
           ctaSizes[size],
           className,

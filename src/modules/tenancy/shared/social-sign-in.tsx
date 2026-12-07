@@ -78,7 +78,7 @@ export function SocialSignIn({
                               href={googleHref}
                               className={cn(
                                    socialButton,
-                                   'border border-line bg-white text-ink transition-colors duration-[120ms] outline-none hover:bg-paper focus-visible:ring-3 focus-visible:ring-brand-300',
+                                   'border border-line bg-white text-ink transition-colors duration-120 outline-none hover:bg-paper focus-visible:ring-3 focus-visible:ring-brand-300',
                               )}
                          >
                               <GoogleIcon />

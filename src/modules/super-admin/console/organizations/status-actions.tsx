@@ -12,7 +12,7 @@ import { changeOrgStatus } from './actions'
 import { STATUS_ACTIONS, type StatusAction } from './query'
 
 const button =
-     'flex h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-semibold transition-colors duration-[120ms] disabled:cursor-not-allowed disabled:opacity-60'
+     'flex h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-semibold transition-colors duration-120 disabled:cursor-not-allowed disabled:opacity-60'
 
 /**
  * Bottom of the detail panel (guide p.27): Request info · Approve · View as tenant · Suspend…

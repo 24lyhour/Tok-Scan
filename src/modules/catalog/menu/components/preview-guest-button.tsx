@@ -6,11 +6,20 @@ import { useState } from 'react'
 import { useTranslations } from '@/i18n/client'
 import { QrCode } from '@/modules/tables/rules'
 import { ModalBody, TokScanModal } from '@/shared/components/tok-scan-modal'
-import { inputClass } from '@/shared/components/form'
+import { ChoiceChips, inputClass } from '@/shared/components/form'
 import { cn } from '@/shared/lib/utils'
 
-/** A table of this branch and its guest page in preview mode */
+/** A table of this branch and its real guest page (the table's QR link) */
 export type PreviewTable = { id: number; label: string; url: string }
+
+type Mode = 'preview' | 'live'
+
+/** The guest page in preview mode: the same page, Send off */
+function previewUrl(url: string) {
+     const u = new URL(url)
+     u.searchParams.set('preview', '1')
+     return u.toString()
+}
 
 const secondary =
      'inline-flex h-10 items-center gap-1.5 rounded-xl border border-line bg-white px-4 text-sm font-semibold text-ink hover:bg-paper'
@@ -18,13 +27,16 @@ const secondary =
 /**
  * Menu → Preview as guest (decided 2026-12-07): the REAL guest page of one of this branch's
  * tables — the same menu, prices, sold-out dishes and design guests get after scanning — opened
- * here or scanned with a phone. Ordering is off in the preview (nothing reaches the kitchen).
+ * here or scanned with a phone. "Look only" (default) turns Send off; "Real order" is the page
+ * exactly as a customer uses it — orders reach the kitchen (a test order: void it afterwards).
  */
 export function PreviewGuestButton({ tables }: { tables: PreviewTable[] }) {
      const copy = useTranslations('catalog').m.preview
      const [open, setOpen] = useState(false)
      const [tableId, setTableId] = useState(tables[0]?.id ?? 0)
+     const [mode, setMode] = useState<Mode>('preview')
      const table = tables.find((t) => t.id === tableId) ?? tables[0]
+     const href = table ? (mode === 'preview' ? previewUrl(table.url) : table.url) : ''
 
      return (
           <>
@@ -59,8 +71,21 @@ export function PreviewGuestButton({ tables }: { tables: PreviewTable[] }) {
                                         </select>
                                    </label>
 
+                                   <ChoiceChips
+                                        id="preview-mode"
+                                        name="previewMode"
+                                        label={copy.mode}
+                                        size="sm"
+                                        value={mode}
+                                        onChange={setMode}
+                                        options={[
+                                             { value: 'preview', label: copy.modes.preview },
+                                             { value: 'live', label: copy.modes.live },
+                                        ]}
+                                   />
+
                                    <a
-                                        href={table.url}
+                                        href={href}
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800"
@@ -71,7 +96,7 @@ export function PreviewGuestButton({ tables }: { tables: PreviewTable[] }) {
 
                                    <div className="flex items-center gap-4 rounded-2xl border border-line p-4">
                                         <QrCode
-                                             value={table.url}
+                                             value={href}
                                              label={copy.scan}
                                              className="size-28 shrink-0"
                                         />
@@ -83,8 +108,15 @@ export function PreviewGuestButton({ tables }: { tables: PreviewTable[] }) {
                                         </div>
                                    </div>
 
-                                   <p className="rounded-xl bg-saffron-50 p-3 text-xs text-ink-2">
-                                        {copy.note}
+                                   <p
+                                        className={cn(
+                                             'rounded-xl p-3 text-xs',
+                                             mode === 'preview'
+                                                  ? 'bg-saffron-50 text-ink-2'
+                                                  : 'bg-error/10 text-error',
+                                        )}
+                                   >
+                                        {mode === 'preview' ? copy.note : copy.liveNote}
                                    </p>
                               </div>
                          )}

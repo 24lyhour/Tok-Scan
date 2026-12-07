@@ -145,7 +145,7 @@ export function OrganizationForm({
                          error={slugError}
                          labelAction={<SlugBadge status={slugStatus} copy={copy} />}
                     >
-                         <div className="flex h-12 items-center rounded-[11px] border border-line bg-white transition-[border-color,box-shadow] duration-[120ms] focus-within:border-brand-500 focus-within:ring-3 focus-within:ring-brand-500/15 has-aria-invalid:border-error">
+                         <div className="flex h-12 items-center rounded-[11px] border border-line bg-white transition-[border-color,box-shadow] duration-120 focus-within:border-brand-500 focus-within:ring-3 focus-within:ring-brand-500/15 has-aria-invalid:border-error">
                               <span className="pl-3.5 text-sm text-ink-3 select-none">
                                    {menuBase}
                               </span>

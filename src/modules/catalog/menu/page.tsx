@@ -66,7 +66,7 @@ export async function MenuPage({ searchParams }: { searchParams: SearchParams })
 
 /**
  * Preview as guest (decided 2026-12-07): this branch's active tables, each with its real guest page
- * in preview mode (`&preview=1`: the same page, ordering off)
+ * (the window adds `&preview=1` for "Look only")
  */
 async function loadPreviewTables(
      payload: MenuContext['payload'],
@@ -88,8 +88,10 @@ async function loadPreviewTables(
           overrideAccess: true,
      })
      return docs.map((t) => {
-          const url = new URL(buildTableQrUrl(origin, organization.slug, t.label, t.qrKey))
-          url.searchParams.set('preview', '1')
-          return { id: t.id, label: t.label, url: url.toString() }
+          return {
+               id: t.id,
+               label: t.label,
+               url: buildTableQrUrl(origin, organization.slug, t.label, t.qrKey),
+          }
      })
 }

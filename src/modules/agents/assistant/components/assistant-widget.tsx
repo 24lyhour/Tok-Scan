@@ -371,7 +371,7 @@ export function AssistantWidget({
                          aria-controls={open ? panelId : undefined}
                          aria-label={open ? m.launcher.close : m.launcher.open}
                          className={cn(
-                              'pointer-events-auto relative flex size-14 items-center justify-center rounded-full bg-brand-700 text-white shadow-fab ring-4 ring-white transition-transform duration-[120ms] hover:scale-105 focus-visible:ring-brand-300 focus-visible:outline-none',
+                              'pointer-events-auto relative flex size-14 items-center justify-center rounded-full bg-brand-700 text-white shadow-fab ring-4 ring-white transition-transform duration-120 hover:scale-105 focus-visible:ring-brand-300 focus-visible:outline-none',
                               // Full screen has its own close button
                               expanded && 'hidden',
                          )}

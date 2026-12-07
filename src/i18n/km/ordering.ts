@@ -55,6 +55,7 @@ export const ordering: OrderingContent = {
           myOrders: 'ការកុម្ម៉ង់របស់ខ្ញុំ',
           previewBanner: 'ការមើលជាមុន — នេះជាអ្វីដែលភ្ញៀវឃើញ។ ការកុម្ម៉ង់មិនត្រូវបានផ្ញើទៅផ្ទះបាយទេ។',
           previewSend: 'ការមើលជាមុន៖ ការកុម្ម៉ង់ត្រូវបានបិទ',
+          previewReal: 'កុម្ម៉ង់ពិត →',
           noOrders: 'មិនទាន់មានការកុម្ម៉ង់។',
           total: 'សរុប',
           status: {

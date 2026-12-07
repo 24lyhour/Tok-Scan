@@ -84,7 +84,7 @@ export function TimeSelect({
                     <Button
                          id={id}
                          className={cn(
-                              'flex h-12 w-full items-center gap-2.5 rounded-[11px] border bg-white px-3.5 text-left text-[0.9375rem] text-ink outline-none transition-[border-color,box-shadow] duration-[120ms]',
+                              'flex h-12 w-full items-center gap-2.5 rounded-[11px] border bg-white px-3.5 text-left text-[0.9375rem] text-ink outline-none transition-[border-color,box-shadow] duration-120',
                               'data-[focus-visible]:border-brand-500 data-[focus-visible]:ring-3 data-[focus-visible]:ring-brand-500/15 data-[pressed]:border-brand-500',
                               invalid ? 'border-error' : 'border-line hover:border-brand-300',
                          )}

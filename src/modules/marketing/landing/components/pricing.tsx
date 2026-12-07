@@ -163,7 +163,7 @@ export function Pricing() {
                                              aria-checked={active}
                                              onClick={() => setCycle(c.id)}
                                              className={cn(
-                                                  'inline-flex min-h-9 items-center gap-2 rounded-[0.625rem] px-4 text-sm font-semibold transition-colors duration-[120ms]',
+                                                  'inline-flex min-h-9 items-center gap-2 rounded-[0.625rem] px-4 text-sm font-semibold transition-colors duration-120',
                                                   active
                                                        ? 'bg-white text-ink shadow-sm'
                                                        : 'text-ink-2 hover:text-ink',

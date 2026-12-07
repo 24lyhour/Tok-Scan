@@ -302,7 +302,7 @@ function DishCard({
                     row
                          ? 'size-24 rounded-(--tpl-radius)'
                          : layout === 'editorial'
-                           ? 'aspect-[4/3]'
+                           ? 'aspect-4/3'
                            : 'aspect-square',
                )}
           >

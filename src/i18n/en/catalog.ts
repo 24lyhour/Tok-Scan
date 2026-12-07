@@ -207,6 +207,10 @@ export const catalog = {
           saving: 'Saving…',
      },
      preview: {
+          mode: 'Mode',
+          modes: { preview: 'Look only', live: 'Real order' },
+          liveNote:
+               'Real order: works exactly like a customer — orders go to the kitchen and count in sales. Void a test order afterwards (Orders).',
           button: 'Preview as guest',
           title: 'Preview as a guest',
           intro: 'See the menu exactly as guests see it after scanning a table’s QR code: the same dishes, prices, sold-out dishes and design.',

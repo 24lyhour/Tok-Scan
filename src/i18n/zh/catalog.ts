@@ -196,6 +196,10 @@ export const catalog: CatalogContent = {
           saving: '保存中…',
      },
      preview: {
+          mode: '模式',
+          modes: { preview: '仅查看', live: '真实下单' },
+          liveNote:
+               '真实下单：与顾客完全相同——订单会发送到厨房并计入销售。测试后请作废该订单（订单）。',
           button: '以顾客身份预览',
           title: '以顾客身份预览',
           intro: '查看顾客扫描桌上二维码后看到的菜单：相同的菜品、价格、售罄状态和设计。',

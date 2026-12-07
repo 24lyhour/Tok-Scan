@@ -126,7 +126,7 @@ export function TemplatePreview({
                                         'flex items-center justify-center overflow-hidden',
                                         cards
                                              ? template.layout === 'editorial'
-                                                  ? 'aspect-[4/3]'
+                                                  ? 'aspect-4/3'
                                                   : 'aspect-square'
                                              : cn('shrink-0 rounded-lg', s.thumb),
                                    )}

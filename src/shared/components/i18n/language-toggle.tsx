@@ -65,7 +65,7 @@ export function LanguageToggle({ className }: { className?: string }) {
                               aria-pressed={active}
                               onClick={() => choose(l)}
                               className={cn(
-                                   'min-h-7 rounded-full px-2.5 transition-colors duration-[120ms]',
+                                   'min-h-7 rounded-full px-2.5 transition-colors duration-120',
                                    l === 'km' && 'font-khmer',
                                    l === 'zh' && 'font-zh',
                                    active

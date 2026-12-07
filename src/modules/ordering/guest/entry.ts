@@ -55,6 +55,8 @@ export async function guestEntry(params: GuestParams, searchParams: GuestSearchP
           preview,
           placed: one(query.placed),
           menuHref: `${base}${search()}`,
+          /** The same page with ordering on (the preview banner's "Order for real") */
+          realHref: `${base}?${new URLSearchParams({ k: key ?? '', lang: locale })}`,
           ordersHref: `${base}/orders${search()}`,
           /** The table's bill (Module 3) */
           billHref: `${base}/bill${search()}`,

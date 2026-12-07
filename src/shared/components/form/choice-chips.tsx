@@ -68,7 +68,7 @@ export function ChoiceChips<V extends string>(
                                    : { role: 'radio', 'aria-checked': active })}
                               onClick={() => toggle(o.value)}
                               className={cn(
-                                   'inline-flex min-w-11 items-center justify-center gap-1.5 rounded-full border font-medium transition-colors duration-[120ms] outline-none focus-visible:ring-3 focus-visible:ring-brand-300',
+                                   'inline-flex min-w-11 items-center justify-center gap-1.5 rounded-full border font-medium transition-colors duration-120 outline-none focus-visible:ring-3 focus-visible:ring-brand-300',
                                    size === 'sm' ? 'min-h-8 px-3 text-xs' : 'min-h-10 px-4 text-sm',
                                    active
                                         ? 'border-brand-700 bg-brand-700 text-white'

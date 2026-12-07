@@ -187,7 +187,9 @@ a row is removed when it changes nothing). The dishes table marks such dishes "B
 
 ### 5.3 Preview as guest (decided 2026-12-07)
 
-**Preview as guest** (Menu header) opens a window to pick one of this branch's active tables, then:
+**Preview as guest** (Menu header) opens a window to pick one of this branch's active tables and a mode — **Look only**
+(default, adds `&preview=1`) or **Real order** (the table's normal link: orders reach the kitchen and count in sales, so
+void a test order afterwards) — then:
 
 - **Open the guest page** — the real guest page of that table in a new tab (`/r/<restaurant>/t/<table>?k=<key>&preview=1`), or
 - **Scan with your phone** — a QR code of the same link, to see it on a phone exactly like a guest.

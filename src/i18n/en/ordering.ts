@@ -59,6 +59,7 @@ export type OrderingContent = {
           /** The owner's Preview as guest (ordering off) */
           previewBanner: string
           previewSend: string
+          previewReal: string
           noOrders: string
           total: string
           /** The guest's words for each status */
@@ -280,6 +281,7 @@ export const ordering: OrderingContent = {
           myOrders: 'My orders',
           previewBanner: 'Preview — this is what guests see. Orders are not sent to the kitchen.',
           previewSend: 'Preview: ordering is off',
+          previewReal: 'Order for real →',
           noOrders: 'No orders yet.',
           total: 'Total',
           status: {

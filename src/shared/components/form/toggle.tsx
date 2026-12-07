@@ -24,13 +24,13 @@ export function Toggle({
                     aria-label={label}
                     onClick={() => onChange(!checked)}
                     className={cn(
-                         'relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors duration-[120ms] outline-none focus-visible:ring-3 focus-visible:ring-brand-300',
+                         'relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors duration-120 outline-none focus-visible:ring-3 focus-visible:ring-brand-300',
                          checked ? 'bg-brand-700' : 'bg-line',
                     )}
                >
                     <span
                          className={cn(
-                              'inline-block size-5 rounded-full bg-white shadow transition-transform duration-[120ms]',
+                              'inline-block size-5 rounded-full bg-white shadow transition-transform duration-120',
                               checked ? 'translate-x-6' : 'translate-x-1',
                          )}
                     />

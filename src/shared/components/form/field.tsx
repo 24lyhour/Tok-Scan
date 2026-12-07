@@ -6,7 +6,7 @@ import type { ReactNode } from 'react'
 /** Form field building blocks (guide p.03: input radius 11, 48px tall, 44px+ touch targets). */
 
 export const inputClass =
-     'h-12 w-full rounded-[11px] border border-line bg-white px-3.5 text-[0.9375rem] text-ink placeholder:text-ink-3 outline-none transition-[border-color,box-shadow] duration-[120ms] focus:border-brand-500 focus:ring-3 focus:ring-brand-500/15 aria-invalid:border-error aria-invalid:focus:ring-error/15'
+     'h-12 w-full rounded-[11px] border border-line bg-white px-3.5 text-[0.9375rem] text-ink placeholder:text-ink-3 outline-none transition-[border-color,box-shadow] duration-120 focus:border-brand-500 focus:ring-3 focus:ring-brand-500/15 aria-invalid:border-error aria-invalid:focus:ring-error/15'
 
 /** Red * after a required field's label. Hidden from screen readers: the input's `required` is announced. */
 export function RequiredMark() {
