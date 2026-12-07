@@ -1,21 +1,26 @@
 /**
- * Payment methods types in one place — DERIVED only, never hand-written copies (docs/ARCHITECTURE.md,
- * "Type safety"). Database shapes come from payload-types.ts (generated), values from the
- * collection's constants.ts, form types from validation/.
+ * Payment methods types in one place — DERIVED only (docs/ARCHITECTURE.md, "Type safety").
  */
-import type { PaymentMethod } from '@/payload-types'
+import type { PaymentMethodSetting } from '@/payload-types'
 
-/** Database: one payment method */
-export type { PaymentMethod }
+/** Database: one restaurant's gateway (the API key is never read back) */
+export type { PaymentMethodSetting }
 
 /** Allowed values */
-export type { PaymentMethodStatus } from '../collections/payment-methods/constants'
+export type { PaymentProvider } from '../collections/payment-methods/constants'
 
 /** Errors and form results */
 export type { PaymentMethodsErrorCode, PaymentMethodsFormState } from '../validation/errors'
 
 /** Forms: field names (input) and clean data (after Zod) */
-export type { PaymentMethodField, PaymentMethodInput } from '../validation/payment-method.schema'
+export type { AbaPaywayField, AbaPaywayInput } from '../validation/payment-method.schema'
 
-/** Screens: a row of the /payment-methods list */
-export type PaymentMethodRow = Pick<PaymentMethod, 'id' | 'name' | 'status'>
+/** Settings → Payments: what the page shows of the ABA PayWay row (never the key) */
+export type AbaPaywayView = {
+     merchantId: string
+     /** A key is saved (and readable) */
+     hasKey: boolean
+     sandbox: boolean
+     active: boolean
+     check: { at: string; ok: boolean; message: string } | null
+}

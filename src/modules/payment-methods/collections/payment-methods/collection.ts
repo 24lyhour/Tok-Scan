@@ -64,9 +64,9 @@ export const PaymentMethods: CollectionConfig = {
           },
           {
                // AES-256-GCM, see server/secret.ts
+               // Required on the first save (checked by the action); an update may leave it out
                name: 'apiKey',
                type: 'text',
-               required: true,
                access: { read: nobodyReads },
                admin: { hidden: true },
           },

@@ -1,11 +1,20 @@
 /**
- * Error codes of the payment-methods module. Zod schemas and collection hooks use
- * these codes as their message — never English text; `src/i18n/<lang>/payment-methods.ts → errors`
- * translates each one.
+ * Error codes of the payment-methods module. Zod schemas and collection hooks use these codes as
+ * their message — never English text; `src/i18n/<lang>/payment-methods.ts → errors` translates them.
  */
 import { createValidator, type FormState } from '@/shared/lib/validation'
 
-export const PAYMENT_METHODS_ERROR_CODES = ['required', 'tooLong', 'generic'] as const
+export const PAYMENT_METHODS_ERROR_CODES = [
+     'required',
+     'tooLong',
+     'generic',
+     /** Merchant ID: letters, digits, - and _ only */
+     'merchantInvalid',
+     /** First save: the API key is needed */
+     'apiKeyRequired',
+     /** "Turn on" before a successful Test connection */
+     'testFirst',
+] as const
 export type PaymentMethodsErrorCode = (typeof PAYMENT_METHODS_ERROR_CODES)[number]
 
 /** Is this text one of our codes? (errors thrown by collection hooks carry a code) */

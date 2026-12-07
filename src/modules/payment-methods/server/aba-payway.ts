@@ -1,0 +1,158 @@
+import 'server-only'
+
+import { createHmac, randomBytes } from 'node:crypto'
+
+import type { Payload } from 'payload'
+
+import { ONLINE_PAYMENT_MINUTES } from '../collections/payment-methods/constants'
+import {
+     ABA_BASE,
+     ABA_PATHS,
+     type AbaCheck,
+     type AbaPurchaseResult,
+     abaMessage,
+     abaReqTime,
+     abaTranId,
+     checkHashText,
+     purchaseFields,
+     purchaseHashText,
+     readCheck,
+     readPurchase,
+} from '../logic/aba'
+import { decryptSecret } from './secret'
+
+/** A restaurant's ABA PayWay account, ready to use (the key decrypted) */
+export type AbaAccount = { merchantId: string; apiKey: string; sandbox: boolean }
+
+/** HMAC-SHA512, base64 — how ABA PayWay signs every request */
+export const abaHash = (text: string, apiKey: string) =>
+     createHmac('sha512', apiKey).update(text, 'utf8').digest('base64')
+
+const baseOf = (account: AbaAccount) => (account.sandbox ? ABA_BASE.sandbox : ABA_BASE.live)
+
+/** Never wait on the bank more than this */
+const TIMEOUT_MS = 15_000
+
+async function readBody(response: Response): Promise<unknown> {
+     const raw = await response.text()
+     try {
+          return JSON.parse(raw)
+     } catch {
+          return raw
+     }
+}
+
+/**
+ * The restaurant's ABA PayWay account — only when it is switched on (`active`) unless `any`;
+ * null when not set up or its key can't be read. tok-scan's server only (the key never leaves it).
+ */
+export async function loadAbaAccount(
+     payload: Payload,
+     organizationId: number,
+     { any = false }: { any?: boolean } = {},
+): Promise<AbaAccount | null> {
+     const { docs } = await payload.find({
+          collection: 'payment-methods',
+          where: {
+               tenant: { equals: organizationId },
+               provider: { equals: 'aba_payway' },
+               ...(any ? {} : { active: { equals: true } }),
+          },
+          limit: 1,
+          depth: 0,
+          overrideAccess: true,
+          showHiddenFields: true,
+     })
+     const row = docs[0]
+     const apiKey = row?.apiKey ? decryptSecret(row.apiKey) : null
+     if (!row || !apiKey) return null
+     return { merchantId: row.merchantId, apiKey, sandbox: row.sandbox ?? true }
+}
+
+/** Is ABA PayWay switched on for this restaurant? (no key read) */
+export async function abaIsOn(payload: Payload, organizationId: number): Promise<boolean> {
+     const { totalDocs } = await payload.count({
+          collection: 'payment-methods',
+          where: {
+               tenant: { equals: organizationId },
+               provider: { equals: 'aba_payway' },
+               active: { equals: true },
+          },
+          overrideAccess: true,
+     })
+     return totalDocs > 0
+}
+
+/** A new transaction id for ABA */
+export const newAbaTranId = () => abaTranId(randomBytes(12))
+
+/**
+ * Creates the guest's payment at ABA: the ABA PAY link (opens ABA Mobile) and the KHQR (any
+ * Bakong bank app), for `amountUsd`, living ONLINE_PAYMENT_MINUTES. ABA tells `callbackUrl`.
+ */
+export async function createAbaPurchase(
+     account: AbaAccount,
+     input: {
+          tranId: string
+          amountUsd: number
+          items: { name: string; quantity: number; price: number }[]
+          callbackUrl: string
+     },
+     now = new Date(),
+): Promise<AbaPurchaseResult> {
+     const fields = purchaseFields({
+          reqTime: abaReqTime(now),
+          merchantId: account.merchantId,
+          minutes: ONLINE_PAYMENT_MINUTES,
+          ...input,
+     })
+     const form = new FormData()
+     for (const [k, v] of Object.entries(fields)) if (v !== '') form.set(k, v)
+     form.set('hash', abaHash(purchaseHashText(fields), account.apiKey))
+     try {
+          const response = await fetch(baseOf(account) + ABA_PATHS.purchase, {
+               method: 'POST',
+               body: form,
+               signal: AbortSignal.timeout(TIMEOUT_MS),
+               cache: 'no-store',
+          })
+          const body = await readBody(response)
+          if (!response.ok) return { ok: false, message: `${response.status} · ${abaMessage(body)}` }
+          return readPurchase(body)
+     } catch (error) {
+          return { ok: false, message: error instanceof Error ? error.message : 'Network error' }
+     }
+}
+
+/** Asks ABA how a transaction stands — the only proof of payment tok-scan trusts */
+export async function checkAbaTransaction(
+     account: AbaAccount,
+     tranId: string,
+     now = new Date(),
+): Promise<AbaCheck & { http: number | null }> {
+     const reqTime = abaReqTime(now)
+     try {
+          const response = await fetch(baseOf(account) + ABA_PATHS.check, {
+               method: 'POST',
+               headers: { 'Content-Type': 'application/json' },
+               body: JSON.stringify({
+                    req_time: reqTime,
+                    merchant_id: account.merchantId,
+                    tran_id: tranId,
+                    hash: abaHash(checkHashText(reqTime, account.merchantId, tranId), account.apiKey),
+               }),
+               signal: AbortSignal.timeout(TIMEOUT_MS),
+               cache: 'no-store',
+          })
+          return { ...readCheck(await readBody(response)), http: response.status }
+     } catch (error) {
+          return {
+               status: 'unknown',
+               amount: null,
+               currency: null,
+               apv: null,
+               message: error instanceof Error ? error.message : 'Network error',
+               http: null,
+          }
+     }
+}
