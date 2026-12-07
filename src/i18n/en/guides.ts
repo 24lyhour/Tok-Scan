@@ -31,9 +31,28 @@ export type GuideContent = {
      final: TitleBody & { cta: string }
 }
 
+/** "About tok-scan" (/about): what tok-scan is, the line search engines and AI answers quote */
+export type AboutContent = {
+     meta: { title: string; description: string }
+     breadcrumb: string
+     title: string
+     /** The definition: one sentence that says what tok-scan is */
+     intro: string
+     whatTitle: string
+     whoTitle: string
+     who: string[]
+     factsTitle: string
+     /** `{price}` = the cheapest plan per month */
+     facts: { label: string; value: string }[]
+     contactTitle: string
+     contactBody: string
+     cta: string
+}
+
 export type GuidesContent = {
      /** Breadcrumb: the home page */
      home: string
+     about: AboutContent
      /** Under the title: who it's for */
      forWho: string
 } & Record<GuideId, GuideContent>
@@ -466,5 +485,62 @@ export const guides: GuidesContent = {
                body: 'Free for 14 days. Open your first drawer today.',
                cta: 'Start my free trial',
           },
+     },
+     about: {
+          meta: {
+               title: 'About tok-scan: Restaurant App for Cambodia',
+               description:
+                    'tok-scan (tokscan) is a restaurant app for Cambodia: QR menu and ordering, POS, kitchen display, billing, USD & riel cash drawer, staff shifts and sales reports.',
+          },
+          breadcrumb: 'About',
+          title: 'About tok-scan',
+          intro: 'tok-scan (also written tokscan or Tok Scan) is a restaurant app made for Cambodia: a QR menu and ordering, a POS for counter sales, a kitchen display, billing with cash, KHQR and card, a cash drawer in US dollars and riel, staff shifts and sales reports — in Khmer, English and Chinese, for one restaurant or many branches. “Tok” is Khmer for table.',
+          whatTitle: 'What tok-scan does',
+          whoTitle: 'Who it is for',
+          who: [
+               'Restaurants, cafés, bars and food stalls in Cambodia',
+               'Dine-in with a QR code on every table, or counter service and takeaway',
+               'One restaurant, or a group with many branches',
+               'Owners who want to see sales, cash and staff from anywhere',
+          ],
+          factsTitle: 'Key facts',
+          facts: [
+               {
+                    label: 'Name',
+                    value: 'tok-scan',
+               },
+               {
+                    label: 'Also written',
+                    value: 'tokscan, TokScan, Tok Scan',
+               },
+               {
+                    label: 'Made for',
+                    value: 'Restaurants in Cambodia',
+               },
+               {
+                    label: 'Languages',
+                    value: 'Khmer, English and Chinese',
+               },
+               {
+                    label: 'Payments',
+                    value: 'Cash (US dollars and riel), KHQR and card',
+               },
+               {
+                    label: 'Works on',
+                    value: 'Any phone, tablet or laptop, in the browser',
+               },
+               {
+                    label: 'Price',
+                    value: 'From {price} per month, 14-day free trial',
+               },
+               {
+                    label: 'Website',
+                    value: 'tok-scan.store',
+               },
+          ],
+          contactTitle: 'Talk to the tok-scan team',
+          contactBody:
+               'Questions, a demo or help setting up: message us on Telegram, or start your free trial now.',
+          cta: 'Start my free trial',
      },
 }

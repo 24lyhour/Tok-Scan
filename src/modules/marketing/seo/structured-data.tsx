@@ -28,6 +28,9 @@ export function landingStructuredData({
                     '@id': organization,
                     name: BRAND_NAME,
                     alternateName: [...BRAND_ALTERNATE_NAMES],
+                    // What tok-scan is, in the page's words, so a search for the name finds this
+                    // company (not an app with a similar name)
+                    description,
                     url,
                     logo: `${url}/icon-512.png`,
                     sameAs: [SUPPORT.telegram],
