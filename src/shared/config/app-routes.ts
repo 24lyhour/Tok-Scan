@@ -73,6 +73,10 @@ export const APP_ROUTES = {
      staffSignIn: '/staff-sign-in',
      /** The signed-in staff member: clock in / breaks, my sales, Close my shift */
      myShift: '/my-shift',
+     /** Payment methods (payment-methods module) */
+     paymentMethods: '/payment-methods',
+     /** Checkout payments (payment-methods module) */
+     checkoutPayments: '/checkout-payments',
 } as const
 
 /** tok-scan super-admin console (guide p.27) — route `src/app/(frontend)/console`. */

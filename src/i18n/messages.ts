@@ -57,4 +57,6 @@ export type {
      TemplatesContent,
      WorkspaceContent,
      StaffContent,
+     PaymentMethodsContent,
+     PaymentMethodsCheckoutPaymentsContent,
 } from './en'

@@ -89,6 +89,8 @@ export interface Config {
     'cash-movements': CashMovement;
     discounts: Discount;
     refunds: Refund;
+    'payment-methods': PaymentMethodSetting;
+    'checkout-payments': CheckoutPayment;
     media: Media;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
@@ -118,6 +120,8 @@ export interface Config {
     'cash-movements': CashMovementsSelect<false> | CashMovementsSelect<true>;
     discounts: DiscountsSelect<false> | DiscountsSelect<true>;
     refunds: RefundsSelect<false> | RefundsSelect<true>;
+    'payment-methods': PaymentMethodsSelect<false> | PaymentMethodsSelect<true>;
+    'checkout-payments': CheckoutPaymentsSelect<false> | CheckoutPaymentsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -914,6 +918,36 @@ export interface Refund {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payment-methods".
+ */
+export interface PaymentMethodSetting {
+  id: number;
+  tenant?: (number | null) | Organization;
+  provider: 'aba_payway';
+  merchantId: string;
+  apiKey: string;
+  sandbox?: boolean | null;
+  active?: boolean | null;
+  checkedAt?: string | null;
+  checkOk?: boolean | null;
+  checkMessage?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "checkout-payments".
+ */
+export interface CheckoutPayment {
+  id: number;
+  tenant?: (number | null) | Organization;
+  name: string;
+  status?: ('active' | 'archived') | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -1019,6 +1053,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'refunds';
         value: number | Refund;
+      } | null)
+    | ({
+        relationTo: 'payment-methods';
+        value: number | PaymentMethodSetting;
+      } | null)
+    | ({
+        relationTo: 'checkout-payments';
+        value: number | CheckoutPayment;
       } | null)
     | ({
         relationTo: 'media';
@@ -1727,6 +1769,34 @@ export interface RefundsSelect<T extends boolean = true> {
   staff?: T;
   approvedBy?: T;
   approvedStaff?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payment-methods_select".
+ */
+export interface PaymentMethodsSelect<T extends boolean = true> {
+  tenant?: T;
+  provider?: T;
+  merchantId?: T;
+  apiKey?: T;
+  sandbox?: T;
+  active?: T;
+  checkedAt?: T;
+  checkOk?: T;
+  checkMessage?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "checkout-payments_select".
+ */
+export interface CheckoutPaymentsSelect<T extends boolean = true> {
+  tenant?: T;
+  name?: T;
+  status?: T;
   updatedAt?: T;
   createdAt?: T;
 }
