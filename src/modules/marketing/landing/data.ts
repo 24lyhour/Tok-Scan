@@ -64,7 +64,9 @@ export const featureIds = [
 export const featureGuides: Partial<Record<(typeof featureIds)[number], GuideId>> = {
      menu: 'digitalMenu',
      pos: 'restaurantPos',
+     kitchen: 'kitchenDisplay',
      drawer: 'cashDrawer',
+     staff: 'staffShifts',
 }
 
 export type BillingCycle = 'monthly' | 'yearly'
