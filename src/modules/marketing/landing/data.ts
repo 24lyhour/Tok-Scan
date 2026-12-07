@@ -6,6 +6,7 @@
 import { PLAN_NAMES } from '@/modules/core'
 import { localizedPath, type Locale } from '@/shared/i18n/locales'
 
+import { ABOUT_PATH } from '../about/data'
 import { GUIDES, type GuideId } from '../guides/data'
 import { SUPPORT } from '@/shared/config/contact'
 import { formatMoney, interpolate } from '@/shared/i18n/format'
@@ -40,7 +41,7 @@ export const sectionHref = (href: string, home?: string) =>
 
 /** A footer link's URL for the reader: section links as above, guides in the reader's language */
 export const footerHref = (href: string, home: string | undefined, locale: Locale) =>
-     Object.values(GUIDES).some((path) => path === href)
+     href === ABOUT_PATH || Object.values(GUIDES).some((path) => path === href)
           ? localizedPath(href, locale)
           : sectionHref(href, home)
 
@@ -125,6 +126,7 @@ export const footerColumns = [
      {
           id: 'company',
           links: [
+               { id: 'about', href: ABOUT_PATH },
                { id: 'contact', href: '#contact' },
                { id: 'telegram', href: links.telegram },
           ],

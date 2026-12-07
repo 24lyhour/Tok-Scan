@@ -356,6 +356,10 @@ export const landing: LandingContent = {
           curious: 'Still curious? Message us on',
           items: [
                {
+                    q: 'What is tok-scan?',
+                    a: 'tok-scan (also written tokscan or Tok Scan) is a restaurant app made for Cambodia: a QR menu and ordering, a POS for counter sales, a kitchen display, billing with cash, KHQR and card, a cash drawer in US dollars and riel, staff shifts and sales reports — in Khmer, English and Chinese, for one restaurant or many branches. “Tok” is Khmer for table.',
+               },
+               {
                     q: 'What is a QR menu?',
                     a: 'A QR menu is a digital menu that guests open by scanning a QR code on the table with their phone camera — no app needed. With tok-scan they can also order from the same page, and you change prices or sold-out dishes in seconds.',
                },
@@ -411,6 +415,7 @@ export const landing: LandingContent = {
                features: 'Features',
                pricing: 'Pricing',
                chains: 'For chains',
+               about: 'About tok-scan',
                contact: 'Contact',
                telegram: 'Telegram',
                terms: 'Terms',

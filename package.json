@@ -14,6 +14,7 @@
           "make:module": "tsx scripts/make-module.ts",
           "make:submodule": "tsx scripts/make-submodule.ts",
           "payload": "cross-env NODE_OPTIONS=--no-deprecation payload",
+          "seo:indexnow": "tsx scripts/indexnow.ts",
           "seed:admin": "cross-env NODE_OPTIONS=--no-deprecation payload run src/modules/super-admin/scripts/seed-super-admin.ts",
           "seed:demo": "cross-env NODE_OPTIONS=--no-deprecation payload run src/modules/ordering/scripts/seed-demo-orders.ts",
           "seed:menu": "cross-env NODE_OPTIONS=--no-deprecation payload run src/modules/catalog/scripts/seed-demo-menu.ts",

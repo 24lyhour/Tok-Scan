@@ -406,4 +406,61 @@ export const guides: GuidesContent = {
                cta: '开始免费试用',
           },
      },
+     about: {
+          meta: {
+               title: '关于 tok-scan：柬埔寨餐厅应用',
+               description:
+                    'tok-scan（tokscan）是柬埔寨餐厅应用：二维码菜单与点餐、POS、厨房显示屏、结账、美元和瑞尔钱箱、员工班次与销售报表。',
+          },
+          breadcrumb: '关于我们',
+          title: '关于 tok-scan',
+          intro: 'tok-scan（也写作 tokscan 或 Tok Scan）是专为柬埔寨打造的餐厅应用：二维码菜单与点餐、柜台销售 POS、厨房显示屏、现金/KHQR/银行卡结账、美元和瑞尔钱箱、员工班次以及销售报表——支持高棉语、英语和中文，适用于一家餐厅或多家门店。“Tok”在高棉语中是“桌子”的意思。',
+          whatTitle: 'tok-scan 能做什么',
+          whoTitle: '适合谁',
+          who: [
+               '柬埔寨的餐厅、咖啡馆、酒吧和小吃摊',
+               '每张桌都有二维码的堂食，或柜台服务与外带',
+               '一家餐厅，或拥有多家门店的集团',
+               '想随时随地查看销售、现金和员工情况的老板',
+          ],
+          factsTitle: '基本信息',
+          facts: [
+               {
+                    label: '名称',
+                    value: 'tok-scan',
+               },
+               {
+                    label: '也写作',
+                    value: 'tokscan、TokScan、Tok Scan',
+               },
+               {
+                    label: '服务对象',
+                    value: '柬埔寨的餐厅',
+               },
+               {
+                    label: '语言',
+                    value: '高棉语、英语和中文',
+               },
+               {
+                    label: '付款方式',
+                    value: '现金（美元和瑞尔）、KHQR 和银行卡',
+               },
+               {
+                    label: '使用设备',
+                    value: '任何手机、平板或电脑的浏览器',
+               },
+               {
+                    label: '价格',
+                    value: '每月 {price} 起，免费试用 14 天',
+               },
+               {
+                    label: '网站',
+                    value: 'tok-scan.store',
+               },
+          ],
+          contactTitle: '联系 tok-scan 团队',
+          contactBody:
+               '有问题、想看演示或需要设置帮助：通过 Telegram 联系我们，或立即开始免费试用。',
+          cta: '开始免费试用',
+     },
 }

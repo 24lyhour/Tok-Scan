@@ -219,6 +219,10 @@ export const landing: LandingContent = {
           curious: '还有疑问？欢迎通过以下方式联系我们：',
           items: [
                {
+                    q: 'tok-scan 是什么？',
+                    a: 'tok-scan（也写作 tokscan 或 Tok Scan）是专为柬埔寨打造的餐厅应用：二维码菜单与点餐、柜台销售 POS、厨房显示屏、现金/KHQR/银行卡结账、美元和瑞尔钱箱、员工班次以及销售报表——支持高棉语、英语和中文，适用于一家餐厅或多家门店。“Tok”在高棉语中是“桌子”的意思。',
+               },
+               {
                     q: '什么是二维码菜单？',
                     a: '二维码菜单是一种电子菜单，顾客用手机相机扫描桌上的二维码即可打开——无需应用。使用 tok-scan，顾客还可以在同一页面点餐，您几秒钟就能修改价格或售罄菜品。',
                },
@@ -274,6 +278,7 @@ export const landing: LandingContent = {
                features: '功能',
                pricing: '价格',
                chains: '连锁门店',
+               about: '关于 tok-scan',
                contact: '联系我们',
                telegram: 'Telegram',
                terms: '服务条款',

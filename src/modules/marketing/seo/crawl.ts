@@ -3,6 +3,7 @@ import type { MetadataRoute } from 'next'
 import { APP_ROUTES, CONSOLE_ROUTES } from '@/shared/config/app-routes'
 import { LOCALE_HOME_PATH, localeCodes } from '@/shared/i18n/locales'
 
+import { ABOUT_UPDATED, aboutLanguages, aboutPath } from '../about/data'
 import { LEGAL_PATHS } from '../landing/data'
 import { GUIDE_IDS, GUIDES_UPDATED, guideLanguages, guidePath } from '../guides/data'
 import { LEGAL_UPDATED } from '../legal/data'
@@ -43,6 +44,13 @@ const PUBLIC_PAGES: PublicPage[] = [
      { path: LOCALE_HOME_PATH.en, priority: 1, updated: SITE_UPDATED, languages: HOME_LANGUAGES },
      { path: LOCALE_HOME_PATH.km, priority: 0.9, updated: SITE_UPDATED, languages: HOME_LANGUAGES },
      { path: LOCALE_HOME_PATH.zh, priority: 0.9, updated: SITE_UPDATED, languages: HOME_LANGUAGES },
+     // About tok-scan: in English, Khmer and Chinese, linked by hreflang
+     ...localeCodes.map((locale) => ({
+          path: aboutPath(locale),
+          priority: locale === 'en' ? 0.8 : 0.7,
+          updated: ABOUT_UPDATED,
+          languages: aboutLanguages(),
+     })),
      { path: '/signup', priority: 0.8, updated: SITE_UPDATED },
      { path: '/login', priority: 0.5, updated: SITE_UPDATED },
      // Guides (digital menu …): each in English, Khmer and Chinese, linked by hreflang
