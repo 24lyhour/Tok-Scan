@@ -157,7 +157,11 @@ export async function SalesSummaryPage({
                     label: s.columns.net,
                     icon: Wallet,
                     value: <CountUp value={total.net} format="cents" locale={locale} />,
-                    note: interpolate(s.kpiNotes.gross, { amount: money(total.gross) }),
+                    note: interpolate(s.kpiNotes.gross, {
+                         amount: money(total.gross),
+                         discounts: money(total.discounts),
+                         refunds: money(total.refunds),
+                    }),
                },
                {
                     id: 'total',
@@ -406,12 +410,23 @@ export async function SalesSummaryPage({
                ) : empty && section !== 'transactions' && section !== 'staff' ? (
                     <Note>{s.empty}</Note>
                ) : section === 'summary' ? (
-                    <ReportCard title={s.shifts}>
-                         {sheet('summary') && (
-                              <SheetTable sheet={sheet('summary')!} label={s.shifts} />
-                         )}
-                         <p className="mt-3 text-xs text-ink-3">{s.basis}</p>
-                    </ReportCard>
+                    <div className="space-y-4">
+                         <ReportCard title={s.shifts}>
+                              {sheet('summary') && (
+                                   <SheetTable sheet={sheet('summary')!} label={s.shifts} />
+                              )}
+                              <p className="mt-3 text-xs text-ink-3">{s.basis}</p>
+                         </ReportCard>
+                         {/* What came in by cash, KHQR, card… (guide p.16, decided 2026-12-07) */}
+                         <ReportCard title={s.sheets.methods}>
+                              {sheet('methods') && sheet('methods')!.rows.length > 1 ? (
+                                   <SheetTable sheet={sheet('methods')!} label={s.sheets.methods} />
+                              ) : (
+                                   <p className="text-sm text-ink-3">{s.methodsEmpty}</p>
+                              )}
+                              <p className="mt-3 text-xs text-ink-3">{s.methodsNote}</p>
+                         </ReportCard>
+                    </div>
                ) : section === 'transactions' ? (
                     <Transactions
                          orders={report.orders}

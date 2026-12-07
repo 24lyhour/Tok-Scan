@@ -26,6 +26,12 @@ const TONE = {
 
 /** Closed since dollars and Riel are kept apart (2026-12-03): it has a Riel side */
 const split = (d: DrawerReportRow) => d.expectedKhr != null
+/** An open drawer shows Riel when it has any (float, sales or pay ins) */
+const liveRiel = (d: DrawerReportRow) =>
+     Boolean(
+          d.live &&
+          (d.live.khr.float || d.live.khr.cashSales || d.live.khr.payIns || d.live.khr.expected),
+     )
 
 /** A money cell: the dollars, and the Riel under them when the drawer keeps Riel */
 function Pair({ usd, khr, show }: { usd: number; khr: number | null | undefined; show: boolean }) {
@@ -40,7 +46,9 @@ function Pair({ usd, khr, show }: { usd: number; khr: number | null | undefined;
 /**
  * Sales Reports → Cash drawers (read only): every drawer opened on the days, with what it started
  * with, took and paid out, and what was counted at closing — dollars and Riel each on their own,
- * over / short per currency. Working the drawer (open, pay in / out, close) stays on the POS.
+ * over / short per currency; a drawer still open with its totals so far. Handovers show on both
+ * drawers: "Handed to …" (closed by the incoming cashier's count) and "Continued from …'s drawer"
+ * with any cash added on top. Working the drawer (open, pay in / out, close) stays on the POS.
  */
 export function DrawersReport({
      drawers,
@@ -196,6 +204,29 @@ export function DrawersReport({
                                                             })}
                                                        </span>
                                                   )}
+                                                  {/* Cash put in on top at the handover */}
+                                                  {(d.handoverAdded || d.handoverAddedKhr) && (
+                                                       <span className="mt-0.5 block w-fit rounded-full bg-saffron-50 px-2 py-0.5 text-xs font-semibold text-ink">
+                                                            {interpolate(copy.addedAtHandover, {
+                                                                 amount: [
+                                                                      d.handoverAdded
+                                                                           ? money(
+                                                                                  d.handoverAdded,
+                                                                                  'USD',
+                                                                             )
+                                                                           : '',
+                                                                      d.handoverAddedKhr
+                                                                           ? money(
+                                                                                  d.handoverAddedKhr,
+                                                                                  'KHR',
+                                                                             )
+                                                                           : '',
+                                                                 ]
+                                                                      .filter(Boolean)
+                                                                      .join(' + '),
+                                                            })}
+                                                       </span>
+                                                  )}
                                              </td>
                                              <td className="py-2 pr-3 whitespace-nowrap">
                                                   {d.closedAt ? (
@@ -263,6 +294,41 @@ export function DrawersReport({
                                                                  khr={d.countedKhr}
                                                                  show={riel}
                                                             />
+                                                       </td>
+                                                  </>
+                                             ) : d.live ? (
+                                                  // Still open: its totals so far (decided 2026-12-07)
+                                                  <>
+                                                       <td className="py-2 pr-3 text-right">
+                                                            <Pair
+                                                                 usd={d.live.cashSales}
+                                                                 khr={d.live.khr.cashSales}
+                                                                 show={liveRiel(d)}
+                                                            />
+                                                       </td>
+                                                       <td className="py-2 pr-3 text-right">
+                                                            <Pair
+                                                                 usd={
+                                                                      d.live.payIns -
+                                                                      d.live.payOuts -
+                                                                      d.live.refunds
+                                                                 }
+                                                                 khr={
+                                                                      d.live.khr.payIns -
+                                                                      d.live.khr.payOuts
+                                                                 }
+                                                                 show={liveRiel(d)}
+                                                            />
+                                                       </td>
+                                                       <td className="py-2 pr-3 text-right">
+                                                            <Pair
+                                                                 usd={d.live.expected}
+                                                                 khr={d.live.khr.expected}
+                                                                 show={liveRiel(d)}
+                                                            />
+                                                       </td>
+                                                       <td className="py-2 pr-3 text-right text-xs text-ink-3">
+                                                            {copy.stillOpen}
                                                        </td>
                                                   </>
                                              ) : (

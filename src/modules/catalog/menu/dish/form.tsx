@@ -11,10 +11,11 @@ import { formValues } from '@/shared/lib/validation'
 import { cn } from '@/shared/lib/utils'
 
 import { PHOTO_TYPES, PRODUCT_BADGES, PRODUCT_LIMITS } from '../../collections/products/constants'
-import type { MenuCategory, MenuDish } from '../../types'
+import type { MenuBranch, MenuCategory, MenuDish } from '../../types'
 import { DISH_FIELDS, dishSchema } from '../../validation/dish.schema'
 import { validate } from '../../validation/errors'
 import { saveDish } from './actions'
+import { BranchPricesEditor } from './branch-prices-editor'
 import { OptionsEditor } from './options-editor'
 
 /** Add a dish (no `dish`) or edit one — the side drawer from guide p.9. */
@@ -25,6 +26,7 @@ export function DishFormModal({
      categories,
      defaultCategory,
      exchangeRate,
+     branches = [],
 }: {
      isOpen: boolean
      onOpenChange: (open: boolean) => void
@@ -34,6 +36,8 @@ export function DishFormModal({
      defaultCategory?: number | null
      /** Outlet rate, for the "≈ KHR" hint */
      exchangeRate: number
+     /** Every branch: Prices per branch shows with 2 or more (decided 2026-12-07) */
+     branches?: MenuBranch[]
 }) {
      const { m, locale } = useTranslations('catalog')
      const copy = m.dishForm
@@ -255,6 +259,17 @@ export function DishFormModal({
                                    initial={dish?.status === 'draft'}
                               />
                          </div>
+
+                         {branches.length > 1 && (
+                              <BranchPricesEditor
+                                   name="branchPrices"
+                                   branches={branches}
+                                   initial={dish?.branches ?? []}
+                                   menuPrice={dish?.price ?? null}
+                                   error={form.error('branchPrices')}
+                                   onChange={() => form.clearError('branchPrices')}
+                              />
+                         )}
 
                          <OptionsEditor
                               name="optionGroups"

@@ -1,4 +1,4 @@
-import type { CollectionConfig } from 'payload'
+import type { CollectionBeforeDeleteHook, CollectionConfig } from 'payload'
 
 import {
      ADMIN_GROUPS,
@@ -20,6 +20,20 @@ const percent = (name: string, defaultValue: number) =>
  * Outlets — a branch of an organization (Module 14 §3.2). Tenant-scoped: the multi-tenant plugin
  * adds the `tenant` field (→ organizations). Tables, orders and money live per outlet.
  */
+/**
+ * A deleted branch takes its prices per branch with it (Menu → Edit dish → Prices per branch, rows
+ * of `outlet-product-overrides` must point to a branch) — in the same request, so the same
+ * transaction as the delete.
+ */
+const deleteBranchPrices: CollectionBeforeDeleteHook = async ({ id, req }) => {
+     await req.payload.delete({
+          collection: 'outlet-product-overrides',
+          where: { outlet: { equals: id } },
+          overrideAccess: true,
+          req,
+     })
+}
+
 export const Outlets: CollectionConfig = {
      slug: 'outlets',
      admin: {
@@ -34,7 +48,10 @@ export const Outlets: CollectionConfig = {
           delete: tenantManagers,
      },
      // Plan limit (free trial: 1 outlet, 5 tables) — also for the API and the Payload admin
-     hooks: { beforeChange: [requireTenantManager, enforcePlanLimit('outlets')] },
+     hooks: {
+          beforeChange: [requireTenantManager, enforcePlanLimit('outlets')],
+          beforeDelete: [deleteBranchPrices],
+     },
      fields: [
           { name: 'name', type: 'text', required: true, maxLength: OUTLET_LIMITS.name },
           { name: 'address', type: 'text', maxLength: OUTLET_LIMITS.address },

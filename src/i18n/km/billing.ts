@@ -272,6 +272,7 @@ export const billing: BillingContent = {
           continuedToast: 'ថតប្រាក់របស់អ្នកបានបើកជាមួយសាច់ប្រាក់ដែលបានរាប់',
           handedTo: 'បានប្រគល់ឱ្យ {name}',
           continuedFrom: 'បន្តពីថតប្រាក់របស់ {name}',
+          addedAtHandover: 'បានបន្ថែមពេលប្រគល់វេន {amount}',
           addOn: 'បន្ថែមសាច់ប្រាក់',
           addTitle: 'បន្ថែមសាច់ប្រាក់ (ស្រេចចិត្ត)',
           addRemove: 'ដកការបន្ថែមចេញ',

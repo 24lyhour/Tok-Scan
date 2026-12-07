@@ -86,7 +86,8 @@ export const reports = {
           open: 'Open',
           handedTo: 'Handed to {name}',
           continuedFrom: 'Continued from {name}’s drawer',
-          stillOpen: 'Still open: its totals come when it is closed.',
+          stillOpen: 'So far · counted when it is closed',
+          addedAtHandover: 'Added at handover {amount}',
           dollars: 'Dollars',
           riel: 'Riel',
           diff: { even: 'Even', over: 'Over', short: 'Short' },
@@ -145,6 +146,9 @@ export const reports = {
           paymentsNote:
                'Every payment and refund of these business days and shifts, one per line, with who took it. Refunds show as minus.',
           paymentsEmpty: 'No payments or refunds here.',
+          methodsNote:
+               'What came in by each method in these business days and shifts, counted by when the money was received (like the cash drawer). Refunds are taken off the method they were given back by.',
+          methodsEmpty: 'No payments in these business days.',
           taker: 'Taken by',
           everyone: 'Everyone',
           items: 'Item sales',
@@ -157,7 +161,7 @@ export const reports = {
                'One entry per branch per business day, for your accounting software. Account codes: Settings → Shifts & accounting.',
           balanced: 'Balanced: debits = credits',
           unbalanced: 'Not balanced. Please tell tok-scan support.',
-          basis: 'Sales = served orders. Cancelled orders are counted apart; orders still being prepared are left out. Discounts and refunds arrive with billing.',
+          basis: 'Sales = served orders, with each bill’s discount taken off and the service charge and VAT as charged on the bill. Refunds count on the day they were given back: their sales part under Refunds, their service charge and VAT taken off those columns. Cancelled orders are counted apart; orders still being prepared are left out.',
           allDay: 'All day',
           outside: 'Outside shifts',
           dayTotal: 'Day total',
@@ -169,7 +173,7 @@ export const reports = {
           quickPick: 'Quick pick',
           keyFigures: 'Key figures',
           kpiNotes: {
-               gross: 'Gross {amount} · no discounts yet',
+               gross: 'Gross {amount} · discounts {discounts} · refunds {refunds}',
                taxes: 'Service {service} · VAT {vat}',
                days: 'Over {count} business days',
                avg: 'Net sales ÷ orders',
@@ -252,6 +256,8 @@ export const reports = {
                method: 'Method',
                amount: 'Amount',
                takenBy: 'Taken by',
+               paymentsCount: 'Payments',
+               share: 'Share',
           },
           kinds: { payment: 'Payment', refund: 'Refund' },
           accounts: {
@@ -262,6 +268,7 @@ export const reports = {
           },
           sheets: {
                summary: 'Summary by shift',
+               methods: 'Payment methods',
                items: 'Item sales',
                orders: 'Order list',
                staff: 'Orders served by staff',

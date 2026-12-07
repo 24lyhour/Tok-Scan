@@ -38,7 +38,7 @@ export function DishesTable({
                header: copy.columns.dish,
                cell: (d) => (
                     <div className="flex items-center gap-3">
-                         <span className="flex aspect-[4/3] w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-paper text-ink-3">
+                         <span className="flex aspect-4/3 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-paper text-ink-3">
                               {d.photo ? (
                                    // eslint-disable-next-line @next/next/no-img-element -- stored photo (local or blob storage)
                                    <img
@@ -80,7 +80,17 @@ export function DishesTable({
                header: copy.columns.price,
                align: 'right',
                className: 'tabular font-semibold whitespace-nowrap',
-               cell: (d) => formatMoney(d.price),
+               cell: (d) => (
+                    <>
+                         {formatMoney(d.price)}
+                         {/* A branch sells it at another price or has it sold out (2026-12-07) */}
+                         {d.branches?.length ? (
+                              <span className="block text-[0.6875rem] font-medium text-brand-700">
+                                   {copy.branchPrices}
+                              </span>
+                         ) : null}
+                    </>
+               ),
           },
           {
                id: 'available',
@@ -159,15 +169,15 @@ function AvailableSwitch({
                     })
                }
                className={cn(
-                    'relative inline-flex h-6 w-10 items-center rounded-full transition-colors duration-[120ms] outline-none focus-visible:ring-3 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:opacity-60',
+                    'relative inline-flex h-6 w-10 items-center rounded-full transition-colors duration-120 outline-none focus-visible:ring-3 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:opacity-60',
                     on ? 'bg-brand-700' : 'bg-line',
                )}
           >
                <span
                     aria-hidden
                     className={cn(
-                         'inline-block size-5 rounded-full bg-white shadow transition-transform duration-[120ms]',
-                         on ? 'translate-x-[1.125rem]' : 'translate-x-0.5',
+                         'inline-block size-5 rounded-full bg-white shadow transition-transform duration-120',
+                         on ? 'translate-x-4.5' : 'translate-x-0.5',
                     )}
                />
           </button>

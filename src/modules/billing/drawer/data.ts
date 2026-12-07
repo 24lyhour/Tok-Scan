@@ -12,8 +12,10 @@ export type OpenDrawer = {
      id: number
      openedAt: string
      openedBy: string
-     /** A handover: whose drawer it went on from */
+     /** A handover: whose drawer it went on from, and the cash added on top */
      continuedFromBy: string | null
+     handoverAdded: number | null
+     handoverAddedKhr: number | null
      totals: DrawerTotals
      /** Cash payments taken into it */
      sales: number
@@ -56,6 +58,8 @@ export type ClosedDrawer = Pick<
      | 'note'
      | 'handedTo'
      | 'continuedFromBy'
+     | 'handoverAdded'
+     | 'handoverAddedKhr'
 >
 
 type Reader = Pick<OrgContext, 'payload' | 'user' | 'organization' | 'outlet' | 'member' | 'can'>
@@ -122,6 +126,8 @@ async function describeDrawer(
           openedAt: drawer.openedAt,
           openedBy: drawer.openedBy,
           continuedFromBy: drawer.continuedFromBy ?? null,
+          handoverAdded: drawer.handoverAdded ?? null,
+          handoverAddedKhr: drawer.handoverAddedKhr ?? null,
           totals,
           sales,
           payments: payments.map(({ invoiceId, ...p }) => ({
@@ -178,5 +184,7 @@ export async function loadClosedDrawers(
           note: d.note,
           handedTo: d.handedTo,
           continuedFromBy: d.continuedFromBy,
+          handoverAdded: d.handoverAdded,
+          handoverAddedKhr: d.handoverAddedKhr,
      }))
 }

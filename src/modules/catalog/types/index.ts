@@ -61,7 +61,15 @@ export type MenuDish = Pick<Product, 'id' | 'name' | 'price' | 'status'> & {
      prepMinutes: number | null
      photo: { id: number; url: string } | null
      optionGroups: MenuOptionGroup[]
+     /** The Menu page only: each branch's own price (null = menu price) or sold out there */
+     branches?: DishBranchPrice[]
 }
+
+/** A dish at one branch (Prices per branch, decided 2026-12-07) */
+export type DishBranchPrice = { outlet: number; price: number | null; soldOut: boolean }
+
+/** A branch of the restaurant (Edit dish → Prices per branch) */
+export type MenuBranch = { id: number; name: string }
 
 /** The guest menu: categories in order, each with its dishes on the menu (active; sold out shown) */
 export type GuestMenuCategory = Pick<Category, 'id' | 'name'> & { dishes: MenuDish[] }

@@ -7,7 +7,13 @@ import { addDays, placeInShift } from '@/modules/tenancy/rules'
 import type { Refund, User } from '@/payload-types'
 import { relationId } from '@/shared/lib/payload'
 
-import { type CollectedLine, type PaymentLine, shiftToken } from '../logic/export-sheets'
+import {
+     type CollectedLine,
+     type MethodLine,
+     methodLines,
+     type PaymentLine,
+     shiftToken,
+} from '../logic/export-sheets'
 import type { SummaryFilters } from '../logic/summary-filters'
 import type { SummaryOutlet } from './sales-summary'
 
@@ -19,15 +25,16 @@ type Entry = Pick<Refund, 'outlet' | 'at' | 'by' | 'staff' | 'method' | 'amount'
  * (each split part on its own) and the refunds they gave back, at these branches, in the business
  * days and shifts the report keeps (each placed by its own time, like the orders). Staff by their
  * staff account; the owner (no staff account) by name. Most taken first. Read as the signed-in
- * person (access rules apply).
+ * person (access rules apply). Also the period's payment methods (cash, KHQR, card…): what came in
+ * and went back by each.
  */
 export async function loadCollected(
      payload: Payload,
      user: User,
      scope: { organizationId: number; outlets: readonly SummaryOutlet[]; filters: SummaryFilters },
-): Promise<{ collected: CollectedLine[]; payments: PaymentLine[] }> {
+): Promise<{ collected: CollectedLine[]; payments: PaymentLine[]; methods: MethodLine[] }> {
      const { organizationId, outlets, filters } = scope
-     if (!outlets.length) return { collected: [], payments: [] }
+     if (!outlets.length) return { collected: [], payments: [], methods: [] }
      const outletOf = new Map(outlets.map((o) => [o.id, o]))
      // Wide enough for any branch's business days; each entry is then kept by its own day
      const where = {
@@ -178,5 +185,7 @@ export async function loadCollected(
           ...keptPayments.map((p) => line('payment', p)),
           ...keptRefunds.map((r) => line('refund', r)),
      ].sort((a, b) => a.at - b.at)
-     return { collected, payments: paymentLines }
+     // Sales Reports → Payment methods (decided 2026-12-07): the same payments and refunds, per method
+     const methods = methodLines(keptPayments, keptRefunds)
+     return { collected, payments: paymentLines, methods }
 }

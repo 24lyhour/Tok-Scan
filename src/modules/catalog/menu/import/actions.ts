@@ -1,0 +1,205 @@
+'use server'
+
+import { revalidatePath } from 'next/cache'
+import type { Payload } from 'payload'
+
+import { APP_ROUTES } from '@/shared/config/app-routes'
+import { toTranslatedText } from '@/shared/i18n/translated-text'
+
+import { getMenuContext, type MenuContext } from '../../server/context'
+import { importFileKind, importHeadings, readTable } from './file'
+import {
+     IMPORT_LIMITS,
+     type ImportDish,
+     type ImportPlan,
+     type ImportProblem,
+     planImport,
+     readImportRows,
+     sameText,
+} from './rows'
+
+export type ImportFileError =
+     'fileType' | 'fileSize' | 'tooMany' | 'noColumns' | 'empty' | 'generic'
+
+/** What the preview shows: what will be added, what is skipped, which rows have a mistake */
+export type ImportPreview = {
+     dishes: number
+     newCategories: string[]
+     skipped: ImportPlan['skipped']
+     problems: ImportProblem[]
+     /** The first dishes, to see the file was read right */
+     sample: { row: number; category: string; name: string; price: number }[]
+}
+
+type Checked =
+     | { ok: true; plan: ImportPlan; problems: ImportProblem[] }
+     | { ok: false; error: ImportFileError }
+
+/** The file → its dishes, checked against the menu as it is now (nothing saved) */
+async function check(ctx: MenuContext, formData: FormData): Promise<Checked> {
+     const file = formData.get('file')
+     if (!(file instanceof File) || file.size === 0) return { ok: false, error: 'empty' }
+     const kind = importFileKind(file)
+     if (!kind) return { ok: false, error: 'fileType' }
+     if (file.size > IMPORT_LIMITS.bytes) return { ok: false, error: 'fileSize' }
+
+     let table: string[][]
+     try {
+          table = await readTable(file, kind)
+     } catch {
+          return { ok: false, error: 'fileType' }
+     }
+     const { dishes, problems, found } = readImportRows(table, await importHeadings())
+     if (!found) return { ok: false, error: 'noColumns' }
+     if (dishes.length + problems.length === 0) return { ok: false, error: 'empty' }
+     if (dishes.length + problems.length > IMPORT_LIMITS.rows)
+          return { ok: false, error: 'tooMany' }
+
+     const { payload, user, organization } = ctx
+     const read = { depth: 0, pagination: false, user, overrideAccess: false } as const
+     const [categories, products] = await Promise.all([
+          payload.find({
+               collection: 'categories',
+               where: { tenant: { equals: organization.id } },
+               select: { name: true },
+               ...read,
+          }),
+          payload.find({
+               collection: 'products',
+               where: { tenant: { equals: organization.id } },
+               select: { name: true, category: true },
+               ...read,
+          }),
+     ])
+     const plan = planImport(dishes, {
+          categories: categories.docs.map((c) => ({ id: c.id, name: c.name.en })),
+          dishes: products.docs.map((p) => ({
+               category: typeof p.category === 'number' ? p.category : p.category.id,
+               name: p.name.en,
+          })),
+     })
+     return { ok: true, plan, problems }
+}
+
+/** Import from Excel → Check: what the file would add. Owner / managers (Edit menu & prices). */
+export async function previewMenuImport(
+     formData: FormData,
+): Promise<{ ok: true; preview: ImportPreview } | { ok: false; error: ImportFileError }> {
+     const ctx = await getMenuContext()
+     if (!ctx.canEdit) return { ok: false, error: 'generic' }
+     const checked = await check(ctx, formData)
+     if (!checked.ok) return checked
+     const { plan, problems } = checked
+     return {
+          ok: true,
+          preview: {
+               dishes: plan.dishes.length,
+               newCategories: plan.newCategories,
+               skipped: plan.skipped,
+               problems,
+               sample: plan.dishes.slice(0, 8).map((d) => ({
+                    row: d.row,
+                    category: d.category,
+                    name: d.name.en,
+                    price: d.price,
+               })),
+          },
+     }
+}
+
+/**
+ * Import from Excel → Import: the file is checked again (the menu may have changed since the
+ * preview), then the new categories and every dish are saved in ONE database transaction — all of
+ * them or none. New categories go into the default menu (with menus), so guests see them.
+ */
+export async function importMenu(
+     formData: FormData,
+): Promise<{ ok: true; count: number } | { ok: false; error: ImportFileError }> {
+     const ctx = await getMenuContext()
+     if (!ctx.canEdit) return { ok: false, error: 'generic' }
+     const checked = await check(ctx, formData)
+     if (!checked.ok) return checked
+     const { plan } = checked
+     if (plan.dishes.length === 0) return { ok: false, error: 'empty' }
+
+     const { payload, user, organization } = ctx
+     const transactionID = await payload.db.beginTransaction()
+     const req = transactionID != null ? { transactionID } : undefined
+     try {
+          await saveAll(payload, { user, organizationId: organization.id, req }, plan)
+          if (transactionID != null) await payload.db.commitTransaction(transactionID)
+     } catch (error) {
+          if (transactionID != null) await payload.db.rollbackTransaction(transactionID)
+          payload.logger.error({ err: error, msg: 'Menu: importing dishes failed' })
+          return { ok: false, error: 'generic' }
+     }
+     revalidatePath(APP_ROUTES.menu, 'layout')
+     return { ok: true, count: plan.dishes.length }
+}
+
+async function saveAll(
+     payload: Payload,
+     {
+          user,
+          organizationId,
+          req,
+     }: {
+          user: MenuContext['user']
+          organizationId: number
+          req: { transactionID: string | number } | undefined
+     },
+     plan: ImportPlan,
+) {
+     const write = { user, overrideAccess: false, depth: 0, req } as const
+     const { docs: menus } = await payload.find({
+          collection: 'menus',
+          where: { tenant: { equals: organizationId }, isDefault: { equals: true } },
+          select: { isDefault: true },
+          limit: 1,
+          ...write,
+     })
+     const defaultMenu = menus[0]?.id
+
+     const { docs: categories } = await payload.find({
+          collection: 'categories',
+          where: { tenant: { equals: organizationId } },
+          select: { name: true },
+          pagination: false,
+          ...write,
+     })
+     const idOf = new Map(categories.map((c) => [sameText(c.name.en), c.id]))
+
+     for (const name of plan.newCategories) {
+          const created = await payload.create({
+               collection: 'categories',
+               data: {
+                    tenant: organizationId,
+                    name: toTranslatedText(name),
+                    status: 'active',
+                    ...(defaultMenu ? { menus: [defaultMenu] } : {}),
+               },
+               ...write,
+          })
+          idOf.set(sameText(name), created.id)
+     }
+
+     for (const dish of plan.dishes)
+          await payload.create({
+               collection: 'products',
+               data: productData(dish, organizationId, idOf.get(sameText(dish.category))!),
+               ...write,
+          })
+}
+
+const productData = (dish: ImportDish, tenant: number, category: number) => ({
+     tenant,
+     category,
+     name: toTranslatedText(dish.name.en, dish.name.km, dish.name.zh),
+     description: toTranslatedText(dish.description.en, dish.description.km, dish.description.zh),
+     price: dish.price,
+     prepMinutes: dish.prepMinutes,
+     available: true,
+     status: 'active' as const,
+     badge: 'none' as const,
+     optionGroups: [],
+})

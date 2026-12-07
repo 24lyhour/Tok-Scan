@@ -3,11 +3,14 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
+import type { Payload } from 'payload'
+
 import { ownMediaId, uploadMedia } from '@/modules/core/payload'
+import { relationId } from '@/shared/lib/payload'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formValues } from '@/shared/lib/validation'
 
-import { getMenuContext } from '../../server/context'
+import { getMenuContext, type MenuContext } from '../../server/context'
 import { menuErrorFrom } from '../../server/errors'
 import {
      DISH_FIELDS,
@@ -17,6 +20,7 @@ import {
 } from '../../validation/dish.schema'
 import { type MenuFormState, validate } from '../../validation/errors'
 import { idSchema, optionalIdSchema } from '../../validation/id.schema'
+import { changesDish } from '../branch-prices'
 import type { DeleteResult } from '../category/actions'
 
 /** Dish data for Payload (the photo is handled separately) */
@@ -67,21 +71,38 @@ export async function saveDish(
                  })
                : (libraryPhoto ?? (dish.removePhoto ? null : undefined))
           const data = { ...toProductData(dish), ...(photo !== undefined ? { photo } : {}) }
-          if (id.data) {
-               await payload.update({
-                    collection: 'products',
-                    id: id.data,
-                    data,
+          // The dish and its prices per branch: ONE transaction — saved together or not at all, so
+          // a failure never leaves a saved dish behind an error (and a second Save a duplicate)
+          const transactionID = await payload.db.beginTransaction()
+          const req = transactionID != null ? { transactionID } : undefined
+          try {
+               const saved = id.data
+                    ? await payload.update({
+                           collection: 'products',
+                           id: id.data,
+                           data,
+                           user,
+                           overrideAccess: false,
+                           req,
+                      })
+                    : await payload.create({
+                           collection: 'products',
+                           data: { ...data, tenant: organization.id },
+                           user,
+                           overrideAccess: false,
+                           req,
+                      })
+               await saveBranchPrices(payload, {
                     user,
-                    overrideAccess: false,
+                    organizationId: organization.id,
+                    productId: saved.id,
+                    rows: dish.branchPrices,
+                    req,
                })
-          } else {
-               await payload.create({
-                    collection: 'products',
-                    data: { ...data, tenant: organization.id },
-                    user,
-                    overrideAccess: false,
-               })
+               if (transactionID != null) await payload.db.commitTransaction(transactionID)
+          } catch (error) {
+               if (transactionID != null) await payload.db.rollbackTransaction(transactionID)
+               throw error
           }
      } catch (error) {
           payload.logger.error({ err: error, msg: 'Menu: saving a dish failed' })
@@ -90,6 +111,81 @@ export async function saveDish(
 
      revalidatePath(APP_ROUTES.menu, 'layout')
      return { status: 'idle' }
+}
+
+/**
+ * Prices per branch (decided 2026-12-07): each branch's row for this dish — created, changed, or
+ * removed when it no longer changes anything (no price, not sold out). Only this restaurant's
+ * branches; branches the form didn't send are left as they are. Inside the dish's transaction.
+ */
+async function saveBranchPrices(
+     payload: Payload,
+     {
+          user,
+          organizationId,
+          productId,
+          rows,
+          req,
+     }: {
+          user: MenuContext['user']
+          organizationId: number
+          productId: number
+          rows: DishInput['branchPrices']
+          req: { transactionID: string | number } | undefined
+     },
+) {
+     if (!rows.length) return
+     const tenant = { tenant: { equals: organizationId } }
+     const write = { user, overrideAccess: false, depth: 0, req } as const
+     // One after the other: one transaction = one database connection
+     const outlets = await payload.find({
+          collection: 'outlets',
+          where: tenant,
+          select: { name: true },
+          pagination: false,
+          ...write,
+     })
+     const existing = await payload.find({
+          collection: 'outlet-product-overrides',
+          where: { ...tenant, product: { equals: productId } },
+          select: { outlet: true },
+          pagination: false,
+          ...write,
+     })
+     const ours = new Set(outlets.docs.map((o) => o.id))
+     const rowOf = new Map(existing.docs.map((o) => [relationId(o.outlet) ?? 0, o.id]))
+     for (const row of rows) {
+          if (!ours.has(row.outlet)) continue
+          const current = rowOf.get(row.outlet)
+          const values = { price: row.price, soldOut: row.soldOut }
+          if (!changesDish(values)) {
+               if (current) {
+                    await payload.delete({
+                         collection: 'outlet-product-overrides',
+                         id: current,
+                         ...write,
+                    })
+               }
+          } else if (current) {
+               await payload.update({
+                    collection: 'outlet-product-overrides',
+                    id: current,
+                    data: values,
+                    ...write,
+               })
+          } else {
+               await payload.create({
+                    collection: 'outlet-product-overrides',
+                    data: {
+                         tenant: organizationId,
+                         outlet: row.outlet,
+                         product: productId,
+                         ...values,
+                    },
+                    ...write,
+               })
+          }
+     }
 }
 
 const availabilitySchema = z.object({ id: idSchema, available: z.boolean() })

@@ -53,6 +53,8 @@ export const ordering: OrderingContent = {
           orderMore: '继续点餐',
           viewBill: '查看账单',
           myOrders: '我的订单',
+          previewBanner: '预览——这就是顾客看到的样子。订单不会发送到厨房。',
+          previewSend: '预览：已关闭下单',
           noOrders: '还没有订单。',
           total: '合计',
           status: {

@@ -88,7 +88,8 @@ export const reports: ReportsContent = {
           open: '开启中',
           handedTo: '已交给 {name}',
           continuedFrom: '接手自 {name} 的钱箱',
-          stillOpen: '仍在开启：关闭后才有合计。',
+          stillOpen: '目前为止 · 关闭时清点',
+          addedAtHandover: '交接时追加 {amount}',
           dollars: '美元',
           riel: '瑞尔',
           diff: { even: '相符', over: '多出', short: '短缺' },
@@ -141,6 +142,9 @@ export const reports: ReportsContent = {
           paymentsNote:
                '这些营业日和班次内的每笔收款和退款，每行一笔，并显示收款人。退款显示为负数。',
           paymentsEmpty: '这里没有收款或退款。',
+          methodsNote:
+               '这些营业日和班次内各付款方式收到的金额，按收款时间计算（与钱箱一致）。退款从退款所用的方式中扣除。',
+          methodsEmpty: '这些营业日内没有收款。',
           taker: '收款人',
           everyone: '所有人',
           items: '菜品销售',
@@ -151,7 +155,7 @@ export const reports: ReportsContent = {
           journalNote: '每个分店每个营业日一条分录，可导入会计软件。科目代码：设置 → 班次与会计。',
           balanced: '已平衡：借方 = 贷方',
           unbalanced: '未平衡。请联系 tok-scan 客服。',
-          basis: '销售 = 已上菜的订单。已取消订单单独统计；仍在制作的订单不计入。折扣和退款将在开通结账后提供。',
+          basis: '销售 = 已上菜的订单，扣除每张账单的折扣，服务费和增值税按账单实际收取计算。退款计入退款当天：销售部分计入“退款”，其服务费和增值税从相应列中扣除。已取消的订单单独统计；仍在制作中的订单不计入。',
           allDay: '全天',
           outside: '班次以外',
           dayTotal: '当日合计',
@@ -163,7 +167,7 @@ export const reports: ReportsContent = {
           quickPick: '快速选择',
           keyFigures: '关键数据',
           kpiNotes: {
-               gross: '总销售额 {amount} · 暂无折扣',
+               gross: '总额 {amount} · 折扣 {discounts} · 退款 {refunds}',
                taxes: '服务费 {service} · 增值税 {vat}',
                days: '共 {count} 个营业日',
                avg: '净销售额 ÷ 订单数',
@@ -246,6 +250,8 @@ export const reports: ReportsContent = {
                method: '方式',
                amount: '金额',
                takenBy: '收款人',
+               paymentsCount: '笔数',
+               share: '占比',
           },
           kinds: { payment: '收款', refund: '退款' },
           accounts: {
@@ -256,6 +262,7 @@ export const reports: ReportsContent = {
           },
           sheets: {
                summary: '按班次汇总',
+               methods: '付款方式',
                items: '菜品销售',
                orders: '订单列表',
                staff: '按员工上菜',

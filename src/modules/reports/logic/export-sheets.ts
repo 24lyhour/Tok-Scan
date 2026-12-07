@@ -6,10 +6,16 @@ import { PAYMENT_METHODS, type PaymentMethod } from '@/modules/billing/rules'
 import type { MoneyTaken } from '@/modules/staff/rules'
 import type { AccountId } from '@/modules/tenancy/rules'
 
-import type { SalesSummaryReport, ShiftRow, SummaryOrder } from './sales-summary'
+import {
+     type SalesSummaryReport,
+     type ShiftRow,
+     splitByShare,
+     type SummaryOrder,
+} from './sales-summary'
 
 export const EXPORT_SHEETS = [
      'summary',
+     'methods',
      'items',
      'orders',
      'staff',
@@ -79,6 +85,9 @@ export type SheetTexts = {
           method: string
           amount: string
           takenBy: string
+          /** Payment methods: how many payments, each method's share of the money */
+          paymentsCount: string
+          share: string
      }
      /** A payments line's kind */
      kinds: { payment: string; refund: string }
@@ -137,6 +146,45 @@ export type PaymentLine = {
      takenBy: string
 }
 
+/**
+ * One payment method in the period (Sales Reports → Payment methods, decided 2026-12-07): payments
+ * received by it (each part of a split payment on its own), what was given back by it, and the net
+ */
+export type MethodLine = {
+     method: PaymentMethod
+     payments: number
+     collected: number
+     refunds: number
+     refunded: number
+     net: number
+}
+
+/** The payment methods used, in the usual order (cash first), from the period's payments and refunds */
+export function methodLines(
+     payments: readonly { method: PaymentMethod; amount: number }[],
+     refunds: readonly { method: PaymentMethod; amount: number }[],
+): MethodLine[] {
+     const sum = (list: readonly { amount: number }[]) =>
+          Math.round(list.reduce((total, x) => total + x.amount, 0) * 100) / 100
+     return PAYMENT_METHODS.flatMap((method) => {
+          const paid = payments.filter((p) => p.method === method)
+          const back = refunds.filter((r) => r.method === method)
+          if (!paid.length && !back.length) return []
+          const collected = sum(paid)
+          const refunded = sum(back)
+          return [
+               {
+                    method,
+                    payments: paid.length,
+                    collected,
+                    refunds: back.length,
+                    refunded,
+                    net: Math.round((collected - refunded) * 100) / 100,
+               },
+          ]
+     })
+}
+
 /** One person's money in the period (the "Collected by staff" sheet): who, then what they took */
 export type CollectedLine = { name: string } & MoneyTaken
 
@@ -174,6 +222,7 @@ export function buildSheets(
           staffShifts = [],
           collected = [],
           payments = [],
+          methods = [],
      }: {
           multiBranch: boolean
           timeOf: (ms: number) => string
@@ -183,6 +232,8 @@ export function buildSheets(
           collected?: readonly CollectedLine[]
           /** Every payment and refund (the "Payments" sheet) */
           payments?: readonly PaymentLine[]
+          /** The period's payment methods (the "Payment methods" sheet) */
+          methods?: readonly MethodLine[]
      },
 ): Sheet[] {
      const c = t.columns
@@ -243,6 +294,51 @@ export function buildSheets(
                     },
                ],
           }),
+          methods: () => {
+               const all = sumOf(methods.map((l) => l.collected))
+               // Whole percentages that add up to exactly 100 (largest remainder)
+               const shares =
+                    all > 0
+                         ? splitByShare(
+                                1,
+                                methods.map((l) => l.collected),
+                           )
+                         : []
+               const share = (i: number) => (all > 0 ? `${Math.round(shares[i]! * 100)}%` : '')
+               return {
+                    columns: [
+                         text(c.method),
+                         int(c.paymentsCount),
+                         money(c.collected),
+                         text(c.share),
+                         money(c.refunds),
+                         money(c.netTaken),
+                    ],
+                    rows: [
+                         ...methods.map((l, i) => ({
+                              cells: [
+                                   t.methods[l.method],
+                                   l.payments,
+                                   l.collected,
+                                   share(i),
+                                   l.refunded || null,
+                                   l.net,
+                              ],
+                         })),
+                         {
+                              cells: [
+                                   t.grandTotal,
+                                   methods.reduce((n, l) => n + l.payments, 0),
+                                   all,
+                                   all > 0 ? '100%' : '',
+                                   sumOf(methods.map((l) => l.refunded)),
+                                   sumOf(methods.map((l) => l.net)),
+                              ],
+                              style: 'total' as const,
+                         },
+                    ],
+               }
+          },
           items: () => ({
                columns: [text(c.item), text(c.category), int(c.qty), money(c.gross)],
                rows: [

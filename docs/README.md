@@ -12,6 +12,7 @@ tok-scan is a multi-tenant SaaS for restaurants: QR menu ordering, kitchen displ
 | Design guide in text: every page, token, rule + **open questions**   | [`docs/design-guide.md`](./design-guide.md)                                                                                             |
 | Older single-restaurant guide (superseded)                           | [`/Mahob_UIUX_Design_Guide.pdf`](../Mahob_UIUX_Design_Guide.pdf)                                                                        |
 | Code layout & conventions                                            | [`docs/ARCHITECTURE.md`](./ARCHITECTURE.md)                                                                                             |
+| Every `yarn` command: what it does, when to run it                   | [`docs/modules/CLI/commands.md`](./modules/CLI/commands.md)                                                                             |
 | Module specs (this folder)                                           | [`docs/modules/`](./modules/)                                                                                                           |
 | Payload CMS conventions                                              | [`.claude/skills/payload/SKILL.md`](../.claude/skills/payload/SKILL.md)                                                                 |
 

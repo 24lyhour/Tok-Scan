@@ -48,10 +48,8 @@ export async function GuestTablePage({
      params: GuestParams
      searchParams: GuestSearchParams
 }) {
-     const { payload, entry, key, org, label, locale, ordersHref, languageHref } = await guestEntry(
-          params,
-          searchParams,
-     )
+     const { payload, entry, key, org, label, locale, preview, ordersHref, languageHref } =
+          await guestEntry(params, searchParams)
      if (entry.kind === 'notFound') notFound()
 
      const m = getNamespace(locale, 'ordering')
@@ -79,8 +77,19 @@ export async function GuestTablePage({
 
      return (
           <TranslationsProvider namespaces={['ordering', 'common']} locale={locale}>
-               <CartProvider storageKey={`tok-cart:${org}:${label}:${key}`}>
+               {/* A preview's cart never mixes with a real guest's on the same phone */}
+               <CartProvider
+                    storageKey={`tok-cart${preview ? '-preview' : ''}:${org}:${label}:${key}`}
+               >
                     <div lang={getLocaleConfig(locale).htmlLang} className="pb-24">
+                         {preview && (
+                              <p
+                                   role="status"
+                                   className="sticky top-0 z-50 bg-ink px-4 py-2 text-center text-xs font-semibold text-white"
+                              >
+                                   {m.guest.previewBanner}
+                              </p>
+                         )}
                          <GuestLanguageBar
                               current={locale}
                               hrefFor={languageHref}
@@ -121,6 +130,7 @@ export async function GuestTablePage({
                               table={{ org, label, key, name: tableName }}
                               taxes={taxSettingsOf(outlet.taxes)}
                               ordersHref={`${ordersHref}&placed={number}`}
+                              preview={preview}
                          />
                     </div>
                </CartProvider>

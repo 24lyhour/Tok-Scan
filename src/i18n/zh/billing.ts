@@ -271,6 +271,7 @@ export const billing: BillingContent = {
           continuedToast: '你的钱箱已用清点的现金开启',
           handedTo: '已交给 {name}',
           continuedFrom: '接手自 {name} 的钱箱',
+          addedAtHandover: '交接时追加 {amount}',
           addOn: '追加现金',
           addTitle: '追加现金（可选）',
           addRemove: '取消追加',

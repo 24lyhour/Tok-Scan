@@ -77,6 +77,7 @@ export interface Config {
     menus: Menu;
     categories: Category;
     products: Product;
+    'outlet-product-overrides': OutletProductOverride;
     'table-sessions': TableSession;
     orders: Order;
     'staff-members': StaffMember;
@@ -105,6 +106,7 @@ export interface Config {
     menus: MenusSelect<false> | MenusSelect<true>;
     categories: CategoriesSelect<false> | CategoriesSelect<true>;
     products: ProductsSelect<false> | ProductsSelect<true>;
+    'outlet-product-overrides': OutletProductOverridesSelect<false> | OutletProductOverridesSelect<true>;
     'table-sessions': TableSessionsSelect<false> | TableSessionsSelect<true>;
     orders: OrdersSelect<false> | OrdersSelect<true>;
     'staff-members': StaffMembersSelect<false> | StaffMembersSelect<true>;
@@ -565,6 +567,20 @@ export interface Product {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "outlet-product-overrides".
+ */
+export interface OutletProductOverride {
+  id: number;
+  tenant?: (number | null) | Organization;
+  outlet: number | Outlet;
+  product: number | Product;
+  price?: number | null;
+  soldOut?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "table-sessions".
  */
 export interface TableSession {
@@ -829,6 +845,8 @@ export interface CashDrawer {
   handedToStaff?: (number | null) | StaffMember;
   continuedFrom?: (number | null) | CashDrawer;
   continuedFromBy?: string | null;
+  handoverAdded?: number | null;
+  handoverAddedKhr?: number | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -953,6 +971,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'products';
         value: number | Product;
+      } | null)
+    | ({
+        relationTo: 'outlet-product-overrides';
+        value: number | OutletProductOverride;
       } | null)
     | ({
         relationTo: 'table-sessions';
@@ -1394,6 +1416,19 @@ export interface ProductsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "outlet-product-overrides_select".
+ */
+export interface OutletProductOverridesSelect<T extends boolean = true> {
+  tenant?: T;
+  outlet?: T;
+  product?: T;
+  price?: T;
+  soldOut?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "table-sessions_select".
  */
 export interface TableSessionsSelect<T extends boolean = true> {
@@ -1631,6 +1666,8 @@ export interface CashDrawersSelect<T extends boolean = true> {
   handedToStaff?: T;
   continuedFrom?: T;
   continuedFromBy?: T;
+  handoverAdded?: T;
+  handoverAddedKhr?: T;
   updatedAt?: T;
   createdAt?: T;
 }

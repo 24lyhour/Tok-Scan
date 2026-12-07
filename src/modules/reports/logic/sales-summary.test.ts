@@ -9,8 +9,11 @@ import {
      journal,
      salesSummaryReport,
      shiftRows,
+     splitByShare,
+     splitRefund,
      staffRows,
      type SummaryOrder,
+     type SummaryRefund,
 } from './sales-summary'
 
 const MAIN = { id: 1, name: 'Main' }
@@ -202,5 +205,94 @@ describe('salesSummaryReport', () => {
           expect(
                salesSummaryReport([late, early], ACCOUNT_DEFAULTS).orders.map((o) => o.id),
           ).toEqual([early.id, late.id])
+     })
+})
+
+describe('with billing: discounts and refunds (decided 2026-12-07)', () => {
+     // A refund with no bill: all of it is sales
+     const refund = (amount: number, more: Partial<SummaryRefund> = {}): SummaryRefund => ({
+          outlet: MAIN,
+          businessDay: '2026-12-02',
+          shift: MORNING,
+          amount,
+          net: amount,
+          serviceCharge: 0,
+          vat: 0,
+          ...more,
+     })
+
+     it('splits a refund like its bill: sales, service charge and VAT', () => {
+          // A $20.79 bill: $18 sales, $0.90 service, $1.89 VAT — all given back
+          const split = splitRefund(20.79, { net: 18, serviceCharge: 0.9, vat: 1.89 })
+          expect(split).toEqual({ net: 18, serviceCharge: 0.9, vat: 1.89 })
+          const [row] = shiftRows(
+               [order('completed', 18, { serviceCharge: 0.9, vat: 1.89, total: 20.79 })],
+               [refund(20.79, split)],
+          )
+          // The sale and its refund cancel out in every column
+          expect(row).toMatchObject({ refunds: 18, net: 0, serviceCharge: 0, vat: 0, total: 0 })
+          expect(splitRefund(5, null)).toEqual({ net: 5, serviceCharge: 0, vat: 0 })
+     })
+
+     it("takes a paid order's discount off its net sales; service and VAT are the bill's", () => {
+          // $20.00, 10% off → $18.00; service 5% $0.90; VAT 10% $1.89 → $20.79
+          const paid = order('completed', 20, {
+               discount: 2,
+               serviceCharge: 0.9,
+               vat: 1.89,
+               total: 20.79,
+          })
+          const [row] = shiftRows([paid])
+          expect(row).toMatchObject({
+               gross: 20,
+               discounts: 2,
+               net: 18,
+               serviceCharge: 0.9,
+               vat: 1.89,
+               total: 20.79,
+          })
+     })
+
+     it('counts a refund in the shift it was given back, less net and less collected', () => {
+          const rows = shiftRows(
+               [order('completed', 10)],
+               [refund(3), refund(4, { businessDay: '2026-12-03', shift: NIGHT })],
+          )
+          expect(rows.map((r) => [r.day, r.shift?.key, r.refunds, r.net, r.total])).toEqual([
+               ['2026-12-02', 'm', 3, 7, 8.55],
+               // A day with only a refund: a row of its own, below 0
+               ['2026-12-03', 'n', 4, -4, -4],
+          ])
+     })
+
+     it('keeps the journal balanced on a day whose refunds are more than its sales', () => {
+          const report = salesSummaryReport([order('completed', 10)], ACCOUNT_DEFAULTS, [
+               refund(25),
+          ])
+          expect(report.balanced).toBe(true)
+          // Net −15 → sales on the debit side; collected −13.45 → clearing on the credit side
+          const sales = report.journal.find((l) => l.account === 'sales')!
+          const clearing = report.journal.find((l) => l.account === 'clearing')!
+          expect([sales.debit, sales.credit]).toEqual([15, 0])
+          expect([clearing.debit, clearing.credit]).toEqual([0, 13.45])
+     })
+
+     it('gives sales by staff the net after discount', () => {
+          const [row] = staffRows([order('completed', 20, { discount: 5 })])
+          expect(row!.net).toBe(15)
+     })
+})
+
+describe('splitByShare', () => {
+     it('splits exactly to the cent by weight', () => {
+          const parts = splitByShare(1, [1, 1, 1])
+          expect(parts.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 10)
+          expect(parts).toEqual([0.34, 0.33, 0.33])
+          expect(splitByShare(2.95, [20, 9.5])).toEqual([2, 0.95])
+     })
+
+     it('splits evenly without weights, and nothing for no parts', () => {
+          expect(splitByShare(0.1, [0, 0])).toEqual([0.05, 0.05])
+          expect(splitByShare(5, [])).toEqual([])
      })
 })

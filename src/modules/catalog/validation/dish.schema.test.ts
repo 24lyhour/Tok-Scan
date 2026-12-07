@@ -107,3 +107,29 @@ describe('dishSchema', () => {
           expect(validate(dishSchema, { ...base, photo: new File([], '') }).ok).toBe(true)
      })
 })
+
+describe('dishSchema: prices per branch (decided 2026-12-07)', () => {
+     const parse = (rows: unknown) =>
+          validate(dishSchema, { ...base, branchPrices: JSON.stringify(rows) })
+
+     it('reads each branch: an empty price = the menu price, prices to the cent', () => {
+          const result = parse([
+               { outlet: 1, price: '', soldOut: false },
+               { outlet: 2, price: '7.255', soldOut: true },
+          ])
+          expect(result.ok && result.data.branchPrices).toEqual([
+               { outlet: 1, price: null, soldOut: false },
+               { outlet: 2, price: 7.26, soldOut: true },
+          ])
+     })
+
+     it('refuses a price that is not one', () => {
+          const result = parse([{ outlet: 1, price: 'abc', soldOut: false }])
+          expect(result.ok).toBe(false)
+     })
+
+     it('is empty when the form has no branches', () => {
+          const result = validate(dishSchema, base)
+          expect(result.ok && result.data.branchPrices).toEqual([])
+     })
+})

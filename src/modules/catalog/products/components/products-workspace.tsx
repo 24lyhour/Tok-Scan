@@ -14,6 +14,7 @@ import type { MenuDish, MenuQuery } from '../../types'
 import { DishesTable } from '../../menu/components/dishes-table'
 import type { MenuData } from '../../menu/data'
 import { DishFormModal } from '../../menu/dish/form'
+import { ImportMenuButton } from '../../menu/import/import-button'
 import { MENU_TABS, menuHref } from '../../menu/query'
 
 /**
@@ -44,16 +45,20 @@ export function ProductsWorkspace({
                <div className="flex flex-wrap items-end justify-between gap-3">
                     <p className="max-w-2xl text-sm text-ink-3">{m.productsPage.intro}</p>
                     {canEdit && (
-                         <button
-                              type="button"
-                              onClick={() => setEditing({ open: true })}
-                              disabled={!hasCategories}
-                              title={hasCategories ? undefined : copy.needCategory}
-                              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-45"
-                         >
-                              <Plus aria-hidden className="size-4" />
-                              {copy.add}
-                         </button>
+                         <div className="flex flex-wrap gap-2">
+                              {/* Import from Excel (decided 2026-12-07): many dishes at once */}
+                              <ImportMenuButton />
+                              <button
+                                   type="button"
+                                   onClick={() => setEditing({ open: true })}
+                                   disabled={!hasCategories}
+                                   title={hasCategories ? undefined : copy.needCategory}
+                                   className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-45"
+                              >
+                                   <Plus aria-hidden className="size-4" />
+                                   {copy.add}
+                              </button>
+                         </div>
                     )}
                </div>
 
@@ -120,6 +125,7 @@ export function ProductsWorkspace({
                          categories={data.categories}
                          defaultCategory={query.category ?? data.categories[0]?.id}
                          exchangeRate={exchangeRate}
+                         branches={data.branches}
                     />
                )}
           </div>

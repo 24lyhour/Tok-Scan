@@ -19,6 +19,7 @@ import {
      PRODUCT_STATUSES,
      toCents,
 } from './constants'
+import { deleteBranchPrices } from './hooks/delete-branch-prices'
 import { requireSameTenantCategory } from './hooks/require-same-tenant-category'
 
 /** USD amounts are stored to the cent */
@@ -26,7 +27,7 @@ const roundToCents: FieldHook = ({ value }) => (typeof value === 'number' ? toCe
 
 /**
  * Dishes and drinks (Module 8, guide p.9 · S02–S03). Organization-wide (the plugin adds
- * `tenant`); per-outlet price/availability overrides come later. Draft = hidden from guests;
+ * `tenant`); a branch may change a dish's price or sell it out (`outlet-product-overrides`). Draft = hidden from guests;
  * `available: false` = Sold out (shown, can't be ordered).
  */
 export const Products: CollectionConfig = {
@@ -49,6 +50,7 @@ export const Products: CollectionConfig = {
                requireSameTenantCategory,
                appendSortOrder('products', 'category'),
           ],
+          beforeDelete: [deleteBranchPrices],
      },
      fields: [
           translatedTextField({ name: 'name', required: true, maxLength: PRODUCT_LIMITS.name }),

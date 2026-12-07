@@ -200,8 +200,8 @@ const scopeOf = ({ organization, outlet }: Pick<Cashier, 'organization' | 'outle
 export async function openDrawer(
      cashier: Cashier,
      float: { float: number; floatKhr: number },
-     /** A handover: the drawer this one goes on from */
-     from?: { id: number; by: string },
+     /** A handover: the drawer this one goes on from, and cash added on top (0 = none) */
+     from?: { id: number; by: string; added?: { usd: number; khr: number } },
 ): Promise<{ ok: true } | { ok: false; error: BillingErrorCode }> {
      const { payload, organization, outlet } = cashier
      const holder = holderOf(cashier)
@@ -221,7 +221,14 @@ export async function openDrawer(
                     openedAt: new Date().toISOString(),
                     openedBy: by,
                     openedStaff: staff,
-                    ...(from ? { continuedFrom: from.id, continuedFromBy: from.by } : {}),
+                    ...(from
+                         ? {
+                                continuedFrom: from.id,
+                                continuedFromBy: from.by,
+                                handoverAdded: from.added?.usd || null,
+                                handoverAddedKhr: from.added?.khr || null,
+                           }
+                         : {}),
                },
                depth: 0,
                overrideAccess: true,
@@ -404,7 +411,7 @@ export async function continueDrawer(
      const opened = await openDrawer(
           cashier,
           { float: count.countedUsd, floatKhr: count.countedKhr },
-          { id: from.id, by: from.openedBy },
+          { id: from.id, by: from.openedBy, added: { usd: added.usd, khr: added.khr } },
      )
      if (!opened.ok) return opened
      for (const [currency, amount] of [

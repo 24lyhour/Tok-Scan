@@ -27,9 +27,8 @@ translations — and every outlet's guests order from it. It is the next item of
 
 ### Later
 
-- Per-outlet price / availability overrides (`outlet-product-overrides`, guide p.20) — when an
-  organization has a second outlet
-- CSV import (dashboard checklist button), drag-to-reorder, bulk actions
+- (Per-branch prices and sold out are done: §5.2)
+- Drag-to-reorder, bulk actions (Import from Excel is done: §5.1)
 - The guest menu itself → Module 1
 
 ---
@@ -149,6 +148,53 @@ Desktop-first, inside the app shell (sidebar → Catalogue → Menu Management).
 - **Empty state:** "Add your first dish" with one primary button.
 
 ---
+
+### 5.1 Import from Excel (decided 2026-12-07)
+
+**Import from Excel** on the Menu page (Edit menu & prices: owner, managers) — `menu/import/`:
+
+1. **Download the template** (`GET /menu/import-template`): an .xlsx with the headings in the reader's
+   language on the **Menu** sheet (the one read) and one example dish on its own **Example** sheet,
+   so it is never imported by accident. One row per dish: Category · Name (English, Khmer, Chinese) ·
+   Price (USD) · Description (English, Khmer, Chinese) · Prep minutes.
+2. **Upload** an .xlsx (first worksheet) or a .csv (comma or semicolon), up to **500 dishes, 2 MB**.
+   Columns are found by their heading in any of the three languages, in any order.
+3. **Preview** (nothing saved): dishes ready, new categories, skipped rows, rows with a mistake (row
+   number + reason), the first dishes. Rules = the Add dish form's: Category, Name (English) and
+   Price required; names ≤ 80, descriptions ≤ 300, price $0–10,000 ("$6.50", "1,200", "6,50" read),
+   prep minutes 1–180.
+4. **Import:** the file is checked again, then the new categories and the dishes are saved in **one
+   database transaction** (all or nothing). Categories are matched by English name (any capitals);
+   new ones go into the **default menu**. A dish already on the menu (same English name in the same
+   category) or twice in the file is **skipped, never overwritten**. Rows with a mistake are left
+   out (fix and import again: the imported ones are then skipped).
+5. Not in the import: photos and option groups (add them on the Menu page).
+
+### 5.2 Prices per branch (decided 2026-12-07)
+
+The menu is shared by every branch; **Edit dish → Prices per branch** (shown with 2+ branches) lets
+the owner / managers change it for one branch: a **price** (empty = the menu price) and **Sold out
+here**. Stored in `outlet-product-overrides` (tenant + outlet + product, unique per branch and dish;
+a row is removed when it changes nothing). The dishes table marks such dishes "Branch prices".
+
+- The dish's own **Available** switch stays "every branch"; a dish off there is sold out
+  everywhere, whatever a branch says (`atBranch`, `menu/branch-prices.ts`).
+- `loadGuestMenu(…, outletId)` applies the branch: the guest QR menu (the table's branch), the POS
+  pad and staff orders (the POS's branch) and **Send order** pricing all read it, so a bill charges
+  the branch's price. Orders keep the price they were charged (history and reports never change).
+- Deleting a dish deletes its branch prices in the same request (`deleteBranchPrices`).
+- Migration `20261207_081537_branch_prices`.
+
+### 5.3 Preview as guest (decided 2026-12-07)
+
+**Preview as guest** (Menu header) opens a window to pick one of this branch's active tables, then:
+
+- **Open the guest page** — the real guest page of that table in a new tab (`/r/<restaurant>/t/<table>?k=<key>&preview=1`), or
+- **Scan with your phone** — a QR code of the same link, to see it on a phone exactly like a guest.
+
+It is the real page, not a mock-up: the same menu (the table's), branch prices, sold-out dishes, design and
+languages. `preview=1` adds a banner, keeps its own cart, and turns **Send** off — nothing reaches the kitchen and no
+visit is opened. No tables yet → the window says to add one first.
 
 ## 6. Implementation tasks
 

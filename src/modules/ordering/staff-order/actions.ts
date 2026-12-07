@@ -41,7 +41,7 @@ export async function placeStaffOrder(input: unknown): Promise<StaffOrderResult>
      const table = tableId === null ? null : await findStaffTable(ctx, tableId)
      if (tableId !== null && !table) return { ok: false, error: 'invalidTable' }
      // Every dish on any menu, whatever the time or the table's own menu (the pad shows the same)
-     const { dishes } = await loadStaffMenu(payload, organization.id)
+     const { dishes } = await loadStaffMenu(payload, organization.id, outlet.id)
      const priced = priceLines(lines, dishes)
      if (!priced.ok) return priced
 

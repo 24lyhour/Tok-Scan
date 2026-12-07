@@ -5,3 +5,4 @@
 export type { BillingErrorCode } from './validation/errors'
 export { PAYMENT_METHODS, type PaymentMethod } from './collections/payments/constants'
 export { cashChange, quickAmounts } from './logic/bill'
+export type { DrawerTotals } from './logic/drawer'

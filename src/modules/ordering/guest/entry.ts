@@ -33,6 +33,8 @@ export async function guestEntry(params: GuestParams, searchParams: GuestSearchP
      const org = decodeURIComponent(route.org)
      const label = decodeURIComponent(route.table)
      const key = one(query.k)
+     // The owner's "Preview as guest" (decided 2026-12-07): the real page, ordering switched off
+     const preview = one(query.preview) === '1'
      const payload = await getPayload({ config })
      const entry = await findTableEntry(payload, { orgSlug: org, label, key })
      const locale =
@@ -40,8 +42,9 @@ export async function guestEntry(params: GuestParams, searchParams: GuestSearchP
                ? defaultLocale
                : guestLocale(entry.organization, one(query.lang))
      const base = `/r/${encodeURIComponent(org)}/t/${encodeURIComponent(label)}`
+     const keep: Record<string, string> = preview ? { preview: '1' } : {}
      const search = (extra: Record<string, string> = {}) =>
-          `?${new URLSearchParams({ k: key ?? '', lang: locale, ...extra })}`
+          `?${new URLSearchParams({ k: key ?? '', lang: locale, ...keep, ...extra })}`
      return {
           payload,
           entry,
@@ -49,13 +52,15 @@ export async function guestEntry(params: GuestParams, searchParams: GuestSearchP
           label,
           key: key ?? '',
           locale,
+          preview,
           placed: one(query.placed),
           menuHref: `${base}${search()}`,
           ordersHref: `${base}/orders${search()}`,
           /** The table's bill (Module 3) */
           billHref: `${base}/bill${search()}`,
           /** This page in another language */
-          languageHref: (to: Locale) => `?${new URLSearchParams({ k: key ?? '', lang: to })}`,
+          languageHref: (to: Locale) =>
+               `?${new URLSearchParams({ k: key ?? '', lang: to, ...keep })}`,
      }
 }
 

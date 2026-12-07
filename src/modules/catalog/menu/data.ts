@@ -9,7 +9,9 @@ import { WEEKDAYS } from '@/modules/tenancy/rules'
 
 import type {
      Category,
+     DishBranchPrice,
      Menu,
+     MenuBranch,
      MenuCategory,
      MenuDish,
      MenuQuery,
@@ -34,6 +36,8 @@ export type MenuData = {
      tabCounts: Record<MenuTab, number>
      /** All dishes of the restaurant (empty state) */
      totalDishes: number
+     /** Every branch, in order (Prices per branch shows with 2 or more) */
+     branches: MenuBranch[]
 }
 
 const TAB_WHERE: Record<MenuTab, Where> = {
@@ -205,6 +209,43 @@ export async function loadMenu(
           ),
      ])
 
+     // Each branch, and the shown dishes' prices / sold out per branch (decided 2026-12-07)
+     const [outlets, overrides] = await Promise.all([
+          payload.find({
+               collection: 'outlets',
+               where: tenant,
+               sort: 'createdAt',
+               select: { name: true },
+               pagination: false,
+               depth: 0,
+               overrideAccess: true,
+          }),
+          dishDocs.docs.length
+               ? payload.find({
+                      collection: 'outlet-product-overrides',
+                      where: {
+                           ...tenant,
+                           product: { in: dishDocs.docs.map((d) => d.id) },
+                      },
+                      select: { outlet: true, product: true, price: true, soldOut: true },
+                      pagination: false,
+                      depth: 0,
+                      overrideAccess: true,
+                 })
+               : null,
+     ])
+     const branchesOf = new Map<number, DishBranchPrice[]>()
+     for (const o of overrides?.docs ?? []) {
+          const product = relationId(o.product) ?? 0
+          const list = branchesOf.get(product) ?? []
+          list.push({
+               outlet: relationId(o.outlet) ?? 0,
+               price: o.price ?? null,
+               soldOut: o.soldOut ?? false,
+          })
+          branchesOf.set(product, list)
+     }
+
      const perCategory = new Map<number, number>()
      for (const d of allDishes.docs) {
           const id = relationId(d.category)
@@ -218,7 +259,10 @@ export async function loadMenu(
                .filter((c) => shown.includes(c.id))
                .map((c) => toCategory(c, perCategory.get(c.id) ?? 0)),
           allCategories: allCategories.docs.map((c) => toCategory(c, perCategory.get(c.id) ?? 0)),
-          dishes: dishDocs.docs.map(toDish),
+          dishes: dishDocs.docs.map((d) => ({
+               ...toDish(d),
+               branches: branchesOf.get(d.id) ?? [],
+          })),
           tabCounts: {
                all: counts[0] ?? 0,
                active: counts[1] ?? 0,
@@ -226,5 +270,6 @@ export async function loadMenu(
                draft: counts[3] ?? 0,
           },
           totalDishes: allDishes.totalDocs,
+          branches: outlets.docs.map((o) => ({ id: o.id, name: o.name })),
      }
 }

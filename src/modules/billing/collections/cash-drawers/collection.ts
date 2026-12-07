@@ -73,5 +73,11 @@ export const CashDrawers: CollectionConfig = {
           /** On the drawer that went on: the one it continued, and who held it */
           { name: 'continuedFrom', type: 'relationship', relationTo: 'cash-drawers' },
           { name: 'continuedFromBy', type: 'text' },
+          /**
+           * Handover add-on (decided 2026-12-07): cash the incoming cashier put in on top of the
+           * counted cash (also a pay in "Added at handover"), so reports can show it apart
+           */
+          { name: 'handoverAdded', type: 'number', min: 0 },
+          { name: 'handoverAddedKhr', type: 'number', min: 0 },
      ],
 }

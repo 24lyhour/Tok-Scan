@@ -205,6 +205,8 @@ function OpenDrawerCard({
                               })}
                               {drawer.continuedFromBy &&
                                    ` · ${interpolate(copy.continuedFrom, { name: drawer.continuedFromBy })}`}
+                              {addedText(drawer) &&
+                                   ` · ${interpolate(copy.addedAtHandover, { amount: addedText(drawer) })}`}
                          </p>
                     </div>
                     <MovementButton />
@@ -452,12 +454,16 @@ function HandoverNote({
      drawer,
      copy,
 }: {
-     drawer: Pick<ClosedDrawer, 'continuedFromBy' | 'handedTo'>
+     drawer: Pick<
+          ClosedDrawer,
+          'continuedFromBy' | 'handedTo' | 'handoverAdded' | 'handoverAddedKhr'
+     >
      copy: DrawerCopy
 }) {
      const lines = [
           drawer.continuedFromBy &&
                interpolate(copy.continuedFrom, { name: drawer.continuedFromBy }),
+          addedText(drawer) && interpolate(copy.addedAtHandover, { amount: addedText(drawer) }),
           drawer.handedTo && interpolate(copy.handedTo, { name: drawer.handedTo }),
      ].filter(Boolean)
      return lines.map((line) => (
@@ -465,4 +471,14 @@ function HandoverNote({
                {line}
           </span>
      ))
+}
+
+/** "+$20.00 + KHR 40,000": the cash added on top at a handover ('' = none) */
+function addedText(d: { handoverAdded?: number | null; handoverAddedKhr?: number | null }) {
+     return [
+          d.handoverAdded ? money(d.handoverAdded) : '',
+          d.handoverAddedKhr ? money(d.handoverAddedKhr, 'KHR') : '',
+     ]
+          .filter(Boolean)
+          .join(' + ')
 }

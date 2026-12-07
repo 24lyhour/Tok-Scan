@@ -26,12 +26,15 @@ export function CartBar({
      table,
      taxes,
      ordersHref,
+     preview = false,
 }: {
      /** The QR code's address parts — the server finds the table from them again */
      table: { org: string; label: string; key: string; name: string }
      taxes: TaxSettings
      /** The guest's orders page; `{number}` is replaced by the new order's number */
      ordersHref: string
+     /** The owner's preview: the cart works, sending to the kitchen doesn't */
+     preview?: boolean
 }) {
      const { m, locale } = useTranslations('ordering')
      const copy = m.guest
@@ -225,9 +228,12 @@ export function CartBar({
                          <button
                               type="button"
                               onClick={() => setConfirming(true)}
-                              className="h-12 w-full rounded-xl bg-saffron-500 px-4 text-sm font-semibold text-ink hover:bg-saffron-600"
+                              disabled={preview}
+                              className="h-12 w-full rounded-xl bg-saffron-500 px-4 text-sm font-semibold text-ink hover:bg-saffron-600 disabled:cursor-not-allowed disabled:opacity-50"
                          >
-                              {copy.send} · {formatMoney(totals.total)}
+                              {preview
+                                   ? copy.previewSend
+                                   : `${copy.send} · ${formatMoney(totals.total)}`}
                          </button>
                     </ModalFooter>
                </TokScanModal>

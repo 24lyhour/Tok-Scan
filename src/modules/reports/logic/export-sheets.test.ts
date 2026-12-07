@@ -5,6 +5,7 @@ import { ACCOUNT_DEFAULTS } from '@/modules/tenancy/rules'
 import {
      buildSheets,
      EXPORT_SHEETS,
+     methodLines,
      shiftLabel,
      shiftToken,
      type SheetTexts,
@@ -14,6 +15,7 @@ import { salesSummaryReport, type SummaryOrder } from './sales-summary'
 const T: SheetTexts = {
      sheets: {
           summary: 'Summary by shift',
+          methods: 'Payment methods',
           items: 'Item sales',
           orders: 'Order list',
           staff: 'Sales by staff',
@@ -66,6 +68,8 @@ const T: SheetTexts = {
           method: 'Method',
           amount: 'Amount',
           takenBy: 'Taken by',
+          paymentsCount: 'Payments',
+          share: 'Share',
      },
      kinds: { payment: 'Payment', refund: 'Refund' },
      methods: { cash: 'Cash', khqr: 'KHQR', aba: 'ABA PayWay', card: 'Card', other: 'Other' },
@@ -140,7 +144,7 @@ describe('buildSheets', () => {
           expect(
                buildSheets(report, ['journal', 'summary'], T, options).map((s) => s.name),
           ).toEqual(['Summary by shift', 'Journal'])
-          expect(buildSheets(report, EXPORT_SHEETS, T, options)).toHaveLength(8)
+          expect(buildSheets(report, EXPORT_SHEETS, T, options)).toHaveLength(9)
      })
 
      it('summary: a row per shift, the day total, the grand total', () => {
@@ -424,5 +428,66 @@ describe('the Payments by staff sheet', () => {
                ['2026-12-04', '12:00', 'Refund', 'RFD-1', 'INV-2', 'Takeaway', 'KHQR', -3, 'Owner'],
                ['Total', '', '', '', '', '', '', 9, ''],
           ])
+     })
+})
+
+describe('the Payment methods sheet (decided 2026-12-07)', () => {
+     it('sums payments and refunds per method, cash first, with each share', () => {
+          const methods = methodLines(
+               [
+                    { method: 'khqr', amount: 30 },
+                    { method: 'cash', amount: 50 },
+                    { method: 'cash', amount: 20 },
+               ],
+               [{ method: 'cash', amount: 5 }],
+          )
+          expect(methods).toEqual([
+               { method: 'cash', payments: 2, collected: 70, refunds: 1, refunded: 5, net: 65 },
+               { method: 'khqr', payments: 1, collected: 30, refunds: 0, refunded: 0, net: 30 },
+          ])
+          const [sheet] = buildSheets(report, ['methods'], T, {
+               multiBranch: false,
+               timeOf: () => '',
+               methods,
+          })
+          expect(sheet.columns.map((c) => c.header)).toEqual([
+               'Method',
+               'Payments',
+               'Collected',
+               'Share',
+               'Refunds',
+               'Net taken',
+          ])
+          expect(sheet.rows.map((r) => r.cells)).toEqual([
+               ['Cash', 2, 70, '70%', 5, 65],
+               ['KHQR', 1, 30, '30%', null, 30],
+               ['Total', 3, 100, '100%', 5, 95],
+          ])
+     })
+
+     it('lists a method used only for a refund', () => {
+          expect(methodLines([], [{ method: 'card', amount: 4 }])).toEqual([
+               { method: 'card', payments: 0, collected: 0, refunds: 1, refunded: 4, net: -4 },
+          ])
+     })
+})
+
+describe('Payment methods: shares', () => {
+     it('add up to exactly 100%', () => {
+          const methods = methodLines(
+               [
+                    { method: 'cash', amount: 1 },
+                    { method: 'khqr', amount: 1 },
+                    { method: 'card', amount: 1 },
+               ],
+               [],
+          )
+          const [sheet] = buildSheets(report, ['methods'], T, {
+               multiBranch: false,
+               timeOf: () => '',
+               methods,
+          })
+          const shares = sheet.rows.slice(0, 3).map((r) => r.cells[3])
+          expect(shares).toEqual(['34%', '33%', '33%'])
      })
 })

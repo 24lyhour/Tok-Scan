@@ -12,6 +12,8 @@ import type { MenuCategory, MenuDish, MenuQuery, MenuSummary, MenuTable } from '
 import { CategoryFormModal } from '../category/form'
 import type { MenuData } from '../data'
 import { DishFormModal } from '../dish/form'
+import { ImportMenuButton } from '../import/import-button'
+import { type PreviewTable, PreviewGuestButton } from './preview-guest-button'
 import { MenuFormModal } from '../menus/form'
 import { MENU_TABS, menuHref } from '../query'
 import { CategoriesPanel } from './categories-panel'
@@ -36,6 +38,7 @@ export function MenuWorkspace({
      menuRows,
      tables,
      outletName,
+     previewTables,
 }: {
      data: MenuData
      query: MenuQuery
@@ -49,6 +52,8 @@ export function MenuWorkspace({
      /** This branch's dining tables (the menu drawer's "Tables") */
      tables: MenuTable[]
      outletName: string
+     /** This branch's tables with their guest page in preview mode (Preview as guest) */
+     previewTables: PreviewTable[]
 }) {
      const { m, locale } = useTranslations('catalog')
      const copy = m.dishes
@@ -82,10 +87,14 @@ export function MenuWorkspace({
                <div className="flex flex-wrap items-end justify-between gap-3">
                     <p className="max-w-2xl text-sm text-ink-3">{m.intro}</p>
                     <div className="flex flex-wrap gap-2">
+                         {/* Preview as guest (decided 2026-12-07): the real guest page, ordering off */}
+                         <PreviewGuestButton tables={previewTables} />
                          <Link href={design.href} className={secondaryButton}>
                               <Palette aria-hidden className="size-4 text-brand-700" />
                               {design.label}
                          </Link>
+                         {/* Import from Excel (decided 2026-12-07): many dishes at once */}
+                         {canEdit && <ImportMenuButton />}
                          {canEdit && (
                               <button
                                    type="button"
@@ -220,6 +229,7 @@ export function MenuWorkspace({
                               // "Choose a category" (Save would stay disabled with one category)
                               defaultCategory={query.category ?? data.categories[0]?.id}
                               exchangeRate={exchangeRate}
+                              branches={data.branches}
                          />
                     </>
                )}

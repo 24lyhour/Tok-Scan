@@ -57,7 +57,7 @@ export async function loadOrderPad(
 ): Promise<OrderPadData | null> {
      const table = tableId === null ? null : await findStaffTable(ctx, tableId)
      if (tableId !== null && !table) return null
-     const { categories } = await loadStaffMenu(ctx.payload, ctx.organization.id)
+     const { categories } = await loadStaffMenu(ctx.payload, ctx.organization.id, ctx.outlet.id)
      const taxes = taxSettingsOf(ctx.outlet.taxes)
      return {
           tableId: table?.id ?? null,

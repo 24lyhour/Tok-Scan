@@ -11,6 +11,8 @@ export const APP_ROUTES = {
      menu: '/menu',
      /** Guest menu design: choose one of the templates */
      menuDesign: '/menu/design',
+     /** Import from Excel: the template file (.xlsx) */
+     menuImportTemplate: '/menu/import-template',
      /** Every menu (Lunch, Dinner…) with its schedule (sidebar → Menus) */
      menuMenus: '/menu/menus',
      /** Every category (sidebar → Categories) */

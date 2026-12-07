@@ -16,5 +16,7 @@ export { CounterOrdersPage } from './pos/orders-page'
 export { BillingPage, billingMetadata } from './desk/page'
 export { CounterTransactionsPage, counterTransactionsMetadata } from './desk/transactions-page'
 export { CashDrawerPage, cashDrawerMetadata } from './drawer/page'
+/** A drawer's running totals (Sales Reports → Cash drawers shows open drawers live) */
+export { loadDrawerActivity } from './server/drawer'
 export { GuestBillPage, guestBillMetadata } from './guest/page'
 export { ReceiptPage, receiptMetadata } from './receipt/page'

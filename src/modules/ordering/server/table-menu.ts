@@ -30,7 +30,7 @@ export type TableMenu = {
 export async function loadTableMenu(
      payload: Payload,
      organizationId: number,
-     table: Pick<Table, 'menu'>,
+     table: Pick<Table, 'menu' | 'outlet'>,
 ): Promise<TableMenu> {
      const menus = await loadMenus(payload, organizationId)
      const now = menuForTable(menus, relationId(table.menu) ?? null, restaurantClock())
@@ -38,6 +38,8 @@ export async function loadTableMenu(
           payload,
           organizationId,
           menus.length > 0 ? now.current.map((m) => m.id) : null,
+          // The table's branch: its prices and sold-out dishes
+          relationId(table.outlet) ?? null,
      )
      const dishes = new Map(categories.flatMap((c) => c.dishes.map((d) => [d.id, d] as const)))
      return { menus, now, categories, dishes }
@@ -53,12 +55,15 @@ export async function loadTableMenu(
 export async function loadStaffMenu(
      payload: Payload,
      organizationId: number,
+     /** The branch the POS is at: its prices and sold-out dishes */
+     outletId: number,
 ): Promise<Pick<TableMenu, 'categories' | 'dishes'>> {
      const menus = await loadMenus(payload, organizationId)
      const categories = await loadGuestMenu(
           payload,
           organizationId,
           menus.length > 0 ? menus.map((m) => m.id) : null,
+          outletId,
      )
      const dishes = new Map(categories.flatMap((c) => c.dishes.map((d) => [d.id, d] as const)))
      return { categories, dishes }

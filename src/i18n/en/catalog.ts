@@ -1,5 +1,5 @@
 /** English — the source of truth for the Menu module (Module 8): km and zh must match it. */
-import type { MenuErrorCode, ProductBadge } from '@/modules/catalog'
+import type { ImportRowError, MenuErrorCode, ProductBadge } from '@/modules/catalog'
 import type { PluralForms } from '@/shared/i18n/format'
 
 export const catalog = {
@@ -129,6 +129,7 @@ export const catalog = {
           firstBodyReady:
                'Your categories are ready. Add dishes with a photo, a price and options.',
           needCategory: 'Add a category first',
+          branchPrices: 'Branch prices',
      },
      categoryForm: {
           addTitle: 'Add category',
@@ -179,6 +180,13 @@ export const catalog = {
           availableHint: 'Off = Sold out: guests see it but can’t order it.',
           draft: 'Hide from guests (draft)',
           draftHint: 'Finish it later; guests don’t see drafts.',
+          branches: {
+               title: 'Prices per branch',
+               hint: 'Leave a price empty to use the menu price. “Sold out here” is for that branch only; Available above switches it off at every branch.',
+               priceFor: 'Price at {branch} (USD)',
+               soldOut: 'Sold out here',
+               menuPrice: 'Menu price {price}',
+          },
           options: {
                title: 'Options',
                hint: 'Portion, add-ons… Guests choose when they order.',
@@ -197,6 +205,89 @@ export const catalog = {
           },
           save: 'Save dish',
           saving: 'Saving…',
+     },
+     preview: {
+          button: 'Preview as guest',
+          title: 'Preview as a guest',
+          intro: 'See the menu exactly as guests see it after scanning a table’s QR code: the same dishes, prices, sold-out dishes and design.',
+          table: 'Table',
+          open: 'Open the guest page',
+          scan: 'Or scan with your phone',
+          scanHint: 'Point your phone camera at the code to see it on a phone, like a guest.',
+          note: 'Preview only: you can browse and fill the cart, but orders are not sent to the kitchen.',
+          noTables: 'Add a table first (Tables) to preview its guest page.',
+     },
+     import: {
+          button: 'Import from Excel',
+          title: 'Import dishes from Excel',
+          intro: 'Add many dishes at once from a spreadsheet. Nothing is saved until you check the preview and click Import.',
+          step1: '1. Download the template',
+          step1Body:
+               'One row per dish on the Menu sheet — the Example sheet shows a filled-in dish. Category, Name (English) and Price are required; photos and options can be added on the Menu page afterwards.',
+          template: 'Download template (.xlsx)',
+          step2: '2. Upload your file',
+          step2Body: 'Excel (.xlsx) or CSV, up to 500 dishes and 2 MB.',
+          choose: 'Choose file',
+          checking: 'Checking your file…',
+          ready: {
+               one: '{count} dish ready to import',
+               other: '{count} dishes ready to import',
+          } as PluralForms,
+          newCategories: 'New categories: {list}',
+          skipped: {
+               one: '{count} already on your menu or twice in the file, skipped',
+               other: '{count} already on your menu or twice in the file, skipped',
+          } as PluralForms,
+          problemsTitle: 'Rows left out',
+          row: 'Row {row}',
+          preview: 'First dishes',
+          import: {
+               one: 'Import {count} dish',
+               other: 'Import {count} dishes',
+          } as PluralForms,
+          importing: 'Importing…',
+          done: {
+               one: '{count} dish imported',
+               other: '{count} dishes imported',
+          } as PluralForms,
+          another: 'Choose another file',
+          fileErrors: {
+               fileType: 'Use an Excel (.xlsx) or CSV file.',
+               fileSize: 'The file is bigger than 2 MB.',
+               tooMany: 'Up to 500 dishes per file. Split it into smaller files.',
+               noColumns: 'No Name (English) column found. Start from the template.',
+               empty: 'No dishes found in this file.',
+               generic: 'Something went wrong. Nothing was imported. Please try again.',
+          },
+          rowErrors: {
+               categoryMissing: 'Category is missing.',
+               categoryTooLong: 'Category is longer than 60 characters.',
+               nameMissing: 'Name (English) is missing.',
+               nameTooLong: 'A name is longer than 80 characters.',
+               priceInvalid: 'Price is missing or not between $0 and $10,000.',
+               descriptionTooLong: 'A description is longer than 300 characters.',
+               prepInvalid: 'Prep minutes must be a whole number from 1 to 180.',
+          } satisfies Record<ImportRowError, string>,
+          columns: {
+               category: 'Category',
+               nameEn: 'Name (English)',
+               nameKm: 'Name (Khmer)',
+               nameZh: 'Name (Chinese)',
+               price: 'Price (USD)',
+               descriptionEn: 'Description (English)',
+               descriptionKm: 'Description (Khmer)',
+               descriptionZh: 'Description (Chinese)',
+               prepMinutes: 'Prep minutes',
+          },
+          sheet: 'Menu',
+          exampleSheet: 'Example',
+          example: {
+               category: 'Khmer Classics',
+               nameEn: 'Fish Amok',
+               nameKm: 'អាម៉ុកត្រី',
+               nameZh: '鱼肉阿莫克',
+               descriptionEn: 'Steamed fish in coconut curry, in a banana leaf.',
+          },
      },
      errors: {
           required: 'This field is required.',

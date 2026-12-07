@@ -14,7 +14,13 @@ import type { Locale } from '@/shared/i18n/locales'
 import { relationId } from '@/shared/lib/payload'
 
 import { shiftToken } from '../logic/export-sheets'
-import { salesSummaryReport, type SummaryOrder } from '../logic/sales-summary'
+import {
+     salesSummaryReport,
+     splitByShare,
+     splitRefund,
+     type SummaryOrder,
+     type SummaryRefund,
+} from '../logic/sales-summary'
 import type { SummaryFilters } from '../logic/summary-filters'
 import { categoriesOf } from './categories'
 import { dishOf } from './dish'
@@ -53,7 +59,9 @@ export function businessDayOf(
  * The Sales summary for the chosen business days: this branch or every branch, all orders
  * (cancelled included, for the cancelled column and the order list), each in the business day and
  * shift it was stamped with when placed — or, for orders older than shifts, worked out from the
- * branch's shifts now. Read as the signed-in owner / admin (access rules apply).
+ * branch's shifts now. Paid orders carry their bill's discount (with the bill's service charge and
+ * VAT); refunds are placed in the business day and shift they were given back (decided
+ * 2026-12-07). Read as the signed-in owner / admin (access rules apply).
  */
 export async function loadSalesSummary({
      payload,
@@ -187,6 +195,9 @@ export async function loadSalesSummary({
           ]
      })
 
+     await applyBillDiscounts(payload, read, organization.id, orders)
+     const refunds = await refundsIn(payload, read, organization.id, outletOf, filters, filedIn)
+
      // The shifts to filter by: every branch's now (the export can switch to all branches), the
      // ones the period's orders were filed in (renamed or removed since), then "outside shifts"
      const shiftOptions = [
@@ -202,7 +213,136 @@ export async function loadSalesSummary({
           filters,
           outlets,
           shiftOptions,
-          report: salesSummaryReport(orders, accountCodesOf(organization.accounts)),
+          report: salesSummaryReport(orders, accountCodesOf(organization.accounts), refunds),
      }
 }
 export type SalesSummaryData = Awaited<ReturnType<typeof loadSalesSummary>>
+
+type Read = { depth: 0; pagination: false; user: User; overrideAccess: false }
+
+/**
+ * A discounted bill's discount, service charge and VAT, shared over its orders by their subtotals
+ * (exact to the cent): each paid order then shows what was really charged for it. Bills without a
+ * discount keep the orders' own amounts (the bill is their sum).
+ */
+async function applyBillDiscounts(
+     payload: Payload,
+     read: Read,
+     organizationId: number,
+     orders: SummaryOrder[],
+) {
+     if (!orders.length) return
+     const { docs: bills } = await payload.find({
+          collection: 'invoices',
+          where: {
+               tenant: { equals: organizationId },
+               orders: { in: orders.map((o) => o.id) },
+               discount: { greater_than: 0 },
+               status: { in: ['paid', 'partial', 'refunded'] },
+          },
+          select: { orders: true, discount: true, serviceCharge: true, vat: true },
+          ...read,
+     })
+     if (!bills.length) return
+     const byId = new Map(orders.map((o) => [o.id, o]))
+     // A bill's orders outside the report (an earlier day) still weigh in its split
+     const missing = [
+          ...new Set(bills.flatMap((b) => (b.orders ?? []).flatMap((o) => relationId(o) ?? []))),
+     ].filter((id) => !byId.has(id))
+     const subtotalOf = new Map(orders.map((o) => [o.id, o.subtotal]))
+     if (missing.length) {
+          const { docs } = await payload.find({
+               collection: 'orders',
+               where: { id: { in: missing } },
+               select: { subtotal: true },
+               ...read,
+          })
+          for (const d of docs) subtotalOf.set(d.id, d.subtotal)
+     }
+     for (const bill of bills) {
+          const ids = (bill.orders ?? []).flatMap((o) => relationId(o) ?? []).sort((a, b) => a - b)
+          const weights = ids.map((id) => subtotalOf.get(id) ?? 0)
+          const discount = splitByShare(bill.discount, weights)
+          const service = splitByShare(bill.serviceCharge, weights)
+          const vat = splitByShare(bill.vat, weights)
+          ids.forEach((id, i) => {
+               const order = byId.get(id)
+               if (!order) return
+               order.discount = discount[i]!
+               order.serviceCharge = service[i]!
+               order.vat = vat[i]!
+               order.total =
+                    Math.round((order.subtotal - discount[i]! + service[i]! + vat[i]!) * 100) / 100
+          })
+     }
+}
+
+/** The refunds given back in the report's business days and shifts, placed by when they were */
+async function refundsIn(
+     payload: Payload,
+     read: Read,
+     organizationId: number,
+     outletOf: Map<number, SummaryOutlet>,
+     filters: SummaryFilters,
+     filedIn: Set<string>,
+): Promise<SummaryRefund[]> {
+     const { docs } = await payload.find({
+          collection: 'refunds',
+          where: {
+               tenant: { equals: organizationId },
+               outlet: { in: [...outletOf.keys()] },
+               at: {
+                    greater_than_equal: new Date(`${filters.from}T00:00:00+07:00`).toISOString(),
+                    less_than: new Date(`${addDays(filters.to, 2)}T00:00:00+07:00`).toISOString(),
+               },
+          },
+          select: { outlet: true, at: true, amount: true, invoice: true },
+          ...read,
+     })
+     // Each refund's bill: to split it into sales, service charge and VAT like the bill
+     const billIds = [...new Set(docs.flatMap((r) => relationId(r.invoice) ?? []))]
+     const bills = billIds.length
+          ? (
+                 await payload.find({
+                      collection: 'invoices',
+                      where: { tenant: { equals: organizationId }, id: { in: billIds } },
+                      select: { subtotal: true, discount: true, serviceCharge: true, vat: true },
+                      ...read,
+                 })
+            ).docs
+          : []
+     const billOf = new Map(
+          bills.map((b) => [
+               b.id,
+               {
+                    net: b.subtotal - (b.discount ?? 0),
+                    serviceCharge: b.serviceCharge,
+                    vat: b.vat,
+               },
+          ]),
+     )
+     return docs.flatMap((r) => {
+          const branch = outletOf.get(relationId(r.outlet) ?? 0)
+          if (!branch) return []
+          const placed = placeInShift(new Date(r.at).getTime(), branch.shifts)
+          if (placed.businessDay < filters.from || placed.businessDay > filters.to) return []
+          filedIn.add(shiftToken(placed.shift))
+          if (filters.shifts && !filters.shifts.includes(shiftToken(placed.shift))) return []
+          const position = placed.shift
+               ? branch.shifts.findIndex((s) => s.key === placed.shift?.key)
+               : -1
+          return [
+               {
+                    outlet: { id: branch.id, name: branch.name },
+                    businessDay: placed.businessDay,
+                    shift: placed.shift && {
+                         key: placed.shift.key,
+                         name: placed.shift.name,
+                         position: position === -1 ? branch.shifts.length : position,
+                    },
+                    amount: r.amount,
+                    ...splitRefund(r.amount, billOf.get(relationId(r.invoice) ?? 0) ?? null),
+               },
+          ]
+     })
+}

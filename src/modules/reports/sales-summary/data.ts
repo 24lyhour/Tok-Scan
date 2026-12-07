@@ -86,13 +86,15 @@ export async function salesSummaryFor(params: Params) {
      // The money each person took (Collected by staff), in the same days, branches and shifts
      // and each payment / refund on its own line (Payments by staff, ?taker= keeps one person's)
      const taken =
-          filters.sheets.includes('collected') || filters.sheets.includes('payments')
+          filters.sheets.includes('collected') ||
+          filters.sheets.includes('payments') ||
+          filters.sheets.includes('methods')
                ? await loadCollected(payload, user, {
                       organizationId: organization.id,
                       outlets: data.outlets,
                       filters,
                  })
-               : { collected: [], payments: [] }
+               : { collected: [], payments: [], methods: [] }
      const collected = taken.collected
      const takers = [...new Set(taken.payments.map((l) => l.takenBy))].sort((a, b) =>
           a.localeCompare(b),
@@ -149,6 +151,7 @@ export async function salesSummaryFor(params: Params) {
           staffShifts,
           collected,
           payments,
+          methods: taken.methods,
      })
      return {
           ...data,

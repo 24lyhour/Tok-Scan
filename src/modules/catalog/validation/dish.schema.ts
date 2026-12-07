@@ -67,6 +67,32 @@ const optionGroupsField = z
      })
      .pipe(z.array(optionGroupSchema).max(PRODUCT_LIMITS.optionGroups, 'optionsInvalid'))
 
+/**
+ * Prices per branch (decided 2026-12-07): ONE hidden JSON field, like the option groups. Each row:
+ * the branch, its price ("" = the menu price) and sold out there.
+ */
+const branchPriceSchema = z.object({
+     outlet: z.number().int().positive(),
+     price: z.preprocess(
+          (v) => (v === '' || v === null || v === undefined ? null : v),
+          numberField('priceInvalid', 0, PRODUCT_LIMITS.priceMax).transform(toCents).nullable(),
+     ),
+     soldOut: z.boolean().default(false),
+})
+const branchPricesField = z
+     .string()
+     .optional()
+     .transform((raw, ctx) => {
+          if (!raw) return []
+          try {
+               return JSON.parse(raw) as unknown
+          } catch {
+               ctx.issues.push({ code: 'custom', message: 'priceInvalid', input: raw })
+               return z.NEVER
+          }
+     })
+     .pipe(z.array(branchPriceSchema).max(100, 'priceInvalid'))
+
 /** Optional photo (an empty file input = no new photo) */
 const photoField = imageFileField({
      maxBytes: PRODUCT_LIMITS.photoBytes,
@@ -99,6 +125,7 @@ export const dishSchema = z
           photoId: optionalIdSchema,
           removePhoto: switchField(),
           optionGroups: optionGroupsField,
+          branchPrices: branchPricesField,
      })
      .transform((v) => ({
           name: toTranslatedText(v.nameEn, v.nameKm, v.nameZh),
@@ -113,6 +140,7 @@ export const dishSchema = z
           photoId: v.photoId ?? null,
           removePhoto: v.removePhoto,
           optionGroups: v.optionGroups,
+          branchPrices: v.branchPrices,
      }))
 
 export type DishField = SchemaField<typeof dishSchema>
@@ -132,4 +160,5 @@ export const DISH_FIELDS: readonly DishField[] = [
      'badge',
      'prepMinutes',
      'optionGroups',
+     'branchPrices',
 ]

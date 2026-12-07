@@ -195,6 +195,22 @@ invoice status (#25), rounding (#26), Served → Completed when the bill is paid
     own drawer still starts empty (counted by hand). The close only happens while the
     drawer is still open, so two devices can't hand it over twice. Both drawers show "Handed to …"
     / "Continued from …'s drawer" in the drawer history and in **Sales Reports → Cash drawers**.
+    **Recorded in full (decided 2026-12-07):** the cash added on top is also kept on the new drawer
+    (`handoverAdded` / `handoverAddedKhr`) and shows as **"Added at handover +$…"** next to "Continued
+    from …" — on the Cash drawer page (open drawer and history) and in Sales Reports → Cash drawers.
+    The closed drawer shows who counted it (Closed by = the incoming cashier) and "Handed to …".
+    A drawer **still open** shows its cash sales, pay in / out and expected cash **so far** in the
+    report (no longer "totals come when it is closed"). Migration `20261207_093315_handover_added`.
+
+22. **Sales Reports with the real money (decided 2026-12-07):** the Summary reads the bills, not only
+    the orders. A paid order carries its share of its bill's **discount** (split by the orders'
+    subtotals, exact to the cent) and the bill's **service charge and VAT** (worked out after the
+    discount); **refunds** count in the business day and shift they were given back, split
+    like their bill: the sales part under Refunds, their service charge and VAT taken off those columns. Net sales =
+    gross − discounts − refunds; total collected = net + service + VAT. The **journal** still
+    balances: a day whose refunds are more than its sales puts sales on the debit side. A new
+    **Payment methods** table on the Summary tab (guide p.16) and Excel sheet: payments, amount,
+    share, refunds and net per method, counted by when the money was received.
 
 ## 2. Rules
 
@@ -241,7 +257,6 @@ invoice status (#25), rounding (#26), Served → Completed when the bill is paid
 - Live KHQR / ABA PayWay (Module 4, after bank approval): today the staff confirm a bank payment
   by hand.
 - Fixed-amount and per-item discounts; a central audit log page.
-- Payment methods, discounts and refunds in Sales Reports (they still read the orders).
 - Split by items into separate invoices (one per guest), and an invoice left part-paid
   (status _Partial_): a split payment is paid in full at once.
 - Several physical counters per branch (a drawer per cashier is done, item 20).
