@@ -46,6 +46,12 @@ export type BillingErrorCode =
      | 'tableInvalid'
      /** Move table onto guests: either bill has a discount (it would cover the other's dishes) */
      | 'mergeDiscount'
+     /** Take payment: the guest is paying this visit online (ABA) — wait, or they change method */
+     | 'onlinePending'
+     /** Guest Pay: online payment isn't switched on for this restaurant */
+     | 'onlineOff'
+     /** Guest Pay: ABA didn't give a QR code (keys, network) */
+     | 'onlineFailed'
 
 /** Validate any billing form schema → `{ ok, data }` or `{ ok: false, fieldErrors }`. */
 export const validate = createValidator<BillingErrorCode>()

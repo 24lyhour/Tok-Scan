@@ -5,7 +5,11 @@ import { abaPaywaySchema } from './payment-method.schema'
 
 describe('ABA PayWay settings form', () => {
      it('accepts a merchant ID and keeps an empty key as "keep the saved one"', () => {
-          const result = validate(abaPaywaySchema, { merchantId: ' ec000002 ', apiKey: '', sandbox: 'on' })
+          const result = validate(abaPaywaySchema, {
+               merchantId: ' ec000002 ',
+               apiKey: '',
+               sandbox: 'on',
+          })
           expect(result).toEqual({
                ok: true,
                data: { merchantId: 'ec000002', apiKey: '', sandbox: true },

@@ -67,16 +67,14 @@ export const APP_ROUTES = {
      settingsShifts: '/settings/shifts',
      /** This branch's Kitchen display on / off (off = counter service: POS orders served at once) */
      settingsService: '/settings/service',
+     /** Online payment (Module 4): the restaurant's ABA PayWay keys, Test connection, on / off */
+     settingsPayments: '/settings/payments',
      /** Staff (Module 12): the team, Add staff, roles & permissions, staff mode for a device */
      staff: '/staff',
      /** A device in staff mode: the PIN pad (no sidebar) */
      staffSignIn: '/staff-sign-in',
      /** The signed-in staff member: clock in / breaks, my sales, Close my shift */
      myShift: '/my-shift',
-     /** Payment methods (payment-methods module) */
-     paymentMethods: '/payment-methods',
-     /** Checkout payments (payment-methods module) */
-     checkoutPayments: '/checkout-payments',
 } as const
 
 /** tok-scan super-admin console (guide p.27) — route `src/app/(frontend)/console`. */

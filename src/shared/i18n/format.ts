@@ -74,6 +74,19 @@ export function formatDate(value: string | Date, locale: Locale): string {
      )
 }
 
+/** "10 Dec 2026, 14:05" — a moment at the restaurant (Phnom Penh), in the reader's language */
+export function formatDateTime(value: string | Date, locale: Locale): string {
+     return localizeDigits(
+          new Intl.DateTimeFormat(getLocaleConfig(locale).intl, {
+               dateStyle: 'medium',
+               timeStyle: 'short',
+               timeZone: RESTAURANT_TIME_ZONE,
+               ...(locale === 'km' ? { hourCycle: 'h23' as const } : {}),
+          }).format(new Date(value)),
+          locale,
+     )
+}
+
 /** "25 Nov" — a day at the restaurant (Phnom Penh), whatever the server's time zone */
 export function formatDay(value: number | Date, locale: Locale): string {
      return localizeDigits(

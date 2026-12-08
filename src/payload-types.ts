@@ -925,7 +925,7 @@ export interface PaymentMethodSetting {
   tenant?: (number | null) | Organization;
   provider: 'aba_payway';
   merchantId: string;
-  apiKey: string;
+  apiKey?: string | null;
   sandbox?: boolean | null;
   active?: boolean | null;
   checkedAt?: string | null;
@@ -941,8 +941,20 @@ export interface PaymentMethodSetting {
 export interface CheckoutPayment {
   id: number;
   tenant?: (number | null) | Organization;
-  name: string;
-  status?: ('active' | 'archived') | null;
+  tranId: string;
+  outlet: number | Outlet;
+  session: number | TableSession;
+  orders?: (number | Order)[] | null;
+  billKey: string;
+  amount: number;
+  status: 'pending' | 'paid' | 'failed' | 'expired' | 'cancelled' | 'duplicate';
+  expiresAt: string;
+  qrString?: string | null;
+  deeplink?: string | null;
+  invoice?: (number | null) | Invoice;
+  apv?: string | null;
+  paidAt?: string | null;
+  message?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1795,8 +1807,20 @@ export interface PaymentMethodsSelect<T extends boolean = true> {
  */
 export interface CheckoutPaymentsSelect<T extends boolean = true> {
   tenant?: T;
-  name?: T;
+  tranId?: T;
+  outlet?: T;
+  session?: T;
+  orders?: T;
+  billKey?: T;
+  amount?: T;
   status?: T;
+  expiresAt?: T;
+  qrString?: T;
+  deeplink?: T;
+  invoice?: T;
+  apv?: T;
+  paidAt?: T;
+  message?: T;
   updatedAt?: T;
   createdAt?: T;
 }

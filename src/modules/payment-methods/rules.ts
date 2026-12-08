@@ -3,6 +3,7 @@
  * server code), for client forms in OTHER modules. Inside this module, import relatively.
  */
 export * from './collections/payment-methods/constants'
+export * from './collections/checkout-payments/constants'
 export { ABA_PAYWAY_FIELDS, abaPaywaySchema } from './validation/payment-method.schema'
 export {
      isPaymentMethodsErrorCode,

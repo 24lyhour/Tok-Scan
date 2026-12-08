@@ -7,6 +7,7 @@
  *   desk/     /billing: today's paid invoices, refunds; the bill / payment pieces the POS uses
  *   drawer/   /billing/drawer: open (float), pay in / out, count and close the cash drawer
  *   guest/    /r/{org}/t/{label}/bill?k=: the guest's bill, Request bill, the receipt once paid
+ *   online/   the guest's Pay with KHQR / ABA (Module 4): the QR card, settling, ABA's callback
  *   receipt/  /receipt/{INV-…}: a paid invoice's 80 mm receipt to print (`?print=1`)
  *
  * Public API — what routes in src/app import.
@@ -20,3 +21,5 @@ export { CashDrawerPage, cashDrawerMetadata } from './drawer/page'
 export { loadDrawerActivity } from './server/drawer'
 export { GuestBillPage, guestBillMetadata } from './guest/page'
 export { ReceiptPage, receiptMetadata } from './receipt/page'
+/** POST /payway/callback — ABA PayWay confirms a guest's payment (Module 4) */
+export { abaCallback } from './online/callback'

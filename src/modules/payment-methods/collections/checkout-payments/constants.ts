@@ -1,6 +1,22 @@
-/** Checkout payment limits and values — used by the collection, validation and forms. Plain data. */
-export const CHECKOUT_PAYMENT_LIMITS = { name: 80 } as const
+/** Checkout payments (Module 4 spec §3) — values shared by the collection, the server and the texts. Plain data. */
 
-/** active = in use · archived = kept for history, hidden from lists */
-export const CHECKOUT_PAYMENT_STATUSES = ['active', 'archived'] as const
+/**
+ * pending = the QR is out, waiting for the bank · paid = ABA approved it and the bill is paid ·
+ * failed = ABA declined it · expired = the QR ran out unpaid · cancelled = the guest changed method ·
+ * duplicate = ABA approved it but the bill was already paid another way (the owner refunds it in ABA)
+ */
+export const CHECKOUT_PAYMENT_STATUSES = [
+     'pending',
+     'paid',
+     'failed',
+     'expired',
+     'cancelled',
+     'duplicate',
+] as const
 export type CheckoutPaymentStatus = (typeof CHECKOUT_PAYMENT_STATUSES)[number]
+
+export const CHECKOUT_PAYMENT_LIMITS = {
+     /** ABA PayWay: tran_id is at most 20 characters */
+     tranId: 20,
+     message: 300,
+} as const

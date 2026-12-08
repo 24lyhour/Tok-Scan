@@ -97,6 +97,7 @@ export async function createAbaPurchase(
           amountUsd: number
           items: { name: string; quantity: number; price: number }[]
           callbackUrl: string
+          customFields?: Record<string, string>
      },
      now = new Date(),
 ): Promise<AbaPurchaseResult> {
@@ -117,7 +118,8 @@ export async function createAbaPurchase(
                cache: 'no-store',
           })
           const body = await readBody(response)
-          if (!response.ok) return { ok: false, message: `${response.status} · ${abaMessage(body)}` }
+          if (!response.ok)
+               return { ok: false, message: `${response.status} · ${abaMessage(body)}` }
           return readPurchase(body)
      } catch (error) {
           return { ok: false, message: error instanceof Error ? error.message : 'Network error' }
@@ -139,7 +141,10 @@ export async function checkAbaTransaction(
                     req_time: reqTime,
                     merchant_id: account.merchantId,
                     tran_id: tranId,
-                    hash: abaHash(checkHashText(reqTime, account.merchantId, tranId), account.apiKey),
+                    hash: abaHash(
+                         checkHashText(reqTime, account.merchantId, tranId),
+                         account.apiKey,
+                    ),
                }),
                signal: AbortSignal.timeout(TIMEOUT_MS),
                cache: 'no-store',
@@ -154,5 +159,37 @@ export async function checkAbaTransaction(
                message: error instanceof Error ? error.message : 'Network error',
                http: null,
           }
+     }
+}
+
+/**
+ * Closes a transaction at ABA (guest's Change method): its QR then takes no payment — one paid
+ * anyway is rejected or reversed by ABA. True when ABA answered 200.
+ */
+export async function closeAbaTransaction(
+     account: AbaAccount,
+     tranId: string,
+     now = new Date(),
+): Promise<boolean> {
+     const reqTime = abaReqTime(now)
+     try {
+          const response = await fetch(baseOf(account) + ABA_PATHS.close, {
+               method: 'POST',
+               headers: { 'Content-Type': 'application/json' },
+               body: JSON.stringify({
+                    req_time: reqTime,
+                    merchant_id: account.merchantId,
+                    tran_id: tranId,
+                    hash: abaHash(
+                         checkHashText(reqTime, account.merchantId, tranId),
+                         account.apiKey,
+                    ),
+               }),
+               signal: AbortSignal.timeout(TIMEOUT_MS),
+               cache: 'no-store',
+          })
+          return response.ok
+     } catch {
+          return false
      }
 }

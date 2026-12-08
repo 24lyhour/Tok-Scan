@@ -49,3 +49,6 @@ export const requestBillSchema = z.object({
      table: z.string().min(1).max(20),
      key: z.string().min(1).max(64),
 })
+
+/** The guest's online payment (Module 4): the table's QR link, and this phone's bill link `v` */
+export const onlinePaySchema = requestBillSchema.extend({ v: z.string().max(80).optional() })

@@ -58,5 +58,4 @@ export type {
      WorkspaceContent,
      StaffContent,
      PaymentMethodsContent,
-     PaymentMethodsCheckoutPaymentsContent,
 } from './en'

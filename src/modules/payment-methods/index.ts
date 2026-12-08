@@ -10,12 +10,14 @@
  * Public API — what routes in src/app and other modules (billing) import.
  */
 export * from './collections/payment-methods/constants'
+export * from './collections/checkout-payments/constants'
 export type * from './types'
 export { ABA_CALLBACK_PATH, PaymentMethodsPage, paymentMethodsMetadata } from './payments/page'
 export {
      type AbaAccount,
      abaIsOn,
      checkAbaTransaction,
+     closeAbaTransaction,
      createAbaPurchase,
      loadAbaAccount,
      newAbaTranId,

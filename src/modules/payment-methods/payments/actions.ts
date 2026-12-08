@@ -8,7 +8,11 @@ import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formValues } from '@/shared/lib/validation'
 
 import { checkAbaTransaction, loadAbaAccount } from '../server/aba-payway'
-import { type PaymentMethodsErrorCode, type PaymentMethodsFormState, validate } from '../validation/errors'
+import {
+     type PaymentMethodsErrorCode,
+     type PaymentMethodsFormState,
+     validate,
+} from '../validation/errors'
 import { type AbaPaywayField, abaPaywaySchema } from '../validation/payment-method.schema'
 
 const ABA = { provider: { equals: 'aba_payway' as const } }

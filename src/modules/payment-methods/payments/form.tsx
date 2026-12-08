@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 
 import { useTranslations } from '@/i18n/client'
-import { SettingsSection } from '@/modules/settings'
+import { SettingsSection } from '@/modules/settings/rules'
 import {
      Field,
      FormAlert,

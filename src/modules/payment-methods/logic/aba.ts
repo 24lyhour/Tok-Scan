@@ -11,7 +11,10 @@ export const ABA_BASE = {
 
 export const ABA_PATHS = {
      purchase: '/api/payment-gateway/v1/payments/purchase',
+     /** Real time, last 7 days, 600 / s — not transaction-detail (10 / min, not real time) */
      check: '/api/payment-gateway/v1/payments/check-transaction-2',
+     /** After it, the QR takes no payment (a late one is rejected; no callback) */
+     close: '/api/payment-gateway/v1/payments/close-transaction',
 } as const
 
 /** `req_time`: UTC as YYYYMMDDHHmmss */
@@ -89,7 +92,7 @@ export const ABA_PURCHASE_HASH_ORDER: readonly (keyof AbaPurchaseFields)[] = [
 export const purchaseHashText = (f: AbaPurchaseFields) =>
      ABA_PURCHASE_HASH_ORDER.map((k) => f[k]).join('')
 
-/** The text a check-transaction signs */
+/** The text a check-transaction (and a close-transaction) signs */
 export const checkHashText = (reqTime: string, merchantId: string, tranId: string) =>
      reqTime + merchantId + tranId
 
@@ -107,6 +110,8 @@ export function purchaseFields(input: {
      items: { name: string; quantity: number; price: number }[]
      callbackUrl: string
      minutes: number
+     /** Shown with the transaction in the owner's ABA portal (list, details, export), e.g. branch + table */
+     customFields?: Record<string, string>
 }): AbaPurchaseFields {
      return {
           req_time: input.reqTime,
@@ -114,7 +119,18 @@ export function purchaseFields(input: {
           tran_id: input.tranId,
           amount: abaAmount(input.amountUsd),
           // Description only (ABA doesn't price from it), at most 50 lines
-          items: input.items.length ? b64(JSON.stringify(input.items.slice(0, 50))) : '',
+          items: input.items.length
+               ? b64(
+                      JSON.stringify(
+                           input.items
+                                .slice(0, 50)
+                                .map((item) => ({
+                                     ...item,
+                                     price: Math.round(item.price * 100) / 100,
+                                })),
+                      ),
+                 )
+               : '',
           shipping: '',
           firstname: '',
           lastname: '',
@@ -127,7 +143,7 @@ export function purchaseFields(input: {
           continue_success_url: '',
           return_deeplink: '',
           currency: 'USD',
-          custom_fields: '',
+          custom_fields: input.customFields ? b64(JSON.stringify(input.customFields)) : '',
           return_params: '',
           payout: '',
           lifetime: String(input.minutes),
@@ -191,7 +207,14 @@ export function readCheck(body: unknown): AbaCheck {
           string,
           unknown
      > | null
-     if (!data) return { status: 'unknown', amount: null, currency: null, apv: null, message: abaMessage(body) }
+     if (!data)
+          return {
+               status: 'unknown',
+               amount: null,
+               currency: null,
+               apv: null,
+               message: abaMessage(body),
+          }
      const code = Number(data.payment_status_code)
      const byName = text(data.payment_status).toLowerCase() as AbaStatus
      const status =

@@ -8,11 +8,13 @@ export function Toggle({
      checked,
      onChange,
      label,
+     disabled = false,
 }: {
      name: string
      checked: boolean
      onChange: (next: boolean) => void
      label: string
+     disabled?: boolean
 }) {
      return (
           <>
@@ -22,9 +24,10 @@ export function Toggle({
                     role="switch"
                     aria-checked={checked}
                     aria-label={label}
+                    disabled={disabled}
                     onClick={() => onChange(!checked)}
                     className={cn(
-                         'relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors duration-120 outline-none focus-visible:ring-3 focus-visible:ring-brand-300',
+                         'relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors duration-120 outline-none focus-visible:ring-3 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:opacity-50',
                          checked ? 'bg-brand-700' : 'bg-line',
                     )}
                >

@@ -3,7 +3,8 @@
  * Layout: the CRUD module standard (docs/ARCHITECTURE.md).
  *
  *   validation/           error codes + Zod schemas
- *   components/           Settings header (section tabs) + section card
+ *   components/           Settings header (section tabs) + section card — also used by other
+ *                         modules' settings pages (payment-methods: /settings/payments)
  *   restaurant-profile/   /settings/profile: logo, cover, description, social links (organization)
  *   guest-menu/           /settings/menu: default design, first language, Riel prices
  *   shifts/               /settings/shifts: work shifts (restaurant + branch), journal account codes
@@ -13,6 +14,7 @@ export {
      SETTINGS_ERROR_CODES,
      type SettingsErrorCode,
 } from './validation/errors'
+export { SettingsHeader, type SettingsTab } from './components/settings-header'
 export { GuestMenuSettingsPage, guestMenuSettingsMetadata } from './guest-menu/page'
 export { RestaurantProfilePage, restaurantProfileMetadata } from './restaurant-profile/page'
 export { ServiceSettingsPage, serviceSettingsMetadata } from './service/page'

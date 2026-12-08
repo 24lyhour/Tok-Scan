@@ -2,25 +2,20 @@ import 'server-only'
 
 import { randomBytes } from 'node:crypto'
 
-import { closeVisit, markOrdersPaid } from '@/modules/ordering'
+import { closeVisit } from '@/modules/ordering'
 import type { OrgContext } from '@/modules/tenancy'
-import type { Invoice, TableSession } from '@/payload-types'
-import { usdToKhr } from '@/shared/i18n/format'
+import type { TableSession } from '@/payload-types'
 import type { Locale } from '@/shared/i18n/locales'
 
 import type { CounterMethod } from '../collections/payments/constants'
 import { billKeyOf, cashChange, type ChangeMode, splitChange, splitRemaining } from '../logic/bill'
-import {
-     invoiceMonth,
-     invoiceNumber,
-     invoicePrefix,
-     nextInvoiceSequence,
-     transactionNumber,
-} from '../logic/numbers'
+import { transactionNumber } from '../logic/numbers'
 import type { SplitPart } from '../validation/billing.schema'
 import type { BillingErrorCode } from '../validation/errors'
 import { loadVisitBill } from './bill'
 import { findOpenDrawer, holderOf, loadDrawerActivity } from './drawer'
+import { saveInvoice } from './invoice'
+import { onlinePaymentPending } from '../online/server/checkout'
 
 export type PayResult =
      | {
@@ -43,33 +38,12 @@ export type CounterPayment = { parts?: readonly SplitPart[] } & (
 
 type Payer = Pick<OrgContext, 'payload' | 'user' | 'organization' | 'outlet' | 'member'>
 
-/** The month's next invoice number of this restaurant (numbers are zero-padded: text order works) */
-async function nextInvoiceNumber({ payload, organization }: Payer, now: Date) {
-     const prefix = invoicePrefix(organization.code, invoiceMonth(now))
-     const { docs } = await payload.find({
-          collection: 'invoices',
-          where: { tenant: { equals: organization.id }, number: { contains: prefix } },
-          select: { number: true },
-          sort: '-number',
-          limit: 1,
-          depth: 0,
-          overrideAccess: true,
-     })
-     return invoiceNumber(
-          prefix,
-          nextInvoiceSequence(
-               docs.map((d) => d.number),
-               prefix,
-          ),
-     )
-}
-
 /**
  * "Confirm cash / KHQR / card / other" (Module 3 spec §1–2, §6), for a payer already allowed to
  * take payments: bills the visit's served orders not paid yet, less the visit's discount — refused
  * while an order is still in progress, when too little cash was received, or when cash is taken
  * with their own drawer closed (§4; a drawer per cashier). KHQR, card and other are confirmed by staff (they checked
- * the bank app or terminal; bank callbacks come with Module 4). Saves the invoice (Paid) and the
+ * the bank app or terminal). Refused while the guest is paying online (Module 4 §3). Saves the invoice (Paid) and the
  * payment (the ledger; cash into the open drawer), marks the orders paid, then closes the visit:
  * its served orders become Completed and the table is free. Invoice, payment and paid orders are
  * one database transaction: all saved, or none. An order with no table (counter) pays
@@ -131,76 +105,45 @@ export async function payBill(
           }
      }
 
-     const billKey = billKeyOf(bill.billable.map((o) => o.id))
-     const alreadyBilled = async () =>
-          (
-               await payload.count({
-                    collection: 'invoices',
-                    where: { tenant: { equals: organization.id }, billKey: { equals: billKey } },
-                    overrideAccess: true,
-               })
-          ).totalDocs > 0
-     if (await alreadyBilled()) return { ok: false, error: 'alreadyPaid' }
+     // The guest is paying this visit online (ABA): never take the money twice
+     if (await onlinePaymentPending(payload, session.id))
+          return { ok: false, error: 'onlinePending' }
 
      const now = new Date()
      const at = now.toISOString()
      const by = member?.name ?? (user.name?.trim() || user.email)
      const staff = member?.id ?? null
+     const orderIds = bill.billable.map((o) => o.id)
+     const base = { tenant: organization.id, outlet: outlet.id, at, by, staff }
 
-     // Written by tok-scan's server (nobody can create invoices or payments through the API) —
-     // after the caller checked that this person may take payments. The invoice, its payment and
-     // the paid orders are **one database transaction** (decided 2026-12-04): saved together or
-     // not at all, so a failure half-way can never leave a "paid" invoice with no payment.
-     let invoice: Invoice | null = null
-     for (let attempt = 0; attempt < 3 && !invoice; attempt++) {
-          const transactionID = await payload.db.beginTransaction()
-          const req = transactionID != null ? { transactionID } : undefined
-          try {
-               const saved = await payload.create({
-                    collection: 'invoices',
-                    data: {
-                         tenant: organization.id,
-                         outlet: outlet.id,
-                         table: session.table,
-                         session: session.id,
-                         orders: bill.billable.map((o) => o.id),
-                         billKey,
-                         status: 'paid',
-                         ...totals,
-                         discountPercent: bill.discount?.percent ?? 0,
-                         discountReason: bill.discount?.reason ?? null,
-                         discountApprovedBy: bill.discount?.approvedBy ?? null,
-                         paid: totals.total,
-                         refunded: 0,
-                         exchangeRate: rate,
-                         totalKhr: rate ? usdToKhr(totals.total, rate) : 0,
-                         number: await nextInvoiceNumber(payer, now),
-                         issuedAt: at,
-                         paidAt: at,
-                         by,
-                         staff,
-                    },
-                    depth: 0,
-                    overrideAccess: true,
-                    req,
-               })
+     const saved = await saveInvoice(
+          payload,
+          {
+               organization,
+               outlet,
+               session,
+               orderIds,
+               billKey: billKeyOf(orderIds),
+               totals,
+               discount: bill.discount,
+               by,
+               staff,
+               now,
+          },
+          async (invoice, req) => {
                // Split: one payment per part (each refundable on its own), in the order added
                for (const part of parts) {
                     await payload.create({
                          collection: 'payments',
                          data: {
-                              tenant: organization.id,
-                              outlet: outlet.id,
-                              invoice: saved.id,
+                              ...base,
+                              invoice: invoice.id,
                               drawer: null,
                               number: transactionNumber(randomBytes(8)),
                               method: part.method,
                               status: 'paid',
                               amount: part.amount,
                               reference: part.reference || null,
-                              at,
-                              by,
-                              staff,
                          },
                          depth: 0,
                          overrideAccess: true,
@@ -210,9 +153,8 @@ export async function payBill(
                await payload.create({
                     collection: 'payments',
                     data: {
-                         tenant: organization.id,
-                         outlet: outlet.id,
-                         invoice: saved.id,
+                         ...base,
+                         invoice: invoice.id,
                          drawer: drawer?.id ?? null,
                          number: transactionNumber(randomBytes(8)),
                          method: payment.method,
@@ -227,34 +169,14 @@ export async function payBill(
                                      changeKhr: change.khr,
                                 }
                               : { reference: payment.reference || null }),
-                         at,
-                         by,
-                         staff,
                     },
                     depth: 0,
                     overrideAccess: true,
                     req,
                })
-               await markOrdersPaid(
-                    payload,
-                    bill.billable.map((o) => o.id),
-                    at,
-                    req,
-               )
-               if (transactionID != null) await payload.db.commitTransaction(transactionID)
-               invoice = saved
-          } catch (error) {
-               // Nothing of this attempt is kept
-               if (transactionID != null) await payload.db.rollbackTransaction(transactionID)
-               // Same orders billed meanwhile → already paid; same number taken → try the next one
-               if (await alreadyBilled()) return { ok: false, error: 'alreadyPaid' }
-               if (attempt === 2) {
-                    payload.logger.error({ err: error, msg: 'Billing: saving a payment failed' })
-                    return { ok: false, error: 'generic' }
-               }
-          }
-     }
-     if (!invoice) return { ok: false, error: 'generic' }
+          },
+     )
+     if (!saved.ok) return saved
 
      // Paid in full: the visit ends (a new order that slipped in keeps it open — it is billed on
      // its own next; paid first, still in the kitchen: it ends once served). Best effort: the
@@ -264,5 +186,5 @@ export async function payBill(
      } catch (error) {
           payload.logger.error({ err: error, msg: 'Billing: closing a paid visit failed' })
      }
-     return { ok: true, invoice: invoice.number, change }
+     return { ok: true, invoice: saved.invoice.number, change }
 }

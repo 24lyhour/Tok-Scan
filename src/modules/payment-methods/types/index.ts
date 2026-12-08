@@ -1,13 +1,14 @@
 /**
  * Payment methods types in one place — DERIVED only (docs/ARCHITECTURE.md, "Type safety").
  */
-import type { PaymentMethodSetting } from '@/payload-types'
+import type { CheckoutPayment, PaymentMethodSetting } from '@/payload-types'
 
-/** Database: one restaurant's gateway (the API key is never read back) */
-export type { PaymentMethodSetting }
+/** Database: one restaurant's gateway (the API key is never read back), one guest's checkout */
+export type { CheckoutPayment, PaymentMethodSetting }
 
 /** Allowed values */
 export type { PaymentProvider } from '../collections/payment-methods/constants'
+export type { CheckoutPaymentStatus } from '../collections/checkout-payments/constants'
 
 /** Errors and form results */
 export type { PaymentMethodsErrorCode, PaymentMethodsFormState } from '../validation/errors'

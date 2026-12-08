@@ -13,6 +13,7 @@ export const settings: SettingsContent = {
           menu: 'ម៉ឺនុយភ្ញៀវ',
           service: 'ផ្ទះបាយ និងសេវា',
           shifts: 'វេនការងារ និងគណនេយ្យ',
+          payments: 'ការទូទាត់អនឡាញ',
      },
      preview: 'មើលនៅលើម៉ឺនុយ',
      save: 'រក្សាទុកការផ្លាស់ប្ដូរ',

@@ -35,6 +35,19 @@ export type BillingContent = {
           discount: string
           refunded: string
           paid: string
+          /** Online payment (Module 4): `{amount}` */
+          payOnline: string
+          payOnlineHint: string
+          scanTitle: string
+          /** `{time}` m:ss */
+          expiresIn: string
+          waiting: string
+          dontPayTwice: string
+          openAba: string
+          changeMethod: string
+          secured: string
+          lateCheck: string
+          failed: string
      }
      /** Staff: /billing (guide p.11 + p.14) */
      desk: {
@@ -472,6 +485,18 @@ export const billing: BillingContent = {
           discount: 'Discount',
           refunded: 'Refunded',
           paid: 'Paid',
+          payOnline: 'Pay {amount} · KHQR / ABA',
+          payOnlineHint: 'ABA Mobile or any KHQR bank app',
+          scanTitle: 'Scan to pay',
+          expiresIn: 'Expires in {time}',
+          waiting: 'Waiting for payment…',
+          dontPayTwice:
+               'Screenshot this code, or open your banking app and scan it. We confirm automatically, so please don’t pay twice.',
+          openAba: 'Open in ABA Mobile',
+          changeMethod: 'Change method',
+          secured: 'Secured · confirmed by your bank only',
+          lateCheck: 'This code has run out. Still checking with your bank…',
+          failed: 'The bank didn’t accept this payment. Try again, or ask a staff member.',
      },
      desk: {
           metaTitle: 'Billing',
@@ -903,5 +928,9 @@ export const billing: BillingContent = {
           tableInvalid: 'Choose another table of this branch.',
           mergeDiscount:
                'One of these bills has a discount. Remove it first, join the bills, then give the discount again.',
+          onlinePending:
+               'The guest is paying online. Wait a moment, or ask them to tap Change method.',
+          onlineOff: 'Online payment isn’t available here. Please ask a staff member.',
+          onlineFailed: 'We couldn’t start the payment. Please try again, or ask a staff member.',
      },
 }

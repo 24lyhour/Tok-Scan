@@ -14,6 +14,7 @@ export const settings = {
           menu: 'Guest menu',
           service: 'Kitchen & service',
           shifts: 'Shifts & accounting',
+          payments: 'Online payment',
      },
      preview: 'See it on your menu',
      save: 'Save changes',

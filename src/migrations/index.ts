@@ -30,6 +30,7 @@ import * as migration_20261204_081702_guest_tag from './20261204_081702_guest_ta
 import * as migration_20261204_100731_drawer_handover from './20261204_100731_drawer_handover';
 import * as migration_20261207_081537_branch_prices from './20261207_081537_branch_prices';
 import * as migration_20261207_093315_handover_added from './20261207_093315_handover_added';
+import * as migration_20261208_015646_online_payments from './20261208_015646_online_payments';
 
 export const migrations = [
   {
@@ -190,6 +191,11 @@ export const migrations = [
   {
     up: migration_20261207_093315_handover_added.up,
     down: migration_20261207_093315_handover_added.down,
-    name: '20261207_093315_handover_added'
+    name: '20261207_093315_handover_added',
+  },
+  {
+    up: migration_20261208_015646_online_payments.up,
+    down: migration_20261208_015646_online_payments.down,
+    name: '20261208_015646_online_payments'
   },
 ];

@@ -6,7 +6,6 @@ import type { BillingContent } from '@/i18n/en/billing'
 import { TranslationsProvider } from '@/i18n/provider'
 import { getNamespace } from '@/i18n/messages'
 import {
-     findCurrentVisit,
      GuestEntryNotice,
      guestEntry,
      GuestLanguageBar,
@@ -14,7 +13,9 @@ import {
      type GuestParams,
      type GuestSearchParams,
 } from '@/modules/ordering'
-import type { Invoice, Payment, TableSession } from '@/payload-types'
+import { abaIsOn } from '@/modules/payment-methods'
+import { qrSvg } from '@/modules/tables/rules'
+import type { Invoice, Payment } from '@/payload-types'
 import { LiveRefresh } from '@/shared/components/live-refresh'
 import { formatMoney, formatTime, interpolate, usdToKhr } from '@/shared/i18n/format'
 import { getLocaleConfig, type Locale } from '@/shared/i18n/locales'
@@ -23,7 +24,9 @@ import { clockAtRestaurant } from '@/shared/lib/time'
 
 import { type BillLine, billLines, type BillTotals } from '../logic/bill'
 import { loadVisitBill, toBillOrder } from '../server/bill'
-import { readVisitLink } from '../server/visit-link'
+import { findGuestVisit } from '../server/guest-visit'
+import { OnlineQrCard, PayOnlineButton } from '../online/components/pay-online'
+import { findPendingCheckout } from '../online/server/checkout'
 import { RequestBill } from './components/request-bill'
 
 export async function guestBillMetadata(props: {
@@ -63,31 +66,12 @@ export async function GuestBillPage({
                />
           )
      }
-     const { organization, outlet, table } = entry
+     const { organization, outlet } = entry
      const scope = { organizationId: organization.id, outletId: outlet.id }
      const m = getNamespace(locale, 'billing').guest
      const link = one((await searchParams).v)
 
-     // The visit: this phone's private link (still works once paid and closed), else the table's
-     // current one. Public read: names the tenant, branch and table (Module 14 §5.2 rule 4)
-     const linked = readVisitLink(payload.secret, link)
-     let session: TableSession | null = null
-     if (linked) {
-          const { docs } = await payload.find({
-               collection: 'table-sessions',
-               where: {
-                    id: { equals: linked },
-                    tenant: { equals: organization.id },
-                    outlet: { equals: outlet.id },
-                    table: { equals: table.id },
-               },
-               limit: 1,
-               depth: 0,
-               overrideAccess: true,
-          })
-          session = docs[0] ?? null
-     }
-     session ??= (await findCurrentVisit(payload, { ...scope, tableId: table.id })).current
+     const session = await findGuestVisit(payload, entry, link)
      const bill = session
           ? await loadVisitBill(payload, scope, session, locale, { overrideAccess: true })
           : null
@@ -109,6 +93,14 @@ export async function GuestBillPage({
                  })
             ).docs
           : []
+     // Online payment (Module 4): the QR still waiting for the bank, else Pay once all is served
+     const checkout = session && !invoice ? await findPendingCheckout(payload, session.id) : null
+     const payOnline =
+          !checkout &&
+          bill?.state === 'ok' &&
+          bill.payTotals.total > 0 &&
+          (await abaIsOn(payload, organization.id))
+     const guestRef = { org, table: label, tableKey: key, lang: locale, link }
      const rate = outlet.currency?.exchangeRate ?? 0
      const languageHref = (to: Locale) =>
           `?${new URLSearchParams({ k: key, lang: to, ...(link ? { v: link } : {}) })}`
@@ -181,39 +173,56 @@ export async function GuestBillPage({
                               </section>
                          )}
 
-                         {!invoice && bill && bill.orders.some((o) => o.status !== 'cancelled') && (
-                              <>
-                                   {bill.session.status === 'awaiting_payment' ? (
-                                        <section
-                                             aria-labelledby="bill-requested"
-                                             className="rounded-3xl border border-saffron-300 bg-saffron-50 p-5"
-                                        >
-                                             <h2
-                                                  id="bill-requested"
-                                                  className="flex items-center gap-2 font-semibold text-ink"
-                                             >
-                                                  <BellRing aria-hidden className="size-4" />
-                                                  {m.requested}
-                                             </h2>
-                                             <p className="mt-1 text-sm text-ink-2">
-                                                  {m.requestedBody}
-                                             </p>
-                                        </section>
-                                   ) : (
-                                        <div className="space-y-2">
-                                             <RequestBill
-                                                  org={org}
-                                                  table={label}
-                                                  tableKey={key}
-                                                  lang={locale}
-                                             />
-                                             <p className="text-center text-xs text-ink-2">
-                                                  {m.requestHint}
-                                             </p>
-                                        </div>
-                                   )}
-                              </>
+                         {checkout?.qrString && (
+                              <OnlineQrCard
+                                   {...guestRef}
+                                   restaurant={organization.name}
+                                   amount={money(checkout.amount)}
+                                   qrSvg={await qrSvg(checkout.qrString)}
+                                   deeplink={checkout.deeplink ?? null}
+                                   expiresAt={checkout.expiresAt}
+                              />
                          )}
+                         {payOnline && (
+                              <PayOnlineButton {...guestRef} amount={money(bill.payTotals.total)} />
+                         )}
+                         {!invoice &&
+                              !checkout &&
+                              bill &&
+                              bill.orders.some((o) => o.status !== 'cancelled') && (
+                                   <>
+                                        {bill.session.status === 'awaiting_payment' ? (
+                                             <section
+                                                  aria-labelledby="bill-requested"
+                                                  className="rounded-3xl border border-saffron-300 bg-saffron-50 p-5"
+                                             >
+                                                  <h2
+                                                       id="bill-requested"
+                                                       className="flex items-center gap-2 font-semibold text-ink"
+                                                  >
+                                                       <BellRing aria-hidden className="size-4" />
+                                                       {m.requested}
+                                                  </h2>
+                                                  <p className="mt-1 text-sm text-ink-2">
+                                                       {m.requestedBody}
+                                                  </p>
+                                             </section>
+                                        ) : (
+                                             <div className="space-y-2">
+                                                  <RequestBill
+                                                       org={org}
+                                                       table={label}
+                                                       tableKey={key}
+                                                       lang={locale}
+                                                       secondary={payOnline}
+                                                  />
+                                                  <p className="text-center text-xs text-ink-2">
+                                                       {m.requestHint}
+                                                  </p>
+                                             </div>
+                                        )}
+                                   </>
+                              )}
                     </main>
 
                     <div className="fixed inset-x-0 bottom-0 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]">

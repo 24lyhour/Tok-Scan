@@ -3,7 +3,13 @@ import type { SettingsContent } from '../en/settings'
 export const settings: SettingsContent = {
      meta: { profile: '餐厅资料', menu: '顾客菜单', service: '厨房与服务', shifts: '班次与会计' },
      nav: '设置分区',
-     tabs: { profile: '餐厅资料', menu: '顾客菜单', service: '厨房与服务', shifts: '班次与会计' },
+     tabs: {
+          profile: '餐厅资料',
+          menu: '顾客菜单',
+          service: '厨房与服务',
+          shifts: '班次与会计',
+          payments: '在线支付',
+     },
      preview: '在菜单上查看',
      save: '保存更改',
      saving: '保存中…',

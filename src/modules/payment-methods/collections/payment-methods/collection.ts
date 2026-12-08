@@ -38,7 +38,11 @@ export const PaymentMethods: CollectionConfig = {
                requireTenantManager,
                ({ data }) => {
                     // Encrypted before it is saved; an empty key on an update keeps the saved one
-                    if (typeof data.apiKey === 'string' && data.apiKey && !isEncrypted(data.apiKey)) {
+                    if (
+                         typeof data.apiKey === 'string' &&
+                         data.apiKey &&
+                         !isEncrypted(data.apiKey)
+                    ) {
                          data.apiKey = encryptSecret(data.apiKey)
                     } else if (data.apiKey === '') {
                          delete data.apiKey
