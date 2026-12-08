@@ -10,4 +10,13 @@ export {
      PAYMENT_METHODS_ERROR_CODES,
      validate as validatePaymentMethods,
 } from './validation/errors'
+export {
+     guestChoices,
+     guestPaymentsOf,
+     PAY_CHANNELS,
+     type PayChannel,
+     posAllows,
+     posPaymentsOf,
+} from './logic/guest-payments'
+export { GUEST_PAY_ICONS, GUEST_PAY_LOGOS, guestPayOptions } from './logic/guest-pay-options'
 export type * from './types'

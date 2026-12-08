@@ -7,7 +7,7 @@
 import { z } from 'zod'
 
 /** The branch's switches on this page */
-export const SERVICE_SWITCHES = ['kitchenDisplay', 'posTables'] as const
+export const SERVICE_SWITCHES = ['kitchenDisplay', 'posTables', 'guestPayFirst'] as const
 export type ServiceSwitch = (typeof SERVICE_SWITCHES)[number]
 
 /** One switch flipped: which, and on or off */

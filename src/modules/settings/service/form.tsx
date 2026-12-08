@@ -19,12 +19,15 @@ import { saveServiceSwitch } from './actions'
 export function ServiceEditor({
      kitchenDisplay,
      posTables,
+     guestPayFirst,
      branch,
      canEdit,
 }: {
      kitchenDisplay: boolean
      /** Staff pick the guest's table on the POS (off: no tables, every sale paid first) */
      posTables: boolean
+     /** Guests pay their QR order before the kitchen gets it (café, fast food) */
+     guestPayFirst: boolean
      /** This branch's name: the settings are per branch */
      branch: string
      canEdit: boolean
@@ -35,6 +38,7 @@ export function ServiceEditor({
      const [values, setValues] = useState<Record<ServiceSwitch, boolean>>({
           kitchenDisplay,
           posTables,
+          guestPayFirst,
      })
      const [pending, startTransition] = useTransition()
 
@@ -68,6 +72,14 @@ export function ServiceEditor({
                     label: copy.tablesLabel,
                     on: copy.tablesOn,
                     off: copy.tablesOff,
+               },
+               {
+                    // Decided 2026-12-08: pay after eating (the guide's flow) or before the kitchen
+                    field: 'guestPayFirst',
+                    title: copy.guestPay,
+                    label: copy.guestPayLabel,
+                    on: copy.guestPayOn,
+                    off: copy.guestPayOff,
                },
           ]
 

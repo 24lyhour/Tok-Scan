@@ -40,7 +40,10 @@ export type VisitBill = {
      discount: Pick<Discount, 'percent' | 'reason' | 'approvedBy'> | null
      /** The served orders' totals, with the discount: what paying now charges */
      payTotals: BillTotals
-     /** No table (counter): its orders are paid first, before they are served */
+     /**
+      * Its orders are paid first, before they are served: no table (counter), or a guest's QR order
+      * at a pay-first branch
+      */
      payFirst: boolean
      /** Paid already, the kitchen still on it (no table): closes by itself once served */
      prepaid: boolean
@@ -132,8 +135,12 @@ export async function loadVisitBill(
                (o) => o.status !== 'cancelled' && o.status !== 'completed' && !paidOrders.has(o.id),
           )
           .map((o) => toBillOrder(o, locale))
-     // No table (counter): pay first (decided 2026-12-03), else only what was served
-     const payFirst = session.type === 'takeaway' || relationId(session.table) == null
+     // Pay first: no table (counter, decided 2026-12-03), or a guest's QR order at a pay-first
+     // branch (decided 2026-12-08) — else only what was served
+     const payFirst =
+          session.type === 'takeaway' ||
+          relationId(session.table) == null ||
+          orders.docs.some((o) => o.payFirst === true && o.status !== 'cancelled')
      const billable = unpaid.filter((o) => isBillable(o.status, payFirst))
      const state = payState(
           orders.docs.map((o) => o.status),

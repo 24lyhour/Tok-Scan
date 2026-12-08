@@ -10,6 +10,7 @@ import { inputClass } from '@/shared/components/form'
 import { toast } from '@/shared/components/toast'
 import { formatMoney, interpolate } from '@/shared/i18n/format'
 import { pickText } from '@/shared/i18n/translated-text'
+import { useFeedPart } from '@/shared/lib/use-customer-feed'
 import { usePersistedState } from '@/shared/lib/use-persisted-state'
 import { cn } from '@/shared/lib/utils'
 
@@ -123,6 +124,22 @@ function Pad({
      const totals = orderTotals(
           lines.map((l) => ({ lineTotal: l.unitPrice * l.quantity })),
           pad.taxes,
+     )
+     // The customer display (same computer) shows each item as it is rung up
+     useFeedPart(
+          'adding',
+          lines.length
+               ? {
+                      lines: lines.map((l) => ({
+                           name: pickText(l.name, locale),
+                           options: l.optionNames.map((o) => pickText(o, locale)),
+                           note: l.note || undefined,
+                           quantity: l.quantity,
+                           amount: l.unitPrice * l.quantity,
+                      })),
+                      totals: { ...totals, discount: 0 },
+                 }
+               : null,
      )
      // How many of each dish are on the ticket's new items (every option mix together)
      const inTicket = new Map<number, number>()

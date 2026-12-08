@@ -98,6 +98,8 @@ export async function createOrder(
           staff?: number | null
           /** No kitchen step: Served at once (counter service) */
           servedAtOnce?: boolean
+          /** A guest's QR order at a pay-first branch: held from the kitchen until paid */
+          payFirst?: boolean
           /** With no table: Takeaway (default) or Dining — eats here without a table chosen */
           type?: OrderType
           /** No table: the guest's name or number ("Dara", "No. 12") */
@@ -160,6 +162,7 @@ export async function createOrder(
                          number,
                          status: order.servedAtOnce ? 'served' : 'pending',
                          source: order.source,
+                         payFirst: order.payFirst === true,
                          note: order.note,
                          items: order.lines,
                          ...totals,

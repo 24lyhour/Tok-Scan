@@ -115,6 +115,8 @@ export async function GuestOrdersPage({
                     {orders.map((order) => {
                          const step = STEPS.indexOf(order.status)
                          const cancelled = order.status === 'cancelled'
+                         // Pay-first branch: not in the kitchen until it is paid
+                         const toPay = order.payFirst === true && !order.paidAt && !cancelled
                          return (
                               <article
                                    key={order.id}
@@ -128,13 +130,25 @@ export async function GuestOrdersPage({
                                         <p
                                              className={cn(
                                                   'text-sm font-semibold',
-                                                  cancelled ? 'text-error' : 'text-brand-700',
+                                                  cancelled
+                                                       ? 'text-error'
+                                                       : toPay
+                                                         ? 'text-saffron-600'
+                                                         : 'text-brand-700',
                                              )}
                                         >
-                                             {m.status[order.status]}
+                                             {toPay ? m.waitingPayment : m.status[order.status]}
                                         </p>
                                    </div>
-                                   {!cancelled && (
+                                   {toPay && (
+                                        <a
+                                             href={billHref}
+                                             className="mt-3 flex h-11 items-center justify-center rounded-2xl bg-saffron-500 text-sm font-semibold text-ink hover:bg-saffron-600"
+                                        >
+                                             {m.payNow}
+                                        </a>
+                                   )}
+                                   {!cancelled && !toPay && (
                                         <ol aria-hidden className="mt-3 flex gap-1.5">
                                              {STEPS.map((s, i) => (
                                                   <li

@@ -1,6 +1,7 @@
 import type { CollectionConfig } from 'payload'
 
 import { ADMIN_GROUPS, nobody, tenantManagers, tenantMembers } from '@/modules/core/payload'
+import { STAFF_PAY_METHODS } from '@/modules/payment-methods/rules'
 
 import { serverOnly } from '../server-write'
 
@@ -59,6 +60,13 @@ export const TableSessions: CollectionConfig = {
                defaultValue: 'open',
                required: true,
                index: true,
+          },
+          {
+               // The guest's bill request (guide S08): how they'll pay the staff member who comes
+               name: 'billMethod',
+               type: 'select',
+               options: [...STAFF_PAY_METHODS],
+               access: serverOnly,
           },
           { name: 'startedAt', type: 'date', required: true, access: serverOnly },
           { name: 'closedAt', type: 'date' },

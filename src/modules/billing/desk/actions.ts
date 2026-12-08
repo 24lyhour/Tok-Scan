@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 
+import { posAllows, posPaymentsOf } from '@/modules/payment-methods/rules'
 import { getOrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { defaultLocale } from '@/shared/i18n/locales'
@@ -20,6 +21,10 @@ export async function takePayment(input: unknown): Promise<PayResult> {
      const { payload, user, outlet } = ctx
 
      const { sessionId, ...payment } = parsed.data
+     // Payments (sidebar): only the methods switched on for the POS
+     const pos = posPaymentsOf(ctx.organization)
+     const methods = [payment.method, ...(payment.parts ?? []).map((p) => p.method)]
+     if (!methods.every((m) => posAllows(pos, m))) return { ok: false, error: 'methodOff' }
      const { docs } = await payload.find({
           collection: 'table-sessions',
           where: { id: { equals: sessionId }, outlet: { equals: outlet.id } },

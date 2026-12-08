@@ -1,73 +1,33 @@
 'use client'
 
-import { Loader2, Lock, QrCode, Smartphone } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { useEffect, useState, useTransition } from 'react'
+import { useTransition } from 'react'
 
 import { useTranslations } from '@/i18n/client'
+import { KhqrPayCard, usePaymentStatus } from '@/shared/components/payment'
 import { toast } from '@/shared/components/toast'
-import { interpolate } from '@/shared/i18n/format'
 
-import { cancelOnlinePayment, checkOnlinePayment, startOnlinePayment } from '../actions'
+import { cancelOnlinePayment, checkOnlinePayment, simulateOnlinePayment } from '../actions'
 
 /** The table's QR link and this phone's bill link — what every online action needs */
-type GuestRef = { org: string; table: string; tableKey: string; lang: string; link?: string }
+export type GuestRef = { org: string; table: string; tableKey: string; lang: string; link?: string }
 
-const refOf = ({ org, table, tableKey, link }: GuestRef) => ({ org, table, key: tableKey, v: link })
+export const refOf = ({ org, table, tableKey, lang, link }: GuestRef) => ({
+     org,
+     table,
+     key: tableKey,
+     lang,
+     v: link,
+})
 
 /** How often the waiting screen asks the bank (ABA's callback may answer first) */
 const POLL_MS = 4000
 
 /**
- * "Pay $30.67 · KHQR / ABA" (saffron, guide S08 simplified — Module 4): asks ABA for a QR code,
- * then shows the bill with this phone's private link (where the QR card and, once paid, the
- * receipt show).
- */
-export function PayOnlineButton({ amount, ...ref }: GuestRef & { amount: string }) {
-     const { m } = useTranslations('billing')
-     const router = useRouter()
-     const [pending, startTransition] = useTransition()
-     return (
-          <div className="space-y-2">
-               <button
-                    type="button"
-                    disabled={pending}
-                    onClick={() =>
-                         startTransition(async () => {
-                              const result = await startOnlinePayment(refOf(ref))
-                              if (!result.ok) {
-                                   toast.error(m.errors[result.error])
-                                   return
-                              }
-                              router.replace(
-                                   `?${new URLSearchParams({ k: ref.tableKey, lang: ref.lang, v: result.link })}`,
-                              )
-                              router.refresh()
-                         })
-                    }
-                    className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-saffron-500 text-[0.9375rem] font-semibold text-ink hover:bg-saffron-600 disabled:opacity-60"
-               >
-                    {pending ? (
-                         <Loader2 aria-hidden className="size-4 animate-spin" />
-                    ) : (
-                         <QrCode aria-hidden className="size-4" />
-                    )}
-                    {interpolate(m.guest.payOnline, { amount })}
-               </button>
-               <p className="text-center text-xs text-ink-2">{m.guest.payOnlineHint}</p>
-          </div>
-     )
-}
-
-const mmss = (ms: number) => {
-     const s = Math.max(0, Math.ceil(ms / 1000))
-     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
-}
-
-/**
- * The QR payment card (guide S09): KHQR with the amount, a countdown, Open in ABA Mobile, "Waiting
- * for payment…". Asks every few seconds whether the bank confirmed; the page then shows Payment
- * successful and the receipt. Change method gives the QR up (after one last check with ABA).
+ * The guest's QR payment (guide S09) around the reusable KhqrPayCard: asks every few seconds
+ * whether the bank confirmed — the page then shows Payment successful and the receipt. Change
+ * method gives the QR up (after one last check with ABA). Local testing (fake ABA): Simulate
+ * payment / decline.
  */
 export function OnlineQrCard({
      restaurant,
@@ -75,6 +35,7 @@ export function OnlineQrCard({
      qrSvg,
      deeplink,
      expiresAt,
+     fake = false,
      ...ref
 }: GuestRef & {
      restaurant: string
@@ -83,34 +44,33 @@ export function OnlineQrCard({
      qrSvg: string
      deeplink: string | null
      expiresAt: string
+     /** Local testing (fake ABA): show Simulate payment / decline */
+     fake?: boolean
 }) {
      const { m } = useTranslations('billing')
+     const copy = m.guest
      const router = useRouter()
-     const [now, setNow] = useState(() => Date.now())
      const [changing, startChange] = useTransition()
-     const left = new Date(expiresAt).getTime() - now
+     const [simulating, startSimulate] = useTransition()
 
-     useEffect(() => {
-          const tick = setInterval(() => setNow(Date.now()), 1000)
-          return () => clearInterval(tick)
-     }, [])
-
-     useEffect(() => {
-          let stopped = false
-          const poll = setInterval(async () => {
+     usePaymentStatus(
+          async () => {
                const result = await checkOnlinePayment(refOf(ref))
-               if (stopped || !result.ok || result.status === 'pending') return
-               stopped = true
-               clearInterval(poll)
-               if (result.status === 'failed') toast.error(m.guest.failed)
+               if (!result.ok || result.status === 'pending') return false
+               if (result.status === 'failed') toast.error(copy.failed)
                router.refresh()
-          }, POLL_MS)
-          return () => {
-               stopped = true
-               clearInterval(poll)
-          }
-          // eslint-disable-next-line react-hooks/exhaustive-deps -- one poll per QR
-     }, [expiresAt])
+               return true
+          },
+          { key: expiresAt, everyMs: POLL_MS },
+     )
+
+     const simulate = (outcome: 'approved' | 'declined') =>
+          startSimulate(async () => {
+               const result = await simulateOnlinePayment(refOf(ref), outcome)
+               if (!result.ok) toast.error(m.errors[result.error])
+               else if (result.status === 'failed') toast.error(copy.failed)
+               router.refresh()
+          })
 
      const change = () =>
           startChange(async () => {
@@ -120,67 +80,50 @@ export function OnlineQrCard({
           })
 
      return (
-          <section
-               aria-labelledby="scan-title"
-               className="space-y-4 rounded-3xl border border-line bg-white p-5"
+          <KhqrPayCard
+               payee={restaurant}
+               amount={amount}
+               qrSvg={qrSvg}
+               expiresAt={expiresAt}
+               deeplink={deeplink}
+               copy={{
+                    title: copy.scanTitle,
+                    expiresIn: copy.expiresIn,
+                    waiting: copy.waiting,
+                    late: copy.lateCheck,
+                    dontPayTwice: copy.dontPayTwice,
+                    openApp: copy.openAba,
+                    changeMethod: copy.changeMethod,
+                    secured: copy.secured,
+               }}
+               onChangeMethod={change}
+               changing={changing}
           >
-               <div className="flex items-center justify-between">
-                    <h2 id="scan-title" className="text-lg font-bold text-ink">
-                         {m.guest.scanTitle}
-                    </h2>
-                    <span className="tabular rounded-full bg-paper px-2.5 py-1 text-xs font-semibold text-ink-2">
-                         {left > 0 ? interpolate(m.guest.expiresIn, { time: mmss(left) }) : '0:00'}
-                    </span>
-               </div>
-
-               <div className="mx-auto max-w-64 overflow-hidden rounded-2xl border border-line shadow-card">
-                    <p className="bg-khqr py-2 text-center text-sm font-bold tracking-widest text-white">
-                         KHQR
-                    </p>
-                    <div className="px-5 pt-3 pb-5">
-                         <p className="truncate text-xs font-semibold text-ink-2 uppercase">
-                              {restaurant}
+               {fake && (
+                    <div className="space-y-2 rounded-2xl border border-dashed border-saffron-500 bg-saffron-50 p-3">
+                         <p className="text-center text-xs font-semibold text-ink">
+                              {copy.fakeTitle}
                          </p>
-                         <p className="tabular text-xl font-bold text-ink">{amount}</p>
-                         <div
-                              role="img"
-                              aria-label={m.guest.scanTitle}
-                              className="mt-3 border-t border-dashed border-line pt-3 [&_svg]:h-auto [&_svg]:w-full"
-                              dangerouslySetInnerHTML={{ __html: qrSvg }}
-                         />
+                         <div className="grid grid-cols-2 gap-2">
+                              <button
+                                   type="button"
+                                   disabled={simulating}
+                                   onClick={() => simulate('approved')}
+                                   className="h-10 rounded-xl bg-brand-700 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-60"
+                              >
+                                   {copy.fakePay}
+                              </button>
+                              <button
+                                   type="button"
+                                   disabled={simulating}
+                                   onClick={() => simulate('declined')}
+                                   className="h-10 rounded-xl border border-line bg-white text-sm font-semibold text-ink hover:bg-paper disabled:opacity-60"
+                              >
+                                   {copy.fakeDecline}
+                              </button>
+                         </div>
                     </div>
-               </div>
-
-               <p
-                    role="status"
-                    className="mx-auto flex w-fit items-center gap-2 rounded-full bg-saffron-50 px-3 py-1.5 text-sm font-medium text-ink"
-               >
-                    <Loader2 aria-hidden className="size-4 animate-spin text-saffron-600" />
-                    {left > 0 ? m.guest.waiting : m.guest.lateCheck}
-               </p>
-               <p className="text-center text-sm text-ink-2">{m.guest.dontPayTwice}</p>
-
-               {deeplink && (
-                    <a
-                         href={deeplink}
-                         className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-saffron-500 text-[0.9375rem] font-semibold text-ink hover:bg-saffron-600"
-                    >
-                         <Smartphone aria-hidden className="size-4" />
-                         {m.guest.openAba}
-                    </a>
                )}
-               <button
-                    type="button"
-                    onClick={change}
-                    disabled={changing}
-                    className="flex h-11 w-full items-center justify-center rounded-2xl border border-line bg-white text-sm font-semibold text-ink hover:bg-paper disabled:opacity-60"
-               >
-                    {m.guest.changeMethod}
-               </button>
-               <p className="flex items-center justify-center gap-1.5 text-xs text-ink-3">
-                    <Lock aria-hidden className="size-3.5" />
-                    {m.guest.secured}
-               </p>
-          </section>
+          </KhqrPayCard>
      )
 }

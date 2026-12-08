@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation'
 
 import { TranslationsProvider } from '@/i18n/provider'
 import { getTranslations } from '@/i18n/server'
-import { usesKitchen, usesPosTables } from '@/modules/ordering/rules'
+import { guestsPayFirst, usesKitchen, usesPosTables } from '@/modules/ordering/rules'
 import { getOrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 
@@ -38,6 +38,7 @@ export async function ServiceSettingsPage() {
                          key={outlet.updatedAt}
                          kitchenDisplay={usesKitchen(outlet)}
                          posTables={usesPosTables(outlet)}
+                         guestPayFirst={guestsPayFirst(outlet)}
                          branch={outlet.name}
                          canEdit={canEdit}
                     />

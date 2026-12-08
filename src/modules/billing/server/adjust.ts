@@ -20,6 +20,7 @@ import { canPayOut } from '../logic/drawer'
 import { numberOf } from '../logic/numbers'
 import { canRefund, refundableLeft, statusAfterRefund } from '../logic/refund'
 import type { BillingErrorCode } from '../validation/errors'
+import { onlinePaymentPending } from '../online/server/checkout'
 import { approve } from './approve'
 import { loadVisitBill } from './bill'
 import { findOpenDrawer, holderOf, loadDrawerActivity } from './drawer'
@@ -57,6 +58,8 @@ export async function setDiscount(
      const session = docs[0]
      if (!session) return { ok: false, error: 'generic' }
      if (session.status === 'closed') return { ok: false, error: 'alreadyPaid' }
+     if (await onlinePaymentPending(payload, session.id))
+          return { ok: false, error: 'onlinePending' }
 
      const approval = await approve(ctx, discountPermission(input.percent), input.pin)
      if (!approval.ok) return approval
@@ -114,6 +117,9 @@ export async function voidBillOrder(
      ctx: Counter,
      input: { orderId: number; reason: string; pin: string },
 ): Promise<AdjustResult> {
+     // The guest is paying it online: the bill can't change under ABA's amount
+     if (await onlinePaymentPending(ctx.payload, { order: input.orderId }))
+          return { ok: false, error: 'onlinePending' }
      const approval = await approve(ctx, 'voidPaidOrders', input.pin)
      if (!approval.ok) return approval
      try {
@@ -151,14 +157,18 @@ async function openVisitBill(ctx: Counter, sessionId: number) {
      })
      const session = docs[0]
      if (!session || session.status === 'closed') return null
-     const bill = await loadVisitBill(
-          payload,
-          { organizationId: organization.id, outletId: outlet.id },
-          session,
-          'en',
-          { overrideAccess: true },
-     )
-     return { session, bill }
+     const [bill, payingOnline] = await Promise.all([
+          loadVisitBill(
+               payload,
+               { organizationId: organization.id, outletId: outlet.id },
+               session,
+               'en',
+               { overrideAccess: true },
+          ),
+          // The guest is paying it online: the bill can't change under ABA's amount
+          onlinePaymentPending(payload, session.id),
+     ])
+     return { session, bill, payingOnline }
 }
 
 /**
@@ -211,6 +221,7 @@ export async function editBillItems(
 ): Promise<AdjustResult> {
      const found = await openVisitBill(ctx, input.sessionId)
      if (!found) return { ok: false, error: 'billChanged' }
+     if (found.payingOnline) return { ok: false, error: 'onlinePending' }
      const { bill } = found
      if (bill.prepaid || bill.invoices.length > 0) return { ok: false, error: 'alreadyPaid' }
      const byKey = new Map(bill.lines.map((line) => [partsKey(line.parts), line]))
@@ -255,6 +266,7 @@ export async function cancelBill(
 ): Promise<AdjustResult> {
      const found = await openVisitBill(ctx, input.sessionId)
      if (!found) return { ok: false, error: 'billChanged' }
+     if (found.payingOnline) return { ok: false, error: 'onlinePending' }
      const { session, bill } = found
      if (bill.prepaid || bill.invoices.length > 0) return { ok: false, error: 'alreadyPaid' }
      const active = bill.orders.filter((o) => isActive(o.status) && !o.paidAt)
@@ -302,8 +314,10 @@ export async function moveTable(
      const { payload, organization, outlet } = ctx
      const found = await openVisitBill(ctx, input.sessionId)
      if (!found) return { ok: false, error: 'billChanged' }
+     if (found.payingOnline) return { ok: false, error: 'onlinePending' }
      const { session, bill } = found
-     if (bill.payFirst) return { ok: false, error: 'tableInvalid' }
+     // A sale with no table has no table to move
+     if (relationId(session.table) == null) return { ok: false, error: 'tableInvalid' }
      if (bill.prepaid || bill.invoices.length > 0) return { ok: false, error: 'alreadyPaid' }
      const fromId = relationId(session.table)
      if (fromId === input.tableId) return { ok: false, error: 'tableInvalid' }

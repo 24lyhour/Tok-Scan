@@ -2,7 +2,7 @@ import 'server-only'
 
 import { randomBytes } from 'node:crypto'
 
-import { closeVisit } from '@/modules/ordering'
+import { endPaidVisit } from '@/modules/ordering'
 import type { OrgContext } from '@/modules/tenancy'
 import type { TableSession } from '@/payload-types'
 import type { Locale } from '@/shared/i18n/locales'
@@ -182,7 +182,7 @@ export async function payBill(
      // its own next; paid first, still in the kitchen: it ends once served). Best effort: the
      // money is saved; a visit left open shows Close on the POS (nothing left to pay)
      try {
-          await closeVisit(payload, session, { by, staff, user, overrideAccess: false })
+          await endPaidVisit(payload, session, { by, staff, user, overrideAccess: false })
      } catch (error) {
           payload.logger.error({ err: error, msg: 'Billing: closing a paid visit failed' })
      }

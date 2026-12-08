@@ -131,7 +131,7 @@ export function TicketSent({
                          key={linesKey(bill.lines)}
                          sessionId={bill.sessionId}
                          lines={bill.lines}
-                         payFirst={bill.takeaway}
+                         payFirst={bill.payFirst}
                          staffMode={staffMode}
                     />
                ) : bill.lines.length > 0 ? (

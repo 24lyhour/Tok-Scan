@@ -13,6 +13,8 @@ import {
 
 import { useTranslations } from '@/i18n/client'
 
+import { CustomerDisplayButton } from '../../display/components/display-pairing'
+
 const HIDDEN_KEY = 'tok-scan:pos:tables-hidden'
 
 /** "Hide tables", per device: kept in localStorage, shared by every open POS tab */
@@ -134,6 +136,7 @@ export function PosFrame({
                                      ? copy.showSales
                                      : copy.hideSales}
                          </button>
+                         <CustomerDisplayButton className={TOOL} />
                          {canFull && (
                               <button
                                    type="button"

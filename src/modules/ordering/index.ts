@@ -19,7 +19,7 @@ export { guestEntry, guestMetadata, type GuestParams, type GuestSearchParams } f
 export { GuestLanguageBar } from './guest/components/guest-language-bar'
 export { GuestEntryNotice } from './guest/components/guest-notice'
 export { findTableEntry } from './server/table-entry'
-export { closeVisit, findCurrentVisit } from './server/visits'
+export { closeVisit, endPaidVisit, findCurrentVisit } from './server/visits'
 export { voidOrder, type VoidResult } from './server/void-order'
 export { changeOrderItems, type ChangeItemsResult } from './server/edit-items'
 export { moveVisitToTable } from './server/move-table'

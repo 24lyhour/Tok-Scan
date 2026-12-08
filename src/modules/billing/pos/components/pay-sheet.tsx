@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { ModalBody, TokScanModal } from '@/shared/components/tok-scan-modal'
 import { Note } from '@/shared/components/ui/note'
 
+import type { CounterMethod } from '../../collections/payments/constants'
 import { PaymentPanel } from '../../desk/components/payment-panel'
 import { posHref } from '../href'
 
@@ -22,6 +23,8 @@ export function PaySheet({
      drawerOpen,
      rielInDrawer,
      note,
+     abaQr = null,
+     methods,
 }: {
      open: boolean
      /** "Take payment · Table T01" */
@@ -34,6 +37,10 @@ export function PaySheet({
      rielInDrawer: number
      /** No table: "Pay first: …" */
      note?: string
+     /** ABA PayWay on: KHQR shows ABA's QR (who is paid; fake = local test) */
+     abaQr?: { payee: string; fake: boolean } | null
+     /** The methods switched on for the POS */
+     methods: readonly CounterMethod[]
 }) {
      const router = useRouter()
      return (
@@ -55,6 +62,8 @@ export function PaySheet({
                          rate={rate}
                          drawerOpen={drawerOpen}
                          rielInDrawer={rielInDrawer}
+                         abaQr={abaQr}
+                         methods={methods}
                          onPaid={({ invoice }) =>
                               router.replace(posHref({ paid: invoice }), { scroll: false })
                          }

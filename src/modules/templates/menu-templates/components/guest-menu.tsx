@@ -1,4 +1,4 @@
-import { Clock, MapPin, Phone, Plus, Star, Wifi } from 'lucide-react'
+import { Clock, MapPin, Phone, Plus, SlidersHorizontal, Star, Wifi } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import type { TemplatesContent } from '@/i18n/messages'
@@ -331,6 +331,19 @@ function DishCard({
                </h3>
                {description && (
                     <p className="mt-0.5 line-clamp-2 text-sm text-(--tpl-muted)">{description}</p>
+               )}
+               {/* Options (size, spice…): the guest knows before tapping + — every template */}
+               {dish.optionGroups.length > 0 && (
+                    <p className="mt-1 flex items-center gap-1 text-xs font-medium text-(--tpl-muted)">
+                         <SlidersHorizontal aria-hidden className="size-3.5 shrink-0" />
+                         <span className="line-clamp-1">
+                              {interpolate(copy.options, {
+                                   names: dish.optionGroups
+                                        .map((g) => pickText(g.name, locale))
+                                        .join(' · '),
+                              })}
+                         </span>
+                    </p>
                )}
                <div className="mt-2 flex flex-wrap items-end justify-between gap-2">
                     <span className="flex flex-col">

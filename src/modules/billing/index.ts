@@ -13,6 +13,7 @@
  * Public API — what routes in src/app import.
  */
 export { PosPage, posMetadata } from './pos/page'
+export { CustomerDisplayPage, customerDisplayMetadata } from './display/page'
 export { CounterOrdersPage } from './pos/orders-page'
 export { BillingPage, billingMetadata } from './desk/page'
 export { CounterTransactionsPage, counterTransactionsMetadata } from './desk/transactions-page'

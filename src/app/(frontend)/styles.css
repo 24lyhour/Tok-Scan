@@ -75,6 +75,14 @@
      --animate-grow-up: grow-up 700ms var(--ease-out-soft) both;
      --animate-grow-right: grow-right 700ms var(--ease-out-soft) both;
 
+     /* Customer display: a dish just rung up glows, then settles */
+     --animate-flash: flash 1.6s ease-out;
+     @keyframes flash {
+          from {
+               background-color: var(--color-brand-100);
+          }
+     }
+
      /* PIN pad: a wrong PIN shakes the dots */
      --animate-shake: shake 400ms ease-in-out;
      @keyframes shake {

@@ -4,9 +4,13 @@ import { redirect } from 'next/navigation'
 import { TranslationsProvider } from '@/i18n/provider'
 import { getTranslations } from '@/i18n/server'
 import { SettingsHeader } from '@/modules/settings'
+import { SettingsSection } from '@/modules/settings/rules'
 import { getOrgContext, getPublicOrigin } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 
+import { GuestPaymentsGrid } from '../guest-payments/grid'
+import { guestPaymentsOf, posPaymentsOf } from '../logic/guest-payments'
+import { abaFakeMode } from '../server/aba-fake'
 import { loadAbaView } from './data'
 import { AbaPaywaySettings } from './form'
 
@@ -21,12 +25,14 @@ export const ABA_CALLBACK_PATH = '/payway/callback'
 /**
  * /settings/payments — online payment (Module 4, decided 2026-12-07): the restaurant's own ABA
  * PayWay account. Guests then pay their bill with ABA Mobile or any KHQR bank app; the money goes
- * straight to the restaurant. Owner / admin edit; others don't see the page.
+ * straight to the restaurant. Below: what guests can choose — the same cards as the sidebar's
+ * Payments page. Owner / admin edit; others don't see the page.
  */
 export async function PaymentMethodsPage() {
      const { payload, organization, canSetUp, staffMode } = await getOrgContext()
      if (staffMode || !canSetUp) redirect(APP_ROUTES.settingsProfile)
      const { m } = await getTranslations('paymentMethods')
+     const { choiceNames: methods } = (await getTranslations('billing')).m.guest
      const origin = await getPublicOrigin()
      const view = await loadAbaView(payload, organization.id)
 
@@ -34,6 +40,14 @@ export async function PaymentMethodsPage() {
           <TranslationsProvider namespaces={['paymentMethods']}>
                <div className="mx-auto max-w-3xl space-y-5">
                     <SettingsHeader active="payments" title={m.title} subtitle={m.intro} />
+                    {abaFakeMode() && (
+                         <p
+                              role="note"
+                              className="rounded-xl border border-dashed border-saffron-500 bg-saffron-50 p-3 text-sm text-ink"
+                         >
+                              {m.fakeOn}
+                         </p>
+                    )}
                     <AbaPaywaySettings
                          key={`${view?.merchantId}:${view?.sandbox}:${view?.check?.at}`}
                          view={view}
@@ -41,6 +55,17 @@ export async function PaymentMethodsPage() {
                          domain={new URL(origin).host}
                          canEdit={canSetUp}
                     />
+                    <SettingsSection title={m.guests.title} note={m.guests.note}>
+                         <GuestPaymentsGrid
+                              switches={{
+                                   guest: guestPaymentsOf(organization),
+                                   pos: posPaymentsOf(organization),
+                              }}
+                              abaOn={view?.active ?? false}
+                              names={methods}
+                              canEdit={canSetUp}
+                         />
+                    </SettingsSection>
                </div>
           </TranslationsProvider>
      )

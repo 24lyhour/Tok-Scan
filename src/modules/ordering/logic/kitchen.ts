@@ -75,3 +75,11 @@ export const usesKitchen = (outlet: { kitchenDisplay?: boolean | null }) =>
  * New sale (Dining or Takeaway), paid first. Guests' QR orders at a table still work.
  */
 export const usesPosTables = (outlet: { posTables?: boolean | null }) => outlet.posTables !== false
+
+/**
+ * Do guests pay their QR order before the kitchen gets it (Settings → Kitchen & service, decided
+ * 2026-12-08)? Off by default: guests pay once at the end (the guide's flow). On (café, fast food):
+ * each QR order is a checkout — paid by KHQR / ABA Pay, or held until staff take cash or card.
+ */
+export const guestsPayFirst = (outlet: { guestPayFirst?: boolean | null }) =>
+     outlet.guestPayFirst === true

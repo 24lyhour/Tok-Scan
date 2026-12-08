@@ -250,3 +250,25 @@ export async function closeVisit(
      }
      return 'closed'
 }
+
+/**
+ * A bill was just paid in full: the visit ends — unless the kitchen still has orders of it (paid
+ * first, or one that slipped in). Then it stays open, and "Bill requested" with the guest's chosen
+ * method is cleared: the next order is its own checkout (decided 2026-12-08).
+ */
+export async function endPaidVisit(
+     payload: Payload,
+     session: TableSession,
+     closer: Closer,
+): Promise<'closed' | 'open'> {
+     if ((await closeVisit(payload, session, closer)) === 'closed') return 'closed'
+     await payload.update({
+          collection: 'table-sessions',
+          id: session.id,
+          data: { status: 'open', billMethod: null },
+          depth: 0,
+          overrideAccess: true,
+          context: SERVER_WRITE,
+     })
+     return 'open'
+}

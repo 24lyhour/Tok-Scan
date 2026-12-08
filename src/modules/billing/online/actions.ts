@@ -5,26 +5,24 @@ import { getPayload, type Payload } from 'payload'
 
 import { findTableEntry } from '@/modules/ordering'
 import {
-     ABA_CALLBACK_PATH,
+     abaFakeMode,
      type CheckoutPaymentStatus,
      closeAbaTransaction,
-     createAbaPurchase,
+     fakeSettle,
+     guestPaymentsOf,
      loadAbaAccount,
-     newAbaTranId,
-     ONLINE_PAYMENT_MINUTES,
 } from '@/modules/payment-methods'
 import { getPublicOrigin } from '@/modules/tenancy'
 import type { TableSession } from '@/payload-types'
 import { relationId } from '@/shared/lib/payload'
 
-import { billKeyOf } from '../logic/bill'
-import { loadVisitBill } from '../server/bill'
 import { findGuestVisit } from '../server/guest-visit'
 import { visitLink } from '../server/visit-link'
 import type { BillingErrorCode } from '../validation/errors'
 import { onlinePaySchema } from '../validation/billing.schema'
 import { findPendingCheckout } from './server/checkout'
 import { settleCheckout } from './server/settle'
+import { startCheckout } from './server/start'
 
 type Fail = { ok: false; error: BillingErrorCode }
 
@@ -35,6 +33,8 @@ async function guestVisit(input: unknown): Promise<
             payload: Payload
             entry: Extract<Awaited<ReturnType<typeof findTableEntry>>, { kind: 'ok' }>
             session: TableSession
+            ref: { org: string; table: string; key: string; lang?: string }
+            method: 'khqr'
        }
      | Fail
 > {
@@ -46,94 +46,46 @@ async function guestVisit(input: unknown): Promise<
      if (entry.kind !== 'ok') return { ok: false, error: 'invalidTable' }
      const session = await findGuestVisit(payload, entry, v)
      if (!session) return { ok: false, error: 'nothingToPay' }
-     return { ok: true, payload, entry, session }
+     return {
+          ok: true,
+          payload,
+          entry,
+          session,
+          ref: { org, table, key, lang: parsed.data.lang },
+          method: parsed.data.method ?? 'khqr',
+     }
 }
 
-export type StartOnlineResult = { ok: true; link: string } | Fail
+export type StartOnlineResult = { ok: true; link: string; deeplink: string | null } | Fail
 
 /**
- * The guest's "Pay with KHQR / ABA" (Module 4 spec §1, guide S08 → S09): asks ABA PayWay for a
- * KHQR code and an ABA Mobile link for what is served and not paid yet. While one is waiting, a
- * second tap gets the same one (never pay twice). Returns this phone's private link to the bill,
- * where the QR shows and, once ABA confirms, the receipt. Public: the table's QR link is the key.
+ * The guest's ABA KHQR (Module 4 spec §1, guide S08 → S09): the shared startCheckout asks ABA
+ * PayWay for the QR and the ABA Mobile link. Returns this phone's private link to the bill, where
+ * the QR shows and, once ABA confirms, the receipt — and the ABA Mobile link (opened at once on a
+ * phone). Public: the table's QR link is the key.
  */
 export async function startOnlinePayment(input: unknown): Promise<StartOnlineResult> {
      const found = await guestVisit(input)
      if (!found.ok) return found
      const { payload, entry, session } = found
      const link = visitLink(payload.secret, session.id)
-     try {
-          if (await findPendingCheckout(payload, session.id)) return { ok: true, link }
-          const { organization, outlet } = entry
-          const account = await loadAbaAccount(payload, organization.id)
-          if (!account) return { ok: false, error: 'onlineOff' }
-          const bill = await loadVisitBill(
-               payload,
-               { organizationId: organization.id, outletId: outlet.id },
-               session,
-               'en',
-               { overrideAccess: true },
-          )
-          if (bill.state === 'inProgress') return { ok: false, error: 'notReady' }
-          const amount = bill.payTotals.total
-          if (bill.state === 'empty' || amount <= 0) {
-               return { ok: false, error: bill.invoices.length ? 'alreadyPaid' : 'nothingToPay' }
-          }
-
-          const now = new Date()
-          const orderIds = bill.billable.map((o) => o.id)
-          // Saved first, so a second tap meanwhile finds it; the QR is added once ABA answers
-          const checkout = await payload.create({
-               collection: 'checkout-payments',
-               data: {
-                    tenant: organization.id,
-                    outlet: outlet.id,
-                    session: session.id,
-                    orders: orderIds,
-                    billKey: billKeyOf(orderIds),
-                    tranId: newAbaTranId(),
-                    amount,
-                    status: 'pending',
-                    expiresAt: new Date(
-                         now.getTime() + ONLINE_PAYMENT_MINUTES * 60_000,
-                    ).toISOString(),
-               },
-               depth: 0,
-               overrideAccess: true,
-          })
-          const answer = await createAbaPurchase(account, {
-               tranId: checkout.tranId,
-               amountUsd: amount,
-               items: bill.lines.map((line) => ({
-                    name: line.name,
-                    quantity: line.quantity,
-                    price: line.quantity ? line.amount / line.quantity : line.amount,
-               })),
-               callbackUrl: new URL(ABA_CALLBACK_PATH, await getPublicOrigin()).toString(),
-               // The owner matches each ABA payment to a table in the ABA portal
-               customFields: { branch: outlet.name, table: entry.table.label },
-          })
-          await payload.update({
-               collection: 'checkout-payments',
-               id: checkout.id,
-               data: answer.ok
-                    ? { qrString: answer.qrString, deeplink: answer.deeplink }
-                    : { status: 'failed', message: answer.message.slice(0, 300) },
-               depth: 0,
-               overrideAccess: true,
-          })
-          if (!answer.ok) {
-               payload.logger.error({
-                    msg: 'Online payment: ABA gave no QR',
-                    reason: answer.message,
-               })
-               return { ok: false, error: 'onlineFailed' }
-          }
-          return { ok: true, link }
-     } catch (error) {
-          payload.logger.error({ err: error, msg: 'Online payment: starting failed' })
-          return { ok: false, error: 'generic' }
-     }
+     if (!guestPaymentsOf(entry.organization)[found.method])
+          return { ok: false, error: 'methodOff' }
+     const { org, table, key, lang } = found.ref
+     const started = await startCheckout(payload, {
+          organization: entry.organization,
+          outlet: entry.outlet,
+          session,
+          tableLabel: entry.table.label,
+          source: 'guest',
+          // After paying in ABA Mobile, back to this phone's bill (the receipt)
+          returnUrl: new URL(
+               `/r/${encodeURIComponent(org)}/t/${encodeURIComponent(table)}/bill?${new URLSearchParams({ k: key, ...(lang ? { lang } : {}), v: link })}`,
+               await getPublicOrigin(),
+          ).toString(),
+     })
+     if (!started.ok) return started
+     return { ok: true, link, deeplink: started.checkout.deeplink || null }
 }
 
 export type OnlineStatusResult = { ok: true; status: CheckoutPaymentStatus | 'none' } | Fail
@@ -179,4 +131,22 @@ export async function cancelOnlinePayment(input: unknown): Promise<OnlineStatusR
           overrideAccess: true,
      })
      return { ok: true, status: 'cancelled' }
+}
+
+/**
+ * LOCAL TESTING ONLY (fake ABA, `ABA_FAKE=1`; refused otherwise): the guest's QR card "Simulate
+ * payment" / "Simulate decline" — the fake bank approves or declines it, then it is settled exactly
+ * as a real confirmation would be.
+ */
+export async function simulateOnlinePayment(
+     input: unknown,
+     outcome: 'approved' | 'declined',
+): Promise<OnlineStatusResult> {
+     if (!abaFakeMode()) return { ok: false, error: 'generic' }
+     const found = await guestVisit(input)
+     if (!found.ok) return found
+     const checkout = await findPendingCheckout(found.payload, found.session.id)
+     if (!checkout) return { ok: true, status: 'none' }
+     fakeSettle(checkout.tranId, outcome === 'approved' ? 'approved' : 'declined')
+     return { ok: true, status: await settleCheckout(found.payload, checkout) }
 }

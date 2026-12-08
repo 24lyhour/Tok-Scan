@@ -1,6 +1,8 @@
 /** What the bill screens send — checked in the server actions (and the cash form). */
 import { z } from 'zod'
 
+import { ONLINE_PAY_METHODS, STAFF_PAY_METHODS } from '@/modules/payment-methods/rules'
+
 import { DRAWER_LIMITS } from '../collections/cash-drawers/constants'
 import { PAYMENT_LIMITS } from '../collections/payments/constants'
 import { CHANGE_MODES } from '../logic/bill'
@@ -51,4 +53,12 @@ export const requestBillSchema = z.object({
 })
 
 /** The guest's online payment (Module 4): the table's QR link, and this phone's bill link `v` */
-export const onlinePaySchema = requestBillSchema.extend({ v: z.string().max(80).optional() })
+export const onlinePaySchema = requestBillSchema.extend({
+     v: z.string().max(80).optional(),
+     lang: z.string().max(8).optional(),
+     /** Pay (guide S08): KHQR or ABA Pay — the same ABA payment, ABA Pay opens ABA Mobile */
+     method: z.enum(ONLINE_PAY_METHODS).optional(),
+})
+
+/** The guest's bill request (guide S08): a staff member comes to take card or cash */
+export const staffPaySchema = requestBillSchema.extend({ method: z.enum(STAFF_PAY_METHODS) })

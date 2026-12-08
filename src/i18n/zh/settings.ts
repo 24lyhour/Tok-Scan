@@ -8,7 +8,7 @@ export const settings: SettingsContent = {
           menu: '顾客菜单',
           service: '厨房与服务',
           shifts: '班次与会计',
-          payments: '在线支付',
+          payments: '支付',
      },
      preview: '在菜单上查看',
      save: '保存更改',
@@ -67,6 +67,11 @@ export const settings: SettingsContent = {
           tablesOn: '开启：POS 显示您的桌台。选择客人的桌台，桌台账单在最后结账。',
           tablesOff:
                '关闭，客人随意就座：POS 不显示桌台。每笔销售都是新销售（堂食或外带），先付款。客人仍可扫描桌台二维码点餐。',
+          guestPay: '顾客付款',
+          guestPayLabel: '顾客先付款，再送厨房',
+          guestPayOn:
+               '开启（咖啡店、快餐）：顾客的扫码订单即为结账。用 KHQR 或 ABA Pay 付款，银行确认后厨房才收到订单。现金或银行卡：订单在 POS 上等待，直到您收款。',
+          guestPayOff: '关闭：顾客点餐、用餐，最后统一付款。所有订单合并为一张账单。',
      },
      shifts: {
           title: '班次与会计',

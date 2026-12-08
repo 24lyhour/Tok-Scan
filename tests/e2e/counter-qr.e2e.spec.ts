@@ -1,0 +1,146 @@
+/**
+ * The counter's customer display and KHQR through ABA PayWay (docs/modules/04-payments.md §4b).
+ * The POS is a till with a code; its customer display shows the order as the cashier rings it up,
+ * the total, ABA's QR while the payment waits, then "Thank you" — on this computer's second screen
+ * (a window in the same browser) and on a tablet (another device: here another browser context,
+ * paired with `/display?till=CODE`). ABA is the dev server's fake bank (`ABA_FAKE=1`, "Simulate
+ * payment").
+ */
+import config from '@payload-config'
+import { expect, test } from '@playwright/test'
+import { getPayload } from 'payload'
+
+import { apiLogin } from '../helpers/api-login'
+import { guestOrders, serve } from '../helpers/billing'
+import {
+     createTestRestaurant,
+     resetTestOwner,
+     testOwner,
+     testRestaurant,
+} from '../helpers/test-owner'
+
+test.describe.configure({ mode: 'serial' })
+
+const tableUrl = `/r/${testRestaurant.slug}/t/T01?k=e2ekey01`
+
+test.beforeAll(async () => {
+     await resetTestOwner()
+     const orgId = await createTestRestaurant()
+     const payload = await getPayload({ config })
+     const category = await payload.create({
+          collection: 'categories',
+          data: { tenant: orgId, name: { en: 'Khmer Classics' } },
+          overrideAccess: true,
+     })
+     // $10: service charge 5% = $0.50, VAT 10% of $10.50 = $1.05 → total $11.55
+     await payload.create({
+          collection: 'products',
+          data: {
+               tenant: orgId,
+               category: category.id,
+               name: { en: 'Fish Amok' },
+               price: 10,
+               status: 'active',
+          },
+          overrideAccess: true,
+     })
+     // ABA PayWay on (the dev server's fake bank answers instead of ABA)
+     await payload.create({
+          collection: 'payment-methods',
+          data: {
+               tenant: orgId,
+               provider: 'aba_payway',
+               merchantId: 'ec000002',
+               apiKey: 'test-api-key',
+               sandbox: true,
+               active: true,
+          },
+          overrideAccess: true,
+     })
+})
+
+test('Customer display: the order live, ABA QR, paid — on the second screen and a tablet', async ({
+     page,
+     browser,
+}) => {
+     const guest = await browser.newPage()
+     await guestOrders(guest, tableUrl)
+     await guest.close()
+
+     await apiLogin(page, testOwner)
+     await serve(page)
+
+     // The POS: a new sale; this device's till code
+     await page.goto('/pos?eat=takeaway')
+     await page.getByRole('button', { name: 'Customer display' }).click()
+     const pair = page.getByRole('dialog', { name: 'Customer display' })
+     const till = (await pair.getByText(/^This till: [A-Z0-9]{6}$/).textContent())!.slice(-6)
+     await expect(
+          pair.getByRole('button', { name: /Second screen on this computer/ }),
+     ).toBeVisible()
+     await expect(pair.getByRole('img', { name: 'A tablet facing the customer' })).toBeVisible()
+     await page.keyboard.press('Escape')
+
+     // The second screen (same browser) and a tablet (another device), both on this till
+     const screen = await page.context().newPage()
+     await screen.goto(`/display?till=${till}`)
+     const tabletContext = await browser.newContext()
+     const tablet = await tabletContext.newPage()
+     await apiLogin(tablet, testOwner)
+     await tablet.goto(`/display?till=${till}`)
+     for (const display of [screen, tablet]) {
+          await expect(display.getByRole('heading', { name: 'Welcome' })).toBeVisible()
+     }
+
+     // Ringing up: each dish shows at once, the total beside it (takeaway: VAT, no service)
+     await page.getByRole('button', { name: 'Add Fish Amok' }).click()
+     for (const display of [screen, tablet]) {
+          const order = display.getByRole('region', { name: 'Your order' })
+          await expect(order.getByText('Fish Amok')).toBeVisible()
+          await expect(order.getByText('New sale · 1 item')).toBeVisible()
+          await expect(display.getByRole('complementary', { name: 'Total' })).toContainText(
+               '$11.00',
+          )
+     }
+
+     // The table's bill: its dishes and total (service charge + VAT)
+     const payload = await getPayload({ config })
+     const { docs } = await payload.find({
+          collection: 'table-sessions',
+          where: {
+               'tenant.slug': { equals: testRestaurant.slug },
+               status: { not_equals: 'closed' },
+          },
+          limit: 1,
+          depth: 0,
+          overrideAccess: true,
+     })
+     await page.goto(`/pos?visit=${docs[0]!.id}`)
+     for (const display of [screen, tablet]) {
+          await expect(display.getByText('Table T01 · 1 item')).toBeVisible()
+          await expect(display.getByRole('complementary', { name: 'Total' })).toContainText(
+               '$11.55',
+          )
+     }
+
+     // Charge → KHQR: ABA's QR instead of "Confirm KHQR", here and on the displays
+     await page.goto(`/pos?visit=${docs[0]!.id}&pay=1`)
+     const pay = page.getByRole('dialog', { name: 'Take payment · Table T01' })
+     await pay.getByRole('radio', { name: 'KHQR' }).click()
+     await expect(pay.getByRole('button', { name: /^Confirm KHQR/ })).toHaveCount(0)
+     await pay.getByRole('button', { name: 'Show ABA QR · $11.55' }).click()
+     await expect(pay.getByRole('img', { name: 'Scan to pay' })).toBeVisible()
+     for (const display of [screen, tablet]) {
+          await expect(display.getByRole('img', { name: 'Scan to pay' })).toBeVisible()
+          await expect(display.getByText('Fish Amok')).toBeVisible()
+     }
+
+     // ABA confirms → paid on the POS (the invoice), "Thank you" on the displays
+     await pay.getByRole('button', { name: 'Simulate payment' }).click()
+     await expect(page.getByText(/^Paid · INV-E2EBST-\d{4}-\d{5}$/)).toBeVisible()
+     for (const display of [screen, tablet]) {
+          await expect(display.getByRole('heading', { name: 'Thank you!' })).toBeVisible()
+          await expect(display.getByText('Payment received · $11.55')).toBeVisible()
+     }
+     await tabletContext.close()
+})

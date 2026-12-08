@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto'
 
 import type { Payload } from 'payload'
 
-import { closeVisit } from '@/modules/ordering'
+import { endPaidVisit } from '@/modules/ordering'
 import {
      type AbaCheck,
      type CheckoutPaymentStatus,
@@ -196,7 +196,7 @@ async function recordPaid(
 
      // Paid: the visit ends (best effort — the money is saved; a visit left open shows Close on the POS)
      try {
-          await closeVisit(payload, session, { by: ONLINE_PAYER, overrideAccess: true })
+          await endPaidVisit(payload, session, { by: ONLINE_PAYER, overrideAccess: true })
      } catch (error) {
           payload.logger.error({ err: error, msg: 'Online payment: closing the paid visit failed' })
      }

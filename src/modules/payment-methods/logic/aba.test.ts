@@ -14,6 +14,7 @@ describe('ABA PayWay purchase', () => {
           callbackUrl: 'https://tok-scan.store/payway/callback',
           minutes: 5,
           customFields: { branch: 'BKK1', table: 'T07' },
+          returnUrl: 'https://tok-scan.store/r/mahob/t/T07/bill?k=abc&v=1.x',
      })
 
      it('sends USD, the KHQR + ABA Mobile option, base64 callback, items and custom fields', () => {
@@ -28,6 +29,14 @@ describe('ABA PayWay purchase', () => {
           )
           expect(decode(fields.items)).toEqual([{ name: 'Fish Amok', quantity: 3, price: 4.33 }])
           expect(decode(fields.custom_fields)).toEqual({ branch: 'BKK1', table: 'T07' })
+          expect(decode(fields.return_deeplink)).toEqual({
+               android_scheme: 'https://tok-scan.store/r/mahob/t/T07/bill?k=abc&v=1.x',
+               ios_scheme: 'https://tok-scan.store/r/mahob/t/T07/bill?k=abc&v=1.x',
+          })
+          // ABA's payment page returns the guest to the same bill
+          expect(fields.continue_success_url).toBe(
+               'https://tok-scan.store/r/mahob/t/T07/bill?k=abc&v=1.x',
+          )
      })
 
      it('signs the fields in ABA’s order (its PHP sample)', () => {
@@ -41,6 +50,8 @@ describe('ABA PayWay purchase', () => {
                     'purchase',
                     'abapay_khqr_deeplink',
                     fields.return_url,
+                    fields.continue_success_url,
+                    fields.return_deeplink,
                     'USD',
                     fields.custom_fields,
                     '5',

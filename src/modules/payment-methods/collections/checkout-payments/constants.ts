@@ -20,3 +20,10 @@ export const CHECKOUT_PAYMENT_LIMITS = {
      tranId: 20,
      message: 300,
 } as const
+
+/**
+ * Who started it: the guest on their phone (their bill), or a cashier at the counter (POS — the QR
+ * shows on the POS and the customer display)
+ */
+export const CHECKOUT_SOURCES = ['guest', 'counter'] as const
+export type CheckoutSource = (typeof CHECKOUT_SOURCES)[number]

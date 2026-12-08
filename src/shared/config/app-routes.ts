@@ -29,6 +29,9 @@ export const APP_ROUTES = {
      orders: '/orders',
      /** Kitchen display (Module 6): the dark 3-column ticket board, full screen (no sidebar) */
      kitchen: '/kitchen',
+     /** Customer display (ABA's POS flow): a second monitor at the counter — the ABA QR the cashier
+      *  shows, big, then "Thank you"; full screen (no sidebar) */
+     customerDisplay: '/display',
      /** Cashier POS (Module 7, guide p.14): tables · bill · take payment; staff orders
       *  (`?visit=` a visit, `?table=` a free table, none = a new sale with no table; `&pay=1` opens Take payment) */
      pos: '/pos',
@@ -69,6 +72,8 @@ export const APP_ROUTES = {
      settingsService: '/settings/service',
      /** Online payment (Module 4): the restaurant's ABA PayWay keys, Test connection, on / off */
      settingsPayments: '/settings/payments',
+     /** Payments (sidebar, Module 4): what guests can choose on their bill — KHQR, ABA Pay, card, cash */
+     payments: '/payments',
      /** Staff (Module 12): the team, Add staff, roles & permissions, staff mode for a device */
      staff: '/staff',
      /** A device in staff mode: the PIN pad (no sidebar) */

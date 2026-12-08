@@ -89,6 +89,7 @@ export interface Config {
     'cash-movements': CashMovement;
     discounts: Discount;
     refunds: Refund;
+    'customer-displays': CustomerDisplay;
     'payment-methods': PaymentMethodSetting;
     'checkout-payments': CheckoutPayment;
     media: Media;
@@ -120,6 +121,7 @@ export interface Config {
     'cash-movements': CashMovementsSelect<false> | CashMovementsSelect<true>;
     discounts: DiscountsSelect<false> | DiscountsSelect<true>;
     refunds: RefundsSelect<false> | RefundsSelect<true>;
+    'customer-displays': CustomerDisplaysSelect<false> | CustomerDisplaysSelect<true>;
     'payment-methods': PaymentMethodsSelect<false> | PaymentMethodsSelect<true>;
     'checkout-payments': CheckoutPaymentsSelect<false> | CheckoutPaymentsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
@@ -292,6 +294,23 @@ export interface Organization {
   menuLanguage?: ('en' | 'km' | 'zh') | null;
   menuShowKhr?: boolean | null;
   /**
+   * Payments (sidebar): what guests can choose on their bill
+   */
+  guestPayments?: {
+    khqr?: boolean | null;
+    card?: boolean | null;
+    cash?: boolean | null;
+    aba?: boolean | null;
+  };
+  /**
+   * Payments (sidebar): what the cashier can take on the POS
+   */
+  posPayments?: {
+    khqr?: boolean | null;
+    card?: boolean | null;
+    cash?: boolean | null;
+  };
+  /**
    * The restaurant's work shifts; a branch can set its own
    */
   shifts?:
@@ -400,6 +419,7 @@ export interface Outlet {
     | null;
   kitchenDisplay?: boolean | null;
   posTables?: boolean | null;
+  guestPayFirst?: boolean | null;
   /**
    * Staff devices (PIN sign-in) of this branch
    */
@@ -595,6 +615,7 @@ export interface TableSession {
   table?: (number | null) | Table;
   type?: ('dine_in' | 'takeaway') | null;
   status: 'open' | 'awaiting_payment' | 'closed';
+  billMethod?: ('card' | 'cash') | null;
   startedAt: string;
   closedAt?: string | null;
   updatedAt: string;
@@ -654,6 +675,7 @@ export interface Order {
   completedAt?: string | null;
   cancelledAt?: string | null;
   paidAt?: string | null;
+  payFirst?: boolean | null;
   businessDay?: string | null;
   shift?: {
     key?: string | null;
@@ -918,6 +940,28 @@ export interface Refund {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "customer-displays".
+ */
+export interface CustomerDisplay {
+  id: number;
+  tenant?: (number | null) | Organization;
+  outlet: number | Outlet;
+  till: string;
+  feed:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  at: number;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payment-methods".
  */
 export interface PaymentMethodSetting {
@@ -949,6 +993,7 @@ export interface CheckoutPayment {
   amount: number;
   status: 'pending' | 'paid' | 'failed' | 'expired' | 'cancelled' | 'duplicate';
   expiresAt: string;
+  source: 'guest' | 'counter';
   qrString?: string | null;
   deeplink?: string | null;
   invoice?: (number | null) | Invoice;
@@ -1065,6 +1110,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'refunds';
         value: number | Refund;
+      } | null)
+    | ({
+        relationTo: 'customer-displays';
+        value: number | CustomerDisplay;
       } | null)
     | ({
         relationTo: 'payment-methods';
@@ -1226,6 +1275,21 @@ export interface OrganizationsSelect<T extends boolean = true> {
   menuTemplate?: T;
   menuLanguage?: T;
   menuShowKhr?: T;
+  guestPayments?:
+    | T
+    | {
+        khqr?: T;
+        card?: T;
+        cash?: T;
+        aba?: T;
+      };
+  posPayments?:
+    | T
+    | {
+        khqr?: T;
+        card?: T;
+        cash?: T;
+      };
   shifts?:
     | T
     | {
@@ -1308,6 +1372,7 @@ export interface OutletsSelect<T extends boolean = true> {
       };
   kitchenDisplay?: T;
   posTables?: T;
+  guestPayFirst?: T;
   staffDevices?:
     | T
     | {
@@ -1492,6 +1557,7 @@ export interface TableSessionsSelect<T extends boolean = true> {
   table?: T;
   type?: T;
   status?: T;
+  billMethod?: T;
   startedAt?: T;
   closedAt?: T;
   updatedAt?: T;
@@ -1536,6 +1602,7 @@ export interface OrdersSelect<T extends boolean = true> {
   completedAt?: T;
   cancelledAt?: T;
   paidAt?: T;
+  payFirst?: T;
   businessDay?: T;
   shift?:
     | T
@@ -1786,6 +1853,19 @@ export interface RefundsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "customer-displays_select".
+ */
+export interface CustomerDisplaysSelect<T extends boolean = true> {
+  tenant?: T;
+  outlet?: T;
+  till?: T;
+  feed?: T;
+  at?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payment-methods_select".
  */
 export interface PaymentMethodsSelect<T extends boolean = true> {
@@ -1815,6 +1895,7 @@ export interface CheckoutPaymentsSelect<T extends boolean = true> {
   amount?: T;
   status?: T;
   expiresAt?: T;
+  source?: T;
   qrString?: T;
   deeplink?: T;
   invoice?: T;

@@ -2,6 +2,7 @@ import type { CollectionConfig } from 'payload'
 
 import { PLAN_TIERS } from '@/modules/core'
 import { defaultLocale, localeCodes } from '@/shared/i18n/locales'
+import { guestPaymentsField, posPaymentsField } from '@/modules/payment-methods/payload'
 import { FREE_MENU_TEMPLATE, MENU_TEMPLATE_IDS } from '@/modules/templates/rules'
 import {
      ADMIN_GROUPS,
@@ -164,6 +165,9 @@ export const Organizations: CollectionConfig = {
                type: 'checkbox',
                defaultValue: true,
           },
+          // Payments (sidebar): what guests can choose on their bill (KHQR, ABA Pay, card, cash)
+          guestPaymentsField,
+          posPaymentsField,
           // Settings → Shifts & accounting: the Sales summary report's shifts and journal codes
           shiftsField("The restaurant's work shifts; a branch can set its own"),
           accountsField,

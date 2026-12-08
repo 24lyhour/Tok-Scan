@@ -7,7 +7,12 @@ import type { CheckoutPayment, PaymentMethodSetting } from '@/payload-types'
 export type { CheckoutPayment, PaymentMethodSetting }
 
 /** Allowed values */
-export type { PaymentProvider } from '../collections/payment-methods/constants'
+export type {
+     GuestPayMethod,
+     PaymentProvider,
+     StaffPayMethod,
+} from '../collections/payment-methods/constants'
+export type { GuestPayments } from '../logic/guest-payments'
 export type { CheckoutPaymentStatus } from '../collections/checkout-payments/constants'
 
 /** Errors and form results */

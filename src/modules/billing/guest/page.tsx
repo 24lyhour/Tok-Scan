@@ -13,7 +13,7 @@ import {
      type GuestParams,
      type GuestSearchParams,
 } from '@/modules/ordering'
-import { abaIsOn } from '@/modules/payment-methods'
+import { abaFakeMode, abaIsOn, guestChoices, guestPaymentsOf } from '@/modules/payment-methods'
 import { qrSvg } from '@/modules/tables/rules'
 import type { Invoice, Payment } from '@/payload-types'
 import { LiveRefresh } from '@/shared/components/live-refresh'
@@ -25,9 +25,9 @@ import { clockAtRestaurant } from '@/shared/lib/time'
 import { type BillLine, billLines, type BillTotals } from '../logic/bill'
 import { loadVisitBill, toBillOrder } from '../server/bill'
 import { findGuestVisit } from '../server/guest-visit'
-import { OnlineQrCard, PayOnlineButton } from '../online/components/pay-online'
+import { OnlineQrCard } from '../online/components/pay-online'
 import { findPendingCheckout } from '../online/server/checkout'
-import { RequestBill } from './components/request-bill'
+import { PaymentChoice } from './components/payment-choice'
 
 export async function guestBillMetadata(props: {
      params: GuestParams
@@ -70,6 +70,8 @@ export async function GuestBillPage({
      const scope = { organizationId: organization.id, outletId: outlet.id }
      const m = getNamespace(locale, 'billing').guest
      const link = one((await searchParams).v)
+     // Picked at the cart's checkout (pay-first): it starts by itself here
+     const picked = one((await searchParams).pay)
 
      const session = await findGuestVisit(payload, entry, link)
      const bill = session
@@ -77,7 +79,9 @@ export async function GuestBillPage({
           : null
      // Paid: the visit's latest invoice and its payments (the receipt; a split payment has one per
      // part) — once nothing is left to pay
-     const invoice = bill && bill.state === 'empty' ? (bill.invoices[0] ?? null) : null
+     // (or, paid first, while the kitchen still has it)
+     const invoice =
+          bill && (bill.state === 'empty' || bill.prepaid) ? (bill.invoices[0] ?? null) : null
      const payments = invoice
           ? (
                  await payload.find({
@@ -95,11 +99,17 @@ export async function GuestBillPage({
           : []
      // Online payment (Module 4): the QR still waiting for the bank, else Pay once all is served
      const checkout = session && !invoice ? await findPendingCheckout(payload, session.id) : null
-     const payOnline =
-          !checkout &&
-          bill?.state === 'ok' &&
-          bill.payTotals.total > 0 &&
-          (await abaIsOn(payload, organization.id))
+     // The guest's payment method (guide S08): what the owner switched on; KHQR / ABA Pay need ABA
+     const choices =
+          bill && !invoice && !checkout
+               ? guestChoices(
+                      guestPaymentsOf(organization),
+                      await abaIsOn(payload, organization.id),
+                 )
+               : []
+     const onlineReady = bill?.state === 'ok' && bill.payTotals.total > 0
+     const requestedWith =
+          bill?.session.status === 'awaiting_payment' ? (bill.session.billMethod ?? null) : null
      const guestRef = { org, table: label, tableKey: key, lang: locale, link }
      const rate = outlet.currency?.exchangeRate ?? 0
      const languageHref = (to: Locale) =>
@@ -127,6 +137,7 @@ export async function GuestBillPage({
                          {invoice && bill ? (
                               <Receipt
                                    m={m}
+                                   paidFirst={bill.prepaid}
                                    locale={locale}
                                    restaurant={organization.name}
                                    branch={outlet.name}
@@ -181,10 +192,8 @@ export async function GuestBillPage({
                                    qrSvg={await qrSvg(checkout.qrString)}
                                    deeplink={checkout.deeplink ?? null}
                                    expiresAt={checkout.expiresAt}
+                                   fake={abaFakeMode()}
                               />
-                         )}
-                         {payOnline && (
-                              <PayOnlineButton {...guestRef} amount={money(bill.payTotals.total)} />
                          )}
                          {!invoice &&
                               !checkout &&
@@ -204,23 +213,22 @@ export async function GuestBillPage({
                                                        {m.requested}
                                                   </h2>
                                                   <p className="mt-1 text-sm text-ink-2">
-                                                       {m.requestedBody}
+                                                       {requestedWith
+                                                            ? m.requestedWith[requestedWith]
+                                                            : m.requestedBody}
                                                   </p>
                                              </section>
-                                        ) : (
-                                             <div className="space-y-2">
-                                                  <RequestBill
-                                                       org={org}
-                                                       table={label}
-                                                       tableKey={key}
-                                                       lang={locale}
-                                                       secondary={payOnline}
-                                                  />
-                                                  <p className="text-center text-xs text-ink-2">
-                                                       {m.requestHint}
-                                                  </p>
-                                             </div>
-                                        )}
+                                        ) : null}
+                                        <PaymentChoice
+                                             {...guestRef}
+                                             choices={choices}
+                                             amount={
+                                                  onlineReady ? money(bill.payTotals.total) : null
+                                             }
+                                             onlineReady={onlineReady}
+                                             requested={requestedWith}
+                                             autoPay={choices.find((c) => c === picked)}
+                                        />
                                    </>
                               )}
                     </main>
@@ -322,8 +330,11 @@ function Receipt({
      payments,
      lines,
      methods,
+     paidFirst = false,
 }: {
      m: GuestCopy
+     /** Paid before the kitchen (pay-first): it is being prepared now */
+     paidFirst?: boolean
      locale: Locale
      restaurant: string
      branch: string
@@ -348,7 +359,9 @@ function Receipt({
                          {m.paidTitle}
                     </h1>
                     <p className="tabular mt-1 text-3xl font-bold">{money(invoice.total)}</p>
-                    <p className="mt-1 text-sm text-white/80">{m.paidBody}</p>
+                    <p className="mt-1 text-sm text-white/80">
+                         {paidFirst ? m.paidFirstBody : m.paidBody}
+                    </p>
                </section>
                <section
                     aria-labelledby="receipt-title"

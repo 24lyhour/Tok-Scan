@@ -10,10 +10,12 @@ import {
      profileOf,
      todayAtRestaurant,
 } from '@/modules/templates'
+import { abaIsOn, guestChoices, guestPaymentsOf } from '@/modules/payment-methods'
 import { OUTLET_DEFAULTS } from '@/modules/tenancy/rules'
 import { interpolate } from '@/shared/i18n/format'
 import { getLocaleConfig } from '@/shared/i18n/locales'
 
+import { guestsPayFirst } from '../logic/kitchen'
 import { taxSettingsOf } from '../logic/totals'
 import { loadTableMenu } from '../server/table-menu'
 import { loadTableOrders } from '../server/table-orders'
@@ -58,6 +60,7 @@ export async function GuestTablePage({
           preview,
           realHref,
           ordersHref,
+          billHref,
           languageHref,
      } = await guestEntry(params, searchParams)
      if (entry.kind === 'notFound') notFound()
@@ -84,9 +87,14 @@ export async function GuestTablePage({
           }),
      ])
      const tableName = interpolate(m.guest.table, { label: table.label })
+     // Pay first (Settings → Kitchen & service): the cart's checkout offers what the owner allows
+     const payFirst = guestsPayFirst(outlet)
+     const payChoices = payFirst
+          ? guestChoices(guestPaymentsOf(organization), await abaIsOn(payload, organization.id))
+          : []
 
      return (
-          <TranslationsProvider namespaces={['ordering', 'common']} locale={locale}>
+          <TranslationsProvider namespaces={['ordering', 'common', 'billing']} locale={locale}>
                {/* A preview's cart never mixes with a real guest's on the same phone */}
                <CartProvider
                     storageKey={`tok-cart${preview ? '-preview' : ''}:${org}:${label}:${key}`}
@@ -143,6 +151,9 @@ export async function GuestTablePage({
                               table={{ org, label, key, name: tableName }}
                               taxes={taxSettingsOf(outlet.taxes)}
                               ordersHref={`${ordersHref}&placed={number}`}
+                              billHref={billHref}
+                              payFirst={payFirst}
+                              payChoices={payChoices}
                               preview={preview}
                          />
                     </div>

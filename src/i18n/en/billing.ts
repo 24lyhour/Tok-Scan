@@ -16,8 +16,6 @@ export type BillingContent = {
           total: string
           /** `{amount}` (KHR …) `{rate}` */
           riel: string
-          request: string
-          requestHint: string
           requested: string
           requestedBody: string
           inProgress: string
@@ -26,6 +24,8 @@ export type BillingContent = {
           orderMore: string
           paidTitle: string
           paidBody: string
+          /** Paid before the kitchen (pay-first branch) */
+          paidFirstBody: string
           receipt: string
           invoice: string
           date: string
@@ -36,8 +36,19 @@ export type BillingContent = {
           refunded: string
           paid: string
           /** Online payment (Module 4): `{amount}` */
-          payOnline: string
-          payOnlineHint: string
+          /** The payment method chooser (guide S08) */
+          chooseTitle: string
+          amountToPay: string
+          fastest: string
+          /** The methods' names as guests see them (ABA PayWay's guideline wording) */
+          choiceNames: { khqr: string; card: string; cash: string }
+          choiceHints: { khqr: string; card: string; cash: string }
+          payNow: string
+          callStaff: { card: string; cash: string }
+          onlineNotReady: string
+          orPayOnline: string
+          /** "Bill requested": what the guest chose */
+          requestedWith: { card: string; cash: string }
           scanTitle: string
           /** `{time}` m:ss */
           expiresIn: string
@@ -48,6 +59,10 @@ export type BillingContent = {
           secured: string
           lateCheck: string
           failed: string
+          /** Local testing only (fake ABA) */
+          fakeTitle: string
+          fakePay: string
+          fakeDecline: string
      }
      /** Staff: /billing (guide p.11 + p.14) */
      desk: {
@@ -55,6 +70,8 @@ export type BillingContent = {
           intro: string
           tables: string
           requested: string
+          /** The guest chose card / cash on their phone (guide S08) */
+          requestedWith: { card: string; cash: string }
           dining: string
           /** `{label}` */
           table: string
@@ -212,6 +229,8 @@ export type BillingContent = {
           showSales: string
           fullScreen: string
           exitFullScreen: string
+          /** Opens /display for the counter's external monitor */
+          customerDisplay: string
           newSale: string
           newSaleHint: string
           /** New sale, Dining tab: no table, eats here */
@@ -282,6 +301,8 @@ export type BillingContent = {
           /** A paid order with no table, still cooking */
           prepaid: string
           prepaidNote: string
+          /** A table's order paid first (pay-first branch) */
+          prepaidTableNote: string
           payFirst: string
           /** `{name}` — nothing left to pay */
           close: string
@@ -450,6 +471,47 @@ export type BillingContent = {
           reprint: string
           notFound: string
      }
+     /** KHQR through ABA PayWay on the POS (ABA's POS flow) */
+     counterQr: {
+          hint: string
+          /** `{amount}` */
+          show: string
+          starting: string
+          waiting: string
+          dontPayTwice: string
+          cancel: string
+          fullScreen: string
+          closeFullScreen: string
+          customerDisplay: string
+          /** The QR ended without being paid */
+          ended: { failed: string; expired: string; cancelled: string; duplicate: string }
+     }
+     /** The customer display (/display) */
+     display: {
+          metaTitle: string
+          fullScreen: string
+          welcome: string
+          idle: string
+          thanks: string
+          /** `{amount}` */
+          paid: string
+          /** The ticket's heading while the cashier rings items up */
+          yourOrder: string
+          /** `{count}` items: one / other */
+          items: PluralForms
+          seeYou: string
+     }
+     /** The POS's Customer display dialog: this computer's second screen, or a tablet */
+     displayPair: {
+          here: string
+          hereHint: string
+          tablet: string
+          tabletHint: string
+          /** `{code}` */
+          till: string
+          copy: string
+          copied: string
+     }
      methods: { cash: string; khqr: string; aba: string; card: string; other: string }
      errors: Record<BillingErrorCode, string>
 }
@@ -465,8 +527,6 @@ export const billing: BillingContent = {
           vat: 'VAT',
           total: 'Total',
           riel: '≈ {amount} @ {rate}',
-          request: 'Request bill',
-          requestHint: 'A staff member will come to your table to take payment.',
           requested: 'Bill requested',
           requestedBody: 'A staff member is on the way. You can pay in cash.',
           inProgress:
@@ -476,6 +536,7 @@ export const billing: BillingContent = {
           orderMore: 'Order more',
           paidTitle: 'Payment successful',
           paidBody: 'Thank you for dining with us!',
+          paidFirstBody: 'The kitchen is preparing your order now. Track it in My orders.',
           receipt: 'Receipt',
           invoice: 'Invoice',
           date: 'Date',
@@ -485,8 +546,27 @@ export const billing: BillingContent = {
           discount: 'Discount',
           refunded: 'Refunded',
           paid: 'Paid',
-          payOnline: 'Pay {amount} · KHQR / ABA',
-          payOnlineHint: 'ABA Mobile or any KHQR bank app',
+          chooseTitle: 'Payment method',
+          amountToPay: 'Amount to pay',
+          fastest: 'Fastest',
+          choiceNames: {
+               khqr: 'ABA KHQR',
+               card: 'Credit/Debit Card',
+               cash: 'Cash',
+          },
+          choiceHints: {
+               khqr: 'Scan to pay with any banking app',
+               card: 'A staff member brings the card machine',
+               cash: 'A staff member comes to your table',
+          },
+          payNow: 'Pay {amount}',
+          callStaff: { card: 'Call staff · pay by card', cash: 'Call staff · pay in cash' },
+          onlineNotReady: 'ABA KHQR opens once everything is served.',
+          orPayOnline: 'Or pay now in your banking app',
+          requestedWith: {
+               card: 'A staff member is on the way with the card machine.',
+               cash: 'A staff member is on the way. Please have cash ready.',
+          },
           scanTitle: 'Scan to pay',
           expiresIn: 'Expires in {time}',
           waiting: 'Waiting for payment…',
@@ -497,12 +577,16 @@ export const billing: BillingContent = {
           secured: 'Secured · confirmed by your bank only',
           lateCheck: 'This code has run out. Still checking with your bank…',
           failed: 'The bank didn’t accept this payment. Try again, or ask a staff member.',
+          fakeTitle: 'Local test · fake ABA (no money)',
+          fakePay: 'Simulate payment',
+          fakeDecline: 'Simulate decline',
      },
      desk: {
           metaTitle: 'Billing',
           intro: 'Today’s paid invoices with their payment method. Refund here when a guest returns a dish or was charged too much.',
           tables: 'Tables to pay',
           requested: 'Bill requested',
+          requestedWith: { card: 'Bill requested · Card', cash: 'Bill requested · Cash' },
           dining: 'Dining',
           table: 'Table {label}',
           item: 'Item',
@@ -652,6 +736,7 @@ export const billing: BillingContent = {
           showSales: 'Show open sales',
           fullScreen: 'Full screen',
           exitFullScreen: 'Exit full screen',
+          customerDisplay: 'Customer display',
           newSale: 'New sale',
           newSaleHint: 'No table · its own bill, no service charge, paid first',
           newSaleDiningHint: 'No table · eats here, its own bill, paid first',
@@ -714,6 +799,8 @@ export const billing: BillingContent = {
           closed: '{name} closed',
           prepaid: 'Paid · in the kitchen',
           prepaidNote: 'Paid. It closes by itself once the kitchen marks it served.',
+          prepaidTableNote:
+               'Paid. The kitchen has it. Once it’s served, close the table when the guests leave.',
           payFirst: 'Pay first: no table, so the customer pays now, while it cooks.',
           closeHint: 'The table closes by itself once paid (balance $0.00).',
      },
@@ -898,7 +985,46 @@ export const billing: BillingContent = {
           reprint: 'Receipt',
           notFound: 'This invoice was not found.',
      },
-     methods: { cash: 'Cash', khqr: 'KHQR', aba: 'ABA Pay', card: 'Card', other: 'Other' },
+     counterQr: {
+          hint: 'ABA makes a QR for this bill. The customer scans it with any bank app; the sale turns paid by itself once ABA confirms.',
+          show: 'Show ABA QR · {amount}',
+          starting: 'Asking ABA for the QR…',
+          waiting: 'Waiting for the customer to pay…',
+          dontPayTwice: 'Never take a second payment while this QR is waiting.',
+          cancel: 'Cancel QR',
+          fullScreen: 'Full screen',
+          closeFullScreen: 'Close',
+          customerDisplay: 'Customer display',
+          ended: {
+               failed: 'ABA declined the payment. Show a new QR or take another method.',
+               expired: 'The QR ran out unpaid. Show a new QR to try again.',
+               cancelled: 'QR cancelled. Take another method, or show a new QR.',
+               duplicate:
+                    'This bill was already paid another way. Refund the ABA payment in your ABA portal.',
+          },
+     },
+     display: {
+          metaTitle: 'Customer display',
+          fullScreen: 'Full screen',
+          welcome: 'Welcome',
+          idle: 'Your total and the payment QR appear here.',
+          thanks: 'Thank you!',
+          paid: 'Payment received · {amount}',
+          yourOrder: 'Your order',
+          seeYou: 'See you again soon',
+          items: { one: '{count} item', other: '{count} items' },
+     },
+     displayPair: {
+          here: 'Second screen on this computer',
+          hereHint: 'Opens on the external monitor next to this POS.',
+          tablet: 'A tablet facing the customer',
+          tabletHint:
+               'On the tablet, sign in as the owner or a cashier, then scan this code or open the link.',
+          till: 'This till: {code}',
+          copy: 'Copy link',
+          copied: 'Link copied',
+     },
+     methods: { cash: 'Cash', khqr: 'KHQR', aba: 'ABA KHQR', card: 'Card', other: 'Other' },
      errors: {
           generic: 'Something went wrong. Please try again.',
           notReady:
@@ -931,6 +1057,7 @@ export const billing: BillingContent = {
           onlinePending:
                'The guest is paying online. Wait a moment, or ask them to tap Change method.',
           onlineOff: 'Online payment isn’t available here. Please ask a staff member.',
+          methodOff: 'This payment method isn’t available here. Please choose another.',
           onlineFailed: 'We couldn’t start the payment. Please try again, or ask a staff member.',
      },
 }

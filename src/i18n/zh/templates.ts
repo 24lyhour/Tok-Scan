@@ -75,6 +75,8 @@ export const templates: TemplatesContent = {
      },
      guest: {
           soldOut: '已售罄',
+          /** A dish with options (size, spice…): which, before the guest taps + */
+          options: '可选：{names}',
           minutes: '{count} 分钟',
           badges: { signature: '招牌菜', bestseller: '热销' },
           categories: '菜单分类',

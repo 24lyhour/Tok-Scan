@@ -31,6 +31,11 @@ import * as migration_20261204_100731_drawer_handover from './20261204_100731_dr
 import * as migration_20261207_081537_branch_prices from './20261207_081537_branch_prices';
 import * as migration_20261207_093315_handover_added from './20261207_093315_handover_added';
 import * as migration_20261208_015646_online_payments from './20261208_015646_online_payments';
+import * as migration_20261208_050025_guest_payment_methods from './20261208_050025_guest_payment_methods';
+import * as migration_20261208_052652_guest_pay_first from './20261208_052652_guest_pay_first';
+import * as migration_20261208_073405_counter_qr from './20261208_073405_counter_qr';
+import * as migration_20261208_083918_customer_displays from './20261208_083918_customer_displays';
+import * as migration_20261208_084518_pos_payments from './20261208_084518_pos_payments';
 
 export const migrations = [
   {
@@ -196,6 +201,31 @@ export const migrations = [
   {
     up: migration_20261208_015646_online_payments.up,
     down: migration_20261208_015646_online_payments.down,
-    name: '20261208_015646_online_payments'
+    name: '20261208_015646_online_payments',
+  },
+  {
+    up: migration_20261208_050025_guest_payment_methods.up,
+    down: migration_20261208_050025_guest_payment_methods.down,
+    name: '20261208_050025_guest_payment_methods',
+  },
+  {
+    up: migration_20261208_052652_guest_pay_first.up,
+    down: migration_20261208_052652_guest_pay_first.down,
+    name: '20261208_052652_guest_pay_first',
+  },
+  {
+    up: migration_20261208_073405_counter_qr.up,
+    down: migration_20261208_073405_counter_qr.down,
+    name: '20261208_073405_counter_qr',
+  },
+  {
+    up: migration_20261208_083918_customer_displays.up,
+    down: migration_20261208_083918_customer_displays.down,
+    name: '20261208_083918_customer_displays',
+  },
+  {
+    up: migration_20261208_084518_pos_payments.up,
+    down: migration_20261208_084518_pos_payments.down,
+    name: '20261208_084518_pos_payments'
   },
 ];

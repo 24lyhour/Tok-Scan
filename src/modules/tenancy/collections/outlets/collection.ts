@@ -165,6 +165,14 @@ export const Outlets: CollectionConfig = {
                defaultValue: true,
           },
           {
+               // Guests pay their QR order before the kitchen gets it (café, fast food). Off
+               // (default): they pay once at the end (decision 2026-12-08, Settings → Kitchen &
+               // service)
+               name: 'guestPayFirst',
+               type: 'checkbox',
+               defaultValue: false,
+          },
+          {
                // Staff mode (Module 12): raising the epoch signs out every staff device of the branch
                name: 'staffDevices',
                type: 'group',

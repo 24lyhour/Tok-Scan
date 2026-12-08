@@ -324,7 +324,9 @@ export function VisitList({
                          ) : t.requested ? (
                               <>
                                    <BellRing aria-hidden className="size-3" />
-                                   {desk.requested}
+                                   {t.requestedWith
+                                        ? desk.requestedWith[t.requestedWith]
+                                        : desk.requested}
                               </>
                          ) : (
                               desk.dining

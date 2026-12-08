@@ -130,6 +130,9 @@ export const Orders: CollectionConfig = {
           // When its bill was paid (Billing, Module 3). An order paid before it is served (an order
           // with no table pays first) is Completed as soon as it is served
           { name: 'paidAt', type: 'date', access: serverOnly },
+          // A guest's QR order at a pay-first branch (decided 2026-12-08): the kitchen gets it only
+          // once it is paid, as an order with no table
+          { name: 'payFirst', type: 'checkbox', defaultValue: false, access: serverOnly },
           // Sales summary: the business day ("2026-12-02") and shift it was placed in, set once by
           // stampShift from the branch's shifts at that moment (a night shift's 02:00 order counts
           // in the day the shift started)

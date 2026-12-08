@@ -28,6 +28,7 @@ import {
      PAYMENT_LIMITS,
 } from '../../collections/payments/constants'
 import { cashPair } from '../../drawer/components/drawer-ui'
+import { CounterQrPanel } from './counter-qr'
 import {
      CHANGE_MODES,
      cashChange,
@@ -42,6 +43,14 @@ import {
 import { KEYPAD_KEYS, pressKey, pressRielKey } from '../../logic/keypad'
 import type { SplitPart } from '../../validation/billing.schema'
 import { takePayment } from '../actions'
+
+/** One row of method buttons, however many are switched on */
+const METHOD_COLUMNS: Record<number, string> = {
+     1: 'grid-cols-1',
+     2: 'grid-cols-2',
+     3: 'grid-cols-3',
+     4: 'grid-cols-4',
+}
 
 const ICON: Record<CounterMethod, LucideIcon> = {
      cash: Banknote,
@@ -116,6 +125,9 @@ const chip = (on: boolean) =>
  *   drawer has the Riel), dollars, or Riel. Only while the cash drawer is open;
  * - KHQR / card / other: staff check the money arrived (bank app, terminal, wallet), note the
  *   reference if they like (Other: which wallet — required), and confirm.
+ * - KHQR with ABA PayWay on (`abaQr`, decided 2026-12-08): "Show ABA QR" instead — ABA makes a
+ *   QR for the bill, the customer scans it (here, full screen, or on the customer display) and the
+ *   sale turns paid by itself once ABA confirms. Not for a split part (those are confirmed by hand).
  * - **Split payment** (decided 2026-12-04): add KHQR / card / other parts, each with its amount;
  *   the last payment (cash with its change, or any method) pays what is left. All of it is saved
  *   at once on Confirm (one invoice, one payment per part) — nothing is kept before.
@@ -127,6 +139,8 @@ export function PaymentPanel({
      drawerOpen,
      rielInDrawer,
      onPaid,
+     abaQr = null,
+     methods = COUNTER_METHODS,
 }: {
      sessionId: number
      total: number
@@ -138,6 +152,10 @@ export function PaymentPanel({
      rielInDrawer: number
      /** Once paid (the POS shows "Paid" with Print receipt); else the page reloads */
      onPaid?: (paid: { invoice: string }) => void
+     /** ABA PayWay is on: KHQR shows ABA's QR, confirmed by ABA (who is paid; fake = local test) */
+     abaQr?: { payee: string; fake: boolean } | null
+     /** The methods switched on for the POS (Payments (sidebar)); Other is always there */
+     methods?: readonly CounterMethod[]
 }) {
      const { m } = useTranslations('billing')
      const copy = m.desk
@@ -160,8 +178,9 @@ export function PaymentPanel({
      useEffect(() => forgetOldDrafts(), [])
      // Over the defaults: a draft saved by an older version still works
      const draft: Draft = { ...EMPTY_DRAFT, ...saved }
-     const { method, received, receivedKhr, field, picked, reference, splitOn, partAmount, ways } =
-          draft
+     const { received, receivedKhr, field, picked, reference, splitOn, partAmount, ways } = draft
+     // The method picked (a draft's, switched off since: the first one on)
+     const method = methods.includes(draft.method) ? draft.method : (methods[0] ?? 'other')
      const setMethod = (v: CounterMethod) => patch({ method: v })
      const setReceived = (v: string) => patch({ received: v })
      const setReceivedKhr = (v: string) => patch({ receivedKhr: v })
@@ -194,6 +213,8 @@ export function PaymentPanel({
      const rielShort = change !== null && change.khr > rielAvailable
      const money = (v: number) => formatMoney(v, 'USD', { cents: true })
      const cash = method === 'cash'
+     // KHQR through ABA: ABA confirms it, not the cashier (the whole bill, not a split part)
+     const abaFlow = abaQr !== null && method === 'khqr' && !splitOn && parts.length === 0
      const ready =
           due > 0 &&
           (cash
@@ -271,6 +292,14 @@ export function PaymentPanel({
                router.refresh()
           })
 
+     // Paid through ABA's QR: the same as a confirmed payment
+     const paidByAba = (invoice: string) => {
+          clearDraft()
+          if (onPaid) onPaid({ invoice })
+          else toast.success(interpolate(copy.paid, { invoice }))
+          router.refresh()
+     }
+
      // The keypad types into the field last tapped (cash), or the part's amount (split, KHQR / card / other)
      const press = (key: (typeof KEYPAD_KEYS)[number]) =>
           patch((d) =>
@@ -336,8 +365,12 @@ export function PaymentPanel({
                <h3 id="pay-title" className="sr-only">
                     {copy.pay}
                </h3>
-               <div role="radiogroup" aria-label={copy.method} className="grid grid-cols-4 gap-2">
-                    {COUNTER_METHODS.map((id) => {
+               <div
+                    role="radiogroup"
+                    aria-label={copy.method}
+                    className={cn('grid gap-2', METHOD_COLUMNS[methods.length] ?? 'grid-cols-4')}
+               >
+                    {methods.map((id) => {
                          const Icon = ICON[id]
                          const active = id === method
                          return (
@@ -616,6 +649,14 @@ export function PaymentPanel({
                               {rielShort && <p>{m.errors.notEnoughRiel}</p>}
                          </div>
                     </>
+               ) : abaFlow && abaQr ? (
+                    <CounterQrPanel
+                         sessionId={sessionId}
+                         amount={due}
+                         payee={abaQr.payee}
+                         fake={abaQr.fake}
+                         onPaid={paidByAba}
+                    />
                ) : (
                     <div className="space-y-2">
                          <p className="text-sm text-ink-2">{copy.methodHint[method]}</p>
@@ -677,16 +718,18 @@ export function PaymentPanel({
                          )}
                     </div>
                )}
-               <button
-                    type="button"
-                    disabled={pending || !ready}
-                    onClick={confirm}
-                    className="h-12 w-full rounded-xl bg-brand-700 px-4 text-[0.9375rem] font-semibold text-white hover:bg-brand-800 disabled:opacity-50"
-               >
-                    {pending
-                         ? copy.saving
-                         : interpolate(copy.confirm[method], { amount: money(due) })}
-               </button>
+               {!abaFlow && (
+                    <button
+                         type="button"
+                         disabled={pending || !ready}
+                         onClick={confirm}
+                         className="h-12 w-full rounded-xl bg-brand-700 px-4 text-[0.9375rem] font-semibold text-white hover:bg-brand-800 disabled:opacity-50"
+                    >
+                         {pending
+                              ? copy.saving
+                              : interpolate(copy.confirm[method], { amount: money(due) })}
+                    </button>
+               )}
                <p className="text-center text-xs text-ink-2">{posCopy.closeHint}</p>
           </section>
      )

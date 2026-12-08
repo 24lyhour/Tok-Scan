@@ -12,7 +12,8 @@ export type KitchenTicket = StaffOrder & { table: string }
 
 /**
  * The branch's tickets for the kitchen display: every order of today's business day still in a
- * column (new, cooking, ready) — a takeaway only once paid; never an earlier day's — with its table's label, oldest first (the kitchen cooks in order) — and when they were
+ * column (new, cooking, ready) — one paid first only once paid; never an earlier day's — with its
+ * table's label, oldest first (the kitchen cooks in order) — and when they were
  * read, which the board's timers count from. Read as the signed-in person (access rules apply).
  */
 export async function loadKitchen(
@@ -39,9 +40,9 @@ export async function loadKitchen(
      const labelOf = new Map(tables.docs.map((t) => [t.id, t.label]))
      const tickets = orders
           .filter((o) => columnOf(o.status) !== null)
-          // No table = paid first: the kitchen gets it only once it is paid (nothing is cooked
-          // for a customer who walked away from the counter)
-          .filter((o) => !o.takeaway || o.paidAt !== null)
+          // Paid first (no table, or a pay-first branch's QR order): the kitchen gets it only once
+          // it is paid (nothing is cooked for a guest who walked away)
+          .filter((o) => !o.payFirst || o.paidAt !== null)
           .map((o) => ({ ...o, table: labelOf.get(o.tableId) ?? '' }))
           .sort((a, b) => a.placedAt.localeCompare(b.placedAt))
      return { tickets, syncedAt: Date.now() }

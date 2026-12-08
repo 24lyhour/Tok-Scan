@@ -112,6 +112,12 @@ export function purchaseFields(input: {
      minutes: number
      /** Shown with the transaction in the owner's ABA portal (list, details, export), e.g. branch + table */
      customFields?: Record<string, string>
+     /**
+      * Where ABA sends the guest after paying: ABA Mobile (`return_deeplink`, "mandatory for
+      * mobile") and ABA's payment page (`continue_success_url`). tok-scan has no app, so the guest's
+      * bill page (https) for both
+      */
+     returnUrl?: string
 }): AbaPurchaseFields {
      return {
           req_time: input.reqTime,
@@ -122,12 +128,10 @@ export function purchaseFields(input: {
           items: input.items.length
                ? b64(
                       JSON.stringify(
-                           input.items
-                                .slice(0, 50)
-                                .map((item) => ({
-                                     ...item,
-                                     price: Math.round(item.price * 100) / 100,
-                                })),
+                           input.items.slice(0, 50).map((item) => ({
+                                ...item,
+                                price: Math.round(item.price * 100) / 100,
+                           })),
                       ),
                  )
                : '',
@@ -140,8 +144,16 @@ export function purchaseFields(input: {
           payment_option: 'abapay_khqr_deeplink',
           return_url: b64(input.callbackUrl),
           cancel_url: '',
-          continue_success_url: '',
-          return_deeplink: '',
+          // ABA's own payment page (checkout_qr_url) sends the guest back to their bill when paid
+          continue_success_url: input.returnUrl ?? '',
+          return_deeplink: input.returnUrl
+               ? b64(
+                      JSON.stringify({
+                           android_scheme: input.returnUrl,
+                           ios_scheme: input.returnUrl,
+                      }),
+                 )
+               : '',
           currency: 'USD',
           custom_fields: input.customFields ? b64(JSON.stringify(input.customFields)) : '',
           return_params: '',

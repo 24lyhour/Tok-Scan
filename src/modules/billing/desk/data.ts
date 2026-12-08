@@ -11,6 +11,8 @@ import { relationId } from '@/shared/lib/payload'
 
 import type { OrderStatus } from '@/modules/ordering/rules'
 
+import type { StaffPayMethod } from '@/modules/payment-methods/rules'
+
 import type { InvoiceStatus } from '../collections/invoices/constants'
 import type { PaymentMethod } from '../collections/payments/constants'
 import type { BillLine, BillTotals } from '../logic/bill'
@@ -33,6 +35,8 @@ export type DeskTable = {
      /** No table, paid first: the kitchen is still on it (it closes once served) */
      prepaid: boolean
      requested: boolean
+     /** How the guest will pay the staff member (their choice on the phone) */
+     requestedWith: StaffPayMethod | null
      startedAt: string
      orders: number
      /** Its running bill (every order not cancelled) */
@@ -68,7 +72,11 @@ export type DeskBill = {
      short: string
      /** No table, paid first: the kitchen is still on it (it closes once served) */
      prepaid: boolean
+     /** Its orders are paid first (no table, or a pay-first branch's QR orders) */
+     payFirst: boolean
      requested: boolean
+     /** How the guest will pay the staff member (their choice on the phone) */
+     requestedWith: StaffPayMethod | null
      startedAt: string
      /** Its orders not paid yet (each can be voided) */
      orders: { id: number; number: string; status: OrderStatus; total: number }[]
@@ -248,6 +256,7 @@ export async function loadPos(
                     ofSession(s.id).length > 0 &&
                     ofSession(s.id).every((o) => Boolean(o.paidAt)),
                requested: s.status === 'awaiting_payment',
+               requestedWith: s.status === 'awaiting_payment' ? (s.billMethod ?? null) : null,
                startedAt: s.startedAt,
                orders: ofSession(s.id).length,
                total: Math.round(ofSession(s.id).reduce((sum, o) => sum + o.total, 0) * 100) / 100,
@@ -311,7 +320,10 @@ export async function loadPos(
                guestTag: visitBill.orders.find((o) => o.guestTag)?.guestTag ?? '',
                short: visitBill.orders[0]?.number.slice(-4) ?? shortOf(chosen.id),
                prepaid: visitBill.prepaid,
+               payFirst: visitBill.payFirst,
                requested: chosen.status === 'awaiting_payment',
+               requestedWith:
+                    chosen.status === 'awaiting_payment' ? (chosen.billMethod ?? null) : null,
                startedAt: chosen.startedAt,
                // Paid ones are off the bill (paid first, still cooking: a refund, not a void)
                orders: visitBill.orders

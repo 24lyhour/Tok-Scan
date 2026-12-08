@@ -75,6 +75,8 @@ export const templates: TemplatesContent = {
      },
      guest: {
           soldOut: 'អស់ពីស្តុក',
+          /** A dish with options (size, spice…): which, before the guest taps + */
+          options: 'ជម្រើស៖ {names}',
           minutes: '{count} នាទី',
           badges: { signature: 'ពិសេសរបស់ហាង', bestseller: 'លក់ដាច់ជាងគេ' },
           categories: 'ប្រភេទម៉ឺនុយ',

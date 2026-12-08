@@ -42,6 +42,15 @@ export type OrderingContent = {
           vat: string
           estimated: string
           payLater: string
+          /** A pay-first branch (decided 2026-12-08): the cart is a checkout */
+          payFirstHint: string
+          checkout: string
+          checkoutTitle: string
+          backToCart: string
+          summary: string
+          /** A held order (pay-first): not in the kitchen until paid */
+          waitingPayment: string
+          payNow: string
           send: string
           confirmTitle: string
           confirmBody: string
@@ -267,6 +276,13 @@ export const ordering: OrderingContent = {
           vat: 'VAT {percent}%',
           estimated: 'Estimated total',
           payLater: 'You’ll pay once at the end — all your orders join one bill.',
+          payFirstHint: 'Pay first: the kitchen starts as soon as your payment is confirmed.',
+          checkout: 'Checkout',
+          checkoutTitle: 'Checkout',
+          backToCart: 'Back to cart',
+          summary: 'Your order',
+          waitingPayment: 'Waiting for payment',
+          payNow: 'Pay now',
           send: 'Send order',
           confirmTitle: 'Send order to the kitchen?',
           confirmBody: 'You can’t change it once the kitchen accepts it.',

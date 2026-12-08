@@ -9,7 +9,7 @@ import { expect, type Page, test } from '@playwright/test'
 import { getPayload } from 'payload'
 
 import { apiLogin } from '../helpers/api-login'
-import { openCashDrawer } from '../helpers/billing'
+import { guestOrders, openCashDrawer, serve } from '../helpers/billing'
 import {
      createTestRestaurant,
      resetTestOwner,
@@ -64,64 +64,12 @@ test.beforeAll(async () => {
      })
 })
 
-/**
- * Earlier orders placed 5 minutes ago: the guest anti-spam limit (3 orders per table in 2 minutes)
- * doesn't stop the next test order. The adapter writes the time as given.
- */
-async function olderOrders() {
-     const payload = await getPayload({ config })
-     const { docs } = await payload.find({
-          collection: 'orders',
-          where: { 'tenant.slug': { equals: testRestaurant.slug } },
-          pagination: false,
-          depth: 0,
-          overrideAccess: true,
-     })
-     const earlier = new Date(Date.now() - 5 * 60_000).toISOString()
-     for (const o of docs) {
-          await payload.db.updateOne({
-               collection: 'orders',
-               id: o.id,
-               data: { placedAt: earlier },
-          })
-     }
-}
-
-/** A guest at T01 sends one Fish Amok and lands on their orders */
-async function guestOrders(page: Page) {
-     await olderOrders()
-     await page.goto(tableUrl)
-     await page.getByRole('button', { name: 'Add Fish Amok' }).click()
-     await page.getByRole('button', { name: /View cart/ }).click()
-     await page.getByRole('button', { name: /Send order · / }).click()
-     await page
-          .getByRole('alertdialog', { name: 'Send order to the kitchen?' })
-          .getByRole('button', { name: 'Send order' })
-          .click()
-     await expect(page.getByRole('heading', { name: 'Order placed!' })).toBeVisible()
-}
-
-/** Staff take the table's order through the kitchen display: Accept → Ready → Served */
-async function serve(page: Page, table = 'T01') {
-     await page.goto('/kitchen')
-     const ticket = (column: string) =>
-          page
-               .getByRole('region', { name: column })
-               .getByRole('article', { name: new RegExp(`Table ${table}$`) })
-     await ticket('New orders').getByRole('button', { name: 'Accept' }).click()
-     await ticket('Preparing').getByRole('button', { name: 'Mark ready' }).click()
-     await ticket('Ready to serve').getByRole('button', { name: 'Served' }).click()
-     await expect(page.getByRole('region', { name: 'Ready to serve' })).toContainText(
-          'Nothing waiting to be served',
-     )
-}
-
 test('guest asks for the bill, staff take cash with change, the guest gets the receipt', async ({
      page,
      browser,
 }) => {
      const guest = await browser.newPage()
-     await guestOrders(guest)
+     await guestOrders(guest, tableUrl)
 
      // The guest's bill: totals and Riel; not payable while the dish is still coming
      await guest.getByRole('link', { name: 'View bill' }).click()
@@ -131,7 +79,8 @@ test('guest asks for the bill, staff take cash with change, the guest gets the r
      await expect(guest.getByText(/^≈ .*47,400.* @ 4,100$/)).toBeVisible()
      await expect(guest.getByText(/Some dishes are still on their way/)).toBeVisible()
      await guest.waitForLoadState('networkidle')
-     await guest.getByRole('button', { name: 'Request bill' }).click()
+     // The payment method (guide S08): Cash calls staff to the table
+     await guest.getByRole('button', { name: /^Cash/ }).click()
      await expect(guest.getByRole('heading', { name: 'Bill requested' })).toBeVisible()
      await expect(guest).toHaveURL(/[?&]v=/)
 
@@ -144,8 +93,12 @@ test('guest asks for the bill, staff take cash with change, the guest gets the r
           .click()
      await expect(page).toHaveURL(/\/pos$/)
      const tables = page.getByRole('navigation', { name: 'Tables' })
-     const t01 = tables.getByRole('link', { name: 'Table T01', exact: true })
-     await expect(t01).toContainText('Bill requested')
+     // Open tables sit under the Dine-in chip; the guest asked to pay in cash
+     await tables.getByRole('link', { name: /^Dine-in/ }).click()
+     const t01 = page
+          .getByRole('dialog', { name: 'Dine-in' })
+          .getByRole('link', { name: /Table T01/ })
+     await expect(t01).toContainText('Bill requested · Cash')
      await t01.click()
      await expect(page.getByRole('heading', { name: 'Table T01', exact: true })).toBeVisible()
      await expect(page.getByText('Serve or cancel the remaining orders first.')).toBeVisible()
@@ -224,7 +177,7 @@ test('the Orders page sends the table to the POS with "Take payment"; the keypad
      browser,
 }) => {
      const guest = await browser.newPage()
-     await guestOrders(guest)
+     await guestOrders(guest, tableUrl)
      await guest.close()
 
      await apiLogin(page, testOwner)
@@ -387,7 +340,7 @@ test('Close table by hand only at $0: a visit whose orders were all rejected', a
      browser,
 }) => {
      const guest = await browser.newPage()
-     await guestOrders(guest)
+     await guestOrders(guest, tableUrl)
      await guest.close()
 
      await apiLogin(page, testOwner)
@@ -429,7 +382,7 @@ async function openBill(page: Page) {
 
 test('a 10% discount (who authorised it), then paid by KHQR', async ({ page, browser }) => {
      const guest = await browser.newPage()
-     await guestOrders(guest)
+     await guestOrders(guest, tableUrl)
      await guest.close()
      await apiLogin(page, testOwner)
      await serve(page)
@@ -464,7 +417,7 @@ test('a 10% discount (who authorised it), then paid by KHQR', async ({ page, bro
 
 test('Void an order on the bill: off the bill, with the reason', async ({ page, browser }) => {
      const guest = await browser.newPage()
-     await guestOrders(guest)
+     await guestOrders(guest, tableUrl)
      await guest.close()
      await apiLogin(page, testOwner)
      await openBill(page)
@@ -532,7 +485,7 @@ test('on a staff device, a cashier needs a manager’s PIN for more than 10%', a
      browser,
 }) => {
      const guest = await browser.newPage()
-     await guestOrders(guest)
+     await guestOrders(guest, tableUrl)
      await guest.close()
      await apiLogin(page, testOwner)
      await serve(page)

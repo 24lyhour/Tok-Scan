@@ -1,6 +1,15 @@
 'use client'
 
-import { CheckCircle2, Copy, PlugZap, XCircle } from 'lucide-react'
+import {
+     CheckCircle2,
+     CircleDashed,
+     Copy,
+     Lock,
+     LockOpen,
+     PlugZap,
+     TriangleAlert,
+     XCircle,
+} from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 
@@ -17,6 +26,7 @@ import {
      useActionForm,
 } from '@/shared/components/form'
 import { toast } from '@/shared/components/toast'
+import { cn } from '@/shared/lib/utils'
 import { formatDateTime } from '@/shared/i18n/format'
 import { formValues } from '@/shared/lib/validation'
 
@@ -36,6 +46,8 @@ const secondary =
  * Settings → Payments → ABA PayWay (Module 4, decided 2026-12-07): 1 the keys (merchant ID, API
  * key, sandbox / live) · 2 Test connection · 3 "Guests can pay with ABA" — on only after a
  * successful test. What to give ABA (domain, callback URL) is shown with a Copy button.
+ * Saved keys are LOCKED (shown read-only): changing them takes "Change keys" first, with a warning —
+ * a wrong merchant ID would send guests' payments nowhere, so it is never edited by mistake.
  */
 export function AbaPaywaySettings({
      view,
@@ -53,12 +65,22 @@ export function AbaPaywaySettings({
      const common = useTranslations('common').m
      const copy = m.aba
      const router = useRouter()
+     // Locked once saved; the lock button next to the form unlocks it (and locks it again)
+     const [editing, setEditing] = useState(!view?.merchantId)
+     const locked = !!view && !editing
+     // Locking again puts the saved values back (the boxes are re-drawn)
+     const [formKey, setFormKey] = useState(0)
+     const relock = () => {
+          setEditing(false)
+          setFormKey((k) => k + 1)
+     }
      const form = useActionForm({
           action: saveAbaPayway,
           validate: (data) => validate(abaPaywaySchema, formValues(data)),
           fields: ABA_PAYWAY_FIELDS,
           onSuccess: () => {
                toast.success(common.states.saved)
+               setEditing(false)
                router.refresh()
           },
      })
@@ -94,8 +116,45 @@ export function AbaPaywaySettings({
      return (
           <div className="space-y-5">
                <SettingsSection title={copy.title} note={copy.note}>
-                    <form {...form.formProps} className="space-y-4">
-                         <fieldset disabled={!canEdit} className="space-y-4">
+                    {/* The lock, next to the form: locked = the boxes can't be changed */}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                         <KeysState
+                              state={!view ? 'new' : locked ? 'locked' : 'unlocked'}
+                              copy={copy}
+                         />
+                         {canEdit && (
+                              <button
+                                   type="button"
+                                   // Nothing saved yet: nothing to lock — "Save and lock" does it
+                                   disabled={!view}
+                                   title={!view ? copy.lockAfterSave : undefined}
+                                   onClick={() => (locked ? setEditing(true) : relock())}
+                                   aria-pressed={!locked}
+                                   className={secondary}
+                              >
+                                   {locked ? (
+                                        <LockOpen aria-hidden className="size-4" />
+                                   ) : (
+                                        <Lock aria-hidden className="size-4" />
+                                   )}
+                                   {!view ? copy.lockNew : locked ? copy.change : copy.cancel}
+                              </button>
+                         )}
+                    </div>
+                    <form key={formKey} {...form.formProps} className="space-y-4">
+                         <fieldset
+                              disabled={!canEdit || locked}
+                              className={cn('space-y-4', locked && 'opacity-70')}
+                         >
+                              {view && !locked && (
+                                   <p className="flex items-start gap-2 rounded-xl bg-saffron-50 p-3 text-sm text-ink">
+                                        <TriangleAlert
+                                             aria-hidden
+                                             className="mt-0.5 size-4 shrink-0 text-saffron-600"
+                                        />
+                                        {copy.changeWarning}
+                                   </p>
+                              )}
                               <FormAlert
                                    message={
                                         !form.hasErrors && form.state.formError
@@ -108,35 +167,58 @@ export function AbaPaywaySettings({
                                    label={copy.merchantId}
                                    hint={copy.merchantIdHint}
                                    error={error('merchantId')}
-                                   required
+                                   required={!locked}
                               >
-                                   <input
-                                        id={form.id('merchantId')}
-                                        name="merchantId"
-                                        required
-                                        autoComplete="off"
-                                        defaultValue={view?.merchantId ?? ''}
-                                        aria-invalid={!!error('merchantId')}
-                                        className={inputClass}
-                                   />
+                                   <div className="relative">
+                                        <input
+                                             id={form.id('merchantId')}
+                                             name="merchantId"
+                                             required
+                                             autoComplete="off"
+                                             defaultValue={view?.merchantId ?? ''}
+                                             aria-invalid={!!error('merchantId')}
+                                             className={cn(inputClass, locked && 'pr-10')}
+                                        />
+                                        {locked && <FieldLock />}
+                                   </div>
                               </Field>
                               <Field
                                    id={form.id('apiKey')}
                                    label={copy.apiKey}
-                                   hint={view?.hasKey ? copy.apiKeyKeep : copy.apiKeyHint}
+                                   hint={
+                                        locked
+                                             ? view?.hasKey
+                                                  ? copy.keySaved
+                                                  : copy.keyMissing
+                                             : view?.hasKey
+                                               ? copy.apiKeyKeep
+                                               : copy.apiKeyHint
+                                   }
                                    error={error('apiKey')}
-                                   required={!view?.hasKey}
+                                   required={!locked && !view?.hasKey}
                               >
-                                   <PasswordInput
-                                        id={form.id('apiKey')}
-                                        name="apiKey"
-                                        required={!view?.hasKey}
-                                        autoComplete="new-password"
-                                        placeholder={view?.hasKey ? '••••••••••••' : ''}
-                                        aria-invalid={!!error('apiKey')}
-                                        showLabel={copy.show}
-                                        hideLabel={copy.hide}
-                                   />
+                                   {locked ? (
+                                        <div className="relative">
+                                             <input
+                                                  id={form.id('apiKey')}
+                                                  readOnly
+                                                  value="••••••••••••"
+                                                  className={cn(inputClass, 'pr-10')}
+                                             />
+                                             <FieldLock />
+                                        </div>
+                                   ) : (
+                                        <PasswordInput
+                                             id={form.id('apiKey')}
+                                             name="apiKey"
+                                             required={!view?.hasKey}
+                                             autoComplete="new-password"
+                                             placeholder={view?.hasKey ? '••••••••••••' : ''}
+                                             aria-invalid={!!error('apiKey')}
+                                             showLabel={copy.show}
+                                             hideLabel={copy.hide}
+                                        />
+                                   )}
                               </Field>
                               <SwitchRow
                                    name="sandbox"
@@ -144,12 +226,30 @@ export function AbaPaywaySettings({
                                    hint={copy.sandboxHint}
                                    initial={view?.sandbox ?? true}
                               />
-                              <SubmitButton
-                                   pending={form.pending}
-                                   disabled={!form.ready}
-                                   label={copy.save}
-                                   pendingLabel={copy.saving}
-                              />
+                              {locked ? (
+                                   <p className="flex items-start gap-2 text-xs text-ink-3">
+                                        <Lock aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                                        {copy.lockedNote}
+                                   </p>
+                              ) : (
+                                   <>
+                                        {!view && (
+                                             <p className="flex items-start gap-2 text-xs text-ink-3">
+                                                  <Lock
+                                                       aria-hidden
+                                                       className="mt-0.5 size-3.5 shrink-0"
+                                                  />
+                                                  {copy.lockAfterSave}
+                                             </p>
+                                        )}
+                                        <SubmitButton
+                                             pending={form.pending}
+                                             disabled={!form.ready}
+                                             label={view ? copy.save : copy.saveAndLock}
+                                             pendingLabel={copy.saving}
+                                        />
+                                   </>
+                              )}
                          </fieldset>
                     </form>
                </SettingsSection>
@@ -236,5 +336,44 @@ export function AbaPaywaySettings({
                     ))}
                </SettingsSection>
           </div>
+     )
+}
+
+/** The padlock inside a locked box */
+function FieldLock() {
+     return (
+          <Lock
+               aria-hidden
+               className="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-ink-3"
+          />
+     )
+}
+
+/** Where the keys stand, always shown: not set up yet · 🔒 locked · 🔓 unlocked (being changed) */
+function KeysState({
+     state,
+     copy,
+}: {
+     state: 'new' | 'locked' | 'unlocked'
+     copy: { stateNew: string; stateLocked: string; stateUnlocked: string }
+}) {
+     const look = {
+          new: { icon: CircleDashed, label: copy.stateNew, className: 'bg-paper text-ink-2' },
+          locked: { icon: Lock, label: copy.stateLocked, className: 'bg-brand-50 text-brand-800' },
+          unlocked: {
+               icon: LockOpen,
+               label: copy.stateUnlocked,
+               className: 'bg-saffron-50 text-ink',
+          },
+     }[state]
+     const Icon = look.icon
+     return (
+          <p
+               role="status"
+               className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${look.className}`}
+          >
+               <Icon aria-hidden className="size-3.5" />
+               {look.label}
+          </p>
      )
 }

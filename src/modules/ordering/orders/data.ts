@@ -37,8 +37,13 @@ export type StaffOrder = {
      vat: number
      total: number
      placedAt: string
-     /** When its bill was paid (a takeaway pays first: only then does the kitchen get it) */
+     /** When its bill was paid */
      paidAt: string | null
+     /**
+      * Paid first — no table, or a guest's QR order at a pay-first branch: the kitchen gets it
+      * only once paid (`paidAt`)
+      */
+     payFirst: boolean
      /** Minutes since it was placed (worked out on the server, so pages agree) */
      waitMinutes: number
      activity: { at: string; status: OrderStatus; by: string; note: string | null }[]
@@ -79,6 +84,7 @@ function toStaffOrder(o: Order, locale: Locale, now: number): StaffOrder {
           items,
           itemCount: items.reduce((sum, i) => sum + i.quantity, 0),
           paidAt: o.paidAt ?? null,
+          payFirst: o.payFirst === true || o.type === 'takeaway' || relationId(o.table) == null,
           subtotal: o.subtotal,
           serviceCharge: o.serviceCharge,
           vat: o.vat,

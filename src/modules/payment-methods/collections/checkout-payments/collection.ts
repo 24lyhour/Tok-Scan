@@ -2,10 +2,11 @@ import type { CollectionConfig } from 'payload'
 
 import { ADMIN_GROUPS, nobody, tenantMembers } from '@/modules/core/payload'
 
-import { CHECKOUT_PAYMENT_LIMITS, CHECKOUT_PAYMENT_STATUSES } from './constants'
+import { CHECKOUT_PAYMENT_LIMITS, CHECKOUT_PAYMENT_STATUSES, CHECKOUT_SOURCES } from './constants'
 
 /**
- * Checkout payments (Module 4 spec §3): one per guest's "Pay" — what ABA PayWay was asked to
+ * Checkout payments (Module 4 spec §3): one per ABA QR — the guest's "Pay" on their bill, or the
+ * cashier's "Show ABA QR" at the counter (`source`) — what ABA PayWay was asked to
  * collect for a visit (its orders, the amount), the QR it answered, and how it ended. Written only
  * by tok-scan's server (billing/online); staff read them. Scoped to the organization (`tenant`,
  * added by the multi-tenant plugin) and the branch (`outlet`).
@@ -56,6 +57,13 @@ export const CheckoutPayments: CollectionConfig = {
                index: true,
           },
           { name: 'expiresAt', type: 'date', required: true },
+          {
+               name: 'source',
+               type: 'select',
+               options: [...CHECKOUT_SOURCES],
+               defaultValue: 'guest',
+               required: true,
+          },
           /** ABA's answer: the KHQR text and the ABA Mobile link */
           { name: 'qrString', type: 'text' },
           { name: 'deeplink', type: 'text' },

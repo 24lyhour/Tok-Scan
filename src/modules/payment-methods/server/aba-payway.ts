@@ -19,6 +19,7 @@ import {
      readCheck,
      readPurchase,
 } from '../logic/aba'
+import { abaFakeMode, fakeCheck, fakeClose, fakePurchase } from './aba-fake'
 import { decryptSecret } from './secret'
 
 /** A restaurant's ABA PayWay account, ready to use (the key decrypted) */
@@ -98,9 +99,11 @@ export async function createAbaPurchase(
           items: { name: string; quantity: number; price: number }[]
           callbackUrl: string
           customFields?: Record<string, string>
+          returnUrl?: string
      },
      now = new Date(),
 ): Promise<AbaPurchaseResult> {
+     if (abaFakeMode()) return fakePurchase(input.tranId, input.amountUsd)
      const fields = purchaseFields({
           reqTime: abaReqTime(now),
           merchantId: account.merchantId,
@@ -132,6 +135,7 @@ export async function checkAbaTransaction(
      tranId: string,
      now = new Date(),
 ): Promise<AbaCheck & { http: number | null }> {
+     if (abaFakeMode()) return fakeCheck(tranId)
      const reqTime = abaReqTime(now)
      try {
           const response = await fetch(baseOf(account) + ABA_PATHS.check, {
@@ -171,6 +175,7 @@ export async function closeAbaTransaction(
      tranId: string,
      now = new Date(),
 ): Promise<boolean> {
+     if (abaFakeMode()) return fakeClose(tranId)
      const reqTime = abaReqTime(now)
      try {
           const response = await fetch(baseOf(account) + ABA_PATHS.close, {

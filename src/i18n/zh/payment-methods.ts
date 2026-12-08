@@ -4,6 +4,23 @@ export const paymentMethods: PaymentMethodsContent = {
      meta: { title: '在线支付' },
      title: '在线支付',
      intro: '让顾客用手机通过 ABA Mobile 或任何 KHQR 银行应用支付账单。款项直接进入您自己的 ABA 账户。',
+     guests: {
+          title: '支付方式',
+          note: '选择每种方式可在哪里使用：顾客菜单（顾客扫桌码打开的账单）和 POS（收银员）。顾客的现金和银行卡也需在 POS 上开启：由服务员收款。',
+          needsAba: '需要 ABA PayWay：请在 设置 → 支付 中连接。',
+          setUpAba: '设置 ABA PayWay',
+          channels: { guest: '顾客菜单', pos: 'POS' },
+          channelHints: {
+               guest: '顾客在账单上选择',
+               pos: '收银员在柜台收款',
+          },
+          hints: {
+               khqr: '在手机上打开 ABA Mobile，或用任意银行 App 扫码',
+               card: '服务员带刷卡机过来',
+               cash: '服务员到桌前收款',
+          },
+     },
+     fakeOn: '模拟 ABA 已开启（ABA_FAKE=1，仅限本地测试）：不会向 ABA 发送任何内容，也没有资金流动。任何商户号和 API 密钥都能通过测试连接；顾客的二维码卡片上有模拟按钮。',
      aba: {
           title: 'ABA PayWay',
           note: 'ABA 为您的商户账户提供的密钥。',
@@ -39,6 +56,19 @@ export const paymentMethods: PaymentMethodsContent = {
           callback: '回调地址 (Callback URL)',
           copy: '复制',
           copied: '已复制',
+          lockNew: '锁定',
+          saveAndLock: '保存并锁定',
+          stateNew: '尚未设置',
+          stateLocked: '已锁定',
+          stateUnlocked: '已解锁 · 正在修改密钥',
+          lockAfterSave: '保存后，密钥会被锁定，防止任何人误改。',
+          keySaved: '已保存 · 已加密',
+          keyMissing: '缺失 — 请重新输入',
+          lockedNote: '已锁定，防止误改。顾客的付款会进入此商户账户。',
+          change: '解锁以修改',
+          changeWarning:
+               '请逐个字符核对。商户号或密钥有误，顾客将无法付款。保存新密钥后，在线支付会关闭，直到您再次测试连接。',
+          cancel: '取消并锁定',
      },
      errors: {
           required: '请填写此项。',
@@ -47,5 +77,7 @@ export const paymentMethods: PaymentMethodsContent = {
           merchantInvalid: '只能使用字母、数字、- 和 _。',
           apiKeyRequired: '请输入 ABA 提供的 API 密钥。',
           testFirst: '请先测试连接。',
+          keepGuestMethod: '请至少保留一种顾客付款方式。',
+          keepPosMethod: '请在 POS 上至少保留一种付款方式。',
      },
 }

@@ -83,6 +83,8 @@ export const templates = {
      /** The guest menu (QR page) and the owner's full-page preview */
      guest: {
           soldOut: 'Sold out',
+          /** A dish with options (size, spice…): which, before the guest taps + */
+          options: 'Options: {names}',
           minutes: '{count} min',
           badges: { signature: 'Signature', bestseller: 'Best seller' },
           categories: 'Menu categories',

@@ -5,6 +5,23 @@ export const paymentMethods = {
      meta: { title: 'Online payment' },
      title: 'Online payment',
      intro: 'Let guests pay their bill from their phone with ABA Mobile or any KHQR bank app. The money goes straight to your own ABA account.',
+     guests: {
+          title: 'Payment methods',
+          note: 'Choose where each one can be used: the guest menu (the bill guests open from the table QR) and the POS (the cashier). Cash and card for guests need them on the POS too: a staff member takes them.',
+          needsAba: 'Needs ABA PayWay: connect it in Settings → Payments.',
+          setUpAba: 'Set up ABA PayWay',
+          channels: { guest: 'Guest menu', pos: 'POS' },
+          channelHints: {
+               guest: 'Guests choose it on their bill',
+               pos: 'The cashier takes it at the counter',
+          },
+          hints: {
+               khqr: 'Opens ABA Mobile on a phone, or scan with any bank app',
+               card: 'A staff member brings the card machine',
+               cash: 'A staff member comes to the table',
+          },
+     },
+     fakeOn: 'Fake ABA is on (ABA_FAKE=1, local testing only): nothing is sent to ABA and no money moves. Any merchant ID and API key pass Test connection; the guest’s QR card has Simulate buttons.',
      aba: {
           title: 'ABA PayWay',
           note: 'The keys ABA gave you for your merchant account.',
@@ -40,6 +57,20 @@ export const paymentMethods = {
           callback: 'Callback URL',
           copy: 'Copy',
           copied: 'Copied',
+          lockNew: 'Lock',
+          saveAndLock: 'Save and lock',
+          stateNew: 'Not set up yet',
+          stateLocked: 'Locked',
+          stateUnlocked: 'Unlocked · changing keys',
+          lockAfterSave: 'After you save, the keys are locked so nobody changes them by mistake.',
+          keySaved: 'Saved · encrypted',
+          keyMissing: 'Missing — type it again',
+          lockedNote:
+               'Locked so they can’t be changed by mistake. Guests’ payments go to this merchant account.',
+          change: 'Unlock to change',
+          changeWarning:
+               'Check every character. A wrong merchant ID or key stops guests from paying. Saving new keys turns online payment off until you test the connection again.',
+          cancel: 'Cancel and lock',
      },
      errors: {
           required: 'Please fill this in.',
@@ -48,6 +79,8 @@ export const paymentMethods = {
           merchantInvalid: 'Use only letters, numbers, - and _.',
           apiKeyRequired: 'Type the API key ABA gave you.',
           testFirst: 'Test the connection first.',
+          keepGuestMethod: 'Keep at least one way for guests to pay.',
+          keepPosMethod: 'Keep at least one way to pay on the POS.',
      } satisfies Record<PaymentMethodsErrorCode, string>,
 }
 

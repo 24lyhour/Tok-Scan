@@ -8,6 +8,7 @@ import {
      ticketClock,
      usesKitchen,
      usesPosTables,
+     guestsPayFirst,
 } from './kitchen'
 import { taxesFor } from './totals'
 
@@ -95,5 +96,14 @@ describe('taxesFor', () => {
      it('takes the service charge off a takeaway only', () => {
           expect(taxesFor(taxes, 'takeaway').serviceChargePercent).toBe(0)
           expect(taxesFor(taxes, 'dine_in')).toEqual(taxes)
+     })
+})
+
+describe('guestsPayFirst', () => {
+     it('off unless the branch switched it on: guests pay at the end (the guide’s flow)', () => {
+          expect(guestsPayFirst({})).toBe(false)
+          expect(guestsPayFirst({ guestPayFirst: null })).toBe(false)
+          expect(guestsPayFirst({ guestPayFirst: false })).toBe(false)
+          expect(guestsPayFirst({ guestPayFirst: true })).toBe(true)
      })
 })

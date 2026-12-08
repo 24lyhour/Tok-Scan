@@ -14,7 +14,7 @@ export const settings = {
           menu: 'Guest menu',
           service: 'Kitchen & service',
           shifts: 'Shifts & accounting',
-          payments: 'Online payment',
+          payments: 'Payments',
      },
      preview: 'See it on your menu',
      save: 'Save changes',
@@ -77,6 +77,12 @@ export const settings = {
                'On: the POS shows your tables. Pick the guest’s table, and the table’s bill is paid at the end.',
           tablesOff:
                'Off, guests sit where they like: the POS shows no tables. Every sale is a New sale, Dine-in or Takeaway, paid first. Guests can still order from a table’s QR code.',
+          guestPay: 'Guest payment',
+          guestPayLabel: 'Guests pay before the kitchen',
+          guestPayOn:
+               'On (café, fast food): a guest’s QR order is a checkout. They pay by KHQR or ABA Pay, and the kitchen gets it once the bank confirms. Cash or card: it waits on the POS until you take the money.',
+          guestPayOff:
+               'Off: guests order, eat, then pay once at the end. All their orders join one bill.',
      },
      shifts: {
           title: 'Shifts & accounting',

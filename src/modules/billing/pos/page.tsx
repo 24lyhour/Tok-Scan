@@ -9,13 +9,16 @@ import { getNamespace } from '@/i18n/messages'
 import { getTranslations } from '@/i18n/server'
 import { loadOrderPad, OrderPad } from '@/modules/ordering'
 import { usesKitchen, usesPosTables } from '@/modules/ordering/rules'
+import { abaFakeMode, abaIsOn, posAllows, posPaymentsOf } from '@/modules/payment-methods'
 import { getOrgContext } from '@/modules/tenancy'
 import { LiveRefresh } from '@/shared/components/live-refresh'
 import { Note } from '@/shared/components/ui/note'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formatMoney, formatTime, interpolate, plural } from '@/shared/i18n/format'
+import type { FeedLine, FeedTotals } from '@/shared/lib/customer-feed'
 import { clockAtRestaurant } from '@/shared/lib/time'
 
+import { COUNTER_METHODS } from '../collections/payments/constants'
 import { BillingTabs } from '../components/billing-tabs'
 import { DrawerBar } from '../desk/components/drawer-bar'
 import { loadPos, loadPosOrders } from '../desk/data'
@@ -25,8 +28,10 @@ import { MovementButton } from '../drawer/components/movement-button'
 import { OpenDrawerButton } from '../drawer/components/open-drawer-button'
 import { loadOpenDrawer } from '../drawer/data'
 import { loadReceipt } from '../receipt/data'
+import type { BillLine, BillTotals } from '../logic/bill'
 import { isStarted } from '../logic/edit-bill'
 import { CloseVisitButton } from './components/close-visit-button'
+import { PosDisplayFeed } from './components/display-feed'
 import { CancelBill } from './components/edit-bill'
 import { MoveTable } from './components/move-table'
 import { OrdersPanel } from './components/orders-panel'
@@ -45,6 +50,20 @@ export async function posMetadata(): Promise<Metadata> {
      return { title: m.pos.metaTitle }
 }
 
+/** The customer display's copy of the ticket: only what it shows */
+const feedLines = (lines: BillLine[]): FeedLine[] =>
+     lines.map(({ name, options, quantity, amount }) => ({ name, options, quantity, amount }))
+const feedTotals = (t: BillTotals | null | undefined): FeedTotals | null =>
+     t
+          ? {
+                 subtotal: t.subtotal,
+                 discount: t.discount,
+                 serviceCharge: t.serviceCharge,
+                 vat: t.vat,
+                 total: t.total,
+            }
+          : null
+
 const idParam = (v: string | string[] | undefined) => {
      const n = Number(v)
      return Number.isInteger(n) && n > 0 ? n : null
@@ -61,7 +80,8 @@ const idParam = (v: string | string[] | undefined) => {
  *     Cancel (the table is free again) — taking off what the kitchen started needs a reason + a
  *     manager's approval; a takeaway not paid is held from the kitchen, so never;
  *   - Charge opens Take payment over it (`pay=1`): Cash (keypad, change in USD + Riel) / KHQR /
- *     Card / Other; paid → "Paid" (`paid=INV-…`): the change, Print receipt (80 mm), Next sale;
+ *     Card / Other (KHQR with ABA PayWay on: ABA's QR, here and on the customer display
+ *     `/display`, confirmed by ABA); paid → "Paid" (`paid=INV-…`): the change, Print receipt (80 mm), Next sale;
  *   - Move table on a table's bill: to a free table, or onto guests (one bill);
  *   - New sale has two tabs (`eat=takeaway|dine_in`, decided 2026-12-04): how the guest eats, no
  *     table either way, paid first — Dining has the service charge, Takeaway doesn't;
@@ -102,13 +122,15 @@ export async function PosPage({
           saleTypeOf(params.eat) ??
           saleTypeOf((await cookies()).get(SALE_TYPE_COOKIE)?.value) ??
           (tablesOn ? 'takeaway' : 'dine_in')
-     const [pos, drawer, paid, orderRows] = await Promise.all([
+     const [pos, drawer, paid, orderRows, abaOn] = await Promise.all([
           loadPos(ctx, { visit, table }, locale),
           loadOpenDrawer(ctx),
           // Just paid: "Paid" with the change and Print receipt
           paidNumber ? loadReceipt(ctx, paidNumber, locale) : null,
           // Today's orders: only while their panel is open
           panel === 'orders' ? loadPosOrders(ctx, locale) : null,
+          // ABA PayWay on: KHQR shows ABA's QR, confirmed by ABA (ABA's POS flow)
+          params.pay === '1' ? abaIsOn(ctx.payload, ctx.organization.id) : false,
      ])
      const { tables, held, bill, freeTable, rate } = pos
      const free = tablesOn ? pos.free : []
@@ -132,7 +154,9 @@ export async function PosPage({
                name={name}
                sub={since(bill.startedAt)}
                requested={bill.requested}
-               requestedLabel={m.desk.requested}
+               requestedLabel={
+                    bill.requestedWith ? m.desk.requestedWith[bill.requestedWith] : m.desk.requested
+               }
                discount={
                     bill.state !== 'empty' && !bill.prepaid ? (
                          <>
@@ -196,7 +220,7 @@ export async function PosPage({
                <CancelBill
                     sessionId={bill.sessionId}
                     name={name}
-                    started={bill.orders.some((o) => isStarted(o.status, bill.takeaway))}
+                    started={bill.orders.some((o) => isStarted(o.status, bill.payFirst))}
                     staffMode={ctx.staffMode}
                />
           ) : null
@@ -205,8 +229,8 @@ export async function PosPage({
           <TicketTotals bill={bill} rate={rate} copy={m.desk}>
                {bill.state === 'ok' ? (
                     <>
-                         {/* No table, not paid yet: the kitchen gets it once it is paid */}
-                         {bill.takeaway && !bill.prepaid && usesKitchen(ctx.outlet) && (
+                         {/* Paid first, not paid yet: the kitchen gets it once it is paid */}
+                         {bill.payFirst && !bill.prepaid && usesKitchen(ctx.outlet) && (
                               <Note>{copy.holdNote}</Note>
                          )}
                          <Link
@@ -225,7 +249,9 @@ export async function PosPage({
                     <>
                          <Note>
                               {bill.prepaid
-                                   ? copy.prepaidNote
+                                   ? bill.takeaway
+                                        ? copy.prepaidNote
+                                        : copy.prepaidTableNote
                                    : bill.state === 'inProgress'
                                      ? m.desk.notReady
                                      : m.desk.nothing}
@@ -292,6 +318,19 @@ export async function PosPage({
      return (
           <TranslationsProvider namespaces={['billing', 'ordering']}>
                <LiveRefresh />
+               {/* The customer display (same computer): this ticket, then "Thank you" once paid */}
+               <PosDisplayFeed
+                    ticket={{
+                         outlet: ctx.outlet.id,
+                         title: name,
+                         rate,
+                         lines: feedLines(paid?.lines ?? bill?.lines ?? []),
+                         totals: feedTotals(
+                              paid ?? (bill?.state !== 'empty' ? bill?.totals : null),
+                         ),
+                         paid: paid ? { total: paid.total } : null,
+                    }}
+               />
                <PosFrame
                     tabs={<BillingTabs active="pos" />}
                     summary={
@@ -372,6 +411,12 @@ export async function PosPage({
                          drawerOpen={drawer !== null}
                          rielInDrawer={drawer?.totals.khr.expected ?? 0}
                          note={bill.takeaway ? copy.payFirst : undefined}
+                         abaQr={
+                              abaOn ? { payee: ctx.organization.name, fake: abaFakeMode() } : null
+                         }
+                         methods={COUNTER_METHODS.filter((x) =>
+                              posAllows(posPaymentsOf(ctx.organization), x),
+                         )}
                     />
                )}
                {paid && (

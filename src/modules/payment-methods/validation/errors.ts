@@ -14,6 +14,10 @@ export const PAYMENT_METHODS_ERROR_CODES = [
      'apiKeyRequired',
      /** "Turn on" before a successful Test connection */
      'testFirst',
+     /** Guests keep at least one way to pay */
+     'keepGuestMethod',
+     /** The POS keeps at least one of ABA KHQR, card, cash */
+     'keepPosMethod',
 ] as const
 export type PaymentMethodsErrorCode = (typeof PAYMENT_METHODS_ERROR_CODES)[number]
 
