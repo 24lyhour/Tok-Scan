@@ -456,6 +456,8 @@ export const billing: BillingContent = {
           starting: '正在向 ABA 获取二维码…',
           waiting: '正在等待顾客付款…',
           dontPayTwice: '此二维码等待期间，请勿再次收款。',
+          billChanged:
+               '账单已变更：此二维码仍为 {amount}，账单现为 {now}。请先取消，再显示新的二维码。',
           cancel: '取消二维码',
           fullScreen: '全屏',
           closeFullScreen: '关闭',

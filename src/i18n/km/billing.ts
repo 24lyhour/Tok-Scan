@@ -463,6 +463,8 @@ export const billing: BillingContent = {
           starting: 'កំពុងស្នើ QR ពី ABA…',
           waiting: 'កំពុងរង់ចាំអតិថិជនបង់ប្រាក់…',
           dontPayTwice: 'កុំទទួលការបង់ប្រាក់លើកទីពីរ ខណៈ QR នេះកំពុងរង់ចាំ។',
+          billChanged:
+               'វិក្កយបត្របានផ្លាស់ប្តូរ៖ QR នេះនៅតែស្នើ {amount} ឥឡូវវិក្កយបត្រគឺ {now}។ សូមបោះបង់វា រួចបង្ហាញ QR ថ្មី។',
           cancel: 'បោះបង់ QR',
           fullScreen: 'ពេញអេក្រង់',
           closeFullScreen: 'បិទ',

@@ -479,6 +479,8 @@ export type BillingContent = {
           starting: string
           waiting: string
           dontPayTwice: string
+          /** `{amount}` the QR's, `{now}` the bill's */
+          billChanged: string
           cancel: string
           fullScreen: string
           closeFullScreen: string
@@ -991,6 +993,8 @@ export const billing: BillingContent = {
           starting: 'Asking ABA for the QR…',
           waiting: 'Waiting for the customer to pay…',
           dontPayTwice: 'Never take a second payment while this QR is waiting.',
+          billChanged:
+               'The bill changed: this QR still asks {amount}, the bill is now {now}. Cancel it, then show a new QR.',
           cancel: 'Cancel QR',
           fullScreen: 'Full screen',
           closeFullScreen: 'Close',

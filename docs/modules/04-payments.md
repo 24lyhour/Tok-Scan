@@ -143,6 +143,9 @@ instead of "Confirm KHQR" (a split part is still confirmed by hand):
 3. The POS asks every 3 s (`checkCounterQr` → `settleCheckout`, ABA's Check Transaction); ABA's
    pushback settles it too. Paid → "Paid · INV-…" with Print receipt; the display says **Thank you**.
 4. Declined / ran out → back to **Show ABA QR** for a new one. **Cancel QR** closes it at ABA.
+5. A reload (or the sheet closed and opened again) shows the same QR at once: it is kept on the
+   device per visit, like the rest of Take payment; on another device the QR still waiting at ABA
+   comes back (`resumeCounterQr`). The customer display keeps showing it meanwhile.
 
 **Customer display** (`/display?till=CODE`, full screen, no sidebar; owner or cashier on the
 branch's device), like any POS customer display. Each POS device is a **till** with its own code

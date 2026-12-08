@@ -13,6 +13,12 @@ import {
 /** The customer display's live feed in the browser (see `customer-feed.ts`) */
 const CHANNEL = 'tok-scan:customer-display'
 const TILL_KEY = 'tok-scan:till'
+/**
+ * Sending waits a moment, so changes made together go as one: a reload paints the POS before its
+ * saved cart and payment are read back (and React's dev checks mount twice) — sent at once, the
+ * display would flash empty ("Welcome") and back
+ */
+const SEND_DELAY_MS = 120
 /** Saving waits for the cashier to pause (each tap would be a save) */
 const SINK_DELAY_MS = 300
 
@@ -58,7 +64,18 @@ const openChannel = () => {
      return channel
 }
 
+let sendTimer: ReturnType<typeof setTimeout> | null = null
+
+/** A part changed: the whole feed goes out once the changes settle */
 function publish() {
+     if (sendTimer) clearTimeout(sendTimer)
+     sendTimer = setTimeout(() => {
+          sendTimer = null
+          send()
+     }, SEND_DELAY_MS)
+}
+
+function send() {
      const ticket = parts.ticket
      if (ticket) branch = ticket.outlet
      if (branch === null) return
@@ -75,6 +92,9 @@ function publish() {
           at: Date.now(),
      }
      openChannel()?.postMessage(last)
+     // The POS left (no ticket): idle sent; nothing more from this tab until a POS is open again
+     // (an order pad elsewhere — a waiter's page — is not the till's)
+     if (!ticket) branch = null
      if (timer) clearTimeout(timer)
      timer = setTimeout(() => {
           timer = null

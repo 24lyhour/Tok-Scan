@@ -7,7 +7,7 @@
  * payment").
  */
 import config from '@payload-config'
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 import { getPayload } from 'payload'
 
 import { apiLogin } from '../helpers/api-login'
@@ -22,6 +22,20 @@ import {
 test.describe.configure({ mode: 'serial' })
 
 const tableUrl = `/r/${testRestaurant.slug}/t/T01?k=e2ekey01`
+
+/** Watches a display: did this part of it go away, even for a moment, since? */
+const watchLost = (display: Page, selector: string) =>
+     display.evaluate((sel) => {
+          const w = window as unknown as { lost: boolean }
+          w.lost = false
+          new MutationObserver(() => {
+               if (!document.querySelector(sel)) w.lost = true
+          }).observe(document.body, { childList: true, subtree: true, characterData: true })
+     }, selector)
+const lost = (display: Page) =>
+     display.evaluate(() => (window as unknown as { lost: boolean }).lost)
+const ORDER = 'section[aria-labelledby="display-ticket"]'
+const QR = '[role="img"][aria-label="Scan to pay"]'
 
 test.beforeAll(async () => {
      await resetTestOwner()
@@ -103,6 +117,16 @@ test('Customer display: the order live, ABA QR, paid — on the second screen an
           )
      }
 
+     // The POS reloads: the cart is kept on this device — the displays keep the order, never a flash
+     await watchLost(screen, ORDER)
+     await page.reload()
+     await expect(page.getByRole('button', { name: 'Add Fish Amok' })).toBeVisible()
+     await page.waitForTimeout(1000)
+     await expect(
+          screen.getByRole('region', { name: 'Your order' }).getByText('Fish Amok'),
+     ).toBeVisible()
+     expect(await lost(screen)).toBe(false)
+
      // The table's bill: its dishes and total (service charge + VAT)
      const payload = await getPayload({ config })
      const { docs } = await payload.find({
@@ -135,6 +159,17 @@ test('Customer display: the order live, ABA QR, paid — on the second screen an
           await expect(display.getByText('Fish Amok')).toBeVisible()
      }
 
+     // The POS reloads while the QR waits: the same QR comes back, and the displays keep showing
+     // it meanwhile (never back to the total)
+     await watchLost(screen, QR)
+     await page.reload()
+     await expect(pay.getByRole('img', { name: 'Scan to pay' })).toBeVisible()
+     await expect(pay.getByRole('button', { name: /^Show ABA QR/ })).toHaveCount(0)
+     for (const display of [screen, tablet]) {
+          await expect(display.getByRole('img', { name: 'Scan to pay' })).toBeVisible()
+     }
+     expect(await lost(screen)).toBe(false)
+
      // ABA confirms → paid on the POS (the invoice), "Thank you" on the displays
      await pay.getByRole('button', { name: 'Simulate payment' }).click()
      await expect(page.getByText(/^Paid · INV-E2EBST-\d{4}-\d{5}$/)).toBeVisible()
@@ -143,4 +178,73 @@ test('Customer display: the order live, ABA QR, paid — on the second screen an
           await expect(display.getByText('Payment received · $11.55')).toBeVisible()
      }
      await tabletContext.close()
+})
+
+test('Customer display: one till each, Cancel QR, paid by card, next sale', async ({
+     page,
+     browser,
+}) => {
+     const guest = await browser.newPage()
+     await guestOrders(guest, tableUrl)
+     await guest.close()
+     await apiLogin(page, testOwner)
+     await serve(page)
+
+     // Till A: this POS, its display on the second screen
+     const payload = await getPayload({ config })
+     const { docs } = await payload.find({
+          collection: 'table-sessions',
+          where: {
+               'tenant.slug': { equals: testRestaurant.slug },
+               status: { not_equals: 'closed' },
+          },
+          limit: 1,
+          depth: 0,
+          overrideAccess: true,
+     })
+     const visit = docs[0]!.id
+     await page.goto(`/pos?visit=${visit}`)
+     // This device's till code (made once the POS is up)
+     await expect
+          .poll(() => page.evaluate(() => localStorage.getItem('tok-scan:till')))
+          .toMatch(/^[A-Z0-9]{6}$/)
+     const tillA = await page.evaluate(() => localStorage.getItem('tok-scan:till'))
+     const screen = await page.context().newPage()
+     await screen.goto(`/display?till=${tillA}`)
+     await expect(screen.getByText('Table T01 · 1 item')).toBeVisible()
+
+     // Till B: another POS of the branch (another device) rings up a new sale — not on A's display;
+     // a display with no till follows the till that changed last (B)
+     const other = await browser.newContext()
+     const posB = await other.newPage()
+     await apiLogin(posB, testOwner)
+     await posB.goto('/pos?eat=takeaway')
+     await posB.getByRole('button', { name: 'Add Fish Amok' }).click()
+     const anyTill = await other.newPage()
+     await anyTill.goto('/display')
+     await expect(anyTill.getByText('New sale · 1 item')).toBeVisible()
+     await screen.waitForTimeout(2500)
+     await expect(screen.getByText('Table T01 · 1 item')).toBeVisible()
+     await expect(screen.getByText('New sale · 1 item')).toHaveCount(0)
+     await other.close()
+
+     // A shows ABA's QR, then cancels it: the display goes back to the total
+     await page.goto(`/pos?visit=${visit}&pay=1`)
+     const pay = page.getByRole('dialog', { name: 'Take payment · Table T01' })
+     await pay.getByRole('radio', { name: 'KHQR' }).click()
+     await pay.getByRole('button', { name: 'Show ABA QR · $11.55' }).click()
+     await expect(screen.getByRole('img', { name: 'Scan to pay' })).toBeVisible()
+     await pay.getByRole('button', { name: 'Cancel QR' }).click()
+     await expect(pay.getByRole('button', { name: 'Show ABA QR · $11.55' })).toBeVisible()
+     await expect(screen.getByRole('img', { name: 'Scan to pay' })).toHaveCount(0)
+     await expect(screen.getByRole('complementary', { name: 'Total' })).toContainText('$11.55')
+
+     // Paid by card (not ABA): "Thank you" too; Next sale: welcome
+     await pay.getByRole('radio', { name: 'Card' }).click()
+     await pay.getByRole('button', { name: 'Confirm card · $11.55' }).click()
+     await expect(page.getByText(/^Paid · INV-E2EBST-\d{4}-\d{5}$/)).toBeVisible()
+     await expect(screen.getByRole('heading', { name: 'Thank you!' })).toBeVisible()
+     await expect(screen.getByText('Payment received · $11.55')).toBeVisible()
+     await page.getByRole('button', { name: 'Next sale' }).click()
+     await expect(screen.getByRole('heading', { name: 'Welcome' })).toBeVisible()
 })

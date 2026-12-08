@@ -118,6 +118,31 @@ export async function startCounterQr(input: unknown): Promise<StartCounterQrResu
      }
 }
 
+/**
+ * The visit's ABA QR still waiting, if any — the POS shows it again after a reload (and so does
+ * the customer display), instead of "Show ABA QR". Null: none waiting (or past its time).
+ */
+export async function resumeCounterQr(input: unknown): Promise<CounterQr | null> {
+     const found = await counterVisit(input)
+     if (!found.ok) return null
+     const checkout = await latestCheckout(found.ctx.payload, found.session.id)
+     if (
+          !checkout ||
+          checkout.source !== 'counter' ||
+          checkout.status !== 'pending' ||
+          !checkout.qrString ||
+          new Date(checkout.expiresAt).getTime() <= Date.now()
+     ) {
+          return null
+     }
+     return {
+          tranId: checkout.tranId,
+          amount: checkout.amount,
+          expiresAt: checkout.expiresAt,
+          qrSvg: await qrSvg(checkout.qrString),
+     }
+}
+
 export type CounterQrStatus =
      { ok: true; status: CheckoutPaymentStatus | 'none'; invoice: string | null } | Fail
 

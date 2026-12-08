@@ -1,14 +1,16 @@
 'use client'
 
 import { Maximize, MonitorSmartphone, QrCode, X } from 'lucide-react'
-import { useRef, useState, useTransition } from 'react'
+import { useEffect, useRef, useState, useTransition } from 'react'
 
 import { useTranslations } from '@/i18n/client'
 import { CustomerQrScreen, KhqrPayCard, usePaymentStatus } from '@/shared/components/payment'
 import { toast } from '@/shared/components/toast'
 import { formatMoney, interpolate } from '@/shared/i18n/format'
 import { tillCode, useFeedPart } from '@/shared/lib/use-customer-feed'
+import { usePersistedState } from '@/shared/lib/use-persisted-state'
 import { cn } from '@/shared/lib/utils'
+import { Note } from '@/shared/components/ui/note'
 
 import { openCustomerDisplay } from '../../display/open-display'
 import {
@@ -16,9 +18,34 @@ import {
      type CounterQr,
      type CounterQrStatus,
      checkCounterQr,
+     resumeCounterQr,
      simulateCounterQr,
      startCounterQr,
 } from '../qr-actions'
+
+const QR_KEY = 'tok-scan:pay-qr:'
+
+/**
+ * QRs kept on this device for visits paid another way (or left) are dropped once past their time —
+ * a QR ran out by then anyway (each is a few KB of storage)
+ */
+function forgetOldQrs() {
+     try {
+          const now = Date.now()
+          for (let i = window.localStorage.length - 1; i >= 0; i--) {
+               const key = window.localStorage.key(i)
+               if (!key?.startsWith(QR_KEY)) continue
+               const saved = JSON.parse(window.localStorage.getItem(key) ?? 'null') as {
+                    expiresAt?: string
+               } | null
+               if (!saved?.expiresAt || new Date(saved.expiresAt).getTime() < now) {
+                    window.localStorage.removeItem(key)
+               }
+          }
+     } catch {
+          // Storage off or a stray value: nothing to tidy
+     }
+}
 
 /** How often the POS asks ABA (its pushback may answer first) */
 const POLL_MS = 3000
@@ -47,9 +74,22 @@ export function CounterQrPanel({
 }) {
      const { m } = useTranslations('billing')
      const copy = m.counterQr
-     const [qr, setQr] = useState<CounterQr | null>(null)
+     // The QR waiting, kept on this device per visit: a reload shows it again at once (here and
+     // on the customer display) — the same payment at ABA
+     const [qr, setQr, clearQr] = usePersistedState<CounterQr | null>(`${QR_KEY}${sessionId}`, null)
      // The customer display shows this QR (it asks the server for it by its reference)
      useFeedPart('paying', qr?.tranId ?? null)
+     // Not kept here (another device, storage cleared): the QR still waiting at ABA comes back
+     useEffect(() => {
+          forgetOldQrs()
+          let alive = true
+          void resumeCounterQr({ sessionId }).then((waiting) => {
+               if (alive && waiting) setQr((current) => current ?? waiting)
+          })
+          return () => {
+               alive = false
+          }
+     }, [sessionId, setQr])
      // Full screen: the browser's own (above everything, even this dialog); else an overlay
      const screen = useRef<HTMLDivElement>(null)
      const [fullScreen, setFullScreen] = useState(false)
@@ -72,7 +112,7 @@ export function CounterQrPanel({
           }
           if (result.status === 'pending') return false
           exitFullScreen()
-          setQr(null)
+          clearQr()
           if (result.status === 'paid' && result.invoice) onPaid(result.invoice)
           else if (result.status !== 'none' && result.status !== 'paid') {
                toast.error(copy.ended[result.status])
@@ -144,6 +184,15 @@ export function CounterQrPanel({
                     onChangeMethod={cancel}
                     changing={pending}
                >
+                    {/* Dishes added or taken off since this QR: it still asks the old amount */}
+                    {Math.abs(qr.amount - amount) >= 0.005 && (
+                         <Note className="border-saffron-500 bg-saffron-50 text-ink">
+                              {interpolate(copy.billChanged, {
+                                   amount: formatMoney(qr.amount),
+                                   now: formatMoney(amount),
+                              })}
+                         </Note>
+                    )}
                     <div className="grid grid-cols-2 gap-2">
                          <button
                               type="button"
