@@ -16,6 +16,7 @@ All the commands of tok-scan in one place: what each does, and when to run it. A
 | create a tok-scan staff login (`/admin`)    | `yarn seed:admin`                                      |
 | tell search engines about new public pages  | `yarn seo:indexnow` (after the deploy)                 |
 | start a new feature module                  | `yarn make:module …` ([guide](./cli-create-module.md)) |
+| read production logs / follow a payment     | `vercel logs …` ([guide](./logs.md))                   |
 
 > **Production** (tok-scan.store) needs no command: merging into `main` makes Vercel build, migrate and deploy.
 
