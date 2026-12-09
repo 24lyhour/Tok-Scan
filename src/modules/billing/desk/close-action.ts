@@ -29,6 +29,7 @@ export async function closeSettledVisit(input: unknown): Promise<CloseVisitResul
                collection: 'table-sessions',
                where: { id: { equals: parsed.data.sessionId }, outlet: { equals: outlet.id } },
                limit: 1,
+               pagination: false,
                depth: 0,
                user,
                overrideAccess: false,

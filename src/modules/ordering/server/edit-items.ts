@@ -34,6 +34,7 @@ export async function changeOrderItems(
                outlet: { equals: ref.outlet.id },
           },
           limit: 1,
+          pagination: false,
           depth: 0,
           overrideAccess: true,
      })

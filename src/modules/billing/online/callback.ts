@@ -35,6 +35,7 @@ export async function abaCallback(request: Request): Promise<Response> {
                     collection: 'checkout-payments',
                     where: { tranId: { equals: tranId } },
                     limit: 1,
+                    pagination: false,
                     depth: 0,
                     overrideAccess: true,
                })

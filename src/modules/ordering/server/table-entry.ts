@@ -1,6 +1,7 @@
 import 'server-only'
 
 import type { Payload } from 'payload'
+import { cache } from 'react'
 
 import type { Organization, Outlet, Table } from '@/payload-types'
 import { relationId } from '@/shared/lib/payload'
@@ -25,14 +26,28 @@ export type TableEntry =
  * the URL must match too. Public read without a user, so every query names its tenant
  * explicitly (docs/modules/14-organization-tenant.md §5.2 rule 4, §6.2).
  */
-export async function findTableEntry(
+export function findTableEntry(
      payload: Payload,
      { orgSlug, label, key }: { orgSlug: string; label: string; key: string | undefined },
+): Promise<TableEntry> {
+     return findTableEntryOnce(payload, orgSlug, label, key)
+}
+
+/**
+ * Once per request (React `cache`): the page title and the page itself both need it. Plain
+ * arguments, so the same table matches. `pagination: false`: one query each, no count.
+ */
+const findTableEntryOnce = cache(async function findTableEntryUncached(
+     payload: Payload,
+     orgSlug: string,
+     label: string,
+     key: string | undefined,
 ): Promise<TableEntry> {
      const { docs: orgs } = await payload.find({
           collection: 'organizations',
           where: { slug: { equals: orgSlug } },
           limit: 1,
+          pagination: false,
           depth: 1,
           overrideAccess: true,
      })
@@ -52,6 +67,7 @@ export async function findTableEntry(
                active: { not_equals: false },
           },
           limit: 1,
+          pagination: false,
           depth: 0,
           overrideAccess: true,
      })
@@ -63,6 +79,7 @@ export async function findTableEntry(
           collection: 'outlets',
           where: { id: { equals: outletId }, tenant: { equals: organization.id } },
           limit: 1,
+          pagination: false,
           depth: 1,
           overrideAccess: true,
      })
@@ -70,4 +87,4 @@ export async function findTableEntry(
      if (!outlet) return { kind: 'invalid', organization }
      if (UNAVAILABLE_OUTLET.includes(outlet.status)) return { kind: 'unavailable', organization }
      return { kind: 'ok', organization, outlet, table }
-}
+})

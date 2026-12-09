@@ -90,6 +90,7 @@ export async function loadAbaAccount(
                ...(any ? {} : { active: { equals: true } }),
           },
           limit: 1,
+          pagination: false,
           depth: 0,
           overrideAccess: true,
           showHiddenFields: true,

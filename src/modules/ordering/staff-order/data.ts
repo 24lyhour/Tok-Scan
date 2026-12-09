@@ -25,6 +25,7 @@ export async function findStaffTable(
                active: { not_equals: false },
           },
           limit: 1,
+          pagination: false,
           depth: 0,
           user,
           overrideAccess: false,

@@ -14,6 +14,7 @@ export async function loadAbaView(
           collection: 'payment-methods',
           where: { tenant: { equals: organizationId }, provider: { equals: 'aba_payway' } },
           limit: 1,
+          pagination: false,
           depth: 0,
           overrideAccess: true,
           showHiddenFields: true,

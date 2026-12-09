@@ -19,6 +19,7 @@ async function nextInvoiceNumber(payload: Payload, organization: Organization, n
           select: { number: true },
           sort: '-number',
           limit: 1,
+          pagination: false,
           depth: 0,
           overrideAccess: true,
      })

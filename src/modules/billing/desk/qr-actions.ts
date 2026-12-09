@@ -39,6 +39,7 @@ async function counterVisit(input: unknown) {
           collection: 'table-sessions',
           where: { id: { equals: parsed.data.sessionId }, outlet: { equals: outlet.id } },
           limit: 1,
+          pagination: false,
           depth: 0,
           user,
           overrideAccess: false,
@@ -55,6 +56,7 @@ async function latestCheckout(payload: Payload, sessionId: number) {
           where: { session: { equals: sessionId } },
           sort: '-createdAt',
           limit: 1,
+          pagination: false,
           depth: 0,
           overrideAccess: true,
      })

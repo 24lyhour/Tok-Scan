@@ -29,6 +29,7 @@ export async function takePayment(input: unknown): Promise<PayResult> {
           collection: 'table-sessions',
           where: { id: { equals: sessionId }, outlet: { equals: outlet.id } },
           limit: 1,
+          pagination: false,
           depth: 0,
           user,
           overrideAccess: false,

@@ -83,6 +83,7 @@ export async function findOpenDrawer(
           },
           sort: '-openedAt',
           limit: 1,
+          pagination: false,
           depth: 0,
           ...readAs,
      })

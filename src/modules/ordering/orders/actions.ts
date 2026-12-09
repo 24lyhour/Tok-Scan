@@ -49,6 +49,7 @@ export async function closeTable(input: unknown): Promise<CloseTableResult> {
                collection: 'table-sessions',
                where: { id: { equals: parsed.data.sessionId }, outlet: { equals: outlet.id } },
                limit: 1,
+               pagination: false,
                depth: 0,
                user,
                overrideAccess: false,

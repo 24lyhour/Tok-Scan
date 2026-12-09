@@ -29,6 +29,7 @@ export async function moveOrder(
                collection: 'orders',
                where: { id: { equals: id }, outlet: { equals: outlet.id } },
                limit: 1,
+               pagination: false,
                depth: 0,
                user,
                overrideAccess: false,

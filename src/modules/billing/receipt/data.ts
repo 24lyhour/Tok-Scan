@@ -66,6 +66,7 @@ export async function loadReceipt(
           collection: 'invoices',
           where: { ...scope, number: { equals: number }, status: { in: ['paid', 'refunded'] } },
           limit: 1,
+          pagination: false,
           depth: 0,
           ...readAs,
      })

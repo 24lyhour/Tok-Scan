@@ -28,6 +28,7 @@ export async function voidOrder(
                outlet: { equals: ref.outletId },
           },
           limit: 1,
+          pagination: false,
           depth: 0,
           overrideAccess: true,
      })

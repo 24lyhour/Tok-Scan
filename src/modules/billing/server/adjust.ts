@@ -52,6 +52,7 @@ export async function setDiscount(
           collection: 'table-sessions',
           where: { ...scopeOf(ctx), id: { equals: input.sessionId } },
           limit: 1,
+          pagination: false,
           depth: 0,
           overrideAccess: true,
      })
@@ -78,6 +79,7 @@ export async function setDiscount(
                collection: 'discounts',
                where: { ...scopeOf(ctx), session: { equals: session.id } },
                limit: 1,
+               pagination: false,
                depth: 0,
                overrideAccess: true,
           })
@@ -152,6 +154,7 @@ async function openVisitBill(ctx: Counter, sessionId: number) {
           collection: 'table-sessions',
           where: { ...scopeOf(ctx), id: { equals: sessionId } },
           limit: 1,
+          pagination: false,
           depth: 0,
           overrideAccess: true,
      })
@@ -387,6 +390,7 @@ export async function refundPayment(
           collection: 'payments',
           where: { ...scopeOf(ctx), id: { equals: input.paymentId }, status: { equals: 'paid' } },
           limit: 1,
+          pagination: false,
           depth: 0,
           overrideAccess: true,
      })

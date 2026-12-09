@@ -28,6 +28,7 @@ export async function saveDisplayFeed(payload: Payload, branch: Branch, feed: Di
                till: { equals: feed.till },
           },
           limit: 1,
+          pagination: false,
           depth: 0,
           overrideAccess: true,
      })
@@ -76,6 +77,7 @@ export async function loadCustomerDisplay(
           },
           sort: '-at',
           limit: 1,
+          pagination: false,
           depth: 0,
           overrideAccess: true,
      })
@@ -90,6 +92,7 @@ export async function loadCustomerDisplay(
                tranId: { equals: feed.paying },
           },
           limit: 1,
+          pagination: false,
           depth: 0,
           overrideAccess: true,
      })
