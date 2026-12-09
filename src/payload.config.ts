@@ -54,8 +54,16 @@ export default buildConfig({
           outputFile: path.resolve(dirname, 'payload-types.ts'),
      },
      db: postgresAdapter({
+          // Serverless + Neon (decided 2026-12-09): Neon suspends an idle database (~5 min) and drops
+          // its connections; a pooled one kept open hangs the next request ~60 s (a 500). So: close
+          // idle connections early, never wait long for a new one, and keep few per instance (use
+          // Neon's pooled `-pooler` URL in production).
           pool: {
                connectionString: process.env.DATABASE_URL || '',
+               max: Number(process.env.DATABASE_POOL_MAX) || 5,
+               idleTimeoutMillis: 30_000,
+               connectionTimeoutMillis: 15_000,
+               keepAlive: true,
           },
           // Production (Vercel) never auto-pushes the schema: pending migrations in src/migrations
           // run on start-up instead. After changing collections: `yarn payload migrate:create <name>`.
