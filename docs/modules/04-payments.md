@@ -80,6 +80,12 @@ Owner / admin only (`canSetUp`), in their own browser (never a staff device).
        member takes it).
        The server checks too: `takePayment` / `startCounterQr` refuse a method off for the POS,
        `requestBill` one not offered to guests (`methodOff`).
+6. **Exchange rate** (decided 2026-12-09: the rate moves, so it is set here, not only at setup):
+   this branch's KHR per 1 USD (`outlets.currency.exchangeRate`, 1,000–10,000, `rateRange`), with
+   a live "$10.00 ≈ KHR …" example; a rate typed but not saved stays on the device. New bills, the
+   POS (ticket, Take payment, change), the customer display and Riel prices use it at once, shown
+   as "≈ KHR 44,000 @ 4,000"; paid invoices keep the rate they were paid at.
+   Code: `src/modules/payment-methods/exchange-rate/`.
 
 ## 3. The checkout (`checkout-payments`)
 

@@ -15,6 +15,7 @@ import {
      billTotals,
      isBillable,
      payState,
+     visitPaysFirst,
      withDiscount,
 } from '../logic/bill'
 
@@ -136,11 +137,12 @@ export async function loadVisitBill(
           )
           .map((o) => toBillOrder(o, locale))
      // Pay first: no table (counter, decided 2026-12-03), or a guest's QR order at a pay-first
-     // branch (decided 2026-12-08) — else only what was served
-     const payFirst =
-          session.type === 'takeaway' ||
-          relationId(session.table) == null ||
-          orders.docs.some((o) => o.payFirst === true && o.status !== 'cancelled')
+     // branch still to pay (decided 2026-12-08) — else only what was served
+     const payFirst = visitPaysFirst(
+          session.type === 'takeaway' || relationId(session.table) == null,
+          orders.docs,
+          paidOrders,
+     )
      const billable = unpaid.filter((o) => isBillable(o.status, payFirst))
      const state = payState(
           orders.docs.map((o) => o.status),

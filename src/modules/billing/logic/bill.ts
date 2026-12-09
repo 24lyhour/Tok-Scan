@@ -68,6 +68,23 @@ export function payState(
      return billable > 0 ? 'ok' : 'empty'
 }
 
+/**
+ * Does the visit pay first? With no table (the counter) always. At a table only while an order still
+ * to pay is a pay-first one (a guest's QR order at a pay-first branch): once the guest paid it, a
+ * dish staff add later is billed the usual way, once served. Nothing left to pay: the paid orders
+ * still cooking say it (so the ticket reads "Paid · in the kitchen").
+ */
+export function visitPaysFirst(
+     noTable: boolean,
+     orders: readonly { id: number; status: OrderStatus; payFirst?: boolean | null }[],
+     paid: ReadonlySet<unknown>,
+): boolean {
+     if (noTable) return true
+     const open = orders.filter((o) => o.status !== 'cancelled' && o.status !== 'completed')
+     const toPay = open.filter((o) => !paid.has(o.id))
+     return (toPay.length ? toPay : open).some((o) => o.payFirst === true)
+}
+
 /** Orders a bill charges: served ones — or, paying first (no table), every one not cancelled */
 export const isBillable = (status: OrderStatus, payFirst: boolean) =>
      payFirst ? status !== 'cancelled' && status !== 'completed' : status === 'served'

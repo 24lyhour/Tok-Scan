@@ -13,6 +13,7 @@ import {
      quickRiel,
      splitChange,
      splitRemaining,
+     visitPaysFirst,
      equalShare,
 } from './bill'
 import {
@@ -226,5 +227,28 @@ describe('equalShare', () => {
           expect(equalShare(10, 1)).toBe(0)
           expect(equalShare(0, 3)).toBe(0)
           expect(equalShare(10, 2.5)).toBe(0)
+     })
+})
+
+describe('visitPaysFirst', () => {
+     const guestPaid = { id: 1, status: 'completed' as const, payFirst: true }
+     const guestCooking = { id: 1, status: 'preparing' as const, payFirst: true }
+     const staffAdded = { id: 2, status: 'preparing' as const, payFirst: false }
+
+     it('with no table, always', () => {
+          expect(visitPaysFirst(true, [staffAdded], new Set())).toBe(true)
+     })
+     it("a guest's pay-first order not paid yet: pays first", () => {
+          expect(visitPaysFirst(false, [guestCooking, staffAdded], new Set())).toBe(true)
+     })
+     it('the guest paid; staff added a dish: billed the usual way (once served)', () => {
+          expect(visitPaysFirst(false, [guestPaid, staffAdded], new Set([1]))).toBe(false)
+          expect(visitPaysFirst(false, [guestCooking, staffAdded], new Set([1]))).toBe(false)
+     })
+     it('paid and still cooking, nothing else: still pay first ("Paid · in the kitchen")', () => {
+          expect(visitPaysFirst(false, [guestCooking], new Set([1]))).toBe(true)
+     })
+     it('a table with only staff orders: never', () => {
+          expect(visitPaysFirst(false, [staffAdded], new Set())).toBe(false)
      })
 })

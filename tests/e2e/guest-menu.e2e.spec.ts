@@ -7,6 +7,10 @@ import { expect, type Page, test } from '@playwright/test'
 import ExcelJS from 'exceljs'
 import { getPayload } from 'payload'
 
+import { SESSION_STALE_HOURS } from '@/modules/ordering/collections/table-sessions/constants'
+import { businessDayStart, shiftsFor } from '@/modules/tenancy/rules'
+import { relationId } from '@/shared/lib/payload'
+
 import { apiLogin } from '../helpers/api-login'
 import { openCashDrawer } from '../helpers/billing'
 import {
@@ -156,6 +160,13 @@ test('the restaurant works the order: marker on the floor plan, Accept → Ready
      ] as const) {
           await detail.getByRole('button', { name: button }).click()
           await expect(page.getByText('Order updated').first()).toBeVisible()
+          // Accepted after checking it: the panel closes, back to the list (decided 2026-12-04) —
+          // open it again from its new tab
+          if (button === 'Accept') {
+               await expect(detail).toHaveCount(0)
+               await page.getByRole('tab', { name: /Preparing\s*1/ }).click()
+               await card.click()
+          }
           await expect(detail.getByText(staff, { exact: true }).first()).toBeVisible()
           await guest.reload()
           await expect(guest.getByText(guestText, { exact: true })).toBeVisible()
@@ -311,7 +322,7 @@ test('Sales Reports tabs: Summary, Transactions, By staff, By item, Journal — 
      await tabs.getByRole('link', { name: 'By staff' }).click()
      await expect(page).toHaveURL(new RegExp(`/reports/staff\\?from=${orderDay}&to=${orderDay}$`))
      await expect(
-          page.getByRole('table', { name: 'Sales by staff' }).getByRole('row').nth(1),
+          page.getByRole('table', { name: 'Orders served by staff' }).getByRole('row').nth(1),
      ).toHaveText('E2E Owner1$19.50$22.53')
      await tabs.getByRole('link', { name: 'By item' }).click()
      await expect(
@@ -415,9 +426,12 @@ test('Export to Excel: the preview shows each sheet; the .xlsx has the same shee
      // No sheet at all: nothing to download
      const others = [
           'Summary by shift',
+          'Payment methods',
           'Item sales',
           'Order list',
-          'Sales by staff',
+          'Orders served by staff',
+          'Collected by staff',
+          'Payments by staff',
           'Staff shifts',
      ]
      for (const name of others) {
@@ -427,7 +441,17 @@ test('Export to Excel: the preview shows each sheet; the .xlsx has the same shee
      for (const name of others) {
           await dialog.getByRole('group', { name: 'Sheets' }).getByRole('button', { name }).click()
      }
-     await expect(preview.getByRole('tab')).toHaveCount(5)
+     await expect(preview.getByRole('tab')).toHaveCount(others.length)
+
+     // The choices are kept: a reload brings the dialog back open, the journal still left out
+     await page.reload()
+     await expect(dialog).toBeVisible()
+     await expect(preview.getByRole('tab')).toHaveCount(others.length)
+     await expect(preview.getByRole('tab', { name: 'Journal' })).toHaveCount(0)
+     await expect(preview.getByRole('tab', { name: 'Order list' })).toHaveAttribute(
+          'aria-selected',
+          'true',
+     )
 
      if (process.env.E2E_SCREENSHOTS) {
           await page.screenshot({ path: `${process.env.E2E_SCREENSHOTS}/sales-export.png` })
@@ -442,13 +466,8 @@ test('Export to Excel: the preview shows each sheet; the .xlsx has the same shee
      )
      const book = new ExcelJS.Workbook()
      await book.xlsx.readFile(await download.path())
-     expect(book.worksheets.map((w) => w.name)).toEqual([
-          'Summary by shift',
-          'Item sales',
-          'Order list',
-          'Sales by staff',
-          'Staff shifts',
-     ])
+     // Excel caps a sheet's name at 31 characters
+     expect(book.worksheets.map((w) => w.name)).toEqual(others.map((n) => n.slice(0, 31)))
 
      const summary = book.getWorksheet('Summary by shift')!
      expect(summary.getCell('A1').value).toBe('Sales summary')
@@ -671,31 +690,56 @@ test('a visit is never over by itself while an order is in progress — only onc
           where: { session: { equals: visit.id } },
           overrideAccess: true,
      })
-     /** Pretend the visit and its orders are 5 hours old, untouched since (the adapter keeps the
+     // Old enough to be abandoned (over SESSION_STALE_HOURS), yet still today's business day: a
+     // visit from an earlier business day is over anyway (decided 2026-12-04), so early in the
+     // morning there is no such time — skipped then, not failed
+     const [organization, outlet] = await Promise.all([
+          payload.findByID({
+               collection: 'organizations',
+               id: relationId(visit.tenant)!,
+               depth: 0,
+               overrideAccess: true,
+          }),
+          payload.findByID({
+               collection: 'outlets',
+               id: relationId(visit.outlet)!,
+               depth: 0,
+               overrideAccess: true,
+          }),
+     ])
+     const sinceDayStart =
+          Date.now() - businessDayStart(Date.now(), shiftsFor(organization, outlet))
+     const staleMs = SESSION_STALE_HOURS * 3600_000
+     test.skip(
+          sinceDayStart < staleMs + 10 * 60_000,
+          `Too early in the business day to make a visit ${SESSION_STALE_HOURS} h old`,
+     )
+     const ageMs = Math.min(staleMs + 60 * 60_000, sinceDayStart - 5 * 60_000)
+     /** Pretend the visit and its orders are that old, untouched since (the adapter keeps the
       *  times as given; Payload's own update would set updatedAt to now) */
      const age = async (status: 'pending' | 'served') => {
-          const fiveHoursAgo = new Date(Date.now() - 5 * 3600_000).toISOString()
+          const longAgo = new Date(Date.now() - ageMs).toISOString()
           await payload.db.updateOne({
                collection: 'table-sessions',
                id: visit.id,
-               data: { startedAt: fiveHoursAgo },
+               data: { startedAt: longAgo },
           })
           for (const o of orders) {
                await payload.db.updateOne({
                     collection: 'orders',
                     id: o.id,
-                    data: { status, placedAt: fiveHoursAgo, updatedAt: fiveHoursAgo },
+                    data: { status, placedAt: longAgo, updatedAt: longAgo },
                })
           }
      }
      const guestPage = `/r/${testRestaurant.slug}/t/T01/orders?k=e2ekey01`
 
-     // 5 hours, but the order is still waiting for the kitchen: the guests are still there
+     // Over 4 hours, but the order is still waiting for the kitchen: the guests are still there
      await age('pending')
      await page.goto(guestPage)
      await expect(page.getByText('Sent — waiting for the kitchen')).toBeVisible()
 
-     // 5 hours with everything served and nothing since: abandoned — new guests see nothing of it…
+     // Over 4 hours with everything served and nothing since: abandoned — new guests see nothing of it…
      await age('served')
      await page.goto(guestPage)
      await expect(page.getByText('No orders yet.')).toBeVisible()

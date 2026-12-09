@@ -78,7 +78,7 @@ export const billing: BillingContent = {
           serviceCharge: 'ថ្លៃសេវា',
           vat: 'អាករលើតម្លៃបន្ថែម',
           total: 'សរុប',
-          riel: '≈ {amount}',
+          riel: '≈ {amount} @ {rate}',
           notReady: 'សូមបម្រើ ឬបោះបង់ការកុម្ម៉ង់ដែលនៅសល់ជាមុនសិន។',
           nothing: 'មិនទាន់មានអ្វីត្រូវបង់នៅតុនេះទេ។',
           cash: 'សាច់ប្រាក់',

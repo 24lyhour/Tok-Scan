@@ -21,6 +21,17 @@ export const paymentMethods: PaymentMethodsContent = {
           },
      },
      fakeOn: '模拟 ABA 已开启（ABA_FAKE=1，仅限本地测试）：不会向 ABA 发送任何内容，也没有资金流动。任何商户号和 API 密钥都能通过测试连接；顾客的二维码卡片上有模拟按钮。',
+     rate: {
+          title: '汇率',
+          note: '本分店（{branch}）每 1 美元兑换的瑞尔数。汇率变动时请更新：新账单、POS、顾客显示屏和瑞尔价格会立即使用新汇率。已付款的账单保留付款时的汇率。',
+          label: '1 USD =',
+          unit: 'KHR',
+          hint: '介于 1,000 与 10,000 之间，例如 4,100。',
+          example: '$10.00 ≈ {amount}',
+          save: '保存汇率',
+          saving: '正在保存…',
+          saved: '汇率已保存：1 USD = {rate} KHR',
+     },
      aba: {
           title: 'ABA PayWay',
           note: 'ABA 为您的商户账户提供的密钥。',
@@ -79,5 +90,6 @@ export const paymentMethods: PaymentMethodsContent = {
           testFirst: '请先测试连接。',
           keepGuestMethod: '请至少保留一种顾客付款方式。',
           keepPosMethod: '请在 POS 上至少保留一种付款方式。',
+          rateRange: '请输入 1,000 到 10,000 之间的汇率（每美元兑瑞尔）。',
      },
 }

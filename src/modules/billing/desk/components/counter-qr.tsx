@@ -242,7 +242,7 @@ export function CounterQrPanel({
                     ref={screen}
                     className={cn(
                          'bg-paper [&:fullscreen]:block [&:fullscreen]:overflow-auto',
-                         fullScreen ? 'fixed inset-0 z-[100] overflow-auto' : 'hidden',
+                         fullScreen ? 'fixed inset-0 z-100 overflow-auto' : 'hidden',
                     )}
                >
                     <button

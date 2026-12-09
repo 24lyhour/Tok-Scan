@@ -93,7 +93,7 @@ test('Customer display: the order live, ABA QR, paid — on the second screen an
           pair.getByRole('button', { name: /Second screen on this computer/ }),
      ).toBeVisible()
      await expect(pair.getByRole('img', { name: 'A tablet facing the customer' })).toBeVisible()
-     await page.keyboard.press('Escape')
+     await pair.getByRole('button', { name: 'Close' }).click()
 
      // The second screen (same browser) and a tablet (another device), both on this till
      const screen = await page.context().newPage()

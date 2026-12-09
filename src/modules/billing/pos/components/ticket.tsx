@@ -221,6 +221,7 @@ export function TicketTotals({
                                                   usdToKhr(totals.total, rate),
                                                   'KHR',
                                              ),
+                                             rate: rate.toLocaleString('en-US'),
                                         })}
                                    </span>
                               )}

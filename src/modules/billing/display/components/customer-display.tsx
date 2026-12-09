@@ -120,7 +120,7 @@ export function CustomerDisplay({
                ) : lines.length > 0 || qr ? (
                     <div className="flex min-h-0 flex-1 flex-col gap-6 px-6 pb-6 lg:flex-row">
                          {lines.length > 0 && (
-                              <div className="flex min-h-0 flex-1 flex-col lg:flex-[3]">
+                              <div className="flex min-h-0 flex-1 flex-col lg:flex-3">
                                    <DisplayTicket
                                         title={feed?.title ?? ''}
                                         lines={lines}
@@ -129,7 +129,7 @@ export function CustomerDisplay({
                               </div>
                          )}
                          {qr ? (
-                              <div className="flex shrink-0 flex-col rounded-3xl bg-white shadow-card *:shrink-0 lg:min-h-0 lg:min-w-[26rem] lg:flex-[2] lg:shrink lg:overflow-y-auto">
+                              <div className="flex shrink-0 flex-col rounded-3xl bg-white shadow-card *:shrink-0 lg:min-h-0 lg:min-w-104 lg:flex-2 lg:shrink lg:overflow-y-auto">
                                    <CustomerQrScreen
                                         key={qr.key}
                                         payee={restaurant}
@@ -149,7 +149,7 @@ export function CustomerDisplay({
                               totals && (
                                    <aside
                                         aria-label={m.guest.total}
-                                        className="flex shrink-0 flex-col justify-center gap-2 rounded-3xl bg-brand-700 px-10 py-8 text-white shadow-card lg:min-w-[22rem] lg:flex-[2]"
+                                        className="flex shrink-0 flex-col justify-center gap-2 rounded-3xl bg-brand-700 px-10 py-8 text-white shadow-card lg:min-w-88 lg:flex-2"
                                    >
                                         <p className="text-2xl font-medium text-brand-100">
                                              {m.guest.total}
@@ -159,10 +159,13 @@ export function CustomerDisplay({
                                         </p>
                                         {feed && feed.rate > 0 && (
                                              <p className="tabular text-2xl text-brand-100">
-                                                  {formatMoney(
-                                                       usdToKhr(totals.total, feed.rate),
-                                                       'KHR',
-                                                  )}
+                                                  {interpolate(m.desk.riel, {
+                                                       amount: formatMoney(
+                                                            usdToKhr(totals.total, feed.rate),
+                                                            'KHR',
+                                                       ),
+                                                       rate: feed.rate.toLocaleString('en-US'),
+                                                  })}
                                              </p>
                                         )}
                                         <p className="text-lg text-brand-100 lg:mt-6">

@@ -18,6 +18,8 @@ export const PAYMENT_METHODS_ERROR_CODES = [
      'keepGuestMethod',
      /** The POS keeps at least one of ABA KHQR, card, cash */
      'keepPosMethod',
+     /** Exchange rate: KHR per 1 USD between 1,000 and 10,000 */
+     'rateRange',
 ] as const
 export type PaymentMethodsErrorCode = (typeof PAYMENT_METHODS_ERROR_CODES)[number]
 

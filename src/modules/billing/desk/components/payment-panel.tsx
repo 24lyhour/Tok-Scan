@@ -401,6 +401,7 @@ export function PaymentPanel({
                               <span className="block text-xs font-medium text-ink-2">
                                    {interpolate(copy.riel, {
                                         amount: formatMoney(usdToKhr(total, rate), 'KHR'),
+                                        rate: rate.toLocaleString('en-US'),
                                    })}
                               </span>
                          )}
@@ -619,6 +620,7 @@ export function PaymentPanel({
                                                                  usdToKhr(owed, rate),
                                                                  'KHR',
                                                             ),
+                                                            rate: rate.toLocaleString('en-US'),
                                                        })}
                                                   </span>
                                              )}

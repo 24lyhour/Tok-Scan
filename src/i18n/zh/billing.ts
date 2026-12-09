@@ -77,7 +77,7 @@ export const billing: BillingContent = {
           serviceCharge: '服务费',
           vat: '增值税',
           total: '合计',
-          riel: '≈ {amount}',
+          riel: '≈ {amount} @ {rate}',
           notReady: '请先上齐或取消剩余订单。',
           nothing: '此桌台暂时没有需要支付的项目。',
           cash: '现金',

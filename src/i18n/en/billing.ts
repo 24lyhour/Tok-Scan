@@ -596,7 +596,7 @@ export const billing: BillingContent = {
           serviceCharge: 'Service charge',
           vat: 'VAT',
           total: 'Total',
-          riel: '≈ {amount}',
+          riel: '≈ {amount} @ {rate}',
           notReady: 'Serve or cancel the remaining orders first.',
           nothing: 'Nothing to pay at this table yet.',
           cash: 'Cash',

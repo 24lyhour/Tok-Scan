@@ -1,7 +1,7 @@
 'use client'
 
 import { Download, FileSpreadsheet } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
+import { useEffect, useRef, useState, useTransition } from 'react'
 
 import type { ReportsContent } from '@/i18n/messages'
 import { ChoiceChips, Field, inputClass, Select } from '@/shared/components/form'
@@ -9,8 +9,21 @@ import { ModalBody, ModalFooter, TokScanModal } from '@/shared/components/tok-sc
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { interpolate, localizeDigits } from '@/shared/i18n/format'
 import type { Locale } from '@/shared/i18n/locales'
+import { usePersistedState } from '@/shared/lib/use-persisted-state'
 import { cn } from '@/shared/lib/utils'
 
+import {
+     DEFAULT_EXPORT_CHOICES,
+     draftBase,
+     EXPORT_CHOICES_KEY,
+     EXPORT_DRAFT_KEY,
+     type ExportChoices,
+     type ExportDraft,
+     keptDraft,
+     keptShifts,
+     keptSheets,
+     shiftsToKeep,
+} from '../../logic/export-choices'
 import { EXPORT_SHEETS, type ExportSheetId } from '../../logic/export-sheets'
 import { summaryQuery, type SummaryFilters, type SummaryScope } from '../../logic/summary-filters'
 import { type ExportPreview, previewSalesSummary } from '../actions'
@@ -41,33 +54,75 @@ export function ExportDialog({
 }) {
      const copy = m.export
      const allShifts = shiftOptions.map((s) => s.token)
-     const [open, setOpen] = useState(false)
-     const [from, setFrom] = useState(initial.from)
-     const [to, setTo] = useState(initial.to)
-     const [scope, setScope] = useState<SummaryScope>(initial.scope)
-     const [shifts, setShifts] = useState<string[]>(initial.shifts ?? allShifts)
-     const [sheets, setSheets] = useState<ExportSheetId[]>([...EXPORT_SHEETS])
-     const [tab, setTab] = useState<ExportSheetId>('summary')
+     // Kept on this device: the sheets and shifts for every export, and the open dialog (days,
+     // branch, tab) while the page shows the same days, so a reload brings it back as it was
+     const base = draftBase(initial)
+     const [saved, setSaved] = usePersistedState<ExportChoices>(
+          EXPORT_CHOICES_KEY,
+          DEFAULT_EXPORT_CHOICES,
+     )
+     const [savedDraft, setDraft] = usePersistedState<ExportDraft | null>(EXPORT_DRAFT_KEY, null)
+     const draft = keptDraft(savedDraft, base)
+     const open = draft?.open ?? false
+     const from = draft?.from ?? initial.from
+     const to = draft?.to ?? initial.to
+     const scope = draft?.scope ?? initial.scope
+     const tab = draft?.tab ?? 'summary'
+     const shifts =
+          keptShifts(
+               draft && draft.shifts !== undefined
+                    ? draft.shifts
+                    : (initial.shifts ?? saved?.shifts),
+               allShifts,
+          ) ?? allShifts
+     const sheets = keptSheets(saved?.sheets)
+
+     const edit = (patch: Partial<Omit<ExportDraft, 'base'>>) =>
+          setDraft((prev) => ({
+               ...(keptDraft(prev, base) ?? {
+                    base,
+                    open: false,
+                    from: initial.from,
+                    to: initial.to,
+                    scope: initial.scope,
+                    tab: 'summary',
+               }),
+               ...patch,
+          }))
+     const setOpen = (next: boolean) => edit({ open: next })
+     const setFrom = (next: string) => edit({ from: next })
+     const setTo = (next: string) => edit({ to: next })
+     const setScope = (next: SummaryScope) => edit({ scope: next })
+     const setTab = (next: ExportSheetId) => edit({ tab: next })
+     const setShifts = (next: string[]) => {
+          edit({ shifts: next })
+          setSaved((prev) => ({
+               sheets: keptSheets(prev?.sheets),
+               shifts: shiftsToKeep(next, allShifts),
+          }))
+     }
+     const setSheets = (next: ExportSheetId[]) =>
+          setSaved((prev) => ({
+               sheets: next,
+               shifts: Array.isArray(prev?.shifts) ? prev.shifts : null,
+          }))
+
      const [preview, setPreview] = useState<ExportPreview | null>(null)
      const [loading, startLoading] = useTransition()
      /** The latest preview asked for: an older, slower answer never replaces a newer one */
      const latest = useRef(0)
 
      const problem = !sheets.length ? copy.noSheet : !shifts.length ? copy.noShift : null
-     const query = useMemo(
-          () =>
-               summaryQuery(
-                    {
-                         from,
-                         to,
-                         scope,
-                         // Every shift chosen = no filter (shifts added later are included too)
-                         shifts: shifts.length === allShifts.length ? null : shifts,
-                         sheets,
-                    },
-                    true,
-               ),
-          [from, to, scope, shifts, sheets, allShifts.length],
+     const query = summaryQuery(
+          {
+               from,
+               to,
+               scope,
+               // Every shift chosen = no filter (shifts added later are included too)
+               shifts: shiftsToKeep(shifts, allShifts),
+               sheets,
+          },
+          true,
      )
 
      // A fresh preview whenever the choices change (a moment after the last change)

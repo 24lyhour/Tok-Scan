@@ -81,7 +81,10 @@ export type ModalLayoutProps = {
      height?: 'full' | 'auto' | (string & {})
      /** Extra classes for the panel */
      className?: string
-     /** true = clicking outside or pressing Esc does NOT close it — only ✕ / Cancel (long forms) */
+     /**
+      * Default true: a tap / click outside or Esc does NOT close it — only ✕, Cancel or its own
+      * buttons do (nothing typed or chosen is lost by a stray tap). false = closes on a tap outside.
+      */
      persistent?: boolean
 }
 
@@ -102,7 +105,8 @@ function panelVars(placement: ModalPlacement, size: ModalSize, width?: string, h
 
 /**
  * THE modal for tok-scan (guide p.28: "side drawers for edit, modals for confirm"). react-aria:
- * focus trap, Esc / click outside closes it, screen-reader labels.
+ * focus trap, screen-reader labels; persistent by default (only ✕ / Cancel closes it, not a tap
+ * outside or Esc).
  *
  *   placement="center"            card — short forms, confirmations, previews
  *   placement="right" | "left"    side drawer — edit forms (dish, table, member)
@@ -135,7 +139,7 @@ export function TokScanModal({
      trigger,
      isOpen,
      onOpenChange,
-     persistent = false,
+     persistent = true,
      hideClose = false,
      tone = 'plain',
      children,

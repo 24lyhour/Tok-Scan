@@ -54,6 +54,9 @@ export async function resetTestOwner(): Promise<void> {
                     'orders',
                     'table-sessions',
                     'staff-shifts',
+                    // A staff device and its sign-ins (PIN tests) before their staff and owner
+                    'staff-sign-ins',
+                    'staff-devices',
                     'staff-members',
                     'products',
                     'categories',

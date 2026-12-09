@@ -19,6 +19,10 @@ import type { BillLine, BillTotals } from '../logic/bill'
 import { refundableLeft } from '../logic/refund'
 import { loadVisitBill } from '../server/bill'
 
+/** Orders' totals added up, to the cent */
+const sumTotals = (orders: readonly { total: number }[]) =>
+     Math.round(orders.reduce((sum, o) => sum + o.total, 0) * 100) / 100
+
 /** A table with an open visit, in the POS "Active tables" list */
 export type DeskTable = {
      sessionId: number
@@ -259,7 +263,13 @@ export async function loadPos(
                requestedWith: s.status === 'awaiting_payment' ? (s.billMethod ?? null) : null,
                startedAt: s.startedAt,
                orders: ofSession(s.id).length,
-               total: Math.round(ofSession(s.id).reduce((sum, o) => sum + o.total, 0) * 100) / 100,
+               // What is still to pay (a guest who paid first: only what was added since);
+               // all paid: what was paid
+               total: sumTotals(
+                    ofSession(s.id).some((o) => !o.paidAt)
+                         ? ofSession(s.id).filter((o) => !o.paidAt)
+                         : ofSession(s.id),
+               ),
                earlier: isEarlier(s),
           }))
           .sort((a, b) => Number(b.requested) - Number(a.requested))

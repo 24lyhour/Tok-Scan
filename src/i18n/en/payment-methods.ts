@@ -22,6 +22,17 @@ export const paymentMethods = {
           },
      },
      fakeOn: 'Fake ABA is on (ABA_FAKE=1, local testing only): nothing is sent to ABA and no money moves. Any merchant ID and API key pass Test connection; the guest’s QR card has Simulate buttons.',
+     rate: {
+          title: 'Exchange rate',
+          note: 'Riel per 1 US dollar at this branch ({branch}). Update it when the rate moves: new bills, the POS, the customer display and Riel prices use it at once. Bills already paid keep the rate they were paid at.',
+          label: '1 USD =',
+          unit: 'KHR',
+          hint: 'Between 1,000 and 10,000, e.g. 4,100.',
+          example: '$10.00 ≈ {amount}',
+          save: 'Save rate',
+          saving: 'Saving…',
+          saved: 'Exchange rate saved: 1 USD = {rate} KHR',
+     },
      aba: {
           title: 'ABA PayWay',
           note: 'The keys ABA gave you for your merchant account.',
@@ -81,6 +92,7 @@ export const paymentMethods = {
           testFirst: 'Test the connection first.',
           keepGuestMethod: 'Keep at least one way for guests to pay.',
           keepPosMethod: 'Keep at least one way to pay on the POS.',
+          rateRange: 'Type a rate between 1,000 and 10,000 Riel per dollar.',
      } satisfies Record<PaymentMethodsErrorCode, string>,
 }
 
