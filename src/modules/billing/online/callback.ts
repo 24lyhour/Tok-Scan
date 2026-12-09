@@ -38,6 +38,8 @@ export async function abaCallback(request: Request): Promise<Response> {
                     depth: 0,
                     overrideAccess: true,
                })
+               // Followed by ABA PayWay: check (settleCheckout asks ABA how it stands)
+               payload.logger.info({ msg: 'ABA PayWay: callback', tranId, known: Boolean(docs[0]) })
                if (docs[0]) await settleCheckout(payload, docs[0])
           } catch (error) {
                payload.logger.error({ err: error, msg: 'Online payment: callback failed', tranId })

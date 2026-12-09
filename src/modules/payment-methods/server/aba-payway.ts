@@ -22,8 +22,13 @@ import {
 import { abaFakeMode, fakeCheck, fakeClose, fakePurchase } from './aba-fake'
 import { decryptSecret } from './secret'
 
-/** A restaurant's ABA PayWay account, ready to use (the key decrypted) */
-export type AbaAccount = { merchantId: string; apiKey: string; sandbox: boolean }
+/** A restaurant's ABA PayWay account, ready to use (the key decrypted; `logger`: the server log) */
+export type AbaAccount = {
+     merchantId: string
+     apiKey: string
+     sandbox: boolean
+     logger: Payload['logger']
+}
 
 /** HMAC-SHA512, base64 — how ABA PayWay signs every request */
 export const abaHash = (text: string, apiKey: string) =>
@@ -33,6 +38,31 @@ const baseOf = (account: AbaAccount) => (account.sandbox ? ABA_BASE.sandbox : AB
 
 /** Never wait on the bank more than this */
 const TIMEOUT_MS = 15_000
+
+/**
+ * One line per request to ABA in the server log (Vercel → Logs, or the `yarn dev` terminal), to
+ * follow a payment: what was asked, ABA's answer, how long it took. Never the API key, the hash or
+ * the QR. A refused or failed request is a warning.
+ */
+function logAba(
+     account: AbaAccount,
+     call: 'purchase' | 'check' | 'close',
+     tranId: string,
+     started: number,
+     answer: { failed: boolean } & Record<string, unknown>,
+) {
+     const { failed, ...rest } = answer
+     account.logger[failed ? 'warn' : 'info']({
+          msg: `ABA PayWay: ${call}`,
+          tranId,
+          merchantId: account.merchantId,
+          sandbox: account.sandbox,
+          ms: Date.now() - started,
+          ...rest,
+     })
+}
+
+const errorText = (error: unknown) => (error instanceof Error ? error.message : 'Network error')
 
 async function readBody(response: Response): Promise<unknown> {
      const raw = await response.text()
@@ -67,7 +97,12 @@ export async function loadAbaAccount(
      const row = docs[0]
      const apiKey = row?.apiKey ? decryptSecret(row.apiKey) : null
      if (!row || !apiKey) return null
-     return { merchantId: row.merchantId, apiKey, sandbox: row.sandbox ?? true }
+     return {
+          merchantId: row.merchantId,
+          apiKey,
+          sandbox: row.sandbox ?? true,
+          logger: payload.logger,
+     }
 }
 
 /** Is ABA PayWay switched on for this restaurant? (no key read) */
@@ -113,6 +148,8 @@ export async function createAbaPurchase(
      const form = new FormData()
      for (const [k, v] of Object.entries(fields)) if (v !== '') form.set(k, v)
      form.set('hash', abaHash(purchaseHashText(fields), account.apiKey))
+     const started = Date.now()
+     const asked = { amount: fields.amount, lifetimeMinutes: ONLINE_PAYMENT_MINUTES }
      try {
           const response = await fetch(baseOf(account) + ABA_PATHS.purchase, {
                method: 'POST',
@@ -121,11 +158,27 @@ export async function createAbaPurchase(
                cache: 'no-store',
           })
           const body = await readBody(response)
-          if (!response.ok)
-               return { ok: false, message: `${response.status} · ${abaMessage(body)}` }
-          return readPurchase(body)
+          const result: AbaPurchaseResult = response.ok
+               ? readPurchase(body)
+               : { ok: false, message: `${response.status} · ${abaMessage(body)}` }
+          logAba(account, 'purchase', input.tranId, started, {
+               ...asked,
+               http: response.status,
+               failed: !result.ok,
+               ...(result.ok
+                    ? { qr: result.qrString !== '', abaAppLink: result.deeplink !== '' }
+                    : { message: result.message }),
+          })
+          return result
      } catch (error) {
-          return { ok: false, message: error instanceof Error ? error.message : 'Network error' }
+          const message = errorText(error)
+          logAba(account, 'purchase', input.tranId, started, {
+               ...asked,
+               http: null,
+               failed: true,
+               message,
+          })
+          return { ok: false, message }
      }
 }
 
@@ -137,6 +190,7 @@ export async function checkAbaTransaction(
 ): Promise<AbaCheck & { http: number | null }> {
      if (abaFakeMode()) return fakeCheck(tranId)
      const reqTime = abaReqTime(now)
+     const started = Date.now()
      try {
           const response = await fetch(baseOf(account) + ABA_PATHS.check, {
                method: 'POST',
@@ -153,14 +207,25 @@ export async function checkAbaTransaction(
                signal: AbortSignal.timeout(TIMEOUT_MS),
                cache: 'no-store',
           })
-          return { ...readCheck(await readBody(response)), http: response.status }
+          const check = { ...readCheck(await readBody(response)), http: response.status }
+          logAba(account, 'check', tranId, started, {
+               http: check.http,
+               status: check.status,
+               amount: check.amount,
+               currency: check.currency,
+               message: check.message,
+               failed: !response.ok || check.status === 'unknown',
+          })
+          return check
      } catch (error) {
+          const message = errorText(error)
+          logAba(account, 'check', tranId, started, { http: null, failed: true, message })
           return {
                status: 'unknown',
                amount: null,
                currency: null,
                apv: null,
-               message: error instanceof Error ? error.message : 'Network error',
+               message,
                http: null,
           }
      }
@@ -177,6 +242,7 @@ export async function closeAbaTransaction(
 ): Promise<boolean> {
      if (abaFakeMode()) return fakeClose(tranId)
      const reqTime = abaReqTime(now)
+     const started = Date.now()
      try {
           const response = await fetch(baseOf(account) + ABA_PATHS.close, {
                method: 'POST',
@@ -193,8 +259,18 @@ export async function closeAbaTransaction(
                signal: AbortSignal.timeout(TIMEOUT_MS),
                cache: 'no-store',
           })
+          logAba(account, 'close', tranId, started, {
+               http: response.status,
+               failed: !response.ok,
+               ...(response.ok ? {} : { message: abaMessage(await readBody(response)) }),
+          })
           return response.ok
-     } catch {
+     } catch (error) {
+          logAba(account, 'close', tranId, started, {
+               http: null,
+               failed: true,
+               message: errorText(error),
+          })
           return false
      }
 }
