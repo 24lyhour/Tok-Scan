@@ -40,7 +40,7 @@ test('TOKSCAN: greeting, answers, full screen', async ({ page }) => {
      // Typed question → matched by keywords
      await page.getByRole('textbox', { name: 'Ask TOKSCAN…' }).fill('Can guests pay with ABA?')
      await page.keyboard.press('Enter')
-     await expect(chat.getByText(/bank confirms/)).toBeVisible()
+     await expect(chat.getByText(/your own ABA PayWay account/)).toBeVisible()
 
      // Full screen: fills the window, page behind stops scrolling
      await page.getByRole('button', { name: 'Full screen' }).click()
@@ -139,7 +139,7 @@ test('SEO: the hero heading holds the keywords; footer links reach every languag
      await context.clearCookies()
      await page.goto('/')
      await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-          /QR menu, ordering & billing for Cambodian restaurants\s+Scan\. Order\. Pay\. Every table\./,
+          /QR menu, POS & billing for Cambodian restaurants\s+Scan\. Order\. Pay\. Every table\./,
      )
 
      const footer = page.locator('footer')
@@ -213,4 +213,38 @@ test('SEO: the digital menu guide — its own page in 3 languages, linked from t
           '/km/digital-menu-cambodia',
      )
      await context.clearCookies()
+})
+
+test('every guide shows a real screenshot of tok-scan, in the page’s language', async ({
+     page,
+     request,
+}) => {
+     const guides: [string, string, RegExp][] = [
+          ['/digital-menu-cambodia', 'digitalMenu', /guest menu on a phone/],
+          ['/restaurant-pos-cambodia', 'restaurantPos', /^The tok-scan POS/],
+          ['/cash-drawer-cambodia', 'cashDrawer', /cash drawer: float/],
+          ['/kitchen-display-cambodia', 'kitchenDisplay', /kitchen display: new orders/],
+          ['/restaurant-staff-management-cambodia', 'staffShifts', /^tok-scan Staff/],
+          ['/khqr-payment-cambodia', 'khqrPayments', /^Paying by KHQR/],
+          ['/restaurant-sales-reports-cambodia', 'salesReports', /Sales Reports: the last 7 days/],
+          ['/multi-outlet-restaurant-cambodia', 'multiOutlet', /^Switching branch/],
+          ['/split-bill-cashier-cambodia', 'splitPayments', /^Splitting a bill/],
+     ]
+     for (const [path, id, alt] of guides) {
+          await page.goto(path)
+          const img = page.getByRole('img', { name: alt })
+          await expect(img).toBeVisible()
+          // Loaded (not a broken picture)
+          await expect
+               .poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth))
+               .toBeGreaterThan(0)
+          for (const lang of ['en', 'km', 'zh'])
+               expect((await request.get(`/guides/${id}.${lang}.webp`)).ok()).toBe(true)
+     }
+     // The Khmer page shows the Khmer screenshot
+     await page.goto('/km/restaurant-pos-cambodia')
+     await expect(page.getByRole('img', { name: /^POS tok-scan/ })).toHaveAttribute(
+          'src',
+          /restaurantPos\.km\.webp/,
+     )
 })

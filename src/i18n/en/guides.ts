@@ -55,11 +55,33 @@ export type GuidesContent = {
      about: AboutContent
      /** Under the title: who it's for */
      forWho: string
+     /** The screenshot beside each guide's title: what it shows (screen readers, search engines) */
+     visuals: Record<GuideId, string>
 } & Record<GuideId, GuideContent>
 
 export const guides: GuidesContent = {
      home: 'Home',
      forWho: 'For restaurants, cafés and bars in Phnom Penh, Siem Reap and all of Cambodia',
+     visuals: {
+          digitalMenu:
+               "The tok-scan guest menu on a phone at table T03: the restaurant's name, opening hours, categories and Fish Amok with its photo, options and price in dollars and riel",
+          restaurantPos:
+               "The tok-scan POS: the menu with photos on the left, table T06's bill with service charge, VAT and the total in dollars and riel on the right",
+          cashDrawer:
+               'The tok-scan cash drawer: float, cash sales, change given, pay in and out, and what should be in the drawer, in dollars and in riel',
+          kitchenDisplay:
+               "The tok-scan kitchen display: new orders, preparing and ready to serve, each table's ticket with its dishes, the guests' notes and the time waited",
+          staffShifts:
+               "tok-scan Staff: each person's role and branch, who is on shift now, and what each role may do",
+          khqrPayments:
+               "Paying by KHQR on the guest's phone: the bill's ABA KHQR code, waiting for payment, confirmed by the bank",
+          salesReports:
+               "tok-scan Sales Reports: the last 7 days' net sales, total collected, orders and cancellations, by shift, with Export to Excel",
+          multiOutlet:
+               'Switching branch in tok-scan: one restaurant with three outlets — Riverside, BKK1 and Siem Reap — and all outlets for the reports',
+          splitPayments:
+               "Splitting a bill in tok-scan: half of table T05's bill added as a KHQR part, and what is left to pay",
+     },
      digitalMenu: {
           meta: {
                title: 'Digital Menu for Restaurants in Cambodia | tok-scan',

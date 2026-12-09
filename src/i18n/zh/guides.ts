@@ -4,6 +4,24 @@ import type { GuidesContent } from '../en/guides'
 export const guides: GuidesContent = {
      home: '首页',
      forWho: '适用于金边、暹粒及柬埔寨各地的餐厅、咖啡馆和酒吧',
+     visuals: {
+          digitalMenu:
+               '手机上的 tok-scan 顾客菜单（T03 桌）：餐厅名称、营业时间、分类，以及带图片、规格和美元/瑞尔价格的鱼肉阿莫克',
+          restaurantPos:
+               'tok-scan POS：左边是带图片的菜单，右边是 T06 桌的账单，含服务费、增值税以及美元和瑞尔合计',
+          cashDrawer:
+               'tok-scan 钱箱：备用金、现金销售、找零、存入和取出，以及钱箱应有金额，美元和瑞尔分开',
+          kitchenDisplay:
+               'tok-scan 厨房显示屏：新订单、制作中和待上菜，每桌的小票、菜品、顾客备注和等待时间',
+          staffShifts: 'tok-scan 员工：每人的角色和分店、当前在班人员，以及各角色的权限',
+          khqrPayments: '在顾客手机上用 KHQR 付款：账单的 ABA KHQR 二维码，等待付款，由银行确认',
+          salesReports:
+               'tok-scan 销售报表：近 7 天的净销售额、实收合计、订单数和取消数，按班次显示，可导出 Excel',
+          multiOutlet:
+               '在 tok-scan 中切换分店：一家餐厅三家分店——Riverside、BKK1 和 Siem Reap——以及用于报表的全部分店',
+          splitPayments:
+               '在 tok-scan 中拆分账单：T05 桌账单的一半作为 KHQR 部分加入，以及剩余应付金额',
+     },
      digitalMenu: {
           meta: {
                title: '柬埔寨餐厅电子菜单（数字菜单）| tok-scan',

@@ -125,13 +125,33 @@ const loadDishes = async () =>
           })
      ).docs
 /** The demo dishes, each with its photo in demo-photos/<photo>.jpg */
-const DEMO: { en: string; km: string; price: number; photo: string; options?: boolean }[] = [
-     { en: 'Fish Amok', km: 'អាម៉ុកត្រី', price: 6.5, photo: 'fish-amok', options: true },
-     { en: 'Beef Lok Lak', km: 'ឡុកឡាក់សាច់គោ', price: 7, photo: 'beef-lok-lak' },
-     { en: 'Kuy Teav', km: 'គុយទាវ', price: 4.5, photo: 'kuy-teav' },
-     { en: 'Iced Coffee', km: 'កាហ្វេទឹកកក', price: 2, photo: 'iced-coffee' },
-     { en: 'Fresh Coconut', km: 'ដូងស្រស់', price: 2.5, photo: 'fresh-coconut' },
-     { en: 'Mango Sticky Rice', km: 'បាយដំណើបស្វាយ', price: 3, photo: 'mango-sticky-rice' },
+const DEMO: {
+     en: string
+     km: string
+     zh: string
+     price: number
+     photo: string
+     options?: boolean
+}[] = [
+     {
+          en: 'Fish Amok',
+          km: 'អាម៉ុកត្រី',
+          zh: '鱼肉阿莫克',
+          price: 6.5,
+          photo: 'fish-amok',
+          options: true,
+     },
+     { en: 'Beef Lok Lak', km: 'ឡុកឡាក់សាច់គោ', zh: '牛肉炒蔬菜', price: 7, photo: 'beef-lok-lak' },
+     { en: 'Kuy Teav', km: 'គុយទាវ', zh: '粿条汤', price: 4.5, photo: 'kuy-teav' },
+     { en: 'Iced Coffee', km: 'កាហ្វេទឹកកក', zh: '冰咖啡', price: 2, photo: 'iced-coffee' },
+     { en: 'Fresh Coconut', km: 'ដូងស្រស់', zh: '鲜椰子', price: 2.5, photo: 'fresh-coconut' },
+     {
+          en: 'Mango Sticky Rice',
+          km: 'បាយដំណើបស្វាយ',
+          zh: '芒果糯米饭',
+          price: 3,
+          photo: 'mango-sticky-rice',
+     },
 ]
 
 /** Uploads a demo photo into this restaurant's media (local files: /media) */
@@ -161,7 +181,7 @@ if (products.length < 3) {
                data: {
                     tenant: organization.id,
                     category: category.id,
-                    name: { en: d.en, km: d.km },
+                    name: { en: d.en, km: d.km, zh: d.zh },
                     price: d.price,
                     photo: await uploadPhoto(d),
                     status: 'active',
@@ -169,20 +189,37 @@ if (products.length < 3) {
                          ? {
                                 optionGroups: [
                                      {
-                                          name: { en: 'Portion' },
+                                          name: { en: 'Portion', km: 'ទំហំ', zh: '份量' },
                                           type: 'single' as const,
                                           required: true,
                                           choices: [
-                                               { name: { en: 'Regular' }, priceDelta: 0 },
-                                               { name: { en: 'Large' }, priceDelta: 1.5 },
+                                               {
+                                                    name: {
+                                                         en: 'Regular',
+                                                         km: 'ធម្មតា',
+                                                         zh: '常规',
+                                                    },
+                                                    priceDelta: 0,
+                                               },
+                                               {
+                                                    name: { en: 'Large', km: 'ធំ', zh: '大份' },
+                                                    priceDelta: 1.5,
+                                               },
                                           ],
                                      },
                                      {
-                                          name: { en: 'Add-ons' },
+                                          name: { en: 'Add-ons', km: 'បន្ថែម', zh: '加料' },
                                           type: 'multiple' as const,
                                           required: false,
                                           choices: [
-                                               { name: { en: 'Extra rice' }, priceDelta: 0.5 },
+                                               {
+                                                    name: {
+                                                         en: 'Extra rice',
+                                                         km: 'បាយបន្ថែម',
+                                                         zh: '加饭',
+                                                    },
+                                                    priceDelta: 0.5,
+                                               },
                                           ],
                                      },
                                 ],

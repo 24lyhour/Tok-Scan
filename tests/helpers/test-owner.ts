@@ -13,10 +13,17 @@ export const testOwner = {
 }
 
 export async function resetTestOwner(): Promise<void> {
+     await removeOwner(testOwner.email)
+     const payload = await getPayload({ config: await config })
+     await payload.create({ collection: 'users', data: testOwner, overrideAccess: true })
+}
+
+/** Delete an owner account and everything of its organizations (orders, menu, branches…) */
+export async function removeOwner(email: string): Promise<void> {
      const payload = await getPayload({ config: await config })
      const old = await payload.find({
           collection: 'users',
-          where: { email: { equals: testOwner.email } },
+          where: { email: { equals: email } },
           overrideAccess: true,
           depth: 0,
      })
@@ -78,7 +85,6 @@ export async function resetTestOwner(): Promise<void> {
           }
           await payload.delete({ collection: 'users', id: user.id, overrideAccess: true })
      }
-     await payload.create({ collection: 'users', data: testOwner, overrideAccess: true })
 }
 
 export const testSuperAdmin = {

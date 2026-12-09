@@ -21,6 +21,7 @@ import { SHARE_IMAGE_ALT, SHARE_IMAGE_SIZE } from '../share/share-image'
 /** The share picture's fixed address (src/app/(frontend)/share-image) */
 const SHARE_IMAGE_PATH = '/share-image'
 import { type GuideId, guideLanguages, guidePath } from './data'
+import { GuideScreenshot } from './screenshot'
 
 /** Open Graph locale codes */
 const OG_LOCALE: Record<Locale, string> = { en: 'en_US', km: 'km_KH', zh: 'zh_CN' }
@@ -88,49 +89,61 @@ export async function GuidePage({ id }: { id: GuideId }) {
 
                <main id="main">
                     {/* Hero */}
-                    <section aria-labelledby="guide-title" className="bg-brand-900 text-white">
-                         <Container className="py-14 sm:py-20">
-                              <nav aria-label="Breadcrumb" className="text-sm text-white/60">
-                                   <ol className="flex flex-wrap items-center gap-1.5">
-                                        <li>
-                                             <Link href={home} className="hover:text-white">
-                                                  {m.home}
-                                             </Link>
-                                        </li>
-                                        <li aria-hidden>
-                                             <ChevronRight className="size-3.5" />
-                                        </li>
-                                        <li aria-current="page" className="text-white/90">
-                                             {g.breadcrumb}
-                                        </li>
-                                   </ol>
-                              </nav>
-                              <p className="mt-6 text-xs font-semibold tracking-[0.18em] text-saffron-300 uppercase">
-                                   {g.eyebrow}
-                              </p>
-                              <h1
-                                   id="guide-title"
-                                   className="mt-3 max-w-3xl text-4xl font-bold tracking-[-0.03em] text-balance sm:text-5xl"
-                              >
-                                   {g.title}
-                              </h1>
-                              <p className="mt-5 max-w-2xl text-lg text-pretty text-white/75">
-                                   {g.intro}
-                              </p>
-                              <p className="mt-3 text-sm text-white/55">{m.forWho}</p>
-                              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-                                   <CtaLink href={links.signup} variant="saffron" size="lg">
-                                        {g.primaryCta}
-                                        <ChevronRight aria-hidden />
-                                   </CtaLink>
-                                   <CtaLink
-                                        href={sectionHref('#pricing', home)}
-                                        variant="outlineLight"
-                                        size="lg"
+                    <section
+                         aria-labelledby="guide-title"
+                         className="relative isolate overflow-hidden bg-brand-900 text-white"
+                    >
+                         {/* soft green glow behind the picture, as on the home page */}
+                         <div
+                              aria-hidden
+                              className="absolute inset-0 -z-10 bg-[radial-gradient(60%_70%_at_80%_40%,var(--color-glow-brand),transparent_70%)]"
+                         />
+                         <Container className="grid items-center gap-12 py-14 sm:py-20 lg:grid-cols-[1.1fr_1fr] lg:gap-10">
+                              <div>
+                                   <nav aria-label="Breadcrumb" className="text-sm text-white/60">
+                                        <ol className="flex flex-wrap items-center gap-1.5">
+                                             <li>
+                                                  <Link href={home} className="hover:text-white">
+                                                       {m.home}
+                                                  </Link>
+                                             </li>
+                                             <li aria-hidden>
+                                                  <ChevronRight className="size-3.5" />
+                                             </li>
+                                             <li aria-current="page" className="text-white/90">
+                                                  {g.breadcrumb}
+                                             </li>
+                                        </ol>
+                                   </nav>
+                                   <p className="mt-6 text-xs font-semibold tracking-[0.18em] text-saffron-300 uppercase">
+                                        {g.eyebrow}
+                                   </p>
+                                   <h1
+                                        id="guide-title"
+                                        className="mt-3 max-w-3xl text-4xl font-bold tracking-[-0.03em] text-balance sm:text-5xl"
                                    >
-                                        {g.secondaryCta}
-                                   </CtaLink>
+                                        {g.title}
+                                   </h1>
+                                   <p className="mt-5 max-w-2xl text-lg text-pretty text-white/75">
+                                        {g.intro}
+                                   </p>
+                                   <p className="mt-3 text-sm text-white/55">{m.forWho}</p>
+                                   <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+                                        <CtaLink href={links.signup} variant="saffron" size="lg">
+                                             {g.primaryCta}
+                                             <ChevronRight aria-hidden />
+                                        </CtaLink>
+                                        <CtaLink
+                                             href={sectionHref('#pricing', home)}
+                                             variant="outlineLight"
+                                             size="lg"
+                                        >
+                                             {g.secondaryCta}
+                                        </CtaLink>
+                                   </div>
                               </div>
+                              {/* What it really looks like: a screenshot of tok-scan, in the page's language */}
+                              <GuideScreenshot id={id} locale={locale} alt={m.visuals[id]} />
                          </Container>
                     </section>
 
