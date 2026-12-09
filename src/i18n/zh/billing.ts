@@ -56,6 +56,9 @@ export const billing: BillingContent = {
           waiting: '等待付款…',
           dontPayTwice: '截图保存此二维码，或打开银行应用扫码。我们会自动确认，请勿重复付款。',
           openAba: '在 ABA Mobile 中打开',
+          openAbaPage: '在 ABA 支付页面付款',
+          abaDidntOpen:
+               'ABA Mobile 没有打开，或您未付款就返回了？请在 ABA 页面付款——用任何银行 App 扫描其二维码。',
           changeMethod: '更换支付方式',
           secured: '安全 · 仅由您的银行确认',
           lateCheck: '此二维码已失效，仍在向您的银行确认…',

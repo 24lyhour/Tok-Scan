@@ -55,6 +55,9 @@ export type BillingContent = {
           waiting: string
           dontPayTwice: string
           openAba: string
+          /** ABA's QR payment page: the fallback when ABA Mobile doesn't open */
+          openAbaPage: string
+          abaDidntOpen: string
           changeMethod: string
           secured: string
           lateCheck: string
@@ -580,6 +583,9 @@ export const billing: BillingContent = {
           dontPayTwice:
                'Screenshot this code, or open your banking app and scan it. We confirm automatically, so please don’t pay twice.',
           openAba: 'Open in ABA Mobile',
+          openAbaPage: 'Pay on ABA’s payment page',
+          abaDidntOpen:
+               'ABA Mobile didn’t open, or you came back without paying? Pay on ABA’s page — scan its QR with any banking app.',
           changeMethod: 'Change method',
           secured: 'Secured · confirmed by your bank only',
           lateCheck: 'This code has run out. Still checking with your bank…',

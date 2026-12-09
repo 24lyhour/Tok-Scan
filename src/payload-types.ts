@@ -996,6 +996,7 @@ export interface CheckoutPayment {
   source: 'guest' | 'counter';
   qrString?: string | null;
   deeplink?: string | null;
+  checkoutUrl?: string | null;
   invoice?: (number | null) | Invoice;
   apv?: string | null;
   paidAt?: string | null;
@@ -1898,6 +1899,7 @@ export interface CheckoutPaymentsSelect<T extends boolean = true> {
   source?: T;
   qrString?: T;
   deeplink?: T;
+  checkoutUrl?: T;
   invoice?: T;
   apv?: T;
   paidAt?: T;

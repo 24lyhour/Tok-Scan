@@ -1,14 +1,14 @@
 'use client'
 
-import { Loader2, Lock, Smartphone } from 'lucide-react'
-import { type ReactNode, useId } from 'react'
+import { ExternalLink, Loader2, Lock, Smartphone } from 'lucide-react'
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 
 import { KhqrCode } from './khqr-code'
 import { mmss, useCountdown } from './use-countdown'
 
 /**
  * The KHQR payment card (guide S09): the code with the payee and amount, a countdown, "Waiting for
- * payment…", Open in ABA Mobile and Change method. Reusable and presentational: the caller checks
+ * payment…", Open in ABA Mobile (with ABA's QR page as its fallback, as ABA asks) and Change method. Reusable and presentational: the caller checks
  * with the bank and decides what Change method does. `children` goes above Change method (e.g. a
  * local test's Simulate buttons).
  */
@@ -18,6 +18,7 @@ export function KhqrPayCard({
      qrSvg,
      expiresAt,
      deeplink,
+     pageUrl = null,
      copy,
      onChangeMethod,
      changing = false,
@@ -31,6 +32,11 @@ export function KhqrPayCard({
      expiresAt: string
      /** Opens the bank's app (ABA Mobile); none = only the code */
      deeplink: string | null
+     /**
+      * The bank's own QR payment page (ABA's `checkout_qr_url`), shown when the app doesn't open,
+      * when the guest comes back without paying, or at once when there is no app link
+      */
+     pageUrl?: string | null
      copy: {
           title: string
           /** "{time}" is replaced by m:ss */
@@ -40,6 +46,8 @@ export function KhqrPayCard({
           late: string
           dontPayTwice: string
           openApp: string
+          openPage?: string
+          appDidntOpen?: string
           changeMethod: string
           secured: string
      }
@@ -49,6 +57,32 @@ export function KhqrPayCard({
 }) {
      const left = useCountdown(expiresAt)
      const titleId = useId()
+     const [showPage, setShowPage] = useState(!deeplink)
+     const triedApp = useRef(false)
+     const appTimer = useRef<number | undefined>(undefined)
+
+     // Back from ABA Mobile without the page showing paid yet: offer ABA's page
+     useEffect(() => {
+          if (!deeplink || !pageUrl) return
+          const onReturn = () => {
+               if (triedApp.current && document.visibilityState === 'visible') setShowPage(true)
+          }
+          document.addEventListener('visibilitychange', onReturn)
+          return () => {
+               document.removeEventListener('visibilitychange', onReturn)
+               window.clearTimeout(appTimer.current)
+          }
+     }, [deeplink, pageUrl])
+
+     // Still on this page a moment after the tap: the app didn't open (not installed, laptop, a
+     // chat app's browser blocking it)
+     const openApp = () => {
+          triedApp.current = true
+          window.clearTimeout(appTimer.current)
+          appTimer.current = window.setTimeout(() => {
+               if (document.visibilityState === 'visible') setShowPage(true)
+          }, 2500)
+     }
 
      return (
           <section
@@ -78,11 +112,26 @@ export function KhqrPayCard({
                {deeplink && (
                     <a
                          href={deeplink}
+                         onClick={openApp}
                          className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-saffron-500 text-[0.9375rem] font-semibold text-ink hover:bg-saffron-600"
                     >
                          <Smartphone aria-hidden className="size-4" />
                          {copy.openApp}
                     </a>
+               )}
+               {pageUrl && showPage && copy.openPage && (
+                    <div className="space-y-2">
+                         {deeplink && copy.appDidntOpen && (
+                              <p className="text-center text-sm text-ink-2">{copy.appDidntOpen}</p>
+                         )}
+                         <a
+                              href={pageUrl}
+                              className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-saffron-500 bg-saffron-50 text-[0.9375rem] font-semibold text-ink hover:bg-saffron-100"
+                         >
+                              <ExternalLink aria-hidden className="size-4" />
+                              {copy.openPage}
+                         </a>
+                    </div>
                )}
                {children}
                <button

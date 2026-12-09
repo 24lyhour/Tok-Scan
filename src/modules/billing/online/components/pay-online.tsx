@@ -34,6 +34,7 @@ export function OnlineQrCard({
      amount,
      qrSvg,
      deeplink,
+     pageUrl = null,
      expiresAt,
      fake = false,
      ...ref
@@ -43,6 +44,8 @@ export function OnlineQrCard({
      /** The KHQR code, drawn on the server */
      qrSvg: string
      deeplink: string | null
+     /** ABA's QR page: when ABA Mobile doesn't open, or the guest comes back without paying */
+     pageUrl?: string | null
      expiresAt: string
      /** Local testing (fake ABA): show Simulate payment / decline */
      fake?: boolean
@@ -86,6 +89,7 @@ export function OnlineQrCard({
                qrSvg={qrSvg}
                expiresAt={expiresAt}
                deeplink={deeplink}
+               pageUrl={pageUrl}
                copy={{
                     title: copy.scanTitle,
                     expiresIn: copy.expiresIn,
@@ -93,6 +97,8 @@ export function OnlineQrCard({
                     late: copy.lateCheck,
                     dontPayTwice: copy.dontPayTwice,
                     openApp: copy.openAba,
+                    openPage: copy.openAbaPage,
+                    appDidntOpen: copy.abaDidntOpen,
                     changeMethod: copy.changeMethod,
                     secured: copy.secured,
                }}

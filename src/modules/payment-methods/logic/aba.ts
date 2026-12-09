@@ -183,13 +183,25 @@ export function abaMessage(body: unknown): string {
      return typeof body === 'string' && body.trim() ? body.trim().slice(0, 200) : 'No answer'
 }
 
+/** ABA's QR payment page (`checkout_qr_url`), only when it is ABA's own https address — else null */
+export function abaPageUrl(value: string): string | null {
+     try {
+          const url = new URL(value)
+          const host = url.hostname.toLowerCase()
+          const aba = host === 'payway.com.kh' || host.endsWith('.payway.com.kh')
+          return url.protocol === 'https:' && aba ? url.toString() : null
+     } catch {
+          return null
+     }
+}
+
 /** Reads the purchase answer: the QR text and the ABA app link, or why not */
 export function readPurchase(body: unknown): AbaPurchaseResult {
      const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>
      const qrString = text(b.qr_string) || text(b.qrString)
      const deeplink = text(b.abapay_deeplink)
      if (!qrString && !deeplink) return { ok: false, message: abaMessage(body) }
-     return { ok: true, qrString, deeplink, checkoutUrl: text(b.checkout_qr_url) || null }
+     return { ok: true, qrString, deeplink, checkoutUrl: abaPageUrl(text(b.checkout_qr_url)) }
 }
 
 export type AbaStatus = 'approved' | 'pending' | 'declined' | 'refunded' | 'cancelled' | 'unknown'

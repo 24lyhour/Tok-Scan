@@ -64,9 +64,10 @@ export const CheckoutPayments: CollectionConfig = {
                defaultValue: 'guest',
                required: true,
           },
-          /** ABA's answer: the KHQR text and the ABA Mobile link */
+          /** ABA's answer: the KHQR text, the ABA Mobile link and ABA's QR page (the link's fallback) */
           { name: 'qrString', type: 'text' },
           { name: 'deeplink', type: 'text' },
+          { name: 'checkoutUrl', type: 'text' },
           /** Once paid */
           { name: 'invoice', type: 'relationship', relationTo: 'invoices' },
           { name: 'apv', type: 'text' },

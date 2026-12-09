@@ -103,7 +103,11 @@ export async function startCheckout(
                collection: 'checkout-payments',
                id: checkout.id,
                data: answer.ok
-                    ? { qrString: answer.qrString, deeplink: answer.deeplink }
+                    ? {
+                           qrString: answer.qrString,
+                           deeplink: answer.deeplink,
+                           checkoutUrl: answer.checkoutUrl,
+                      }
                     : { status: 'failed', message: answer.message.slice(0, 300) },
                depth: 0,
                overrideAccess: true,

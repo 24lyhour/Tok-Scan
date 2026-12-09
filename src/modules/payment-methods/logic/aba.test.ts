@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
-import { abaReqTime, paidInFull, purchaseFields, purchaseHashText, readCheck } from './aba'
+import {
+     abaPageUrl,
+     abaReqTime,
+     paidInFull,
+     purchaseFields,
+     purchaseHashText,
+     readCheck,
+     readPurchase,
+} from './aba'
 
 const decode = (b64: string) => JSON.parse(Buffer.from(b64, 'base64').toString('utf8'))
 
@@ -85,5 +93,34 @@ describe('ABA PayWay check transaction', () => {
           expect(readCheck({ status: { code: 'PTL02', message: 'Wrong hash' } }).status).toBe(
                'unknown',
           )
+     })
+})
+
+describe('ABA QR page (checkout_qr_url)', () => {
+     it('keeps only ABA’s own https pages', () => {
+          expect(abaPageUrl('https://checkout-sandbox.payway.com.kh/abapay-qr/abc')).toBe(
+               'https://checkout-sandbox.payway.com.kh/abapay-qr/abc',
+          )
+          expect(abaPageUrl('https://checkout.payway.com.kh/x')).toBe(
+               'https://checkout.payway.com.kh/x',
+          )
+          expect(abaPageUrl('http://checkout.payway.com.kh/x')).toBeNull()
+          expect(abaPageUrl('https://payway.com.kh.evil.example/x')).toBeNull()
+          expect(abaPageUrl('javascript:alert(1)')).toBeNull()
+          expect(abaPageUrl('')).toBeNull()
+     })
+
+     it('comes with the purchase answer', () => {
+          const answer = readPurchase({
+               qr_string: '000201',
+               abapay_deeplink: 'abamobilebank://ababank.com?type=payway',
+               checkout_qr_url: 'https://checkout-sandbox.payway.com.kh/qr/1',
+          })
+          expect(answer).toEqual({
+               ok: true,
+               qrString: '000201',
+               deeplink: 'abamobilebank://ababank.com?type=payway',
+               checkoutUrl: 'https://checkout-sandbox.payway.com.kh/qr/1',
+          })
      })
 })

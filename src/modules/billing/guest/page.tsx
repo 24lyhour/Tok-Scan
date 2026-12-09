@@ -191,6 +191,7 @@ export async function GuestBillPage({
                                    amount={money(checkout.amount)}
                                    qrSvg={await qrSvg(checkout.qrString)}
                                    deeplink={checkout.deeplink ?? null}
+                                   pageUrl={checkout.checkoutUrl ?? null}
                                    expiresAt={checkout.expiresAt}
                                    fake={abaFakeMode()}
                               />
