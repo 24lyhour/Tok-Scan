@@ -7,6 +7,8 @@
  *
  * Never kept: passwords / PINs, files, buttons, and anything inside `[data-no-persist]`. Hidden
  * inputs only tell which record the form is for (the draft's base), they are not put back.
+ * Chip pickers (`[data-draft-choice]`, e.g. ChoiceChips) are kept as what was picked, and put
+ * back by tapping the chips (`[data-value]`).
  */
 
 /** [field name, its index among fields of that name, value or checked] */
@@ -35,8 +37,27 @@ function controls(form: HTMLFormElement): Control[] {
                     el instanceof HTMLTextAreaElement) &&
                Boolean(el.name) &&
                !SKIPPED.has(el.type) &&
-               !el.closest('[data-no-persist]'),
+               !el.closest('[data-no-persist]') &&
+               // A chip picker's value is a choice, kept on its own (not the record's base)
+               !el.closest('[data-draft-choice]'),
      )
+}
+
+const CHOICE = 'choice:'
+
+/** The chip pickers in the form: their name and the values picked now */
+function choices(form: HTMLFormElement) {
+     return Array.from(form.querySelectorAll<HTMLElement>('[data-draft-choice]'))
+          .filter((group) => !group.closest('[data-no-persist]'))
+          .map((group) => ({
+               group,
+               name: group.dataset.draftChoice ?? '',
+               picked: Array.from(
+                    group.querySelectorAll<HTMLInputElement>('input[type="hidden"]'),
+                    (input) => input.value,
+               ),
+          }))
+          .filter((c) => c.name)
 }
 
 const isToggle = (el: Control): el is HTMLInputElement =>
@@ -52,6 +73,9 @@ export function readForm(form: HTMLFormElement, { hidden = false } = {}): DraftE
           if (!hidden && el.type === 'hidden') continue
           out.push([el.name, index, isToggle(el) ? el.checked : el.value])
      }
+     if (!hidden)
+          for (const { name, picked } of choices(form))
+               out.push([CHOICE + name, 0, picked.join('\n')])
      return out
 }
 
@@ -86,6 +110,19 @@ export function applyDraft(form: HTMLFormElement, values: DraftEntry[]) {
           el.dispatchEvent(
                new Event(el instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }),
           )
+     }
+     // Chip pickers: tap each chip whose state differs from the draft
+     for (const { group, name } of choices(form)) {
+          const value = byKey.get(`0:${CHOICE}${name}`)
+          if (typeof value !== 'string') continue
+          const wanted = new Set(value ? value.split('\n') : [])
+          for (const chip of group.querySelectorAll<HTMLButtonElement>('button[data-value]')) {
+               const on = chip.getAttribute('aria-checked') ?? chip.getAttribute('aria-pressed')
+               const want = wanted.has(chip.dataset.value ?? '')
+               // A single choice: only tap the one wanted (tapping the picked one changes nothing)
+               if (want && on !== 'true') chip.click()
+               else if (!want && on === 'true' && chip.hasAttribute('aria-pressed')) chip.click()
+          }
      }
 }
 

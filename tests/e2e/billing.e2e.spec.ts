@@ -731,8 +731,8 @@ test('Counter service: with the Kitchen Display off, POS orders are served at on
      await expect(kitchen).toHaveAttribute('aria-checked', 'true')
      await kitchen.click()
      await expect(page.getByText(/^Off, counter service/)).toBeVisible()
-     await page.getByRole('button', { name: 'Save changes' }).click()
-     await expect(page.getByText('Changes saved')).toBeVisible()
+     // Saved the moment it is flipped (no Save button)
+     await expect(page.getByText('Saved', { exact: true })).toBeVisible()
      await expect(page.getByRole('link', { name: 'Kitchen display' })).toHaveCount(0)
 
      // A sale with no table: Charge — paid, and done (nothing waits for a kitchen)
@@ -748,7 +748,8 @@ test('Counter service: with the Kitchen Display off, POS orders are served at on
      await pay.getByRole('radio', { name: 'KHQR' }).click()
      await pay.getByRole('button', { name: 'Confirm KHQR · $11.00' }).click()
      await expect(page.getByText(/^Paid · INV-/)).toBeVisible()
-     await expect(page).toHaveURL(/\/pos$/)
+     await page.getByRole('button', { name: 'Next sale' }).click()
+     await expect(page).toHaveURL(/\/pos(\?eat=\w+)?$/)
      const tables = page.getByRole('navigation', { name: 'Tables' })
      await expect(tables.getByRole('link', { name: `Takeaway #${short}` })).toHaveCount(0)
 

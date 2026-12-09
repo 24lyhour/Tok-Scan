@@ -42,14 +42,14 @@ export const assistant = {
      /** Ready-made answers — `{price}` is filled in from the plan data */
      answers: {
           how: 'Guests scan the QR code on their table, see your menu in English, Khmer or Chinese, and order from their phone. The kitchen sees the order instantly, and the bill is paid by KHQR or at the counter.',
-          khqr: 'Yes, at the counter: staff take KHQR, card or cash (dollars or riel) and record it in tok-scan, with split payments too. Guests paying from their own phone (KHQR / ABA PayWay) is coming soon.',
+          khqr: 'Yes. Connect your own ABA PayWay account and guests pay their bill from their phone with ABA Mobile or any KHQR bank app, straight into your account. At the counter, staff show the KHQR on the POS, or take card or cash (dollars or riel), with split payments too.',
           pricing: 'Plans start at {price} per month, with a 14-day free trial — no card needed.',
           trial: 'Great choice! Create your account, then add your restaurant, first outlet and tables. It only takes a few minutes.',
           fallback:
                'Thanks for your question! I’m still in preview, so I can only answer a few topics for now. Try a question below, or talk to our team on Telegram.',
           menu: 'Menu Management is coming next: you’ll add dishes with photos and prices, or import them all at once from a CSV file.',
           payments:
-               'Today staff take KHQR, card and cash at the counter and record them in tok-scan — nothing to connect. Online KHQR / ABA PayWay, paid from the guest’s phone, is coming soon.',
+               'Connect your ABA PayWay account in Settings → Payments: guests then pay by KHQR from their phone, and the cashier shows the same QR at the counter. Card and cash are recorded at the counter, and you choose which methods guests and the POS can use.',
           staff: 'Inviting staff is coming soon: each person gets a role per outlet — manager, cashier, kitchen or waiter.',
           qr: 'Once your menu is added, print the table QR codes from “QR Codes” in the menu — so guests never scan to an empty page.',
      } satisfies Record<TopicId | 'fallback', string>,

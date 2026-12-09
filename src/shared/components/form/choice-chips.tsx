@@ -52,6 +52,8 @@ export function ChoiceChips<V extends string>(
                aria-required={required || undefined}
                data-form-required={required}
                data-form-filled={selected.length > 0}
+               // Kept in a form's draft (TokScanFormModal) and put back by tapping the chips
+               data-draft-choice={name}
                className={cn('flex flex-wrap gap-2 rounded-xl outline-none', className)}
           >
                {selected.map((v) => (
@@ -66,7 +68,14 @@ export function ChoiceChips<V extends string>(
                               {...(props.multiple
                                    ? { 'aria-pressed': active }
                                    : { role: 'radio', 'aria-checked': active })}
-                              onClick={() => toggle(o.value)}
+                              data-value={o.value}
+                              onClick={(e) => {
+                                   toggle(o.value)
+                                   // A form keeping a draft hears the change (a chip is no input)
+                                   e.currentTarget.dispatchEvent(
+                                        new Event('change', { bubbles: true }),
+                                   )
+                              }}
                               className={cn(
                                    'inline-flex min-w-11 items-center justify-center gap-1.5 rounded-full border font-medium transition-colors duration-120 outline-none focus-visible:ring-3 focus-visible:ring-brand-300',
                                    size === 'sm' ? 'min-h-8 px-3 text-xs' : 'min-h-10 px-4 text-sm',

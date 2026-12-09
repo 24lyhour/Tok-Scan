@@ -11,6 +11,10 @@ export const GUIDE_IDS = [
      'cashDrawer',
      'kitchenDisplay',
      'staffShifts',
+     'khqrPayments',
+     'salesReports',
+     'multiOutlet',
+     'splitPayments',
 ] as const
 export type GuideId = (typeof GUIDE_IDS)[number]
 
@@ -25,10 +29,18 @@ export const GUIDES: Record<GuideId, string> = {
      kitchenDisplay: '/kitchen-display-cambodia',
      /** "restaurant staff management", "staff shifts", "PIN sign-in" … */
      staffShifts: '/restaurant-staff-management-cambodia',
+     /** "KHQR payment", "ABA PayWay", "QR payment" … restaurants in Cambodia */
+     khqrPayments: '/khqr-payment-cambodia',
+     /** "restaurant sales report", "POS report", "Excel" … */
+     salesReports: '/restaurant-sales-reports-cambodia',
+     /** "multi-outlet", "restaurant chain software", "multiple branches" … */
+     multiOutlet: '/multi-outlet-restaurant-cambodia',
+     /** "split bill", "restaurant cashier", "split payment" … */
+     splitPayments: '/split-bill-cashier-cambodia',
 }
 
 /** When the guides' text last changed (sitemap <lastmod>) — update it with the text */
-export const GUIDES_UPDATED = '2026-12-07'
+export const GUIDES_UPDATED = '2026-12-09'
 
 /** A guide's URL in a language */
 export const guidePath = (id: GuideId, locale: Locale) => localizedPath(GUIDES[id], locale)

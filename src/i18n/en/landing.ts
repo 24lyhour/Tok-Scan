@@ -237,7 +237,7 @@ export const landing: LandingContent = {
                },
                khqr: {
                     title: 'KHQR, card & cash',
-                    body: 'Record KHQR, card and cash at the counter, each part of a split payment on its own. A bill can’t be paid twice. Guest payment from the phone and ABA PayWay: coming soon.',
+                    body: 'Guests pay their bill from their phone with ABA Mobile or any KHQR bank app, straight into your ABA account. At the counter: KHQR on the POS and customer display, card and cash. A bill can’t be paid twice.',
                },
                drawer: {
                     title: 'Cash drawer in USD & riel',

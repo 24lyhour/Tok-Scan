@@ -1,4 +1,4 @@
-import { BellRing, ShieldCheck } from 'lucide-react'
+import { BellRing, CircleCheck, ShieldCheck } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import type { BillingContent } from '@/i18n/en/billing'
@@ -91,16 +91,44 @@ export function TicketSent({
      copy,
      statusName,
      editable = false,
+     locked = false,
 }: {
      bill: DeskBill
      staffMode: boolean
      editable?: boolean
+     /** An ABA payment is open for this bill: nothing can be voided meanwhile */
+     locked?: boolean
      copy: BillingContent['desk']
      statusName: (status: DeskBill['orders'][number]['status']) => string
 }) {
-     if (bill.orders.length === 0 && bill.lines.length === 0) return null
+     if (bill.orders.length === 0 && bill.lines.length === 0 && bill.paid.length === 0) return null
      return (
           <div className="space-y-3">
+               {/* Already paid (a guest who paid first): shown so it's clear it isn't charged again */}
+               {bill.paid.length > 0 && (
+                    <ul
+                         aria-label={copy.paidOrders}
+                         className="divide-y divide-line rounded-2xl border border-success/30 bg-success/5 text-sm"
+                    >
+                         {bill.paid.map((o) => (
+                              <li key={o.id} className="flex items-center gap-2 px-3 py-2">
+                                   <CircleCheck
+                                        aria-hidden
+                                        className="size-4 shrink-0 text-success"
+                                   />
+                                   <span className="tabular font-semibold text-ink">
+                                        #{o.number.slice(-4)}
+                                   </span>
+                                   <span className="truncate text-xs text-brand-700">
+                                        {interpolate(copy.paidOrder, { invoice: o.invoice })}
+                                   </span>
+                                   <span className="tabular ml-auto text-ink-2">
+                                        {money(o.total)}
+                                   </span>
+                              </li>
+                         ))}
+                    </ul>
+               )}
                {bill.orders.length > 0 && (
                     <ul
                          aria-label={copy.ordersTitle}
@@ -117,11 +145,13 @@ export function TicketSent({
                                    <span className="tabular ml-auto text-ink-2">
                                         {money(o.total)}
                                    </span>
-                                   <VoidButton
-                                        orderId={o.id}
-                                        number={`#${o.number.slice(-4)}`}
-                                        staffMode={staffMode}
-                                   />
+                                   {!locked && (
+                                        <VoidButton
+                                             orderId={o.id}
+                                             number={`#${o.number.slice(-4)}`}
+                                             staffMode={staffMode}
+                                        />
+                                   )}
                               </li>
                          ))}
                     </ul>

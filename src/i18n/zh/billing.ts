@@ -131,6 +131,8 @@ export const billing: BillingContent = {
           discountLine: '折扣 · {reason} {percent}%',
           authorised: '已授权 · {name}',
           ordersTitle: '本账单的订单',
+          paidOrders: '已付款',
+          paidOrder: '已付款 · {invoice}',
           void: '作废',
           voidLabel: '作废订单 {number}',
           voidTitle: '作废订单 {number}？',
@@ -199,11 +201,13 @@ export const billing: BillingContent = {
                actions: '操作',
           },
           nonePaid: '今天还没有付款。',
-          soon: '银行自动确认的 KHQR、ABA PayWay 和按菜品分单即将推出。',
+          soon: '按菜品分单即将推出。',
      },
      pos: {
           tables: '桌台',
           toPay: '{count} 桌待付',
+          guestPaying:
+               '顾客正在手机上用 ABA 支付 {amount}（截至 {time}）。请等待支付完成再收款，否则账单会被支付两次。',
           holdNote: '尚未送到厨房：付款后才会送去。',
           unpaid: '待付款',
           hideTables: '收起桌台',

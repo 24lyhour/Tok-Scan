@@ -148,6 +148,16 @@ export async function PosPage({
                time: formatTime(clockAtRestaurant(new Date(iso)).time, locale),
           })
 
+     // An ABA payment still open (the guest's phone, or the counter's QR): the bill is locked, as
+     // the server refuses any change meanwhile. The guest's: "The guest is paying $5.78… until 11:19"
+     const pending = bill?.onlinePending ?? null
+     const guestPaying =
+          pending?.source === 'guest'
+               ? interpolate(copy.guestPaying, {
+                      amount: formatMoney(pending.amount, 'USD', { cents: true }),
+                      time: formatTime(clockAtRestaurant(new Date(pending.expiresAt)).time, locale),
+                 })
+               : null
      const header = bill ? (
           <TicketHeader
                tag={bill.takeaway ? (bill.eatIn ? copy.diningTag : copy.takeawayTag) : bill.label}
@@ -158,7 +168,7 @@ export async function PosPage({
                     bill.requestedWith ? m.desk.requestedWith[bill.requestedWith] : m.desk.requested
                }
                discount={
-                    bill.state !== 'empty' && !bill.prepaid ? (
+                    bill.state !== 'empty' && !bill.prepaid && !pending ? (
                          <>
                               {/* A table's bill not paid yet: to another table, or onto guests */}
                               {!bill.takeaway && (
@@ -199,7 +209,7 @@ export async function PosPage({
           </>
      )
      // A bill not paid yet (table or takeaway): − qty + on what was sent, or Cancel it all
-     const editable = Boolean(bill && !bill.prepaid && bill.orders.length > 0)
+     const editable = Boolean(bill && !bill.prepaid && bill.orders.length > 0 && !pending)
      const ticketTop = (
           <>
                {header}
@@ -210,6 +220,7 @@ export async function PosPage({
                          copy={m.desk}
                          statusName={(s) => ordering.staff.status[s]}
                          editable={editable}
+                         locked={Boolean(pending)}
                     />
                )}
           </>
@@ -229,20 +240,32 @@ export async function PosPage({
           <TicketTotals bill={bill} rate={rate} copy={m.desk}>
                {bill.state === 'ok' ? (
                     <>
+                         {/* The guest is paying on their phone: wait (no Charge, no Cancel), or
+                             it would be paid twice */}
+                         {guestPaying && (
+                              <Note className="border-saffron-500 bg-saffron-50 text-ink">
+                                   {guestPaying}
+                              </Note>
+                         )}
                          {/* Paid first, not paid yet: the kitchen gets it once it is paid */}
                          {bill.payFirst && !bill.prepaid && usesKitchen(ctx.outlet) && (
                               <Note>{copy.holdNote}</Note>
                          )}
-                         <Link
-                              href={posHref({ visit: bill.sessionId, pay: true })}
-                              scroll={false}
-                              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-700 px-4 text-[0.9375rem] font-semibold text-white hover:bg-brand-800"
-                         >
-                              <Banknote aria-hidden className="size-4" />
-                              {interpolate(copy.charge, {
-                                   amount: formatMoney(bill.totals.total, 'USD', { cents: true }),
-                              })}
-                         </Link>
+                         {/* The counter's own QR waiting: Charge opens it again */}
+                         {!guestPaying && (
+                              <Link
+                                   href={posHref({ visit: bill.sessionId, pay: true })}
+                                   scroll={false}
+                                   className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-700 px-4 text-[0.9375rem] font-semibold text-white hover:bg-brand-800"
+                              >
+                                   <Banknote aria-hidden className="size-4" />
+                                   {interpolate(copy.charge, {
+                                        amount: formatMoney(bill.totals.total, 'USD', {
+                                             cents: true,
+                                        }),
+                                   })}
+                              </Link>
+                         )}
                          {cancelBill}
                     </>
                ) : (
@@ -410,7 +433,7 @@ export async function PosPage({
                          rate={rate}
                          drawerOpen={drawer !== null}
                          rielInDrawer={drawer?.totals.khr.expected ?? 0}
-                         note={bill.takeaway ? copy.payFirst : undefined}
+                         note={guestPaying ?? (bill.takeaway ? copy.payFirst : undefined)}
                          abaQr={
                               abaOn ? { payee: ctx.organization.name, fake: abaFakeMode() } : null
                          }

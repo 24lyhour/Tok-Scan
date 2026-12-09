@@ -152,6 +152,11 @@ instead of "Confirm KHQR" (a split part is still confirmed by hand):
 5. A reload (or the sheet closed and opened again) shows the same QR at once: it is kept on the
    device per visit, like the rest of Take payment; on another device the QR still waiting at ABA
    comes back (`resumeCounterQr`). The customer display keeps showing it meanwhile.
+6. **The guest is paying** (decided 2026-12-09): while the guest's own ABA QR is open on their
+   phone (`source: 'guest'`, pending, not expired), the POS ticket and Take payment say "The guest
+   is paying $5.78 with ABA on their phone (until 11:19). Wait for it before you charge, or the
+   bill is paid twice." (`guestPayingOn` in `billing/desk/data.ts`). Once ABA confirms, the bill is
+   paid and Charge goes away; paid twice anyway = `duplicate`, refunded in ABA.
 
 **Customer display** (`/display?till=CODE`, full screen, no sidebar; owner or cashier on the
 branch's device), like any POS customer display. Each POS device is a **till** with its own code

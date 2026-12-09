@@ -17,6 +17,7 @@ import type { InvoiceStatus } from '../collections/invoices/constants'
 import type { PaymentMethod } from '../collections/payments/constants'
 import type { BillLine, BillTotals } from '../logic/bill'
 import { refundableLeft } from '../logic/refund'
+import { findPendingCheckout } from '../online/server/checkout'
 import { loadVisitBill } from '../server/bill'
 
 /** Orders' totals added up, to the cent */
@@ -89,6 +90,13 @@ export type DeskBill = {
      /** The visit's discount: %, why, who approved it */
      discount: { percent: number; reason: string; approvedBy: string } | null
      state: 'ok' | 'inProgress' | 'empty'
+     /**
+      * An ABA payment still open for this bill (the guest's on their phone, or the counter's QR):
+      * the bill is locked meanwhile, as the server refuses any change (`onlinePending`)
+      */
+     onlinePending: { source: 'guest' | 'counter'; amount: number; expiresAt: string } | null
+     /** Orders of this visit already paid (a guest who paid first): shown, not charged again */
+     paid: { id: number; number: string; total: number; invoice: string }[]
 }
 
 export type PaidInvoice = {
@@ -130,6 +138,12 @@ const scopeOf = ({ organization, outlet }: Ctx) => ({
      tenant: { equals: organization.id },
      outlet: { equals: outlet.id },
 })
+
+/** An open ABA payment, as the POS shows it */
+const pendingOf = (
+     c: Awaited<ReturnType<typeof findPendingCheckout>>,
+): DeskBill['onlinePending'] =>
+     c ? { source: c.source ?? 'guest', amount: c.amount, expiresAt: c.expiresAt } : null
 
 /**
  * Of these visits, the ones with no table where the guest ate here (the New sale Dining tab): their
@@ -348,6 +362,18 @@ export async function loadPos(
                lines: visitBill.lines,
                totals: visitBill.totals,
                state: visitBill.state,
+               onlinePending: pendingOf(await findPendingCheckout(payload, chosen.id)),
+               paid: visitBill.orders
+                    .filter((o) => o.status !== 'cancelled' && visitBill.paidOrders.has(o.id))
+                    .map((o) => ({
+                         id: o.id,
+                         number: o.number,
+                         total: o.total,
+                         invoice:
+                              visitBill.invoices.find((inv) =>
+                                   (inv.orders ?? []).some((x) => relationId(x) === o.id),
+                              )?.number ?? '',
+                    })),
           }
      }
      return {

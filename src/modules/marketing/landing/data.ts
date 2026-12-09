@@ -67,6 +67,10 @@ export const featureGuides: Partial<Record<(typeof featureIds)[number], GuideId>
      kitchen: 'kitchenDisplay',
      drawer: 'cashDrawer',
      staff: 'staffShifts',
+     khqr: 'khqrPayments',
+     reports: 'salesReports',
+     outlets: 'multiOutlet',
+     split: 'splitPayments',
 }
 
 export type BillingCycle = 'monthly' | 'yearly'

@@ -132,6 +132,8 @@ export const billing: BillingContent = {
           discountLine: 'បញ្ចុះតម្លៃ · {reason} {percent}%',
           authorised: 'អនុញ្ញាតដោយ · {name}',
           ordersTitle: 'ការកុម្ម៉ង់ក្នុងវិក្កយបត្រនេះ',
+          paidOrders: 'បានបង់រួច',
+          paidOrder: 'បានបង់ · {invoice}',
           void: 'លុបចោល',
           voidLabel: 'លុបចោលការកុម្ម៉ង់ {number}',
           voidTitle: 'លុបចោលការកុម្ម៉ង់ {number}?',
@@ -200,11 +202,13 @@ export const billing: BillingContent = {
                actions: 'សកម្មភាព',
           },
           nonePaid: 'មិនទាន់មានការបង់ប្រាក់ថ្ងៃនេះទេ។',
-          soon: 'KHQR ដែលធនាគារបញ្ជាក់ដោយស្វ័យប្រវត្តិ ABA PayWay និងការបែងចែកវិក្កយបត្រតាមមុខម្ហូប នឹងមកបន្ទាប់។',
+          soon: 'ការបែងចែកវិក្កយបត្រតាមមុខម្ហូប នឹងមកបន្ទាប់។',
      },
      pos: {
           tables: 'តុ',
           toPay: 'ត្រូវបង់ {count}',
+          guestPaying:
+               'ភ្ញៀវកំពុងបង់ {amount} តាម ABA លើទូរស័ព្ទរបស់ពួកគេ (រហូតដល់ {time})។ សូមរង់ចាំមុននឹងគិតប្រាក់ បើមិនដូច្នោះទេ វិក្កយបត្រនឹងត្រូវបង់ពីរដង។',
           holdNote: 'មិនទាន់ផ្ញើទៅផ្ទះបាយទេ៖ នឹងផ្ញើនៅពេលបង់ប្រាក់រួច។',
           unpaid: 'ត្រូវបង់',
           hideTables: 'លាក់តុ',

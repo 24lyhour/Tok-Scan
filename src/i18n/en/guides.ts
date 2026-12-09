@@ -770,6 +770,574 @@ export const guides: GuidesContent = {
                cta: 'Start my free trial',
           },
      },
+     khqrPayments: {
+          meta: {
+               title: 'KHQR Payments for Restaurants in Cambodia | ABA PayWay | tok-scan',
+               description:
+                    'Let guests pay their restaurant bill with ABA Mobile or any KHQR bank app, straight into your own ABA account. KHQR at the counter, card and cash too. Free trial.',
+          },
+          breadcrumb: 'KHQR payments',
+          eyebrow: 'KHQR, card & cash · Cambodia',
+          title: 'KHQR payments for restaurants in Cambodia',
+          intro: 'Guests pay their bill from their phone with ABA Mobile or any KHQR bank app, and the money goes straight to your own ABA account. At the counter the cashier shows the same KHQR on the POS and the customer display, and takes card and cash too.',
+          primaryCta: 'Try it free',
+          secondaryCta: 'See prices',
+          what: {
+               title: 'How do KHQR payments work in tok-scan?',
+               body: [
+                    'You connect your own ABA PayWay merchant account once, in Settings → Payments. On their bill, the guest taps ABA KHQR: a QR for the exact amount opens on their phone. They pay in their bank app and tok-scan confirms it with ABA automatically. The bill is paid and the receipt appears, with no staff needed.',
+                    'At the counter, the cashier taps Charge, then KHQR: the QR shows on the POS and on the customer display facing the guest. Card and cash are recorded the same way, and a bill can be paid in parts by different methods. You choose which methods guests see on the menu and which the cashier can take on the POS.',
+               ],
+          },
+          compare: {
+               title: 'tok-scan vs a printed QR stand',
+               topic: '',
+               ours: 'tok-scan KHQR',
+               theirs: 'Printed QR stand',
+               rows: [
+                    {
+                         topic: 'Amount',
+                         ours: 'The exact bill, filled in',
+                         theirs: 'Typed by the guest',
+                    },
+                    {
+                         topic: 'Checking the payment',
+                         ours: 'Confirmed by ABA automatically',
+                         theirs: 'Staff look at the guest’s phone',
+                    },
+                    {
+                         topic: 'Bill and receipt',
+                         ours: 'Marked paid, receipt on the phone',
+                         theirs: 'Marked paid by hand',
+                    },
+                    {
+                         topic: 'Paying twice',
+                         ours: 'A paid bill can’t be paid again',
+                         theirs: 'Easy to pay twice or not at all',
+                    },
+                    {
+                         topic: 'Where the money goes',
+                         ours: 'Straight to your ABA account',
+                         theirs: 'Straight to your account',
+                    },
+                    {
+                         topic: 'Reports',
+                         ours: 'Every payment by method, staff and shift',
+                         theirs: 'Bank statement only',
+                    },
+               ],
+          },
+          features: {
+               title: 'Everything your payments need',
+               items: [
+                    {
+                         title: 'Guests pay from their phone',
+                         body: 'ABA Mobile opens straight from the bill on a phone, or the guest scans the QR with any KHQR bank app. tok-scan confirms it with ABA, no screenshot needed.',
+                    },
+                    {
+                         title: 'KHQR at the counter',
+                         body: 'The cashier shows the QR on the POS and on the customer display. It survives a reload, and the display says Thank you once the bank confirms.',
+                    },
+                    {
+                         title: 'Card and cash too',
+                         body: 'Record card and cash at the counter, with change in dollars and riel. Each payment goes to the cashier who took it and their cash drawer.',
+                    },
+                    {
+                         title: 'Choose where each method is offered',
+                         body: 'For example, no cash from the guest menu but cash at the counter. Each method has its own switch for the guest menu and the POS.',
+                    },
+                    {
+                         title: 'Pay before the kitchen',
+                         body: 'Per branch, QR orders can be paid first: the kitchen gets the order only once it is paid. Good for food courts and busy counters.',
+                    },
+                    {
+                         title: 'Never paid twice',
+                         body: 'A bill already paid can’t be charged again. While a guest is paying on their phone, the POS warns the cashier to wait.',
+                    },
+               ],
+          },
+          steps: {
+               title: 'Take your first KHQR payment in 3 steps',
+               items: [
+                    {
+                         title: 'Connect ABA PayWay',
+                         body: 'Enter the merchant ID and API key ABA gave you, then tap Test connection.',
+                    },
+                    {
+                         title: 'Choose your methods',
+                         body: 'Switch KHQR, card and cash on or off, for the guest menu and the POS.',
+                    },
+                    {
+                         title: 'Get paid',
+                         body: 'Guests pay from their bill, or the cashier shows the QR at the counter. Every payment lands in your reports.',
+                    },
+               ],
+          },
+          price: {
+               title: 'How much does it cost?',
+               body: 'Plans start at {price} per month, with KHQR, card and cash included. tok-scan takes no commission: guests pay you directly. Try it free for 14 days, no card needed.',
+          },
+          faq: {
+               title: 'KHQR payment questions',
+               items: [
+                    {
+                         q: 'Do I need an ABA account?',
+                         a: 'For guests to pay from their phone, and for the QR at the counter, you need your own ABA PayWay merchant account. Without it you can still record KHQR, card and cash taken at the counter.',
+                    },
+                    {
+                         q: 'Does tok-scan take a commission on payments?',
+                         a: 'No. The money goes straight from the guest’s bank to your ABA account. tok-scan only bills its monthly subscription.',
+                    },
+                    {
+                         q: 'Can guests pay with banks other than ABA?',
+                         a: 'Yes. The QR is a KHQR code, so guests can scan it with any banking app in Cambodia that supports KHQR. On a phone with ABA Mobile it opens directly.',
+                    },
+                    {
+                         q: 'What if a guest pays twice?',
+                         a: 'tok-scan won’t let a paid bill be charged again. If a bank still sends a second payment, it is marked as a duplicate so you can refund it in ABA.',
+                    },
+                    {
+                         q: 'Can I stop guests choosing cash on the menu?',
+                         a: 'Yes. Each method has two switches, Guest menu and POS: for example cash off on the menu but on at the counter.',
+                    },
+                    {
+                         q: 'Are prices shown in riel too?',
+                         a: 'Yes. Bills and the POS show the riel amount at your branch’s exchange rate, which you can update in Settings whenever it moves.',
+                    },
+               ],
+          },
+          final: {
+               title: 'Get paid by KHQR, card and cash, without the guesswork',
+               body: 'Free for 14 days. Connect ABA PayWay in minutes.',
+               cta: 'Start my free trial',
+          },
+     },
+     salesReports: {
+          meta: {
+               title: 'Restaurant Sales Reports & Excel Export in Cambodia | tok-scan',
+               description:
+                    'Restaurant sales reports by business day and shift: payment methods, best sellers, sales by staff, cash drawers and a journal for your accountant. Export to Excel. Free trial.',
+          },
+          breadcrumb: 'Sales reports',
+          eyebrow: 'Sales reports & Excel · Cambodia',
+          title: 'Sales reports and Excel export for restaurants',
+          intro: 'See what you sold, how it was paid and who took it, for any days and any branch. Then export it all to Excel, with a preview that shows each sheet exactly as it will be in the file.',
+          primaryCta: 'Try it free',
+          secondaryCta: 'See prices',
+          what: {
+               title: 'How do sales reports work in tok-scan?',
+               body: [
+                    'Every order, payment, discount, refund and cash drawer is saved as it happens, so the reports are always up to date. Pick the business days and one branch or all of them; a business day follows your shifts, so a night shift after midnight still counts for the day it started.',
+                    'Sales Reports has a tab for each question: Summary, Transactions, By staff, By item, Journal and Cash drawers. Export to Excel puts the sheets you choose in one file, from the summary by shift to the journal for your accountant.',
+               ],
+          },
+          compare: {
+               title: 'tok-scan vs adding it up by hand',
+               topic: '',
+               ours: 'tok-scan Sales Reports',
+               theirs: 'Notebook and spreadsheet',
+               rows: [
+                    {
+                         topic: 'When it’s ready',
+                         ours: 'Live, as you sell',
+                         theirs: 'After closing, if there’s time',
+                    },
+                    {
+                         topic: 'Shifts after midnight',
+                         ours: 'Counted on the right business day',
+                         theirs: 'Split across two dates',
+                    },
+                    {
+                         topic: 'Payment methods',
+                         ours: 'KHQR, card and cash, each on its own',
+                         theirs: 'One total',
+                    },
+                    {
+                         topic: 'Who sold and who took the money',
+                         ours: 'Per staff member',
+                         theirs: 'Not known',
+                    },
+                    {
+                         topic: 'Every branch',
+                         ours: 'One branch or all together',
+                         theirs: 'A file per branch',
+                    },
+                    {
+                         topic: 'For the accountant',
+                         ours: 'Excel file and journal with account codes',
+                         theirs: 'Typed in again',
+                    },
+               ],
+          },
+          features: {
+               title: 'Everything your numbers need',
+               items: [
+                    {
+                         title: 'Summary by day and shift',
+                         body: 'Gross sales, discounts, refunds, net sales, service charge, VAT and total collected, for each business day and shift. Cancelled orders kept apart.',
+                    },
+                    {
+                         title: 'Payment methods',
+                         body: 'How much came in by KHQR, card and cash, with split payments counted part by part.',
+                    },
+                    {
+                         title: 'Best sellers and item sales',
+                         body: 'What sold, how many and for how much, so you know what to keep, push or take off the menu.',
+                    },
+                    {
+                         title: 'Sales by staff',
+                         body: 'The orders each person served, the money each cashier collected, and every payment they took, shift by shift.',
+                    },
+                    {
+                         title: 'Cash drawers and journal',
+                         body: 'Each drawer with its count and over or short, and a journal with account codes your accountant can use straight away.',
+                    },
+                    {
+                         title: 'Export to Excel',
+                         body: 'Choose the days, branch, shifts and sheets. The preview shows each sheet exactly as it will be in the file; your choices are kept for next time.',
+                    },
+               ],
+          },
+          steps: {
+               title: 'Your first report in 3 steps',
+               items: [
+                    {
+                         title: 'Sell as usual',
+                         body: 'Orders and payments from the POS and the QR menu are recorded for you.',
+                    },
+                    {
+                         title: 'Pick the days',
+                         body: 'Choose the business days, one branch or all, and the tab you need.',
+                    },
+                    {
+                         title: 'Export',
+                         body: 'Tap Export to Excel, check the preview and download the file.',
+                    },
+               ],
+          },
+          price: {
+               title: 'How much does it cost?',
+               body: 'Plans start at {price} per month. Sales reports and Excel export are in the Growth plan and up. Try it free for 14 days, no card needed.',
+          },
+          faq: {
+               title: 'Sales report questions',
+               items: [
+                    {
+                         q: 'Can I see reports for all my branches together?',
+                         a: 'Yes. Every report can show one branch or all of them, and the Excel file can too.',
+                    },
+                    {
+                         q: 'What happens with a shift that ends after midnight?',
+                         a: 'tok-scan counts sales by business day, which follows your shifts. A night shift from 6 pm to 2 am counts for the day it started.',
+                    },
+                    {
+                         q: 'What is in the Excel file?',
+                         a: 'The sheets you choose: summary by shift, payment methods, item sales, order list, orders served by staff, money collected by staff, payments by staff, staff shifts and the journal.',
+                    },
+                    {
+                         q: 'Can my accountant use it?',
+                         a: 'Yes. The journal lists sales, service charge and VAT with account codes, and the Excel file opens in Excel, Google Sheets and Numbers.',
+                    },
+                    {
+                         q: 'Can I check sales from my phone?',
+                         a: 'Yes. Reports work in the browser on any phone, tablet or laptop, from anywhere.',
+                    },
+                    {
+                         q: 'Can staff see the reports?',
+                         a: 'Only the owner and the staff you allow. A cashier sees their own shift report, not the whole restaurant’s sales.',
+                    },
+               ],
+          },
+          final: {
+               title: 'Know your numbers every day',
+               body: 'Free for 14 days. Your first report is ready after your first sale.',
+               cta: 'Start my free trial',
+          },
+     },
+     multiOutlet: {
+          meta: {
+               title: 'Multi-Outlet Restaurant Software for Chains in Cambodia | tok-scan',
+               description:
+                    'Run every branch from one login: one shared menu, staff with a role at their branch, cash drawers per cashier, and sales reports for one branch or all. Free trial.',
+          },
+          breadcrumb: 'Multi-outlet',
+          eyebrow: 'Multi-outlet · For chains',
+          title: 'One system for every branch of your restaurant',
+          intro: 'Open a second branch without starting again. One organization holds your menu, staff and reports; each branch keeps its own tables, staff, cash drawers and settings. Switch branch from the sidebar.',
+          primaryCta: 'Try it free',
+          secondaryCta: 'See prices',
+          what: {
+               title: 'How does multi-outlet work in tok-scan?',
+               body: [
+                    'Your restaurant is one organization with one or more outlets (branches). The menu is shared by the whole group, so a new dish or price is added once. Each outlet has its own address, tables and QR codes, opening hours, shifts and exchange rate.',
+                    'Staff are added with a role at their branch, so a cashier in one branch never sees another branch’s sales. The owner switches branch from the sidebar, and every report can show one branch or the whole group.',
+               ],
+          },
+          compare: {
+               title: 'tok-scan vs a separate system per branch',
+               topic: '',
+               ours: 'tok-scan multi-outlet',
+               theirs: 'A system per branch',
+               rows: [
+                    {
+                         topic: 'Logins',
+                         ours: 'One login for every branch',
+                         theirs: 'A login per branch',
+                    },
+                    {
+                         topic: 'Menu',
+                         ours: 'One shared menu',
+                         theirs: 'Copied and kept in sync by hand',
+                    },
+                    {
+                         topic: 'Staff',
+                         ours: 'A role at their own branch',
+                         theirs: 'Set up again in each system',
+                    },
+                    {
+                         topic: 'Cash',
+                         ours: 'A drawer per cashier, per branch',
+                         theirs: 'Different in every branch',
+                    },
+                    {
+                         topic: 'Reports',
+                         ours: 'One branch or the whole group',
+                         theirs: 'Added up from several files',
+                    },
+                    {
+                         topic: 'New branch',
+                         ours: 'Added in minutes',
+                         theirs: 'A new setup from scratch',
+                    },
+               ],
+          },
+          features: {
+               title: 'Everything a group of restaurants needs',
+               items: [
+                    {
+                         title: 'One shared menu',
+                         body: 'Dishes, photos, options and prices in Khmer, English and Chinese, kept once for every branch.',
+                    },
+                    {
+                         title: 'Each branch its own floor',
+                         body: 'Tables, QR codes, opening hours and shifts per branch. Kitchen display and tables on or off for each one.',
+                    },
+                    {
+                         title: 'Staff per branch',
+                         body: 'Managers, cashiers, waiters and kitchen staff with a role and a PIN at their own branch.',
+                    },
+                    {
+                         title: 'Cash drawers per cashier',
+                         body: 'Each cashier’s drawer in dollars and riel, at their branch, with its count and over or short.',
+                    },
+                    {
+                         title: 'Switch from the sidebar',
+                         body: 'The owner moves between branches in one tap, without logging out.',
+                    },
+                    {
+                         title: 'Reports for the whole group',
+                         body: 'Sales, payments, staff and Excel export for one branch or all of them together.',
+                    },
+               ],
+          },
+          steps: {
+               title: 'Add a branch in 3 steps',
+               items: [
+                    {
+                         title: 'Add the outlet',
+                         body: 'Name, address, opening hours, shifts and exchange rate.',
+                    },
+                    {
+                         title: 'Set up its floor',
+                         body: 'Add its tables and print their QR codes. The menu is already there.',
+                    },
+                    {
+                         title: 'Add its staff',
+                         body: 'Give each person a role and a PIN at the new branch, and start selling.',
+                    },
+               ],
+          },
+          price: {
+               title: 'How much does it cost?',
+               body: 'Plans start at {price} per month for one outlet. Growth includes 3 outlets, Premium 5, and Chain as many as you need. Try it free for 14 days, no card needed.',
+          },
+          faq: {
+               title: 'Multi-outlet questions',
+               items: [
+                    {
+                         q: 'Do all branches share the same menu?',
+                         a: 'Yes. The menu belongs to your organization, so every branch shows the same dishes, and a change is made once.',
+                    },
+                    {
+                         q: 'Can a cashier see another branch’s sales?',
+                         a: 'No. Staff work at their own branch and only see what their role allows there. The owner sees every branch.',
+                    },
+                    {
+                         q: 'Can I see all branches together in one report?',
+                         a: 'Yes. Every sales report and the Excel export can show one branch or all branches together.',
+                    },
+                    {
+                         q: 'Can each branch have different settings?',
+                         a: 'Yes. Tables, opening hours, shifts, the exchange rate, the kitchen display and table service are set per branch.',
+                    },
+                    {
+                         q: 'How many branches can I have?',
+                         a: 'Starter has 1 outlet, Growth 3, Premium 5, and Chain is unlimited. You can upgrade at any time.',
+                    },
+                    {
+                         q: 'Do I need a new login for each branch?',
+                         a: 'No. One login opens every branch; switch from the sidebar.',
+                    },
+               ],
+          },
+          final: {
+               title: 'Grow to your next branch with the same system',
+               body: 'Free for 14 days. Add your outlets as you grow.',
+               cta: 'Start my free trial',
+          },
+     },
+     splitPayments: {
+          meta: {
+               title: 'Restaurant Cashier & Split Bill in Cambodia | tok-scan',
+               description:
+                    'Restaurant cashier for Cambodia: split a bill evenly or pay it in parts by cash, KHQR and card, change in dollars and riel, discounts, refunds and 80 mm receipts. Free trial.',
+          },
+          breadcrumb: 'Cashier & split bill',
+          eyebrow: 'Cashier & split payments · Cambodia',
+          title: 'Cashier and split bills for restaurants',
+          intro: 'Take payment the way guests really pay: split evenly between friends, part by KHQR and the rest in cash, change in dollars or riel. Discounts, refunds and receipts in a few taps.',
+          primaryCta: 'Try it free',
+          secondaryCta: 'See prices',
+          what: {
+               title: 'How does the tok-scan cashier work?',
+               body: [
+                    'When a table is ready to pay, the cashier opens its bill on the POS and taps Charge. The bill shows every dish, the service charge, VAT and the total in dollars and riel. The cashier picks cash, KHQR or card, or splits the payment.',
+                    'Splitting evenly works out each guest’s share. Paying in parts lets one guest pay by KHQR, another by card and the rest in cash. Cash payments work out the change in dollars, riel or both, and everything goes into the cashier’s drawer and the reports.',
+               ],
+          },
+          compare: {
+               title: 'tok-scan vs a calculator at the counter',
+               topic: '',
+               ours: 'tok-scan cashier',
+               theirs: 'Calculator and paper bill',
+               rows: [
+                    {
+                         topic: 'Splitting the bill',
+                         ours: 'Evenly or in parts, worked out for you',
+                         theirs: 'Worked out by hand',
+                    },
+                    {
+                         topic: 'Several methods',
+                         ours: 'KHQR, card and cash on one bill',
+                         theirs: 'Hard to keep track',
+                    },
+                    {
+                         topic: 'Change',
+                         ours: 'In dollars, riel or both',
+                         theirs: 'Mental maths',
+                    },
+                    {
+                         topic: 'Discounts',
+                         ours: 'With who approved it',
+                         theirs: 'Not recorded',
+                    },
+                    {
+                         topic: 'Refunds',
+                         ours: 'Recorded, never more than was paid',
+                         theirs: 'Taken from the drawer',
+                    },
+                    {
+                         topic: 'Receipt',
+                         ours: '80 mm printed or on the guest’s phone',
+                         theirs: 'Handwritten',
+                    },
+               ],
+          },
+          features: {
+               title: 'Everything your counter needs',
+               items: [
+                    {
+                         title: 'Split evenly',
+                         body: 'Choose how many guests and each share is worked out, rounded so the total is always right.',
+                    },
+                    {
+                         title: 'Pay in parts',
+                         body: 'Part by KHQR, part by card, the rest in cash. Each part is recorded on its own, in the cashier’s drawer and the reports.',
+                    },
+                    {
+                         title: 'Change in dollars and riel',
+                         body: 'Quick amounts for common notes, and change given in dollars, riel or a mix, at your exchange rate.',
+                    },
+                    {
+                         title: 'Discounts with approval',
+                         body: 'A percentage discount with a reason. On staff devices, more than 10% needs a manager’s PIN.',
+                    },
+                    {
+                         title: 'Voids and refunds',
+                         body: 'Void an order with a reason before it is paid, or refund part of a payment after, never more than what is left.',
+                    },
+                    {
+                         title: 'Receipts and the customer display',
+                         body: '80 mm receipts to print or to see on the guest’s phone, and a customer display showing the order and the total.',
+                    },
+               ],
+          },
+          steps: {
+               title: 'Your first split bill in 3 steps',
+               items: [
+                    {
+                         title: 'Open the bill',
+                         body: 'Tap the table on the POS: every served dish and the total are there.',
+                    },
+                    {
+                         title: 'Split it',
+                         body: 'Split evenly between guests, or add parts by KHQR and card.',
+                    },
+                    {
+                         title: 'Take the rest',
+                         body: 'The cash part shows the change; print the receipt and start the next sale.',
+                    },
+               ],
+          },
+          price: {
+               title: 'How much does it cost?',
+               body: 'Plans start at {price} per month with the POS, cashier and cash drawer. Split and partial bills are in the Growth plan and up. Try it free for 14 days, no card needed.',
+          },
+          faq: {
+               title: 'Cashier and split bill questions',
+               items: [
+                    {
+                         q: 'Can guests split the bill evenly?',
+                         a: 'Yes. Choose the number of guests and tok-scan shows each share. Each guest can pay by a different method.',
+                    },
+                    {
+                         q: 'Can one bill be paid by KHQR, card and cash?',
+                         a: 'Yes. Add a part for each method; cash pays what is left and shows the change.',
+                    },
+                    {
+                         q: 'Can I give change in riel?',
+                         a: 'Yes. Change can be given in dollars, riel or both, at your branch’s exchange rate, and the drawer records exactly what went out.',
+                    },
+                    {
+                         q: 'Who can give a discount?',
+                         a: 'The owner and managers. On a staff device, a cashier needs a manager’s PIN for more than 10%, and the reason and approver are saved.',
+                    },
+                    {
+                         q: 'Can I refund a guest?',
+                         a: 'Yes. Refund all or part of a payment; a cash refund comes out of the drawer, and you can never refund more than was paid.',
+                    },
+                    {
+                         q: 'Do I need a receipt printer?',
+                         a: 'No. Guests can see their receipt on their phone. If you have an 80 mm printer, tok-scan prints to it from the browser.',
+                    },
+               ],
+          },
+          final: {
+               title: 'A counter that keeps up with the rush',
+               body: 'Free for 14 days. Take your first payment today.',
+               cta: 'Start my free trial',
+          },
+     },
      about: {
           meta: {
                title: 'About tok-scan: Restaurant App for Cambodia',

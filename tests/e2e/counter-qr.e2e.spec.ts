@@ -248,3 +248,130 @@ test('Customer display: one till each, Cancel QR, paid by card, next sale', asyn
      await page.getByRole('button', { name: 'Next sale' }).click()
      await expect(screen.getByRole('heading', { name: 'Welcome' })).toBeVisible()
 })
+
+test('POS: "The guest is paying" while their ABA QR is open; gone once they paid', async ({
+     page,
+     browser,
+}) => {
+     const guest = await browser.newPage()
+     await guestOrders(guest, tableUrl)
+     await apiLogin(page, testOwner)
+     await serve(page)
+
+     // The guest opens their bill and pays with ABA KHQR: the QR waits on their phone
+     await guest.getByRole('link', { name: 'View bill' }).click()
+     await guest.reload()
+     await guest.getByRole('button', { name: /^ABA KHQR/ }).click()
+     await expect(guest.getByText('Waiting for payment…')).toBeVisible()
+
+     // The POS: a warning on T01's ticket and in Take payment, so it isn't charged twice
+     const payload = await getPayload({ config })
+     const { docs } = await payload.find({
+          collection: 'table-sessions',
+          where: {
+               'tenant.slug': { equals: testRestaurant.slug },
+               'table.label': { equals: 'T01' },
+               status: { not_equals: 'closed' },
+          },
+          sort: '-startedAt',
+          limit: 1,
+          depth: 0,
+          overrideAccess: true,
+     })
+     await page.goto(`/pos?visit=${docs[0]!.id}`)
+     const warning =
+          /^The guest is paying \$11\.55 with ABA on their phone \(until .+\)\. Wait for it before you charge, or the bill is paid twice\.$/
+     await expect(page.getByText(warning)).toBeVisible()
+     // Locked meanwhile: no Charge, no Cancel, no Void, no Discount (the server refuses them too)
+     const ticket = page.getByRole('region', { name: 'Table T01', exact: true })
+     await expect(page.getByRole('link', { name: /^Charge/ })).toHaveCount(0)
+     await expect(ticket.getByRole('button', { name: 'Cancel' })).toHaveCount(0)
+     await expect(ticket.getByRole('button', { name: /^Void/ })).toHaveCount(0)
+     await expect(page.getByRole('button', { name: 'Discount', exact: true })).toHaveCount(0)
+     // Take payment opened anyway (its address): the same warning
+     await page.goto(`/pos?visit=${docs[0]!.id}&pay=1`)
+     const pay = page.getByRole('dialog', { name: 'Take payment · Table T01' })
+     await expect(pay.getByText(warning)).toBeVisible()
+     await pay.getByRole('button', { name: 'Close' }).click()
+
+     // The guest's bank approves: nothing left to charge, no warning
+     await guest.getByRole('button', { name: 'Simulate payment' }).click()
+     await expect(guest.getByRole('heading', { name: 'Payment successful' })).toBeVisible()
+     await guest.close()
+     await page.reload()
+     await expect(page.getByText(warning)).toHaveCount(0)
+     await expect(page.getByRole('link', { name: /^Charge/ })).toHaveCount(0)
+     // Served and paid in full: the visit is over, the POS is back to a new sale
+     await expect(page.getByRole('region', { name: 'Table T01', exact: true })).toHaveCount(0)
+})
+
+test('POS: the guest paid their order (still cooking), staff add more — the bill is only the new order', async ({
+     page,
+     browser,
+}) => {
+     // A pay-first branch (Settings → Kitchen & service): the guest pays with ABA, then it cooks
+     const payload = await getPayload({ config })
+     const outlets = await payload.find({
+          collection: 'outlets',
+          where: { 'tenant.slug': { equals: testRestaurant.slug } },
+          depth: 0,
+          overrideAccess: true,
+     })
+     const outletIds = outlets.docs.map((o) => o.id)
+     const payFirst = (on: boolean) =>
+          Promise.all(
+               outletIds.map((id) =>
+                    payload.update({
+                         collection: 'outlets',
+                         id,
+                         data: { guestPayFirst: on },
+                         overrideAccess: true,
+                    }),
+               ),
+          )
+     await payFirst(true)
+     try {
+          const guest = await browser.newPage()
+          await guest.goto(tableUrl)
+          await guest.getByRole('button', { name: 'Add Fish Amok' }).click()
+          await guest.getByRole('button', { name: /View cart/ }).click()
+          await guest.getByRole('button', { name: /^Checkout · / }).click()
+          await guest.getByRole('button', { name: /^ABA KHQR/ }).click()
+          await guest.getByRole('button', { name: 'Simulate payment' }).click()
+          await expect(guest.getByRole('heading', { name: 'Payment successful' })).toBeVisible()
+          await guest.close()
+     } finally {
+          await payFirst(false)
+     }
+
+     // Staff add a dish to T01 on the POS
+     await apiLogin(page, testOwner)
+     const { docs } = await payload.find({
+          collection: 'table-sessions',
+          where: {
+               'tenant.slug': { equals: testRestaurant.slug },
+               'table.label': { equals: 'T01' },
+               status: { not_equals: 'closed' },
+          },
+          sort: '-startedAt',
+          limit: 1,
+          depth: 0,
+          overrideAccess: true,
+     })
+     await page.goto(`/pos?visit=${docs[0]!.id}`)
+     const ticket = page.getByRole('region', { name: 'Table T01', exact: true })
+     await page.getByRole('button', { name: 'Add Fish Amok' }).click()
+     await ticket.getByRole('button', { name: 'Send to kitchen' }).click()
+     await expect(page.getByText(/^Order #\d{4} sent · Table T01$/)).toBeVisible()
+
+     // The guest's order shows as paid (with its receipt), and Charge is only for the new one
+     const paid = ticket.getByRole('list', { name: 'Already paid' })
+     await expect(paid.getByText(/^Paid · INV-/)).toBeVisible()
+     await expect(paid.getByRole('listitem')).toHaveCount(1)
+     // The bill is only the new order ($11.55, not $23.10); it's charged once served, as at any table
+     await expect(
+          ticket.getByRole('list', { name: 'Orders on this bill' }).getByRole('listitem'),
+     ).toHaveCount(1)
+     await expect(ticket.getByRole('definition').last()).toContainText('$11.55')
+     await expect(ticket.getByText('Serve or cancel the remaining orders first.')).toBeVisible()
+})

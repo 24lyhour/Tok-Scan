@@ -108,7 +108,7 @@ export const landing: LandingContent = {
                },
                khqr: {
                     title: 'KHQR、银行卡与现金',
-                    body: '在柜台记录 KHQR、银行卡和现金收款，分次付款的每一部分单独记录。同一张账单不能重复付款。顾客手机付款和 ABA PayWay：即将推出。',
+                    body: '顾客用 ABA Mobile 或任何 KHQR 银行 App 在手机上支付账单，款项直接进入您的 ABA 账户。柜台：POS 和顾客显示屏上的 KHQR，以及银行卡和现金。同一张账单不能重复付款。',
                },
                drawer: {
                     title: '美元与瑞尔钱箱',

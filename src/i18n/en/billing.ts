@@ -131,6 +131,10 @@ export type BillingContent = {
           /** `{name}` */
           authorised: string
           ordersTitle: string
+          /** Orders of the visit already paid (shown on the POS ticket) */
+          paidOrders: string
+          /** `{invoice}` */
+          paidOrder: string
           void: string
           /** `{number}` */
           voidLabel: string
@@ -219,6 +223,7 @@ export type BillingContent = {
           /** `{count}` */
           toPay: string
           /** No table, not paid yet (the kitchen waits for the payment) */
+          guestPaying: string
           holdNote: string
           unpaid: string
           hideTables: string
@@ -651,6 +656,8 @@ export const billing: BillingContent = {
           discountLine: 'Discount · {reason} {percent}%',
           authorised: 'Authorised · {name}',
           ordersTitle: 'Orders on this bill',
+          paidOrders: 'Already paid',
+          paidOrder: 'Paid · {invoice}',
           void: 'Void',
           voidLabel: 'Void order {number}',
           voidTitle: 'Void order {number}?',
@@ -724,11 +731,13 @@ export const billing: BillingContent = {
                actions: 'Actions',
           },
           nonePaid: 'No payment yet today.',
-          soon: 'KHQR with automatic bank confirmation, ABA PayWay and splitting a bill by dish come next.',
+          soon: 'Splitting a bill by dish comes next.',
      },
      pos: {
           tables: 'Tables',
           toPay: '{count} to pay',
+          guestPaying:
+               'The guest is paying {amount} with ABA on their phone (until {time}). Wait for it before you charge, or the bill is paid twice.',
           holdNote: 'Not in the kitchen yet: it goes there once paid.',
           unpaid: 'To pay',
           hideTables: 'Hide tables',
