@@ -62,6 +62,16 @@ function logAba(
      })
 }
 
+/**
+ * Which app ABA's link opens — its scheme and host only (`abamobilebank://ababank.com`), never the
+ * payment data after them; false when ABA sent none
+ */
+export function appLinkTarget(link: string): string | false {
+     if (!link) return false
+     const match = /^([a-z][a-z0-9+.-]*:)(\/\/[^/?#]*)?/i.exec(link)
+     return match ? `${match[1]}${match[2] ?? ''}` : 'unreadable'
+}
+
 const errorText = (error: unknown) => (error instanceof Error ? error.message : 'Network error')
 
 async function readBody(response: Response): Promise<unknown> {
@@ -167,7 +177,7 @@ export async function createAbaPurchase(
                http: response.status,
                failed: !result.ok,
                ...(result.ok
-                    ? { qr: result.qrString !== '', abaAppLink: result.deeplink !== '' }
+                    ? { qr: result.qrString !== '', abaAppLink: appLinkTarget(result.deeplink) }
                     : { message: result.message }),
           })
           return result
