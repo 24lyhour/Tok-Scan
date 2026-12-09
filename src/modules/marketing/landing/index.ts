@@ -4,6 +4,7 @@
  */
 export { LandingPage } from './landing-page'
 export {
+     businessIds,
      featureIds,
      footerColumns,
      LEGAL_PATHS,

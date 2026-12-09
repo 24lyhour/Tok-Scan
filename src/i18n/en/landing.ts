@@ -2,9 +2,17 @@
  * Shape of the landing page copy. Items are keyed by the ids in data.ts, so reordering or adding
  * an item can't attach the wrong icon or link.
  */
-import type { featureIds, footerColumns, navItems, PlanId, stepIds } from '@/modules/marketing'
+import type {
+     businessIds,
+     featureIds,
+     footerColumns,
+     navItems,
+     PlanId,
+     stepIds,
+} from '@/modules/marketing'
 
 type StepId = (typeof stepIds)[number]
+type BusinessId = (typeof businessIds)[number]
 type FeatureId = (typeof featureIds)[number]
 type NavId = (typeof navItems)[number]['id']
 type FooterColumnId = (typeof footerColumns)[number]['id']
@@ -54,6 +62,14 @@ export type LandingContent = {
                ticketNote: string
                markReady: string
           }
+     }
+     /** Who tok-scan is for: restaurants, cafés, bakeries, bars (added 2026-12-09) */
+     businesses: {
+          eyebrow: string
+          title: string
+          body: string
+          /** `tags`: the setup that fits, 2–3 short chips */
+          items: Record<BusinessId, TitleBody & { tags: string[] }>
      }
      how: { eyebrow: string; title: string; body: string; steps: Record<StepId, TitleBody> }
      features: {
@@ -124,9 +140,9 @@ export type LandingContent = {
 
 export const landing: LandingContent = {
      meta: {
-          title: 'tok-scan: QR Menu, POS & Billing for Cambodian Restaurants',
+          title: 'tok-scan: QR Menu & POS for Restaurants and Cafés in Cambodia',
           description:
-               'QR menu, ordering, POS and billing for Cambodian restaurants: kitchen display, split bills, USD & riel cash drawer, staff shifts, Excel reports. Free trial.',
+               'QR menu, ordering, POS and billing for restaurants, cafés and coffee shops in Cambodia: kitchen & bar display, split bills, USD & riel cash drawer, staff shifts, Excel reports. Free trial.',
      },
      header: {
           nav: {
@@ -148,12 +164,12 @@ export const landing: LandingContent = {
           questions: 'Questions? Telegram',
      },
      hero: {
-          eyebrow: 'QR menu, POS & billing for Cambodian restaurants',
+          eyebrow: 'QR menu, POS & billing for restaurants & cafés in Cambodia',
           titleLine1: 'Scan. Order. Pay.',
           titleLine2: 'Every table.',
-          body: "Guests order from the QR menu on their table, staff ring up takeaway at the POS, and the kitchen sees every order at once. Take cash, KHQR or card, and close each cashier's drawer in dollars and riel — for one restaurant or many branches.",
+          body: 'Guests order from the QR menu on their table, staff ring up takeaway and coffee to go at the POS, and the kitchen or bar sees every order at once. Take cash, KHQR or card, and close each cashier’s drawer in dollars and riel — for one restaurant, one café or many branches.',
           bodyShort:
-               'QR menu, POS, kitchen display and billing in one app — for one restaurant or many branches.',
+               'QR menu, POS, kitchen display and billing in one app — for restaurants, cafés and coffee shops, one shop or many branches.',
           includesLabel: 'All in one',
           includes: [
                'QR menu',
@@ -182,6 +198,33 @@ export const landing: LandingContent = {
                markReady: 'Mark ready',
           },
      },
+     businesses: {
+          eyebrow: 'Made for',
+          title: 'Restaurants, cafés and everything in between',
+          body: 'Turn tables, the kitchen screen and pay-first on or off in Settings, so tok-scan fits the way you serve.',
+          items: {
+               restaurant: {
+                    title: 'Restaurants',
+                    body: 'Guests order from the QR code on their table, the kitchen sees it at once and the bill adds itself up. Split it, discount it, close the drawer.',
+                    tags: ['Table QR', 'Kitchen display', 'Split bills'],
+               },
+               cafe: {
+                    title: 'Coffee shops & cafés',
+                    body: 'Take orders at the counter with the guest’s name, or let guests scan and pay first. Size, sugar and ice as options, and the barista sees every drink.',
+                    tags: ['Counter POS', 'Pay first', 'Drink options'],
+               },
+               bakery: {
+                    title: 'Bakeries, tea & dessert shops',
+                    body: 'Quick takeaway sales at the counter, no tables needed. Mark items sold out in a tap and see your best sellers every day.',
+                    tags: ['Takeaway', 'No tables', 'Best sellers'],
+               },
+               bar: {
+                    title: 'Bars & night spots',
+                    body: 'Keep each table’s bill open, add rounds from the POS or the guest’s phone, and settle at the end by cash, KHQR or card.',
+                    tags: ['Open bills', 'Order more', 'USD & riel'],
+               },
+          },
+     },
      how: {
           eyebrow: 'How it works',
           title: "From the first order to the day's report",
@@ -196,8 +239,8 @@ export const landing: LandingContent = {
                     body: 'Staff ring up takeaway or dine-in orders on the POS, with the guest’s name and notes. With or without tables.',
                },
                cook: {
-                    title: 'The kitchen cooks',
-                    body: 'Orders reach the kitchen screen in seconds, with their notes. No kitchen screen? Counter orders count as served at once.',
+                    title: 'The kitchen or bar prepares',
+                    body: 'Orders reach the kitchen or barista screen in seconds, with their notes. No screen? Counter orders count as served at once.',
                },
                pay: {
                     title: 'Pay your way',
@@ -215,21 +258,21 @@ export const landing: LandingContent = {
      },
      features: {
           eyebrow: 'Features',
-          title: 'Everything a busy floor needs',
+          title: 'Everything a busy restaurant or café needs',
           compare: 'Compare plans',
           learnMore: 'Learn more',
           items: {
                menu: {
                     title: 'QR menu & ordering',
-                    body: 'Photos, options, add-ons, sold-out states and a cart that sits in the thumb zone. Menus in Khmer, English and Chinese.',
+                    body: 'Photos, options like size, sugar or ice, add-ons, sold-out states and a cart that sits in the thumb zone. Menus in Khmer, English and Chinese.',
                },
                pos: {
                     title: 'POS & counter sales',
                     body: 'Take orders at the counter for takeaway or dine-in, name the guest, and send them to the kitchen. Works with or without tables.',
                },
                kitchen: {
-                    title: 'Kitchen display',
-                    body: 'Live tickets in three columns (new, preparing, ready), a timer that turns red when an order is late, and a sound on every new order.',
+                    title: 'Kitchen & bar display',
+                    body: 'Live tickets in three columns (new, preparing, ready) for the kitchen or the coffee bar, a timer that turns red when an order is late, and a sound on every new order.',
                },
                split: {
                     title: 'Cashier & split payments',
@@ -280,7 +323,7 @@ export const landing: LandingContent = {
                     'Its own kitchen and sales reports',
                ],
           },
-          note: 'A single restaurant is simply an organization with one outlet — no migration when you open a second branch.',
+          note: 'A single restaurant or café is simply an organization with one outlet — no migration when you open a second branch.',
      },
      pricing: {
           eyebrow: 'Pricing',
@@ -337,7 +380,7 @@ export const landing: LandingContent = {
           },
      },
      qrMenu: {
-          eyebrow: 'QR menu for restaurants in Cambodia',
+          eyebrow: 'QR menu for restaurants & cafés in Cambodia',
           title: 'A digital menu your guests open by scanning a QR code',
           body: 'tok-scan turns your paper menu into a digital QR menu. Guests scan the QR code on the table with their phone camera, read the menu in Khmer, English or Chinese and order — no app to download.',
           points: [
@@ -357,7 +400,7 @@ export const landing: LandingContent = {
           items: [
                {
                     q: 'What is tok-scan?',
-                    a: 'tok-scan (also written tokscan or Tok Scan) is a restaurant app made for Cambodia: a QR menu and ordering, a POS for counter sales, a kitchen display, billing with cash, KHQR and card, a cash drawer in US dollars and riel, staff shifts and sales reports — in Khmer, English and Chinese, for one restaurant or many branches. “Tok” is Khmer for table.',
+                    a: 'tok-scan (also written tokscan or Tok Scan) is an app for restaurants, cafés and coffee shops in Cambodia: a QR menu and ordering, a POS for counter sales, a kitchen display, billing with cash, KHQR and card, a cash drawer in US dollars and riel, staff shifts and sales reports — in Khmer, English and Chinese, for one shop or many branches. “Tok” is Khmer for table.',
                },
                {
                     q: 'What is a QR menu?',
@@ -392,8 +435,12 @@ export const landing: LandingContent = {
                     a: 'Choose a plan to keep going — nothing is deleted.',
                },
                {
-                    q: 'Can tok-scan be my restaurant POS?',
+                    q: 'Can tok-scan be my restaurant or café POS?',
                     a: 'Yes. Besides the QR menu, staff take orders at the counter for takeaway or dine-in, send them to the kitchen and take payment by cash, KHQR or card, with split payments, discounts, refunds and printed receipts.',
+               },
+               {
+                    q: 'Does tok-scan work for a coffee shop or café?',
+                    a: 'Yes. Turn tables off and take orders at the counter with the guest’s name, or put QR codes on the tables and let guests pay first. Drinks get options like size, sugar and ice, orders show on the barista screen (or skip it), and guests pay by cash, KHQR or card.',
                },
                {
                     q: 'Can I see what each cashier sold and the cash they hold?',
@@ -402,13 +449,13 @@ export const landing: LandingContent = {
           ],
      },
      finalCta: {
-          title: 'Put your menu on every table this week.',
+          title: 'Put your menu on every table and counter this week.',
           body: '14-day free trial · set up in 15 minutes · cancel anytime',
           primary: 'Start free trial',
           secondary: 'Talk to sales',
      },
      footer: {
-          blurb: 'QR ordering, kitchen display and KHQR billing for restaurants in Cambodia. “Tok” is Khmer for table.',
+          blurb: 'QR ordering, POS, kitchen display and KHQR billing for restaurants and cafés in Cambodia. “Tok” is Khmer for table.',
           payments: 'KHQR · Visa · Mastercard · Cash',
           columns: { product: 'Product', company: 'Company', legal: 'Legal' },
           links: {

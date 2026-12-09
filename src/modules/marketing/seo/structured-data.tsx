@@ -49,7 +49,7 @@ export function landingStructuredData({
                     '@type': 'SoftwareApplication',
                     name: BRAND_NAME,
                     applicationCategory: 'BusinessApplication',
-                    applicationSubCategory: 'Restaurant QR ordering, POS and billing',
+                    applicationSubCategory: 'Restaurant and café QR ordering, POS and billing',
                     operatingSystem: 'Web',
                     url,
                     description,

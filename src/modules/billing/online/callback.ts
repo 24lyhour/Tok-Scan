@@ -47,3 +47,8 @@ export async function abaCallback(request: Request): Promise<Response> {
      }
      return Response.json({ ok: true })
 }
+
+/** GET /payway/callback: only says the address is live (ABA's notices come by POST) */
+export function abaCallbackAlive(): Response {
+     return Response.json({ ok: true, service: 'tok-scan ABA PayWay callback', method: 'POST' })
+}

@@ -139,7 +139,7 @@ test('SEO: the hero heading holds the keywords; footer links reach every languag
      await context.clearCookies()
      await page.goto('/')
      await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-          /QR menu, POS & billing for Cambodian restaurants\s+Scan\. Order\. Pay\. Every table\./,
+          /QR menu, POS & billing for restaurants & cafés in Cambodia\s+Scan\. Order\. Pay\. Every table\./,
      )
 
      const footer = page.locator('footer')

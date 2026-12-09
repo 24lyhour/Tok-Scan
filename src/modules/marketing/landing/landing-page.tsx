@@ -14,6 +14,7 @@ import {
      Features,
      FinalCta,
      HowItWorks,
+     MadeFor,
      QrMenuSection,
      SiteFooter,
 } from './components/sections'
@@ -22,7 +23,7 @@ import { guidePath } from '../guides/data'
 import { siteUrl } from '../seo/brand'
 import { faqStructuredData, landingStructuredData, StructuredData } from '../seo/structured-data'
 
-/** tok-scan public landing page — guide p.21 (desktop) & p.22 (mobile). Sells to restaurant owners. */
+/** tok-scan public landing page — guide p.21 (desktop) & p.22 (mobile). Sells to restaurant, café and coffee-shop owners. */
 export async function LandingPage() {
      const { m, locale } = await getTranslations('landing')
      const common = (await getTranslations('common', locale)).m
@@ -52,6 +53,7 @@ export async function LandingPage() {
                />
                <main id="main">
                     <Hero m={m.hero} />
+                    <MadeFor m={m.businesses} />
                     <HowItWorks m={m.how} locale={locale} />
                     <Features
                          m={m.features}

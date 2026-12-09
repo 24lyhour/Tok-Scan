@@ -23,4 +23,4 @@ export { loadDrawerActivity } from './server/drawer'
 export { GuestBillPage, guestBillMetadata } from './guest/page'
 export { ReceiptPage, receiptMetadata } from './receipt/page'
 /** POST /payway/callback — ABA PayWay confirms a guest's payment (Module 4) */
-export { abaCallback } from './online/callback'
+export { abaCallback, abaCallbackAlive } from './online/callback'

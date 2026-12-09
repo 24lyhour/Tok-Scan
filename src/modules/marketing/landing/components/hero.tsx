@@ -20,7 +20,7 @@ export function Hero({ m }: { m: LandingContent['hero'] }) {
                     {/* No scroll-reveal here: the hero is the first thing on screen, so it must paint
                         at once (a fade-in waiting for JavaScript made phones' LCP ~4 s). */}
                     <div>
-                         {/* The pill is part of the <h1>: its "QR menu … Cambodian restaurants" words
+                         {/* The pill is part of the <h1>: its "QR menu … restaurants & cafés" words
                              are what people search for, so the main heading carries them (SEO). */}
                          <h1 id="hero-title">
                               <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-saffron-300">

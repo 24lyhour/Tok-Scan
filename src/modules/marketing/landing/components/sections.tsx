@@ -2,8 +2,11 @@ import {
      ArrowRight,
      Banknote,
      ChartColumn,
+     Beer,
      Check,
      ChefHat,
+     Coffee,
+     Croissant,
      CookingPot,
      MapPin,
      MonitorSmartphone,
@@ -14,6 +17,7 @@ import {
      Split,
      Store,
      UsersRound,
+     UtensilsCrossed,
      Wallet,
      type LucideIcon,
 } from 'lucide-react'
@@ -27,9 +31,82 @@ import { cn } from '@/shared/lib/utils'
 
 import type { LandingContent } from '@/i18n/messages'
 import { COPYRIGHT_HOLDER } from '@/shared/config/contact'
-import { faqAnswer, featureIds, footerColumns, links, footerHref, stepIds } from '../data'
+import {
+     businessIds,
+     faqAnswer,
+     featureIds,
+     footerColumns,
+     links,
+     footerHref,
+     stepIds,
+} from '../data'
 import { FakeQr } from './fake-qr'
 import { Container, CtaLink, Eyebrow, SectionHeading } from './primitives'
+
+/* ───────────────────────────── Made for ───────────────────────────── */
+
+// Keyed by business id — the same ids as `businesses.items` in the landing copy
+const businessArt: Record<(typeof businessIds)[number], { icon: LucideIcon; tone: string }> = {
+     restaurant: { icon: UtensilsCrossed, tone: 'bg-brand-50 text-brand-700' },
+     cafe: { icon: Coffee, tone: 'bg-saffron-100 text-ink' },
+     bakery: { icon: Croissant, tone: 'bg-progress/10 text-progress' },
+     bar: { icon: Beer, tone: 'bg-info/10 text-info' },
+}
+
+/** Who tok-scan is for: not only restaurants — cafés, bakeries and bars too */
+export function MadeFor({ m }: { m: LandingContent['businesses'] }) {
+     return (
+          <section id="made-for" aria-labelledby="made-for-title" className="pt-20 sm:pt-24">
+               <Container>
+                    <SectionHeading
+                         id="made-for-title"
+                         eyebrow={m.eyebrow}
+                         title={m.title}
+                         body={m.body}
+                    />
+                    <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                         {businessIds.map((id, i) => {
+                              const item = m.items[id]
+                              const { icon: Icon, tone } = businessArt[id]
+                              return (
+                                   <Reveal
+                                        as="li"
+                                        key={id}
+                                        delay={i * 80}
+                                        className="flex flex-col rounded-[14px] border border-line bg-white p-5"
+                                   >
+                                        <span
+                                             className={cn(
+                                                  'inline-flex size-11 items-center justify-center rounded-xl',
+                                                  tone,
+                                             )}
+                                        >
+                                             <Icon aria-hidden className="size-5" />
+                                        </span>
+                                        <h3 className="mt-4 font-semibold text-ink">
+                                             {item.title}
+                                        </h3>
+                                        <p className="mt-1.5 flex-1 text-sm leading-relaxed text-ink-2">
+                                             {item.body}
+                                        </p>
+                                        <ul className="mt-4 flex flex-wrap gap-1.5">
+                                             {item.tags.map((tag) => (
+                                                  <li
+                                                       key={tag}
+                                                       className="rounded-full bg-paper px-2.5 py-1 text-xs font-medium text-ink-2"
+                                                  >
+                                                       {tag}
+                                                  </li>
+                                             ))}
+                                        </ul>
+                                   </Reveal>
+                              )
+                         })}
+                    </ul>
+               </Container>
+          </section>
+     )
+}
 
 /* ───────────────────────────── How it works ───────────────────────────── */
 
