@@ -516,6 +516,15 @@ export type BillingContent = {
           /** `{count}` items: one / other */
           items: PluralForms
           seeYou: string
+          /** While the cashier takes payment: `{method}` Cash, Card… */
+          payingBy: string
+          toPay: string
+          leftToPay: string
+          received: string
+          change: string
+          stillToPay: string
+          /** How the change goes back */
+          changeIn: { mixed: string; usd: string; khr: string }
      }
      /** The POS's Customer display dialog: this computer's second screen, or a tablet */
      displayPair: {
@@ -1045,6 +1054,13 @@ export const billing: BillingContent = {
           yourOrder: 'Your order',
           seeYou: 'See you again soon',
           items: { one: '{count} item', other: '{count} items' },
+          payingBy: 'Paying by {method}',
+          toPay: 'To pay',
+          leftToPay: 'Left to pay',
+          received: 'Received',
+          change: 'Your change',
+          stillToPay: 'Still to pay',
+          changeIn: { mixed: 'In dollars + Riel', usd: 'In dollars', khr: 'In Riel' },
      },
      displayPair: {
           here: 'Second screen on this computer',

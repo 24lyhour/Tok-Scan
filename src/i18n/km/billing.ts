@@ -499,6 +499,13 @@ export const billing: BillingContent = {
           yourOrder: 'ការកុម្ម៉ង់របស់អ្នក',
           seeYou: 'សូមអញ្ជើញមកម្តងទៀត',
           items: { other: '{count} មុខ' },
+          payingBy: 'បង់ដោយ {method}',
+          toPay: 'ត្រូវបង់',
+          leftToPay: 'នៅសល់ត្រូវបង់',
+          received: 'បានទទួល',
+          change: 'ប្រាក់អាប់',
+          stillToPay: 'នៅខ្វះ',
+          changeIn: { mixed: 'ជាដុល្លារ + រៀល', usd: 'ជាដុល្លារ', khr: 'ជារៀល' },
      },
      displayPair: {
           here: 'អេក្រង់ទីពីរនៃកុំព្យូទ័រនេះ',

@@ -11,6 +11,7 @@ import { useLocalFeed } from '@/shared/lib/use-customer-feed'
 
 import { pollCustomerDisplay } from '../actions'
 import type { CustomerDisplayState } from '../data'
+import { DisplayPayment } from './display-payment'
 import { DisplayTicket } from './display-ticket'
 
 /** How often the display asks the server (a tablet; the same computer gets it at once) */
@@ -147,6 +148,9 @@ export function CustomerDisplay({
                                         }}
                                    />
                               </div>
+                         ) : feed?.payment ? (
+                              // The cashier is taking payment: method, cash handed over, change
+                              <DisplayPayment payment={feed.payment} rate={feed.rate} />
                          ) : (
                               totals && (
                                    <aside

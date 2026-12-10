@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import {
      type DisplayFeed,
      type FeedAdding,
+     type FeedPayment,
      type FeedTicket,
      isTillCode,
      mergeTotals,
@@ -22,7 +23,12 @@ const SEND_DELAY_MS = 120
 /** Saving waits for the cashier to pause (each tap would be a save) */
 const SINK_DELAY_MS = 300
 
-type Parts = { ticket: FeedTicket | null; adding: FeedAdding | null; paying: string | null }
+type Parts = {
+     ticket: FeedTicket | null
+     adding: FeedAdding | null
+     paying: string | null
+     payment: FeedPayment | null
+}
 type Part = keyof Parts
 
 /** This device's till code: 6 letters and digits, kept on the device ("K7P2QX") */
@@ -47,7 +53,7 @@ export function useTillCode(): string | null {
 }
 
 // This tab's till: its parts, the last branch seen, where the feed is saved
-const parts: Parts = { ticket: null, adding: null, paying: null }
+const parts: Parts = { ticket: null, adding: null, paying: null, payment: null }
 let branch: number | null = null
 let sink: ((feed: DisplayFeed) => unknown) | null = null
 let timer: ReturnType<typeof setTimeout> | null = null
@@ -89,6 +95,7 @@ function send() {
           totals: mergeTotals(ticket?.totals ?? null, adding?.totals ?? null),
           paid: ticket?.paid ?? null,
           paying: parts.paying,
+          payment: parts.payment,
           at: Date.now(),
      }
      openChannel()?.postMessage(last)

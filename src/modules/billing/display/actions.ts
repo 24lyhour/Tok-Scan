@@ -35,6 +35,25 @@ const feedSchema = z.object({
      totals: totals.nullable(),
      paid: z.object({ total: money }).nullable(),
      paying: z.string().max(64).nullable(),
+     payment: z
+          .object({
+               method: z.enum(['cash', 'khqr', 'card', 'other']),
+               total: money,
+               parts: z
+                    .array(z.object({ method: z.enum(['khqr', 'card', 'other']), amount: money }))
+                    .max(20),
+               due: money,
+               received: z
+                    .object({ usd: money, khr: z.number().finite().min(0).max(1e9) })
+                    .nullable(),
+               change: z
+                    .object({ usd: money, khr: z.number().finite().min(0).max(1e9) })
+                    .nullable(),
+               changeIn: z.enum(['mixed', 'usd', 'khr']).optional(),
+               changeWorth: money.optional(),
+          })
+          .nullable()
+          .optional(),
      at: z.number().int().positive(),
 }) satisfies z.ZodType<DisplayFeed>
 

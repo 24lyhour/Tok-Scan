@@ -21,6 +21,7 @@ import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formatMoney, interpolate, usdToKhr } from '@/shared/i18n/format'
 import { usePersistedState } from '@/shared/lib/use-persisted-state'
 import { cn } from '@/shared/lib/utils'
+import { useFeedPart } from '@/shared/lib/use-customer-feed'
 
 import {
      COUNTER_METHODS,
@@ -220,6 +221,22 @@ export function PaymentPanel({
           (cash
                ? drawerOpen && change !== null && !rielShort
                : method !== 'other' || reference.trim() !== '')
+     // The customer display follows the payment being taken: the method, what is left after the
+     // split parts, and for cash what was handed over and the change (ABA's QR shows itself)
+     useFeedPart(
+          'payment',
+          abaFlow || total <= 0
+               ? null
+               : {
+                      method,
+                      total,
+                      parts: parts.map((p) => ({ method: p.method, amount: p.amount })),
+                      due,
+                      received: cash && entered ? { usd: usd || 0, khr: khr || 0 } : null,
+                      change: cash ? change : null,
+                      ...(cash && owed !== null ? { changeIn: mode, changeWorth: owed } : {}),
+                 },
+     )
      // Split: the next part (a KHQR / card / other amount less than what is left)
      const part = Number(partAmount || 0)
      const partTooMuch = partAmount.trim() !== '' && part >= due

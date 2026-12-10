@@ -41,11 +41,35 @@ export type FeedTicket = {
 /** The items being added now (the order pad, not sent yet), as the server will price them */
 export type FeedAdding = { lines: FeedLine[]; totals: FeedTotals }
 
+/**
+ * The payment the cashier is taking now (Take payment open, decided 2026-12-10): the method, what
+ * is left to pay after split parts, and for cash what the customer handed over and the change — the
+ * customer follows the cashier's count. Not for ABA's QR (that is `paying`).
+ */
+export type FeedPayment = {
+     method: 'cash' | 'khqr' | 'card' | 'other'
+     /** The bill's total */
+     total: number
+     /** Split parts added already */
+     parts: { method: 'khqr' | 'card' | 'other'; amount: number }[]
+     /** What this payment pays: the total, or what the parts leave */
+     due: number
+     /** Cash: what the customer handed over (dollars and Riel); null while nothing is typed */
+     received: { usd: number; khr: number } | null
+     /** Cash: the change to give back; null while not enough is handed over */
+     change: { usd: number; khr: number } | null
+     /** Cash: how the change goes back (dollars + Riel, dollars, Riel) and its worth in dollars */
+     changeIn?: 'mixed' | 'usd' | 'khr'
+     changeWorth?: number
+}
+
 /** What a till's customer display shows: its whole ticket now */
 export type DisplayFeed = FeedTicket & {
      till: string
      /** A payment waiting (its reference; the display asks the server for its QR) */
      paying: string | null
+     /** The payment being taken at the counter (cash count, card…); absent in older feeds */
+     payment?: FeedPayment | null
      /** The POS's time of this feed: the newest wins */
      at: number
 }

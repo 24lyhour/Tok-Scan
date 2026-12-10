@@ -492,6 +492,13 @@ export const billing: BillingContent = {
           yourOrder: '您的订单',
           seeYou: '欢迎再次光临',
           items: { other: '{count} 件' },
+          payingBy: '支付方式：{method}',
+          toPay: '应付',
+          leftToPay: '剩余应付',
+          received: '已收',
+          change: '找零',
+          stillToPay: '还差',
+          changeIn: { mixed: '美元 + 瑞尔', usd: '美元', khr: '瑞尔' },
      },
      displayPair: {
           here: '本电脑的第二屏幕',
