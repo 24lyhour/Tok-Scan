@@ -99,6 +99,16 @@ export const checkHashText = (reqTime: string, merchantId: string, tranId: strin
 const b64 = (text: string) => Buffer.from(text, 'utf8').toString('base64')
 
 /**
+ * JSON as ABA's PHP sample makes it (`json_encode`): every non-ASCII letter written as \uXXXX, so
+ * a Khmer or Chinese item / branch name reads the same in ABA Mobile whatever text decoding it uses
+ */
+export const asciiJson = (value: unknown) =>
+     JSON.stringify(value).replace(
+          /[\u007f-￿]/g,
+          (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`,
+     )
+
+/**
  * A guest's payment: ABA PAY deep link + KHQR (any Bakong bank app), in USD, living `minutes`.
  * ABA confirms to `callbackUrl` (base64, as its docs ask).
  */
@@ -113,9 +123,11 @@ export function purchaseFields(input: {
      /** Shown with the transaction in the owner's ABA portal (list, details, export), e.g. branch + table */
      customFields?: Record<string, string>
      /**
-      * Where ABA sends the guest after paying: ABA Mobile (`return_deeplink`, "mandatory for
-      * mobile") and ABA's payment page (`continue_success_url`). tok-scan has no app, so the guest's
-      * bill page (https) for both
+      * The guest's bill page: where ABA's payment page (`checkout_qr_url`) sends them once paid
+      * (`continue_success_url`). Not `return_deeplink`: ABA defines it as "the deep link for
+      * redirecting to the app" (a native app's scheme). tok-scan is a website, and an https page
+      * there makes ABA Mobile reject the ABA PAY link as invalid (ABA's checklist, 2026-12-10). The
+      * guest comes back to the browser themselves; the bill checks the payment as they do
       */
      returnUrl?: string
 }): AbaPurchaseFields {
@@ -127,7 +139,7 @@ export function purchaseFields(input: {
           // Description only (ABA doesn't price from it), at most 50 lines
           items: input.items.length
                ? b64(
-                      JSON.stringify(
+                      asciiJson(
                            input.items.slice(0, 50).map((item) => ({
                                 ...item,
                                 price: Math.round(item.price * 100) / 100,
@@ -146,16 +158,10 @@ export function purchaseFields(input: {
           cancel_url: '',
           // ABA's own payment page (checkout_qr_url) sends the guest back to their bill when paid
           continue_success_url: input.returnUrl ?? '',
-          return_deeplink: input.returnUrl
-               ? b64(
-                      JSON.stringify({
-                           android_scheme: input.returnUrl,
-                           ios_scheme: input.returnUrl,
-                      }),
-                 )
-               : '',
+          // For native apps only (see returnUrl)
+          return_deeplink: '',
           currency: 'USD',
-          custom_fields: input.customFields ? b64(JSON.stringify(input.customFields)) : '',
+          custom_fields: input.customFields ? b64(asciiJson(input.customFields)) : '',
           return_params: '',
           payout: '',
           lifetime: String(input.minutes),

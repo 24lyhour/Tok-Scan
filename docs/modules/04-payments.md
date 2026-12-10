@@ -25,8 +25,10 @@ p.19 (Payments). Decisions taken with the product owner on 2026-12-07 are marked
        guest can still change their mind (another method, or pay online).
 3. **Pay** shows the S09 card: the KHQR code, the amount, a countdown (5 min), **Open in ABA
    Mobile**, "Waiting for payment… please don't pay twice", and **Change method**.
-   After paying in ABA Mobile, ABA sends the guest back to their bill (`return_deeplink` = the
-   bill's https link; tok-scan has no app scheme).
+   After paying in ABA Mobile, the guest switches back to the browser and the bill checks at
+   once. tok-scan sends **no** `return_deeplink`: ABA defines it as a native app's scheme, and an
+   https link there makes ABA Mobile reject the ABA PAY link as invalid (decided 2026-12-10). ABA's
+   QR page (`checkout_qr_url`) returns the guest to the bill via `continue_success_url`.
 4. **Paid only after the bank says so (guide p.6):** tok-scan asks ABA (Check transaction) when
    ABA calls back **and** every few seconds while the guest's screen waits. Only ABA's answer
    "approved, this amount, USD" counts. The callback's own body is never trusted.

@@ -80,8 +80,9 @@ export function PaymentChoice({
                     `?${new URLSearchParams({ k: ref.tableKey, lang: ref.lang, v: result.link })}`,
                )
                router.refresh()
-               // ABA's combined flow: on a phone, straight into ABA Mobile (it sends the guest back
-               // to this bill); the QR is the fallback. On a computer: the QR, to scan with a phone.
+               // ABA's combined flow: on a phone, straight into ABA Mobile (the link exactly as ABA
+               // gave it; the guest switches back to this bill, which then checks at once); the QR
+               // is the fallback. On a computer: the QR, to scan with a phone.
                const deeplink = 'deeplink' in result ? result.deeplink : null
                if (typeof deeplink === 'string' && deeplink && onPhone()) {
                     window.location.href = deeplink

@@ -177,7 +177,12 @@ export async function createAbaPurchase(
                http: response.status,
                failed: !result.ok,
                ...(result.ok
-                    ? { qr: result.qrString !== '', abaAppLink: appLinkTarget(result.deeplink) }
+                    ? {
+                           qr: result.qrString !== '',
+                           abaAppLink: appLinkTarget(result.deeplink),
+                           // Sandbox only, to compare with ABA's sample (the same data as the QR on screen)
+                           ...(account.sandbox ? { abaAppLinkFull: result.deeplink } : {}),
+                      }
                     : { message: result.message }),
           })
           return result

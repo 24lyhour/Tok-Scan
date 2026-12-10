@@ -37,10 +37,8 @@ describe('ABA PayWay purchase', () => {
           )
           expect(decode(fields.items)).toEqual([{ name: 'Fish Amok', quantity: 3, price: 4.33 }])
           expect(decode(fields.custom_fields)).toEqual({ branch: 'BKK1', table: 'T07' })
-          expect(decode(fields.return_deeplink)).toEqual({
-               android_scheme: 'https://tok-scan.store/r/mahob/t/T07/bill?k=abc&v=1.x',
-               ios_scheme: 'https://tok-scan.store/r/mahob/t/T07/bill?k=abc&v=1.x',
-          })
+          // A website: no app to return to (an https page there makes ABA Mobile reject the link)
+          expect(fields.return_deeplink).toBe('')
           // ABA's payment page returns the guest to the same bill
           expect(fields.continue_success_url).toBe(
                'https://tok-scan.store/r/mahob/t/T07/bill?k=abc&v=1.x',
@@ -59,12 +57,29 @@ describe('ABA PayWay purchase', () => {
                     'abapay_khqr_deeplink',
                     fields.return_url,
                     fields.continue_success_url,
-                    fields.return_deeplink,
                     'USD',
                     fields.custom_fields,
                     '5',
                ].join(''),
           )
+     })
+
+     it('writes Khmer / Chinese names as ASCII JSON, like ABA’s PHP sample', () => {
+          const khmer = purchaseFields({
+               reqTime: '20261208093000',
+               merchantId: 'ec000002',
+               tranId: 'TS23456789ABCD',
+               amountUsd: 2,
+               items: [{ name: 'កាហ្វេ 咖啡', quantity: 1, price: 2 }],
+               callbackUrl: 'https://tok-scan.store/payway/callback',
+               minutes: 5,
+               customFields: { branch: 'បឹងកេងកង', table: 'T07' },
+          })
+          const raw = (b64: string) => Buffer.from(b64, 'base64').toString('utf8')
+          expect(raw(khmer.items)).toMatch(/^[\x20-\x7e]+$/)
+          expect(raw(khmer.custom_fields)).toMatch(/^[\x20-\x7e]+$/)
+          expect(decode(khmer.items)).toEqual([{ name: 'កាហ្វេ 咖啡', quantity: 1, price: 2 }])
+          expect(decode(khmer.custom_fields)).toEqual({ branch: 'បឹងកេងកង', table: 'T07' })
      })
 
      it('writes the request time as UTC YYYYMMDDHHmmss', () => {
