@@ -13,6 +13,7 @@ import {
      abaMessage,
      abaReqTime,
      abaTranId,
+     type AbaWebCheckout,
      checkHashText,
      purchaseFields,
      purchaseHashText,
@@ -195,6 +196,48 @@ export async function createAbaPurchase(
           })
           return { ok: false, message }
      }
+}
+
+/**
+ * ABA's web checkout (its website guideline, decided 2026-12-10): the purchase signed here, sent
+ * by the guest's browser through ABA's JS plugin — ABA's window then opens ABA Mobile on a phone, or
+ * shows its QR on a computer. Nothing is sent to ABA from here; the hash, never the key, leaves
+ * the server. `payment_option` abapay_khqr; back to the guest's bill by `continue_success_url`.
+ */
+export function signAbaWebCheckout(
+     account: AbaAccount,
+     input: {
+          tranId: string
+          amountUsd: number
+          items: { name: string; quantity: number; price: number }[]
+          callbackUrl: string
+          customFields?: Record<string, string>
+          returnUrl?: string
+     },
+     now = new Date(),
+): AbaWebCheckout {
+     const fields = purchaseFields({
+          reqTime: abaReqTime(now),
+          merchantId: account.merchantId,
+          minutes: ONLINE_PAYMENT_MINUTES,
+          paymentOption: 'abapay_khqr',
+          ...input,
+     })
+     const signed: Record<string, string> = {}
+     // ABA's plugin writes each value into value='…': an apostrophe would break its form
+     for (const [k, v] of Object.entries(fields)) if (v !== '') signed[k] = v.replace(/'/g, '%27')
+     signed.hash = abaHash(
+          purchaseHashText({ ...fields, ...signed } as typeof fields),
+          account.apiKey,
+     )
+     account.logger.info({
+          msg: 'ABA PayWay: web checkout signed',
+          tranId: input.tranId,
+          merchantId: account.merchantId,
+          sandbox: account.sandbox,
+          amount: fields.amount,
+     })
+     return { formUrl: baseOf(account) + ABA_PATHS.purchase, fields: signed }
 }
 
 /** Asks ABA how a transaction stands — the only proof of payment tok-scan trusts */

@@ -20,3 +20,5 @@ export {
 } from './logic/guest-payments'
 export { GUEST_PAY_ICONS, GUEST_PAY_LOGOS, guestPayOptions } from './logic/guest-pay-options'
 export type * from './types'
+export type { AbaWebCheckout } from './logic/aba'
+export { openAbaCheckout, preloadAbaCheckout } from './web-checkout/aba-checkout'

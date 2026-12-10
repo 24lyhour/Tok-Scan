@@ -8,26 +8,24 @@ import {
      type GuestPayMethod,
      guestPayOptions,
      isOnlinePayMethod,
+     preloadAbaCheckout,
+     type AbaWebCheckout,
      type StaffPayMethod,
 } from '@/modules/payment-methods/rules'
-import { isInAppBrowser, PaymentMethodPicker } from '@/shared/components/payment'
+import { PaymentMethodPicker } from '@/shared/components/payment'
 import { toast } from '@/shared/components/toast'
 import { interpolate } from '@/shared/i18n/format'
 
 import { startOnlinePayment } from '../../online/actions'
-import { type GuestRef, refOf } from '../../online/components/pay-online'
+import { type GuestRef, refOf, useAbaWindow } from '../../online/components/pay-online'
 import { requestBill } from '../actions'
-
-/** A touch phone or tablet (a computer shows the QR only) */
-const isPhone = () => window.matchMedia('(pointer: coarse)').matches
 
 /**
  * The guest's payment method on their bill (guide S08, decided 2026-12-08), with the reusable
  * PaymentMethodPicker in ABA PayWay's style: ABA KHQR, Credit/Debit Card or Cash — those the owner
- * switched on — chosen, then started by the button under the list (Pay / Call staff). ABA KHQR is ABA's combined flow (one ABA answer,
- * both ABA's web checkout and a QR): on a phone it goes to ABA's checkout page (it opens ABA Mobile
- * where it can), and the QR stays on the bill for any bank app; open only once everything is
- * served (or at once, paid first). Card / Cash call staff — they see "Bill requested · Card". `autoPay`: the guest already picked it at the
+ * switched on — chosen, then started by the button under the list (Pay / Call staff). ABA KHQR
+ * opens ABA's own checkout window (ABA's website guideline, decided 2026-12-10): ABA Mobile on a
+ * phone, ABA's QR on a computer — open only once everything is served (or at once, paid first). Card / Cash call staff — they see "Bill requested · Card". `autoPay`: the guest already picked it at the
  * cart's checkout — it starts by itself.
  */
 export function PaymentChoice({
@@ -52,7 +50,13 @@ export function PaymentChoice({
      const { m } = useTranslations('billing')
      const copy = m.guest
      const router = useRouter()
+     const openWindow = useAbaWindow()
      const [pending, startTransition] = useTransition()
+     // ABA's window opens at once on Pay: its script is fetched while the guest chooses
+     const offersAba = choices.some(isOnlinePayMethod)
+     useEffect(() => {
+          if (offersAba) preloadAbaCheckout()
+     }, [offersAba])
      const options = guestPayOptions(
           choices,
           { names: copy.choiceNames, hints: copy.choiceHints, fastest: copy.fastest },
@@ -77,24 +81,13 @@ export function PaymentChoice({
                     toast.error(m.errors[result.error])
                     return
                }
+               // ABA KHQR: ABA's own window over the bill (ABA Mobile on a phone, its QR on a computer)
+               const web = 'web' in result ? (result.web as AbaWebCheckout | null) : null
+               if (web) await openWindow(web)
                router.replace(
                     `?${new URLSearchParams({ k: ref.tableKey, lang: ref.lang, v: result.link })}`,
                )
                router.refresh()
-               // ABA's website guideline (2026-12-10): on a phone, ABA's own web checkout — it opens
-               // ABA Mobile itself where it can, and sends the guest back to this bill once paid.
-               // On a computer: the QR here, to scan with a phone.
-               if (!isPhone()) return
-               const pageUrl = 'pageUrl' in result ? result.pageUrl : null
-               const deeplink = 'deeplink' in result ? result.deeplink : null
-               if (typeof pageUrl === 'string' && pageUrl) window.location.href = pageUrl
-               else if (
-                    typeof deeplink === 'string' &&
-                    deeplink &&
-                    !isInAppBrowser(navigator.userAgent)
-               ) {
-                    window.location.href = deeplink
-               }
           })
 
      // Picked at the cart's checkout: once, on arrival

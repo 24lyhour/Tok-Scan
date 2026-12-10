@@ -9,6 +9,7 @@ import {
      type AbaCheck,
      type CheckoutPaymentStatus,
      checkAbaTransaction,
+     closeAbaTransaction,
      loadAbaAccount,
      paidInFull,
 } from '@/modules/payment-methods'
@@ -74,8 +75,10 @@ export async function settleCheckout(
           await update(payload, checkout, { status: 'failed', message: check.message })
           return 'failed'
      }
-     // ABA not reached (timeout, network, wrong answer): never given up on a guess — asked again later
-     if (check.status === 'unknown') return 'pending'
+     // ABA not reached (timeout, network, its server failing): never given up on a guess — asked
+     // again later. ABA answering without the transaction (a web checkout the guest's browser never
+     // sent) runs out like an unpaid one
+     if (check.status === 'unknown' && (check.http === null || check.http >= 500)) return 'pending'
      if (now.getTime() > new Date(checkout.expiresAt).getTime() + LATE_CONFIRMATION_MS) {
           await update(payload, checkout, { status: 'expired', message: check.message })
           return 'expired'
@@ -99,7 +102,8 @@ export async function settleLeftCheckouts(
           where: {
                session: { equals: sessionId },
                status: { equals: 'pending' },
-               qrString: { exists: true },
+               // Shown as a QR, or in ABA's window (web): either could have been paid
+               or: [{ qrString: { exists: true } }, { flow: { equals: 'web' } }],
                expiresAt: {
                     less_than_equal: new Date(now.getTime() - LATE_CONFIRMATION_MS).toISOString(),
                },
@@ -121,6 +125,35 @@ export async function settleLeftCheckouts(
                })
           }
      }
+}
+
+/**
+ * The guest or the cashier gives a payment up ("Change method", "Cancel QR", or Pay again in ABA's
+ * window): closed at ABA first, so a later payment is rejected, then asked once more — paid just
+ * before → `paid`. A web checkout the guest's browser never sent to ABA has nothing to close.
+ * `unreachable`: ABA couldn't be reached to close it — it stays pending (never given up while it
+ * could still be paid).
+ */
+export async function giveUpCheckout(
+     payload: Payload,
+     checkout: CheckoutPayment,
+): Promise<CheckoutPaymentStatus | 'unreachable'> {
+     const organizationId = relationId(checkout.tenant)
+     const account = organizationId
+          ? await loadAbaAccount(payload, organizationId, { any: true })
+          : null
+     if (!account) return 'unreachable'
+     if (!(await closeAbaTransaction(account, checkout.tranId))) {
+          if (checkout.flow !== 'web') return 'unreachable'
+          // A web checkout ABA never saw: nothing to close. Anything else: not given up
+          const check = await checkAbaTransaction(account, checkout.tranId)
+          const neverSent = check.status === 'unknown' && check.http !== null && check.http < 500
+          if (!neverSent) return 'unreachable'
+     }
+     const status = await settleCheckout(payload, checkout)
+     if (status !== 'pending') return status
+     await update(payload, checkout, { status: 'cancelled' })
+     return 'cancelled'
 }
 
 /** ABA approved it: the invoice, its ABA payment, the paid orders and the checkout — together */

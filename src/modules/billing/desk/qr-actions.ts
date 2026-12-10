@@ -107,6 +107,8 @@ export async function startCounterQr(input: unknown): Promise<StartCounterQrResu
      })
      if (!started.ok) return started
      const { checkout } = started
+     // The guest is paying in ABA's window on their phone: no second QR for the same bill
+     if (checkout.flow === 'web') return { ok: false, error: 'onlinePending' }
      if (!checkout.qrString) return { ok: false, error: 'onlineFailed' }
      revalidate()
      return {

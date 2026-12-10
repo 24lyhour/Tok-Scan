@@ -25,7 +25,7 @@ import { clockAtRestaurant } from '@/shared/lib/time'
 import { type BillLine, billLines, type BillTotals } from '../logic/bill'
 import { loadVisitBill, toBillOrder } from '../server/bill'
 import { findGuestVisit } from '../server/guest-visit'
-import { OnlineQrCard } from '../online/components/pay-online'
+import { OnlineQrCard, OnlineWebCard } from '../online/components/pay-online'
 import { findPendingCheckout } from '../online/server/checkout'
 import { PaymentChoice } from './components/payment-choice'
 
@@ -184,7 +184,15 @@ export async function GuestBillPage({
                               </section>
                          )}
 
-                         {checkout?.qrString && (
+                         {checkout?.flow === 'web' && (
+                              <OnlineWebCard
+                                   {...guestRef}
+                                   restaurant={organization.name}
+                                   amount={money(checkout.amount)}
+                                   expiresAt={checkout.expiresAt}
+                              />
+                         )}
+                         {checkout?.flow !== 'web' && checkout?.qrString && (
                               <OnlineQrCard
                                    {...guestRef}
                                    restaurant={organization.name}

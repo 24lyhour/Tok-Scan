@@ -27,3 +27,12 @@ export const CHECKOUT_PAYMENT_LIMITS = {
  */
 export const CHECKOUT_SOURCES = ['guest', 'counter'] as const
 export type CheckoutSource = (typeof CHECKOUT_SOURCES)[number]
+
+/**
+ * How the payment is taken (decided 2026-12-10): `qr` — tok-scan asks ABA for the QR and shows it
+ * (POS, customer display); `web` — ABA's own checkout window (its JS plugin) in the guest's
+ * browser, as ABA's website guideline asks: the browser sends the signed purchase, so tok-scan
+ * holds no QR, only waits for ABA's answer
+ */
+export const CHECKOUT_FLOWS = ['qr', 'web'] as const
+export type CheckoutFlow = (typeof CHECKOUT_FLOWS)[number]

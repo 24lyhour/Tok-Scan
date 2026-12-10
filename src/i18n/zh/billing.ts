@@ -57,6 +57,10 @@ export const billing: BillingContent = {
           dontPayTwice: '截图保存此二维码，或打开银行应用扫码。我们会自动确认，请勿重复付款。',
           openAba: '在 ABA Mobile 中打开',
           openAbaPage: '使用 ABA KHQR 付款',
+          webTitle: '正在使用 ABA KHQR 付款',
+          webWaiting:
+               '请在 ABA 窗口中完成付款。已关闭窗口，或 ABA Mobile 没有打开？点击“使用 ABA KHQR 付款”重新打开。',
+          abaWindowFailed: 'ABA 支付窗口未能打开。请检查网络后重试，或选择其他支付方式。',
           abaDidntOpen:
                'ABA Mobile 没有打开、显示“Invalid QR”，或您未付款就返回了？请在下方重试，或在 ABA 页面用任何银行 App 付款。',
           inAppBrowser:

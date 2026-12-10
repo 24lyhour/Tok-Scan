@@ -19,7 +19,7 @@ const NO_QR_MS = 30_000
 /**
  * The checkout still waiting for the bank, newest first — of a visit, or holding an order: pending,
  * its QR not run out for longer than LATE_CONFIRMATION_MS (after that, settling marks it expired),
- * and either showing a QR or just asked for
+ * and showing a QR, in ABA's window (web), or just asked for
  */
 export async function findPendingCheckout(
      payload: Payload,
@@ -38,6 +38,8 @@ export async function findPendingCheckout(
                },
                or: [
                     { qrString: { exists: true } },
+                    // ABA's window in the guest's browser: no QR here, waited for all the same
+                    { flow: { equals: 'web' } },
                     {
                          createdAt: {
                               greater_than: new Date(now.getTime() - NO_QR_MS).toISOString(),

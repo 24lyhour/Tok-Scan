@@ -109,8 +109,15 @@ export const asciiJson = (value: unknown) =>
      )
 
 /**
- * A guest's payment: ABA PAY deep link + KHQR (any Bakong bank app), in USD, living `minutes`.
- * ABA confirms to `callbackUrl` (base64, as its docs ask).
+ * How a purchase is taken: `abapay_khqr_deeplink` — tok-scan's server asks, ABA answers with the
+ * KHQR to show (POS, customer display); `abapay_khqr` — ABA's web checkout, sent by the guest's
+ * browser through ABA's JS plugin (ABA's website guideline, decided 2026-12-10)
+ */
+export type AbaPaymentOption = 'abapay_khqr_deeplink' | 'abapay_khqr'
+
+/**
+ * A payment: KHQR (any Bakong bank app) and ABA Mobile, in USD, living `minutes`. ABA confirms to
+ * `callbackUrl` (base64, as its docs ask).
  */
 export function purchaseFields(input: {
      reqTime: string
@@ -129,7 +136,10 @@ export function purchaseFields(input: {
       * (`checkout_qr_url` → `continue_success_url`)
       */
      returnUrl?: string
+     /** Default abapay_khqr_deeplink (tok-scan shows the QR) */
+     paymentOption?: AbaPaymentOption
 }): AbaPurchaseFields {
+     const paymentOption = input.paymentOption ?? 'abapay_khqr_deeplink'
      return {
           req_time: input.reqTime,
           merchant_id: input.merchantId,
@@ -152,19 +162,21 @@ export function purchaseFields(input: {
           email: '',
           phone: '',
           type: 'purchase',
-          payment_option: 'abapay_khqr_deeplink',
+          payment_option: paymentOption,
           return_url: b64(input.callbackUrl),
           cancel_url: '',
           // ABA's own payment page (checkout_qr_url) sends the guest back to their bill when paid
           continue_success_url: input.returnUrl ?? '',
-          return_deeplink: input.returnUrl
-               ? b64(
-                      JSON.stringify({
-                           ios_scheme: input.returnUrl,
-                           android_scheme: input.returnUrl,
-                      }),
-                 )
-               : '',
+          // ABA Mobile's way back — the app flow only (ABA's web checkout returns by continue_success_url)
+          return_deeplink:
+               input.returnUrl && paymentOption === 'abapay_khqr_deeplink'
+                    ? b64(
+                           JSON.stringify({
+                                ios_scheme: input.returnUrl,
+                                android_scheme: input.returnUrl,
+                           }),
+                      )
+                    : '',
           currency: 'USD',
           custom_fields: input.customFields ? b64(asciiJson(input.customFields)) : '',
           return_params: '',
@@ -175,6 +187,9 @@ export function purchaseFields(input: {
           skip_success_page: '',
      }
 }
+
+/** What the guest's browser sends ABA through its checkout plugin: the address and the signed fields */
+export type AbaWebCheckout = { formUrl: string; fields: Record<string, string> }
 
 export type AbaPurchaseResult =
      | { ok: true; qrString: string; deeplink: string; checkoutUrl: string | null }

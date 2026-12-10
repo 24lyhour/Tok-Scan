@@ -57,6 +57,10 @@ export type BillingContent = {
           openAba: string
           /** ABA's QR payment page: the fallback when ABA Mobile doesn't open */
           openAbaPage: string
+          /** The guest pays in ABA's own window (ABA's checkout plugin) */
+          webTitle: string
+          webWaiting: string
+          abaWindowFailed: string
           abaDidntOpen: string
           /** The page is open inside an app's own browser (WebView): ABA Mobile isn't opened from there */
           inAppBrowser: string
@@ -586,6 +590,11 @@ export const billing: BillingContent = {
                'Screenshot this code, or open your banking app and scan it. We confirm automatically, so please don’t pay twice.',
           openAba: 'Open in ABA Mobile',
           openAbaPage: 'Pay with ABA KHQR',
+          webTitle: 'Paying with ABA KHQR',
+          webWaiting:
+               'Finish paying in ABA’s window. Closed it, or ABA Mobile didn’t open? Tap Pay with ABA KHQR to open it again.',
+          abaWindowFailed:
+               'ABA’s payment window didn’t open. Check your connection and try again, or choose another method.',
           abaDidntOpen:
                'ABA Mobile didn’t open, said “Invalid QR”, or you came back without paying? Try again below, or pay on ABA’s page with any banking app.',
           inAppBrowser:

@@ -26,18 +26,21 @@ p.19 (Payments). Decisions taken with the product owner on 2026-12-07 are marked
 3. **Pay** shows the S09 card: the KHQR code, the amount, a countdown (5 min), **Open in ABA
    Mobile**, "Waiting for payment… please don't pay twice", and **Change method**.
    ABA's **website** guideline, followed as written (decided 2026-12-10, after the ABA PAY deeplink
-   showed "Invalid QR" from the guest's browser while the same QR scanned paid):
-   - one purchase (`payment_option = abapay_khqr_deeplink`, `return_deeplink` Base64 JSON with
-     both schemes, `continue_success_url` = the guest's bill); tok-scan uses what ABA returns
-     exactly as returned — never edited or regenerated;
-   - **on a phone**, Pay goes straight to ABA's own web checkout (`checkout_qr_url`): ABA's page
-     opens ABA Mobile itself where it can, takes any banking app's scan otherwise, and sends the
-     guest back to their bill once paid. The bill keeps the QR and **Pay with ABA KHQR** (ABA's
-     official label) to go back to ABA's page. tok-scan opens no app link of its own —
-     `abapay_deeplink` only when ABA gave no page;
-   - **on a computer**, the QR on the bill (drawn from ABA's `qr_string`), to scan with a phone;
-   - **POS / customer display** (a QR shown to the customer, not the hosted page): the QR drawn
-     from `qr_string`, as ABA's POS guideline asks;
+   opened from the guest's browser showed "Invalid QR" while the same QR scanned paid):
+   - **Guest bill / cart (`flow: web`)**: Pay saves the payment and signs the purchase on the server
+     (`payment_option = abapay_khqr`, `continue_success_url` = the guest's bill, `return_url` = the
+     callback) — the hash leaves the server, never the key. The guest's browser sends it through
+     **ABA's JS plugin** (`checkout.payway.com.kh/plugins/checkout2-0.js`, ABA's published script;
+     sandbox or live comes from the form's address): ABA's window opens over the bill — a bottom
+     sheet on a phone (it opens ABA Mobile itself), a popup with ABA's QR on a computer. tok-scan
+     opens no app link of its own. The bill shows "Paying with ABA KHQR" (no QR), **Pay with ABA
+     KHQR** to open ABA's window again (the old payment is given up at ABA first, a new `tran_id`
+     signed) and **Change method**;
+   - **POS / customer display (`flow: qr`)**: the server asks ABA (`abapay_khqr_deeplink`) and draws
+     the QR from `qr_string`, as ABA's POS guideline asks (no hosted page). The local fake bank
+     (`ABA_FAKE=1`) uses this flow for guests too;
+   - a web payment ABA never received (the guest closed the window before sending) has nothing to
+     close: Change method / Pay again just cancel it; it runs out like an unpaid one;
    - sandbox: test with ABA's test app / simulator only, never with the production ABA app.
 4. **Paid only after the bank says so (guide p.6):** tok-scan asks ABA (Check transaction) when
    ABA calls back **and** every few seconds while the guest's screen waits. Only ABA's answer

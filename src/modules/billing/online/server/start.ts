@@ -4,11 +4,14 @@ import type { Payload } from 'payload'
 
 import {
      ABA_CALLBACK_PATH,
+     type AbaWebCheckout,
+     type CheckoutFlow,
      type CheckoutSource,
      createAbaPurchase,
      loadAbaAccount,
      newAbaTranId,
      ONLINE_PAYMENT_MINUTES,
+     signAbaWebCheckout,
 } from '@/modules/payment-methods'
 import { getPublicOrigin } from '@/modules/tenancy'
 import type { CheckoutPayment, Organization, Outlet, TableSession } from '@/payload-types'
@@ -17,16 +20,25 @@ import { billKeyOf } from '../../logic/bill'
 import { loadVisitBill } from '../../server/bill'
 import type { BillingErrorCode } from '../../validation/errors'
 import { findPendingCheckout } from './checkout'
-import { settleLeftCheckouts } from './settle'
+import { giveUpCheckout, settleLeftCheckouts } from './settle'
 
 export type StartCheckoutResult =
-     { ok: true; checkout: CheckoutPayment } | { ok: false; error: BillingErrorCode }
+     | {
+            ok: true
+            checkout: CheckoutPayment
+            /** The web flow: what the guest's browser sends ABA through its checkout plugin */
+            web: AbaWebCheckout | null
+       }
+     | { ok: false; error: BillingErrorCode }
 
 /**
  * Asks ABA PayWay for a KHQR code (and an ABA Mobile link) for what a visit has served and not paid
  * yet (Module 4 spec §1) — one flow for every screen that takes an ABA payment: the guest's bill
  * and the cashier's POS (`source`). While one is waiting, the same one is given back (never pay
  * twice). Saved first, so a second tap meanwhile finds it; the QR is added once ABA answers.
+ * `flow` web (the guest's bill on ABA's website guideline): nothing is asked of ABA here — the
+ * purchase is signed and the guest's browser sends it through ABA's checkout plugin; Pay again
+ * while one waits gives the old window up (closed at ABA) and signs a new one.
  * Callers check who may do it; this reads the bill with full access.
  */
 export async function startCheckout(
@@ -40,6 +52,8 @@ export async function startCheckout(
           source: CheckoutSource
           /** Where ABA sends the guest after paying (their bill); none at the counter */
           returnUrl?: string
+          /** qr (default): tok-scan shows ABA's QR · web: ABA's checkout window in the browser */
+          flow?: CheckoutFlow
      },
 ): Promise<StartCheckoutResult> {
      const { organization, outlet, session } = input
@@ -47,8 +61,17 @@ export async function startCheckout(
      try {
           // A QR that ran out paid but unconfirmed: settled first, so the bill isn't asked twice
           await settleLeftCheckouts(payload, session.id)
+          const flow = input.flow ?? 'qr'
           const waiting = await findPendingCheckout(payload, session.id)
-          if (waiting) return { ok: true, checkout: waiting }
+          if (waiting) {
+               // A QR already out: the same one (never pay twice)
+               if (waiting.flow !== 'web' || flow !== 'web')
+                    return { ok: true, checkout: waiting, web: null }
+               // ABA's window again: the old one is given up first (closed at ABA)
+               const status = await giveUpCheckout(payload, waiting)
+               if (status === 'unreachable') return { ok: false, error: 'onlineFailed' }
+               if (status === 'paid') return { ok: false, error: 'alreadyPaid' }
+          }
           const account = await loadAbaAccount(payload, organization.id)
           if (!account) return { ok: false, error: 'onlineOff' }
           const bill = await loadVisitBill(
@@ -78,6 +101,7 @@ export async function startCheckout(
                     amount,
                     status: 'pending',
                     source: input.source,
+                    flow,
                     expiresAt: new Date(
                          now.getTime() + ONLINE_PAYMENT_MINUTES * 60_000,
                     ).toISOString(),
@@ -86,7 +110,7 @@ export async function startCheckout(
                overrideAccess: true,
           })
           checkoutId = checkout.id
-          const answer = await createAbaPurchase(account, {
+          const purchase = {
                tranId: checkout.tranId,
                amountUsd: amount,
                items: bill.lines.map((line) => ({
@@ -101,7 +125,11 @@ export async function startCheckout(
                     table: input.tableLabel ?? input.source,
                },
                returnUrl: input.returnUrl,
-          })
+          }
+          if (flow === 'web') {
+               return { ok: true, checkout, web: signAbaWebCheckout(account, purchase) }
+          }
+          const answer = await createAbaPurchase(account, purchase)
           const saved = await payload.update({
                collection: 'checkout-payments',
                id: checkout.id,
@@ -119,7 +147,7 @@ export async function startCheckout(
                payload.logger.error({ msg: 'ABA payment: ABA gave no QR', reason: answer.message })
                return { ok: false, error: 'onlineFailed' }
           }
-          return { ok: true, checkout: saved }
+          return { ok: true, checkout: saved, web: null }
      } catch (error) {
           payload.logger.error({ err: error, msg: 'ABA payment: starting failed' })
           // Never left waiting without a QR: it would block the bill

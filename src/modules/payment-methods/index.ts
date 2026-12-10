@@ -24,8 +24,9 @@ export {
      createAbaPurchase,
      loadAbaAccount,
      newAbaTranId,
+     signAbaWebCheckout,
 } from './server/aba-payway'
 /** Local testing only (ABA_FAKE=1, never in production) */
 export { abaFakeMode, fakeSettle } from './server/aba-fake'
-export { type AbaCheck, type AbaStatus, paidInFull } from './logic/aba'
+export { type AbaCheck, type AbaStatus, type AbaWebCheckout, paidInFull } from './logic/aba'
 export { guestChoices, guestPaymentsOf, posAllows, posPaymentsOf } from './logic/guest-payments'

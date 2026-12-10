@@ -1,13 +1,24 @@
 'use client'
 
+import { Loader2, Lock, Smartphone } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { useTransition } from 'react'
+import { useCallback, useEffect, useId, useTransition } from 'react'
 
 import { useTranslations } from '@/i18n/client'
-import { KhqrPayCard, usePaymentStatus } from '@/shared/components/payment'
+import {
+     type AbaWebCheckout,
+     openAbaCheckout,
+     preloadAbaCheckout,
+} from '@/modules/payment-methods/rules'
+import { KhqrPayCard, mmss, useCountdown, usePaymentStatus } from '@/shared/components/payment'
 import { toast } from '@/shared/components/toast'
 
-import { cancelOnlinePayment, checkOnlinePayment, simulateOnlinePayment } from '../actions'
+import {
+     cancelOnlinePayment,
+     checkOnlinePayment,
+     simulateOnlinePayment,
+     startOnlinePayment,
+} from '../actions'
 
 /** The table's QR link and this phone's bill link — what every online action needs */
 export type GuestRef = { org: string; table: string; tableKey: string; lang: string; link?: string }
@@ -132,5 +143,127 @@ export function OnlineQrCard({
                     </div>
                )}
           </KhqrPayCard>
+     )
+}
+
+/**
+ * Opens ABA's checkout window (ABA's JS plugin) with the purchase the server signed — ABA Mobile
+ * on a phone, ABA's QR on a computer (ABA's website guideline, decided 2026-12-10). When ABA's
+ * window can't be opened, says so; the bill then offers it again. Either way the bill refreshes.
+ */
+export function useAbaWindow() {
+     const { m } = useTranslations('billing')
+     const router = useRouter()
+     return useCallback(
+          async (web: AbaWebCheckout) => {
+               try {
+                    await openAbaCheckout(web, { onPaid: () => router.refresh() })
+               } catch {
+                    toast.error(m.guest.abaWindowFailed)
+               }
+          },
+          [m.guest.abaWindowFailed, router],
+     )
+}
+
+/**
+ * The guest paying in ABA's own window (the web flow): no QR here — the amount, the time left,
+ * "finish in ABA's window", Pay with ABA KHQR (a new window, the old one given up) and Change
+ * method. Asks every few seconds whether ABA confirmed, and at once when the guest comes back;
+ * the page then shows Payment successful and the receipt.
+ */
+export function OnlineWebCard({
+     restaurant,
+     amount,
+     expiresAt,
+     ...ref
+}: GuestRef & { restaurant: string; amount: string; expiresAt: string }) {
+     const { m } = useTranslations('billing')
+     const copy = m.guest
+     const router = useRouter()
+     const titleId = useId()
+     const left = useCountdown(expiresAt)
+     const openWindow = useAbaWindow()
+     const [changing, startChange] = useTransition()
+     const [opening, startOpen] = useTransition()
+     useEffect(preloadAbaCheckout, [])
+
+     usePaymentStatus(
+          async () => {
+               const result = await checkOnlinePayment(refOf(ref))
+               if (!result.ok || result.status === 'pending') return false
+               if (result.status === 'failed') toast.error(copy.failed)
+               router.refresh()
+               return true
+          },
+          { key: expiresAt, everyMs: POLL_MS },
+     )
+
+     const reopen = () =>
+          startOpen(async () => {
+               const result = await startOnlinePayment({ ...refOf(ref), method: 'khqr' })
+               if (!result.ok) toast.error(m.errors[result.error])
+               else if (result.web) await openWindow(result.web)
+               router.refresh()
+          })
+
+     const change = () =>
+          startChange(async () => {
+               const result = await cancelOnlinePayment(refOf(ref))
+               if (!result.ok) toast.error(m.errors[result.error])
+               router.refresh()
+          })
+
+     return (
+          <section
+               aria-labelledby={titleId}
+               className="space-y-4 rounded-3xl border border-line bg-white p-5"
+          >
+               <div className="flex items-center justify-between">
+                    <h2 id={titleId} className="text-lg font-bold text-ink">
+                         {copy.webTitle}
+                    </h2>
+                    <span className="tabular rounded-full bg-paper px-2.5 py-1 text-xs font-semibold text-ink-2">
+                         {left > 0 ? copy.expiresIn.replace('{time}', mmss(left)) : '0:00'}
+                    </span>
+               </div>
+               <div className="text-center">
+                    <p className="text-sm font-semibold text-ink-2 uppercase">{restaurant}</p>
+                    <p className="tabular text-3xl font-bold text-ink">{amount}</p>
+               </div>
+               <p
+                    role="status"
+                    className="mx-auto flex w-fit items-center gap-2 rounded-full bg-saffron-50 px-3 py-1.5 text-sm font-medium text-ink"
+               >
+                    <Loader2 aria-hidden className="size-4 animate-spin text-saffron-600" />
+                    {left > 0 ? copy.waiting : copy.lateCheck}
+               </p>
+               <p className="text-center text-sm text-ink-2">{copy.webWaiting}</p>
+               <button
+                    type="button"
+                    onClick={reopen}
+                    disabled={opening || changing}
+                    className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-saffron-500 text-[0.9375rem] font-semibold text-ink hover:bg-saffron-600 disabled:opacity-60"
+               >
+                    {opening ? (
+                         <Loader2 aria-hidden className="size-4 animate-spin" />
+                    ) : (
+                         <Smartphone aria-hidden className="size-4" />
+                    )}
+                    {copy.openAbaPage}
+               </button>
+               <button
+                    type="button"
+                    onClick={change}
+                    disabled={changing || opening}
+                    className="flex h-11 w-full items-center justify-center rounded-2xl border border-line bg-white text-sm font-semibold text-ink hover:bg-paper disabled:opacity-60"
+               >
+                    {copy.changeMethod}
+               </button>
+               <p className="flex items-center justify-center gap-1.5 text-xs text-ink-3">
+                    <Lock aria-hidden className="size-3.5" />
+                    {copy.secured}
+               </p>
+          </section>
      )
 }

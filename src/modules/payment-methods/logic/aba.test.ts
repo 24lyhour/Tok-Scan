@@ -152,3 +152,33 @@ describe('ABA app link (abapay_deeplink)', () => {
           expect(result.ok && result.deeplink).toBe(link)
      })
 })
+
+describe('ABA web checkout (its JS plugin, ABA’s website guideline)', () => {
+     const web = purchaseFields({
+          reqTime: '20261210093000',
+          merchantId: 'ec000002',
+          tranId: 'TS23456789ABCD',
+          amountUsd: 3.19,
+          items: [{ name: 'Dessert', quantity: 1, price: 3.19 }],
+          callbackUrl: 'https://tok-scan.store/payway/callback',
+          minutes: 5,
+          returnUrl: 'https://tok-scan.store/r/mahob/t/T07/bill?k=abc&v=1.x',
+          paymentOption: 'abapay_khqr',
+     })
+
+     it('asks for abapay_khqr and returns the guest by continue_success_url, no app link', () => {
+          expect(web.payment_option).toBe('abapay_khqr')
+          expect(web.continue_success_url).toBe(
+               'https://tok-scan.store/r/mahob/t/T07/bill?k=abc&v=1.x',
+          )
+          expect(web.return_deeplink).toBe('')
+          expect(Buffer.from(web.return_url, 'base64').toString()).toBe(
+               'https://tok-scan.store/payway/callback',
+          )
+     })
+
+     it('signs the same fields in ABA’s order', () => {
+          expect(purchaseHashText(web)).toContain('abapay_khqr' + web.return_url)
+          expect(purchaseHashText(web)).not.toContain('abapay_khqr_deeplink')
+     })
+})

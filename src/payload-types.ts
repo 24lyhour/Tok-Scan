@@ -994,6 +994,7 @@ export interface CheckoutPayment {
   status: 'pending' | 'paid' | 'failed' | 'expired' | 'cancelled' | 'duplicate';
   expiresAt: string;
   source: 'guest' | 'counter';
+  flow: 'qr' | 'web';
   qrString?: string | null;
   deeplink?: string | null;
   checkoutUrl?: string | null;
@@ -1897,6 +1898,7 @@ export interface CheckoutPaymentsSelect<T extends boolean = true> {
   status?: T;
   expiresAt?: T;
   source?: T;
+  flow?: T;
   qrString?: T;
   deeplink?: T;
   checkoutUrl?: T;

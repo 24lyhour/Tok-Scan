@@ -2,7 +2,12 @@ import type { CollectionConfig } from 'payload'
 
 import { ADMIN_GROUPS, nobody, tenantMembers } from '@/modules/core/payload'
 
-import { CHECKOUT_PAYMENT_LIMITS, CHECKOUT_PAYMENT_STATUSES, CHECKOUT_SOURCES } from './constants'
+import {
+     CHECKOUT_FLOWS,
+     CHECKOUT_PAYMENT_LIMITS,
+     CHECKOUT_PAYMENT_STATUSES,
+     CHECKOUT_SOURCES,
+} from './constants'
 
 /**
  * Checkout payments (Module 4 spec §3): one per ABA QR — the guest's "Pay" on their bill, or the
@@ -62,6 +67,14 @@ export const CheckoutPayments: CollectionConfig = {
                type: 'select',
                options: [...CHECKOUT_SOURCES],
                defaultValue: 'guest',
+               required: true,
+          },
+          /** qr: tok-scan shows ABA's QR · web: ABA's checkout window in the guest's browser */
+          {
+               name: 'flow',
+               type: 'select',
+               options: [...CHECKOUT_FLOWS],
+               defaultValue: 'qr',
                required: true,
           },
           /** ABA's answer: the KHQR text, the ABA Mobile link and ABA's QR page (the link's fallback) */
