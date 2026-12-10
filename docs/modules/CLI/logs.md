@@ -77,12 +77,12 @@ The errors tok-scan already logged before stay too: `ABA payment: ABA gave no QR
 | ------------------------------------------------ | ------------------------------------------------------------------------ |
 | `purchase` warning with a `message`              | ABA refused to make the QR — wrong keys, domain not whitelisted, amount  |
 | `check` with `http: 401` / `403` or "Wrong hash" | the saved keys are wrong: enter them again in Settings → Payments        |
-| only `pending`, never `approved`                 | nobody paid yet — or it is a **sandbox** QR, which real bank apps reject |
+| only `pending`, never `approved`                 | nobody paid yet — a **sandbox** payment needs ABA's test app / simulator |
 | no `callback` line at all                        | ABA can't reach the site: give ABA the domain from "What to give ABA"    |
 | `Online payment: amount differs`                 | the guest paid a different amount than the bill: check in ABA's portal   |
 
-> A sandbox QR (Settings → Payments, **Sandbox** on) always shows as **invalid** in ABA Mobile or any bank app.
-> That is ABA's rule, not a tok-scan bug — use live keys to pay a real QR.
+> **Sandbox** on (Settings → Payments): pay with ABA's test app / simulator, not the real ABA Mobile. The ABA PAY
+> link (Open in ABA Mobile) opens only the app of the same environment; the KHQR can be scanned by the simulator.
 
 ---
 
@@ -91,3 +91,16 @@ The errors tok-scan already logged before stay too: `ABA payment: ABA gave no QR
 `yarn dev` prints the same lines in its terminal. To call the real ABA sandbox locally, `.env` needs `ABA_FAKE=0`
 (or no `ABA_FAKE` line); with `ABA_FAKE=1` the fake bank answers and nothing is sent to ABA. ABA can't send its
 callback to `localhost`, so locally you see `purchase` and `check` lines but no `callback`.
+
+---
+
+## 5. Slow pages
+
+Each request's `x-vercel-id` header shows where it ran: `sin1::iad1::…` = the visitor reached Singapore, the page
+ran in Washington DC. tok-scan's functions run in **sin1** (Singapore, `vercel.json` → `regions`), next to the
+visitors in Cambodia and the Neon database. Keep the database in the same region (Neon → project → Region:
+AWS Asia Pacific (Singapore)): every query crosses the distance between the two, and a page makes 10–20.
+
+```bash
+curl -s -o /dev/null -D - -w "ttfb=%{time_starttransfer}\n" https://tok-scan.store/ | grep -i "x-vercel-id\|ttfb"
+```

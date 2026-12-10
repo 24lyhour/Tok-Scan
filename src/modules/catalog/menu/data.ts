@@ -144,17 +144,30 @@ export async function loadMenu(
 ): Promise<MenuData> {
      const organizationId = organization.id
      const tenant: Where = { tenant: { equals: organizationId } }
-     const menus = await loadMenus(payload, organizationId)
+     // Independent lookups run together (each is a database round trip)
+     const [menus, allCategories, outlets] = await Promise.all([
+          loadMenus(payload, organizationId),
+          payload.find({
+               collection: 'categories',
+               where: tenant,
+               sort: 'sortOrder',
+               pagination: false,
+               depth: 0,
+               overrideAccess: true,
+          }),
+          // Each branch, for the dishes' prices / sold out per branch (decided 2026-12-07)
+          payload.find({
+               collection: 'outlets',
+               where: tenant,
+               sort: 'createdAt',
+               select: { name: true },
+               pagination: false,
+               depth: 0,
+               overrideAccess: true,
+          }),
+     ])
      // An unknown / deleted menu id = all menus
      const menuId = menus.some((m) => m.id === query.menu) ? query.menu : null
-     const allCategories = await payload.find({
-          collection: 'categories',
-          where: tenant,
-          sort: 'sortOrder',
-          pagination: false,
-          depth: 0,
-          overrideAccess: true,
-     })
      const shown = allCategories.docs
           .map((c) => toCategory(c, 0))
           .filter((c) => inMenu(c, menuId))
@@ -209,31 +222,20 @@ export async function loadMenu(
           ),
      ])
 
-     // Each branch, and the shown dishes' prices / sold out per branch (decided 2026-12-07)
-     const [outlets, overrides] = await Promise.all([
-          payload.find({
-               collection: 'outlets',
-               where: tenant,
-               sort: 'createdAt',
-               select: { name: true },
-               pagination: false,
-               depth: 0,
-               overrideAccess: true,
-          }),
-          dishDocs.docs.length
-               ? payload.find({
-                      collection: 'outlet-product-overrides',
-                      where: {
-                           ...tenant,
-                           product: { in: dishDocs.docs.map((d) => d.id) },
-                      },
-                      select: { outlet: true, product: true, price: true, soldOut: true },
-                      pagination: false,
-                      depth: 0,
-                      overrideAccess: true,
-                 })
-               : null,
-     ])
+     // The shown dishes' prices / sold out per branch
+     const overrides = dishDocs.docs.length
+          ? await payload.find({
+                 collection: 'outlet-product-overrides',
+                 where: {
+                      ...tenant,
+                      product: { in: dishDocs.docs.map((d) => d.id) },
+                 },
+                 select: { outlet: true, product: true, price: true, soldOut: true },
+                 pagination: false,
+                 depth: 0,
+                 overrideAccess: true,
+            })
+          : null
      const branchesOf = new Map<number, DishBranchPrice[]>()
      for (const o of overrides?.docs ?? []) {
           const product = relationId(o.product) ?? 0

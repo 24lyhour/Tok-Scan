@@ -36,30 +36,44 @@ export const getOnboardingContext = cache(async () => {
 
      // The owner's organization = their first membership with orgRole "owner"
      const orgId = relationId(user.tenants?.find((t) => t.orgRole === 'owner')?.tenant)
-     const organization: Organization | null = orgId
-          ? await payload
-                 .findByID({
-                      collection: 'organizations',
-                      id: orgId,
-                      depth: 1,
-                      overrideAccess: true,
-                 })
-                 .catch(() => null)
-          : null
+     // Every app page waits on this: the organization, its first outlet and "has a menu" need
+     // only the id, so they are asked together (one database round trip, not three)
+     const [found, firstOutlet, activeDishes] = orgId
+          ? await Promise.all([
+                 payload
+                      .findByID({
+                           collection: 'organizations',
+                           id: orgId,
+                           depth: 1,
+                           overrideAccess: true,
+                      })
+                      .catch(() => null),
+                 payload
+                      .find({
+                           collection: 'outlets',
+                           where: { tenant: { equals: orgId } },
+                           sort: 'createdAt',
+                           limit: 1,
+                           pagination: false,
+                           depth: 0,
+                           overrideAccess: true,
+                      })
+                      .then((r) => r.docs[0] ?? null),
+                 // The checklist's "Add menu items": at least one dish on the guest menu (Module 8)
+                 payload
+                      .count({
+                           collection: 'products',
+                           where: { tenant: { equals: orgId }, status: { equals: 'active' } },
+                           overrideAccess: true,
+                      })
+                      .then((r) => r.totalDocs),
+            ])
+          : [null, null, 0]
+     const organization: Organization | null = found
+     const outlet: Outlet | null = organization ? firstOutlet : null
+     const hasMenu = organization ? activeDishes > 0 : false
 
-     let outlet: Outlet | null = null
      let tables: Table[] = []
-     if (organization) {
-          const outlets = await payload.find({
-               collection: 'outlets',
-               where: { tenant: { equals: organization.id } },
-               sort: 'createdAt',
-               limit: 1,
-               depth: 0,
-               overrideAccess: true,
-          })
-          outlet = outlets.docs[0] ?? null
-     }
      if (outlet) {
           const result = await payload.find({
                collection: 'tables',
@@ -76,17 +90,6 @@ export const getOnboardingContext = cache(async () => {
      const step: OnboardingStep = organization
           ? (organization.onboarding?.step ?? 'outlet')
           : 'organization'
-
-     // The checklist's "Add menu items": at least one dish on the guest menu (Module 8)
-     const hasMenu = organization
-          ? (
-                 await payload.count({
-                      collection: 'products',
-                      where: { tenant: { equals: organization.id }, status: { equals: 'active' } },
-                      overrideAccess: true,
-                 })
-            ).totalDocs > 0
-          : false
 
      return { payload, user, organization, outlet, tables, step, hasMenu }
 })
