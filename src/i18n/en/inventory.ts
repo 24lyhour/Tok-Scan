@@ -1,0 +1,32 @@
+/** English — the source of truth for inventories (inventory module): km and zh must match it. */
+import type { InventoryErrorCode, InventoryStatus } from '@/modules/inventory'
+
+export const inventory = {
+     meta: { title: 'Inventories' },
+     intro: 'Every inventory of your restaurant, in one place.',
+     list: {
+          add: 'Add inventory',
+          empty: 'No inventories yet.',
+          delete: 'Delete',
+          /** `{name}` */
+          deleteTitle: 'Delete “{name}”?',
+          deleteBody: 'This can’t be undone.',
+          status: { active: 'Active', archived: 'Archived' } satisfies Record<
+               InventoryStatus,
+               string
+          >,
+     },
+     form: {
+          addTitle: 'Add inventory',
+          name: 'Name',
+          save: 'Save',
+          saving: 'Saving…',
+     },
+     errors: {
+          required: 'Please fill this in.',
+          tooLong: 'This is too long.',
+          generic: 'Something went wrong. Please try again.',
+     } satisfies Record<InventoryErrorCode, string>,
+}
+
+export type InventoryContent = typeof inventory

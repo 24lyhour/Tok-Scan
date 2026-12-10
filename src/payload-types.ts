@@ -92,6 +92,7 @@ export interface Config {
     'customer-displays': CustomerDisplay;
     'payment-methods': PaymentMethodSetting;
     'checkout-payments': CheckoutPayment;
+    'product-stocks': ProductStock;
     media: Media;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
@@ -124,6 +125,7 @@ export interface Config {
     'customer-displays': CustomerDisplaysSelect<false> | CustomerDisplaysSelect<true>;
     'payment-methods': PaymentMethodsSelect<false> | PaymentMethodsSelect<true>;
     'checkout-payments': CheckoutPaymentsSelect<false> | CheckoutPaymentsSelect<true>;
+    'product-stocks': ProductStocksSelect<false> | ProductStocksSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -1007,6 +1009,18 @@ export interface CheckoutPayment {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "product-stocks".
+ */
+export interface ProductStock {
+  id: number;
+  tenant?: (number | null) | Organization;
+  name: string;
+  status?: ('active' | 'archived') | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -1124,6 +1138,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'checkout-payments';
         value: number | CheckoutPayment;
+      } | null)
+    | ({
+        relationTo: 'product-stocks';
+        value: number | ProductStock;
       } | null)
     | ({
         relationTo: 'media';
@@ -1906,6 +1924,17 @@ export interface CheckoutPaymentsSelect<T extends boolean = true> {
   apv?: T;
   paidAt?: T;
   message?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "product-stocks_select".
+ */
+export interface ProductStocksSelect<T extends boolean = true> {
+  tenant?: T;
+  name?: T;
+  status?: T;
   updatedAt?: T;
   createdAt?: T;
 }
