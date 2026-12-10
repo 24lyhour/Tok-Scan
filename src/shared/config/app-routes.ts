@@ -80,8 +80,6 @@ export const APP_ROUTES = {
      staffSignIn: '/staff-sign-in',
      /** The signed-in staff member: clock in / breaks, my sales, Close my shift */
      myShift: '/my-shift',
-     /** Product stocks (product-stocks module) */
-     productStocks: '/product-stocks',
      /** Inventories (inventory module) */
      inventory: '/inventory',
 } as const

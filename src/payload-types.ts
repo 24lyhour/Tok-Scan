@@ -92,7 +92,7 @@ export interface Config {
     'customer-displays': CustomerDisplay;
     'payment-methods': PaymentMethodSetting;
     'checkout-payments': CheckoutPayment;
-    'product-stocks': ProductStock;
+    inventories: Inventory;
     media: Media;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
@@ -125,7 +125,7 @@ export interface Config {
     'customer-displays': CustomerDisplaysSelect<false> | CustomerDisplaysSelect<true>;
     'payment-methods': PaymentMethodsSelect<false> | PaymentMethodsSelect<true>;
     'checkout-payments': CheckoutPaymentsSelect<false> | CheckoutPaymentsSelect<true>;
-    'product-stocks': ProductStocksSelect<false> | ProductStocksSelect<true>;
+    inventories: InventoriesSelect<false> | InventoriesSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -1009,9 +1009,9 @@ export interface CheckoutPayment {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "product-stocks".
+ * via the `definition` "inventories".
  */
-export interface ProductStock {
+export interface Inventory {
   id: number;
   tenant?: (number | null) | Organization;
   name: string;
@@ -1140,8 +1140,8 @@ export interface PayloadLockedDocument {
         value: number | CheckoutPayment;
       } | null)
     | ({
-        relationTo: 'product-stocks';
-        value: number | ProductStock;
+        relationTo: 'inventories';
+        value: number | Inventory;
       } | null)
     | ({
         relationTo: 'media';
@@ -1929,9 +1929,9 @@ export interface CheckoutPaymentsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "product-stocks_select".
+ * via the `definition` "inventories_select".
  */
-export interface ProductStocksSelect<T extends boolean = true> {
+export interface InventoriesSelect<T extends boolean = true> {
   tenant?: T;
   name?: T;
   status?: T;
