@@ -2,6 +2,8 @@
 
 import { Loader2, Lock } from 'lucide-react'
 
+import { cn } from '@/shared/lib/utils'
+
 import { KhqrCode } from './khqr-code'
 import { mmss, useCountdown } from './use-countdown'
 
@@ -9,7 +11,9 @@ import { mmss, useCountdown } from './use-countdown'
  * A customer-facing screen's QR (ABA's POS flow: "large enough and clearly visible"): the KHQR code
  * big in the middle, the amount, the time left and "Waiting for payment…". Presentational and
  * full-screen; the caller checks with the bank. Used by the customer display (a second monitor)
- * and the POS's full-screen view (the tablet turned to the customer).
+ * and the POS's full-screen view (the tablet turned to the customer). `tone` brand: on the
+ * restaurant's green panel (the customer display keeps its right panel green, total or QR); the
+ * KHQR card itself stays white (KHQR's guideline).
  */
 export function CustomerQrScreen({
      payee,
@@ -17,6 +21,7 @@ export function CustomerQrScreen({
      qrSvg,
      expiresAt,
      copy,
+     tone = 'light',
 }: {
      payee: string
      amount: string
@@ -30,11 +35,16 @@ export function CustomerQrScreen({
           late: string
           secured: string
      }
+     /** light: on white / paper (default); brand: on the green brand panel */
+     tone?: 'light' | 'brand'
 }) {
+     const onBrand = tone === 'brand'
      const left = useCountdown(expiresAt)
      return (
           <section className="flex min-h-full flex-col items-center justify-center gap-6 p-6 text-center *:shrink-0">
-               <h1 className="text-3xl font-bold text-ink">{copy.title}</h1>
+               <h1 className={cn('text-3xl font-bold', onBrand ? 'text-white' : 'text-ink')}>
+                    {copy.title}
+               </h1>
                <KhqrCode payee={payee} amount={amount} qrSvg={qrSvg} label={copy.title} size="lg" />
                <p
                     role="status"
@@ -48,7 +58,12 @@ export function CustomerQrScreen({
                          · {copy.expiresIn.replace('{time}', mmss(left))}
                     </span>
                </p>
-               <p className="flex items-center gap-1.5 text-sm text-ink-3">
+               <p
+                    className={cn(
+                         'flex items-center gap-1.5 text-sm',
+                         onBrand ? 'text-brand-100' : 'text-ink-3',
+                    )}
+               >
                     <Lock aria-hidden className="size-4" />
                     {copy.secured}
                </p>

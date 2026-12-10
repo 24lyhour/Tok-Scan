@@ -129,9 +129,11 @@ export function CustomerDisplay({
                               </div>
                          )}
                          {qr ? (
-                              <div className="flex shrink-0 flex-col rounded-3xl bg-white shadow-card *:shrink-0 lg:min-h-0 lg:min-w-104 lg:flex-2 lg:shrink lg:overflow-y-auto">
+                              // The same green panel as the total: the right side never changes colour
+                              <div className="flex shrink-0 flex-col rounded-3xl bg-brand-700 shadow-card *:shrink-0 lg:min-h-0 lg:min-w-104 lg:flex-2 lg:shrink lg:overflow-y-auto">
                                    <CustomerQrScreen
                                         key={qr.key}
+                                        tone="brand"
                                         payee={restaurant}
                                         amount={money(qr.amount)}
                                         qrSvg={qr.qrSvg}
