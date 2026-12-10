@@ -11,7 +11,7 @@ import {
      fakeSettle,
      loadAbaAccount,
 } from '@/modules/payment-methods'
-import { qrSvg } from '@/modules/tables/rules'
+import { khqrSvg } from '@/modules/tables/rules'
 import { posAllows, posPaymentsOf } from '@/modules/payment-methods/rules'
 import { getOrgContext } from '@/modules/tenancy'
 import type { CheckoutPayment } from '@/payload-types'
@@ -117,7 +117,7 @@ export async function startCounterQr(input: unknown): Promise<StartCounterQrResu
                tranId: checkout.tranId,
                amount: checkout.amount,
                expiresAt: checkout.expiresAt,
-               qrSvg: await qrSvg(checkout.qrString),
+               qrSvg: await khqrSvg(checkout.qrString),
           },
      }
 }
@@ -143,7 +143,7 @@ export async function resumeCounterQr(input: unknown): Promise<CounterQr | null>
           tranId: checkout.tranId,
           amount: checkout.amount,
           expiresAt: checkout.expiresAt,
-          qrSvg: await qrSvg(checkout.qrString),
+          qrSvg: await khqrSvg(checkout.qrString),
      }
 }
 

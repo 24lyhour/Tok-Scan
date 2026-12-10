@@ -14,7 +14,7 @@ import {
      type GuestSearchParams,
 } from '@/modules/ordering'
 import { abaFakeMode, abaIsOn, guestChoices, guestPaymentsOf } from '@/modules/payment-methods'
-import { qrSvg } from '@/modules/tables/rules'
+import { khqrSvg } from '@/modules/tables/rules'
 import type { Invoice, Payment } from '@/payload-types'
 import { LiveRefresh } from '@/shared/components/live-refresh'
 import { formatMoney, formatTime, interpolate, usdToKhr } from '@/shared/i18n/format'
@@ -197,7 +197,7 @@ export async function GuestBillPage({
                                    {...guestRef}
                                    restaurant={organization.name}
                                    amount={money(checkout.amount)}
-                                   qrSvg={await qrSvg(checkout.qrString)}
+                                   qrSvg={await khqrSvg(checkout.qrString)}
                                    // ABA's website guideline: its web checkout page; ABA Mobile's own link
                                    // only when ABA gave no page
                                    deeplink={

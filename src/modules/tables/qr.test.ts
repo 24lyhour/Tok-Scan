@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildTableQrUrl, newQrKey, qrSvg, tableLabel } from './qr'
+import { buildTableQrUrl, khqrSvg, newQrKey, qrSvg, tableLabel } from './qr'
 
 describe('table QR helpers', () => {
      it('labels tables T01 … T100', () => {
@@ -21,5 +21,17 @@ describe('table QR helpers', () => {
 
      it('draws an SVG', async () => {
           expect(await qrSvg('https://tok-scan.store/r/mahob/t/T01')).toMatch(/^<svg/)
+     })
+})
+
+describe('khqrSvg', () => {
+     it('draws a payment QR with the full quiet zone (4 modules), crisp', async () => {
+          const value = '00020101021230510016abaakhppxxx@abaa0115111111111111111'
+          const view = (svg: string) => Number(/viewBox="0 0 (\d+) /.exec(svg)?.[1])
+          const table = await qrSvg(value)
+          const pay = await khqrSvg(value)
+          // Same code: 3 more modules of white on each side
+          expect(view(pay) - view(table)).toBe(6)
+          expect(pay).toContain('shape-rendering="crispEdges"')
      })
 })

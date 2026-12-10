@@ -9,7 +9,7 @@ export { TableStatusLegend } from './components/table-status-legend'
 /** A table → an item for the shared <SeatLayer> (@/shared/components/seat-layers) */
 export { toSeatItem } from './components/seat-item'
 export * from './collections/tables/constants'
-export { buildTableQrUrl, newQrKey, qrSvg, tableLabel } from './qr'
+export { buildTableQrUrl, khqrSvg, newQrKey, qrSvg, tableLabel } from './qr'
 export {
      TABLE_STATUS_COLORS,
      TABLE_STATUS_STYLES,

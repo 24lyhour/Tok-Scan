@@ -2,7 +2,7 @@ import 'server-only'
 
 import type { Payload } from 'payload'
 
-import { qrSvg } from '@/modules/tables/rules'
+import { khqrSvg } from '@/modules/tables/rules'
 import type { DisplayFeed } from '@/shared/lib/customer-feed'
 
 /** An ABA payment's "Thank you" stays this long after it is paid */
@@ -106,7 +106,7 @@ export async function loadCustomerDisplay(
                     key: c.tranId,
                     amount: c.amount,
                     expiresAt: c.expiresAt,
-                    qrSvg: await qrSvg(c.qrString),
+                    qrSvg: await khqrSvg(c.qrString),
                },
           }
      }

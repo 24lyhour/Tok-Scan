@@ -19,6 +19,15 @@ export function qrSvg(value: string): Promise<string> {
      return QRCode.toString(value, QR_OPTIONS)
 }
 
+/**
+ * A payment's KHQR (ABA's `qr_string`) as an SVG string, for a phone to scan off a screen (POS,
+ * customer display, the guest's bill): the QR standard's full quiet zone of 4 modules — Android
+ * scanners (ZXing-based, as in ABA's app) need it, unlike the iPhone camera (decided 2026-12-10).
+ */
+export function khqrSvg(value: string): Promise<string> {
+     return QRCode.toString(value, { ...QR_OPTIONS, margin: 4 })
+}
+
 /** T01, T02 … T99, T100 */
 export function tableLabel(n: number): string {
      return `T${String(n).padStart(2, '0')}`
