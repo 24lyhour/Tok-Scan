@@ -88,6 +88,13 @@ export const ABA_PURCHASE_HASH_ORDER: readonly (keyof AbaPurchaseFields)[] = [
      'skip_success_page',
 ]
 
+/**
+ * `payment_gate` 0: the Checkout service, when the merchant profile also has ABA's QR Payment API
+ * (ABA's e-commerce checklist). Sent with every purchase; not part of the hash (ABA's sample,
+ * checked 2026-12-10)
+ */
+export const ABA_CHECKOUT_GATE = '0'
+
 /** The text a purchase signs */
 export const purchaseHashText = (f: AbaPurchaseFields) =>
      ABA_PURCHASE_HASH_ORDER.map((k) => f[k]).join('')

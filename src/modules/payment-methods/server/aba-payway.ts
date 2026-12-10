@@ -7,6 +7,7 @@ import type { Payload } from 'payload'
 import { ONLINE_PAYMENT_MINUTES } from '../collections/payment-methods/constants'
 import {
      ABA_BASE,
+     ABA_CHECKOUT_GATE,
      ABA_PATHS,
      type AbaCheck,
      type AbaPurchaseResult,
@@ -160,6 +161,7 @@ export async function createAbaPurchase(
      const form = new FormData()
      for (const [k, v] of Object.entries(fields)) if (v !== '') form.set(k, v)
      form.set('hash', abaHash(purchaseHashText(fields), account.apiKey))
+     form.set('payment_gate', ABA_CHECKOUT_GATE)
      const started = Date.now()
      const asked = { amount: fields.amount, lifetimeMinutes: ONLINE_PAYMENT_MINUTES }
      try {
@@ -230,6 +232,8 @@ export function signAbaWebCheckout(
           purchaseHashText({ ...fields, ...signed } as typeof fields),
           account.apiKey,
      )
+     // Not signed (ABA's sample): the Checkout service
+     signed.payment_gate = ABA_CHECKOUT_GATE
      account.logger.info({
           msg: 'ABA PayWay: web checkout signed',
           tranId: input.tranId,
