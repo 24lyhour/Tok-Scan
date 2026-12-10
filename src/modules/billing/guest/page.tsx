@@ -13,7 +13,13 @@ import {
      type GuestParams,
      type GuestSearchParams,
 } from '@/modules/ordering'
-import { abaFakeMode, abaIsOn, guestChoices, guestPaymentsOf } from '@/modules/payment-methods'
+import {
+     abaAppLink,
+     abaFakeMode,
+     abaIsOn,
+     guestChoices,
+     guestPaymentsOf,
+} from '@/modules/payment-methods'
 import { qrSvg } from '@/modules/tables/rules'
 import type { Invoice, Payment } from '@/payload-types'
 import { LiveRefresh } from '@/shared/components/live-refresh'
@@ -190,7 +196,17 @@ export async function GuestBillPage({
                                    restaurant={organization.name}
                                    amount={money(checkout.amount)}
                                    qrSvg={await qrSvg(checkout.qrString)}
-                                   deeplink={checkout.deeplink ?? null}
+                                   deeplink={
+                                        checkout.deeplink ? abaAppLink(checkout.deeplink) : null
+                                   }
+                                   // Sandbox only: ABA's link as it came, to compare in ABA's test app
+                                   abaOriginalLink={
+                                        checkout.deeplink &&
+                                        checkout.checkoutUrl?.includes('checkout-sandbox.') &&
+                                        abaAppLink(checkout.deeplink) !== checkout.deeplink
+                                             ? checkout.deeplink
+                                             : null
+                                   }
                                    pageUrl={checkout.checkoutUrl ?? null}
                                    expiresAt={checkout.expiresAt}
                                    fake={abaFakeMode()}

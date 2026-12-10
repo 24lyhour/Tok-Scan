@@ -60,6 +60,8 @@ export type BillingContent = {
           abaDidntOpen: string
           /** The page is open inside an app's own browser (WebView): ABA Mobile isn't opened from there */
           inAppBrowser: string
+          /** Sandbox only: ABA's app link exactly as it came, to compare */
+          abaOriginalLink: string
           changeMethod: string
           secured: string
           lateCheck: string
@@ -588,6 +590,7 @@ export const billing: BillingContent = {
           openAbaPage: 'Pay on ABA’s payment page',
           abaDidntOpen:
                'ABA Mobile didn’t open, or you came back without paying? Pay on ABA’s page — scan its QR with any banking app.',
+          abaOriginalLink: 'Sandbox test: open ABA’s original link',
           inAppBrowser:
                'To pay with ABA Mobile, open this page in your phone’s browser (Safari or Chrome): tap ⋯ → Open in browser. Or scan the code below.',
           changeMethod: 'Change method',

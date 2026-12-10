@@ -19,6 +19,7 @@ export function KhqrPayCard({
      qrSvg,
      expiresAt,
      deeplink,
+     altDeeplink = null,
      pageUrl = null,
      copy,
      onChangeMethod,
@@ -33,6 +34,8 @@ export function KhqrPayCard({
      expiresAt: string
      /** Opens the bank's app (ABA Mobile); none = only the code */
      deeplink: string | null
+     /** A second app link to compare (testing only, e.g. a bank's link exactly as it came) */
+     altDeeplink?: string | null
      /**
       * The bank's own QR payment page (ABA's `checkout_qr_url`), shown when the app doesn't open,
       * when the guest comes back without paying, or at once when there is no app link
@@ -51,6 +54,8 @@ export function KhqrPayCard({
           appDidntOpen?: string
           /** Inside an app's own browser (WebView): open the page in the phone's browser instead */
           inAppBrowser?: string
+          /** The second link's label */
+          originalLink?: string
           changeMethod: string
           secured: string
      }
@@ -128,6 +133,15 @@ export function KhqrPayCard({
                     >
                          <Smartphone aria-hidden className="size-4" />
                          {copy.openApp}
+                    </a>
+               )}
+               {!inApp && altDeeplink && copy.originalLink && (
+                    <a
+                         href={altDeeplink}
+                         onClick={openApp}
+                         className="block text-center text-xs font-semibold text-ink-2 underline"
+                    >
+                         {copy.originalLink}
                     </a>
                )}
                {pageUrl && (showPage || inApp) && copy.openPage && (

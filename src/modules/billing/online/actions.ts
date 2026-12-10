@@ -5,6 +5,7 @@ import { getPayload, type Payload } from 'payload'
 
 import { findTableEntry } from '@/modules/ordering'
 import {
+     abaAppLink,
      abaFakeMode,
      type CheckoutPaymentStatus,
      closeAbaTransaction,
@@ -85,7 +86,8 @@ export async function startOnlinePayment(input: unknown): Promise<StartOnlineRes
           ).toString(),
      })
      if (!started.ok) return started
-     return { ok: true, link, deeplink: started.checkout.deeplink || null }
+     const deeplink = started.checkout.deeplink
+     return { ok: true, link, deeplink: deeplink ? abaAppLink(deeplink) : null }
 }
 
 export type OnlineStatusResult = { ok: true; status: CheckoutPaymentStatus | 'none' } | Fail

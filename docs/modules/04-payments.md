@@ -28,9 +28,12 @@ p.19 (Payments). Decisions taken with the product owner on 2026-12-07 are marked
    ABA's purchase-checkout deeplink guideline, followed as written (decided 2026-12-10):
    - `payment_option = abapay_khqr_deeplink`; `return_deeplink` = Base64 JSON with `ios_scheme` and
      `android_scheme` (tok-scan has no app: the guest's bill link for both);
-   - **Open in ABA Mobile** opens `abapay_deeplink` exactly as ABA returned it, by the phone itself;
-     `checkout_qr_url` (ABA's QR page) is the fallback — when the app doesn't open, or the guest
-     comes back without paying;
+   - `abapay_deeplink` is saved exactly as ABA returned it; **Open in ABA Mobile** opens it by the
+     phone itself with its KHQR's spaces written `%20` instead of ABA's `+` (`abaAppLink`: the same
+     code, its checksum checked — read with `+` kept, the checksum fails and ABA's app says
+     "Invalid QR" while the same QR scanned pays). Sandbox only: a second small link opens ABA's
+     original, to compare in ABA's test app. `checkout_qr_url` (ABA's QR page) is the fallback —
+     when the app doesn't open, or the guest comes back without paying;
    - never from a WebView: inside an app's own browser (Facebook, Messenger, Instagram, LINE…) the
      ABA link isn't opened — the guest is asked to open the page in Safari / Chrome, or pays by QR;
    - sandbox: test with ABA's test app / simulator only, never with the production ABA app on the
