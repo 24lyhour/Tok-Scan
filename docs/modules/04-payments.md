@@ -29,6 +29,10 @@ p.19 (Payments). Decisions taken with the product owner on 2026-12-07 are marked
    once. tok-scan sends **no** `return_deeplink`: ABA defines it as a native app's scheme, and an
    https link there makes ABA Mobile reject the ABA PAY link as invalid (decided 2026-12-10). ABA's
    QR page (`checkout_qr_url`) returns the guest to the bill via `continue_success_url`.
+   **Open in ABA Mobile** uses ABA's `abapay_deeplink` with its KHQR re-encoded: ABA writes the
+   code's spaces as `+`, and ABA Mobile reading that as a URL got a failing checksum ("Invalid QR")
+   while the same QR scanned fine. tok-scan writes them as `%20` (only when the code passes its
+   KHQR checksum; otherwise the link exactly as ABA sent it) — `abaAppLink`, decided 2026-12-10.
 4. **Paid only after the bank says so (guide p.6):** tok-scan asks ABA (Check transaction) when
    ABA calls back **and** every few seconds while the guest's screen waits. Only ABA's answer
    "approved, this amount, USD" counts. The callback's own body is never trusted.

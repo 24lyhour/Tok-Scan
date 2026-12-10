@@ -16,6 +16,7 @@ import { loadVisitBill } from './bill'
 import { findOpenDrawer, holderOf, loadDrawerActivity } from './drawer'
 import { saveInvoice } from './invoice'
 import { onlinePaymentPending } from '../online/server/checkout'
+import { settleLeftCheckouts } from '../online/server/settle'
 
 export type PayResult =
      | {
@@ -58,6 +59,8 @@ export async function payBill(
      locale: Locale,
 ): Promise<PayResult> {
      const { payload, user, organization, outlet, member } = payer
+     // An ABA QR paid at the last second but never confirmed: billed first, so never paid twice
+     await settleLeftCheckouts(payload, session.id)
      const bill = await loadVisitBill(
           payload,
           { organizationId: organization.id, outletId: outlet.id },

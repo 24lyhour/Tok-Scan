@@ -201,11 +201,55 @@ export function abaPageUrl(value: string): string | null {
      }
 }
 
+/** KHQR's checksum (EMV QR: CRC-16/CCITT-FALSE over everything up to and including "6304") */
+export function khqrChecksum(payload: string): string {
+     let crc = 0xffff
+     for (const char of payload) {
+          crc ^= char.charCodeAt(0) << 8
+          for (let bit = 0; bit < 8; bit++) {
+               crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff
+          }
+     }
+     return crc.toString(16).toUpperCase().padStart(4, '0')
+}
+
+/** A whole KHQR whose checksum matches */
+export const isValidKhqr = (value: string) =>
+     /6304[0-9A-F]{4}$/i.test(value) &&
+     khqrChecksum(value.slice(0, -4)) === value.slice(-4).toUpperCase()
+
+const decode = (value: string) => {
+     try {
+          return decodeURIComponent(value)
+     } catch {
+          return null
+     }
+}
+
+/**
+ * ABA's app link (`abapay_deeplink`), its KHQR re-encoded so every reader gets the same code. ABA
+ * writes the KHQR's spaces as "+" ("ABA+Bank", seen 2026-12-10): ABA Mobile reading the link as a
+ * URL keeps the "+", the checksum fails and it shows "Invalid QR" — while the same QR scanned
+ * pays. Written with %20 instead, both ways of reading give the real code. Only when the code
+ * read with spaces passes its checksum; otherwise the link exactly as ABA sent it.
+ */
+export function abaAppLink(link: string): string {
+     const match = /([?&]qrcode=)([^&#]*)/.exec(link)
+     if (!match) return link
+     const raw = match[2]
+     const khqr = [decode(raw.replace(/\+/g, ' ')), decode(raw)].find(
+          (value): value is string => value !== null && isValidKhqr(value),
+     )
+     if (!khqr) return link
+     const start = match.index + match[1].length
+     return link.slice(0, start) + encodeURIComponent(khqr) + link.slice(start + raw.length)
+}
+
 /** Reads the purchase answer: the QR text and the ABA app link, or why not */
 export function readPurchase(body: unknown): AbaPurchaseResult {
      const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>
      const qrString = text(b.qr_string) || text(b.qrString)
-     const deeplink = text(b.abapay_deeplink)
+     const deeplink = abaAppLink(text(b.abapay_deeplink))
      if (!qrString && !deeplink) return { ok: false, message: abaMessage(body) }
      return { ok: true, qrString, deeplink, checkoutUrl: abaPageUrl(text(b.checkout_qr_url)) }
 }

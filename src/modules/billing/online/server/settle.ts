@@ -74,11 +74,53 @@ export async function settleCheckout(
           await update(payload, checkout, { status: 'failed', message: check.message })
           return 'failed'
      }
+     // ABA not reached (timeout, network, wrong answer): never given up on a guess — asked again later
+     if (check.status === 'unknown') return 'pending'
      if (now.getTime() > new Date(checkout.expiresAt).getTime() + LATE_CONFIRMATION_MS) {
           await update(payload, checkout, { status: 'expired', message: check.message })
           return 'expired'
      }
      return 'pending'
+}
+
+/**
+ * A visit's ABA payments left waiting after their QR ran out: nobody asked ABA once it did (the
+ * guest closed their phone, ABA's callback never came). Before the counter takes money for the
+ * visit, or a new QR is made, each is asked once: paid at the last second → the bill is paid (no
+ * second payment); else it becomes `expired`. Usually none (one quick database read).
+ */
+export async function settleLeftCheckouts(
+     payload: Payload,
+     sessionId: number,
+     now = new Date(),
+): Promise<void> {
+     const { docs } = await payload.find({
+          collection: 'checkout-payments',
+          where: {
+               session: { equals: sessionId },
+               status: { equals: 'pending' },
+               qrString: { exists: true },
+               expiresAt: {
+                    less_than_equal: new Date(now.getTime() - LATE_CONFIRMATION_MS).toISOString(),
+               },
+          },
+          sort: 'createdAt',
+          limit: 5,
+          pagination: false,
+          depth: 0,
+          overrideAccess: true,
+     })
+     for (const checkout of docs) {
+          try {
+               await settleCheckout(payload, checkout, now)
+          } catch (error) {
+               payload.logger.error({
+                    err: error,
+                    msg: 'Online payment: settling a left payment failed',
+                    tranId: checkout.tranId,
+               })
+          }
+     }
 }
 
 /** ABA approved it: the invoice, its ABA payment, the paid orders and the checkout — together */

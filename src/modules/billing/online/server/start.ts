@@ -17,6 +17,7 @@ import { billKeyOf } from '../../logic/bill'
 import { loadVisitBill } from '../../server/bill'
 import type { BillingErrorCode } from '../../validation/errors'
 import { findPendingCheckout } from './checkout'
+import { settleLeftCheckouts } from './settle'
 
 export type StartCheckoutResult =
      { ok: true; checkout: CheckoutPayment } | { ok: false; error: BillingErrorCode }
@@ -44,6 +45,8 @@ export async function startCheckout(
      const { organization, outlet, session } = input
      let checkoutId: number | null = null
      try {
+          // A QR that ran out paid but unconfirmed: settled first, so the bill isn't asked twice
+          await settleLeftCheckouts(payload, session.id)
           const waiting = await findPendingCheckout(payload, session.id)
           if (waiting) return { ok: true, checkout: waiting }
           const account = await loadAbaAccount(payload, organization.id)

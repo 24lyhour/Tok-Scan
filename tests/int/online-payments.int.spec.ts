@@ -21,7 +21,8 @@ vi.mock(
 vi.mock('next/font/local', () => ({ default: () => ({ className: '', variable: '', style: {} }) }))
 
 const { abaCallback } = await import('@/modules/billing/online/callback')
-const { settleCheckout } = await import('@/modules/billing/online/server/settle')
+const { settleCheckout, settleLeftCheckouts } =
+     await import('@/modules/billing/online/server/settle')
 const { onlinePaymentPending } = await import('@/modules/billing/online/server/checkout')
 
 const run = Date.now().toString(36)
@@ -33,7 +34,7 @@ let table: Table
 let seq = 0
 
 /** What the fake ABA answers to check-transaction (payment_status_code: 0 approved · 2 pending · 3 declined) */
-let aba: { code: number; amount?: number; currency?: string } = { code: 2 }
+let aba: { code: number; amount?: number; currency?: string; down?: boolean } = { code: 2 }
 const abaCalls: string[] = []
 
 const realFetch = globalThis.fetch
@@ -41,6 +42,7 @@ vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
      const url = String(input instanceof Request ? input.url : input)
      if (!url.includes('payway.com.kh')) return realFetch(input, init)
      abaCalls.push(url)
+     if (aba.down) throw new TypeError('fetch failed')
      return Response.json({
           data: {
                payment_status_code: aba.code,
@@ -286,6 +288,37 @@ describe('settling a guest’s online payment', () => {
           aba = { code: 2 }
 
           expect(await settleCheckout(payload, checkout)).toBe('expired')
+     })
+
+     it('QR ran out but ABA can’t be reached → stays pending (never expired on a guess)', async () => {
+          const { checkout } = await servedVisitWithCheckout(13, -10)
+          aba = { code: 2, down: true }
+
+          expect(await settleCheckout(payload, checkout)).toBe('pending')
+          expect((await reload(checkout)).status).toBe('pending')
+     })
+
+     it('a QR paid at the last second, never confirmed → settled before the counter takes money', async () => {
+          const { session, checkout } = await servedVisitWithCheckout(11, -10)
+          // Ran out long ago: it no longer blocks the counter…
+          expect(await onlinePaymentPending(payload, session.id)).toBe(false)
+          aba = { code: 0, amount: 11 }
+
+          // …so the counter (and a new QR) first asks ABA about it: paid → the bill is paid
+          await settleLeftCheckouts(payload, session.id)
+
+          expect((await reload(checkout)).status).toBe('paid')
+          expect(await invoicesOf(session.id)).toHaveLength(1)
+     })
+
+     it('left payments: one still unpaid at ABA → expired, nothing billed', async () => {
+          const { session, checkout } = await servedVisitWithCheckout(7, -10)
+          aba = { code: 2 }
+
+          await settleLeftCheckouts(payload, session.id)
+
+          expect((await reload(checkout)).status).toBe('expired')
+          expect(await invoicesOf(session.id)).toHaveLength(0)
      })
 
      it('approved, but the orders were already paid at the counter → duplicate, not billed again', async () => {
