@@ -232,8 +232,8 @@ const decode = (value: string) => {
 }
 
 /**
- * The link the phone opens for ABA Mobile: ABA's `abapay_deeplink` (saved exactly as returned)
- * with its KHQR written so every reader gets the same code. ABA writes the KHQR's spaces as "+"
+ * ABA's `abapay_deeplink` written another way — the fallback after the guest opened ABA's own link
+ * (exactly as returned, as ABA asks) and came back: its KHQR written so every reader gets the same code. ABA writes the KHQR's spaces as "+"
  * ("ABA+Bank", seen 2026-12-10): read as a URL the "+" stays, the checksum fails and ABA Mobile
  * says "Invalid QR" — while the same QR scanned (POS, customer display) pays. With %20 instead,
  * both ways of reading give the real code, unchanged. Only when the code read with spaces passes
@@ -255,7 +255,7 @@ export function abaAppLink(link: string): string {
 export function readPurchase(body: unknown): AbaPurchaseResult {
      const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>
      const qrString = text(b.qr_string) || text(b.qrString)
-     // Saved exactly as ABA returned it; the phone opens abaAppLink(deeplink)
+     // Saved and opened exactly as ABA returned it (abaAppLink: the fallback)
      const deeplink = text(b.abapay_deeplink)
      if (!qrString && !deeplink) return { ok: false, message: abaMessage(body) }
      return { ok: true, qrString, deeplink, checkoutUrl: abaPageUrl(text(b.checkout_qr_url)) }

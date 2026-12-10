@@ -196,15 +196,14 @@ export async function GuestBillPage({
                                    restaurant={organization.name}
                                    amount={money(checkout.amount)}
                                    qrSvg={await qrSvg(checkout.qrString)}
-                                   deeplink={
-                                        checkout.deeplink ? abaAppLink(checkout.deeplink) : null
-                                   }
-                                   // Sandbox only: ABA's link as it came, to compare in ABA's test app
-                                   abaOriginalLink={
+                                   // ABA's link exactly as it came (ABA: no encoding changes)
+                                   deeplink={checkout.deeplink || null}
+                                   // The same link with %20 for its spaces: the fallback if ABA Mobile
+                                   // says "Invalid QR" (sandbox and live alike)
+                                   abaOtherLink={
                                         checkout.deeplink &&
-                                        checkout.checkoutUrl?.includes('checkout-sandbox.') &&
                                         abaAppLink(checkout.deeplink) !== checkout.deeplink
-                                             ? checkout.deeplink
+                                             ? abaAppLink(checkout.deeplink)
                                              : null
                                    }
                                    pageUrl={checkout.checkoutUrl ?? null}

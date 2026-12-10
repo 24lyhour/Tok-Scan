@@ -59,8 +59,8 @@ export const billing: BillingContent = {
           openAba: 'បើកក្នុង ABA Mobile',
           openAbaPage: 'បង់នៅទំព័រទូទាត់របស់ ABA',
           abaDidntOpen:
-               'ABA Mobile មិនបើក ឬអ្នកត្រឡប់មកវិញដោយមិនទាន់បង់? បង់នៅទំព័ររបស់ ABA — ស្កេន QR របស់វាដោយកម្មវិធីធនាគារណាមួយ។',
-          abaOriginalLink: 'តេស្ត Sandbox៖ បើកតំណដើមរបស់ ABA',
+               'ABA Mobile មិនបើក បង្ហាញ «Invalid QR» ឬអ្នកត្រឡប់មកវិញដោយមិនទាន់បង់? សាកល្បងម្តងទៀតខាងក្រោម ឬបង់នៅទំព័ររបស់ ABA ដោយកម្មវិធីធនាគារណាមួយ។',
+          abaOtherLink: 'បើក ABA Mobile តាមវិធីផ្សេង',
           inAppBrowser:
                'ដើម្បីបង់ដោយ ABA Mobile សូមបើកទំព័រនេះក្នុងកម្មវិធីរុករករបស់ទូរស័ព្ទអ្នក (Safari ឬ Chrome)៖ ចុច ⋯ → បើកក្នុងកម្មវិធីរុករក។ ឬស្កេនកូដខាងក្រោម។',
           changeMethod: 'ប្តូរវិធីបង់',

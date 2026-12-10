@@ -34,7 +34,10 @@ export function KhqrPayCard({
      expiresAt: string
      /** Opens the bank's app (ABA Mobile); none = only the code */
      deeplink: string | null
-     /** A second app link to compare (testing only, e.g. a bank's link exactly as it came) */
+     /**
+      * The bank app's link written another way (ABA's with %20 for its spaces): offered with the
+      * fallbacks, once the guest tried the app and came back — sandbox and live alike
+      */
      altDeeplink?: string | null
      /**
       * The bank's own QR payment page (ABA's `checkout_qr_url`), shown when the app doesn't open,
@@ -54,8 +57,8 @@ export function KhqrPayCard({
           appDidntOpen?: string
           /** Inside an app's own browser (WebView): open the page in the phone's browser instead */
           inAppBrowser?: string
-          /** The second link's label */
-          originalLink?: string
+          /** The other link's label ("ABA Mobile said Invalid QR? Try again") */
+          otherLink?: string
           changeMethod: string
           secured: string
      }
@@ -72,9 +75,9 @@ export function KhqrPayCard({
      const triedApp = useRef(false)
      const appTimer = useRef<number | undefined>(undefined)
 
-     // Back from ABA Mobile without the page showing paid yet: offer ABA's page
+     // Back from ABA Mobile without the page showing paid yet: offer the fallbacks
      useEffect(() => {
-          if (!deeplink || !pageUrl) return
+          if (!deeplink || (!pageUrl && !altDeeplink)) return
           const onReturn = () => {
                if (triedApp.current && document.visibilityState === 'visible') setShowPage(true)
           }
@@ -83,7 +86,7 @@ export function KhqrPayCard({
                document.removeEventListener('visibilitychange', onReturn)
                window.clearTimeout(appTimer.current)
           }
-     }, [deeplink, pageUrl])
+     }, [deeplink, pageUrl, altDeeplink])
 
      // Still on this page a moment after the tap: the app didn't open (not installed, laptop, a
      // chat app's browser blocking it)
@@ -135,29 +138,36 @@ export function KhqrPayCard({
                          {copy.openApp}
                     </a>
                )}
-               {!inApp && altDeeplink && copy.originalLink && (
-                    <a
-                         href={altDeeplink}
-                         onClick={openApp}
-                         className="block text-center text-xs font-semibold text-ink-2 underline"
-                    >
-                         {copy.originalLink}
-                    </a>
-               )}
-               {pageUrl && (showPage || inApp) && copy.openPage && (
-                    <div className="space-y-2">
-                         {appLink && copy.appDidntOpen && (
-                              <p className="text-center text-sm text-ink-2">{copy.appDidntOpen}</p>
-                         )}
-                         <a
-                              href={pageUrl}
-                              className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-saffron-500 bg-saffron-50 text-[0.9375rem] font-semibold text-ink hover:bg-saffron-100"
-                         >
-                              <ExternalLink aria-hidden className="size-4" />
-                              {copy.openPage}
-                         </a>
-                    </div>
-               )}
+               {(showPage || inApp) &&
+                    ((pageUrl && copy.openPage) || (appLink && altDeeplink && copy.otherLink)) && (
+                         <div className="space-y-2">
+                              {appLink && copy.appDidntOpen && (
+                                   <p className="text-center text-sm text-ink-2">
+                                        {copy.appDidntOpen}
+                                   </p>
+                              )}
+                              {/* The same payment, its link written the other way */}
+                              {appLink && altDeeplink && copy.otherLink && (
+                                   <a
+                                        href={altDeeplink}
+                                        onClick={openApp}
+                                        className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-line bg-white text-[0.9375rem] font-semibold text-ink hover:bg-paper"
+                                   >
+                                        <Smartphone aria-hidden className="size-4" />
+                                        {copy.otherLink}
+                                   </a>
+                              )}
+                              {pageUrl && copy.openPage && (
+                                   <a
+                                        href={pageUrl}
+                                        className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-saffron-500 bg-saffron-50 text-[0.9375rem] font-semibold text-ink hover:bg-saffron-100"
+                                   >
+                                        <ExternalLink aria-hidden className="size-4" />
+                                        {copy.openPage}
+                                   </a>
+                              )}
+                         </div>
+                    )}
                {children}
                <button
                     type="button"
