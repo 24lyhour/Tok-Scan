@@ -261,7 +261,9 @@ test('POS: "The guest is paying" while their ABA QR is open; gone once they paid
      // The guest opens their bill and pays with ABA KHQR: the QR waits on their phone
      await guest.getByRole('link', { name: 'View bill' }).click()
      await guest.reload()
-     await guest.getByRole('button', { name: /^ABA KHQR/ }).click()
+     // Choose ABA KHQR (chosen first already), then "Pay $…"
+     await guest.getByRole('radio', { name: /^ABA KHQR/ }).click()
+     await guest.getByRole('button', { name: /^Pay \$/ }).click()
      await expect(guest.getByText('Waiting for payment…')).toBeVisible()
 
      // The POS: a warning on T01's ticket and in Take payment, so it isn't charged twice
@@ -336,7 +338,8 @@ test('POS: the guest paid their order (still cooking), staff add more — the bi
           await guest.getByRole('button', { name: 'Add Fish Amok' }).click()
           await guest.getByRole('button', { name: /View cart/ }).click()
           await guest.getByRole('button', { name: /^Checkout · / }).click()
-          await guest.getByRole('button', { name: /^ABA KHQR/ }).click()
+          await guest.getByRole('radio', { name: /^ABA KHQR/ }).click()
+          await guest.getByRole('button', { name: /^Pay \$/ }).click()
           await guest.getByRole('button', { name: 'Simulate payment' }).click()
           await expect(guest.getByRole('heading', { name: 'Payment successful' })).toBeVisible()
           await guest.close()

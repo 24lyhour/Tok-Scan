@@ -1,7 +1,7 @@
 'use client'
 
-import { ChevronRight, Loader2, Lock, type LucideIcon } from 'lucide-react'
-import { useId } from 'react'
+import { Check, ChevronRight, Loader2, Lock, type LucideIcon } from 'lucide-react'
+import { useId, useState } from 'react'
 
 import { cn } from '@/shared/lib/utils'
 
@@ -25,9 +25,11 @@ export type PaymentMethodOption<T extends string = string> = {
 
 /**
  * How to pay, in ABA PayWay's style (their merchant guideline): one floating row per method —
- * logo tile, name, one line of help (or the card logos) — and a › ; tapping a row starts it. Reusable: it knows nothing of bills
- * or orders; the caller gives the methods, the texts and what a tap does. Used by the guest's bill
- * and the guest's cart checkout.
+ * logo tile, name, one line of help (or the card logos). With `confirmLabel` (the guest's bill and
+ * cart, decided 2026-12-10) a tap only chooses the row (✓, the first available one chosen to start
+ * with) and the button under the list starts it — "Pay $6.70", "Call staff · pay in cash"; without,
+ * a tap on a row (›) starts it at once. Reusable: it knows nothing of bills or orders; the caller
+ * gives the methods, the texts and what starting does.
  */
 export function PaymentMethodPicker<T extends string>({
      title,
@@ -35,6 +37,7 @@ export function PaymentMethodPicker<T extends string>({
      amount,
      options,
      onPick,
+     confirmLabel,
      picking = null,
      disabled = false,
      note,
@@ -47,6 +50,8 @@ export function PaymentMethodPicker<T extends string>({
      amount?: string | null
      options: PaymentMethodOption<T>[]
      onPick: (method: T) => void
+     /** Choose first, then this button starts it: its label for the chosen method */
+     confirmLabel?: (method: T) => string
      /** The method being started (its row spins; the others wait) */
      picking?: T | null
      /** Nothing can be picked (e.g. the owner's preview) */
@@ -59,6 +64,14 @@ export function PaymentMethodPicker<T extends string>({
      bare?: boolean
 }) {
      const id = useId()
+     const choosing = confirmLabel !== undefined
+     const available = options.filter((o) => !o.disabled)
+     const [chosen, setChosen] = useState<T | null>(null)
+     // The guest's choice while it can still be picked, else the first available method
+     const selected =
+          (chosen !== null && available.some((o) => o.id === chosen) ? chosen : available[0]?.id) ??
+          null
+     const locked = disabled || picking !== null
      return (
           <section
                aria-labelledby={id}
@@ -78,19 +91,28 @@ export function PaymentMethodPicker<T extends string>({
                     )}
                </div>
 
-               <ul className="space-y-3">
+               <ul
+                    className="space-y-3"
+                    role={choosing ? 'radiogroup' : undefined}
+                    aria-labelledby={id}
+               >
                     {options.map((option) => {
                          const busy = picking === option.id
+                         const isChosen = choosing && selected === option.id
                          return (
                               <li key={option.id}>
                                    <button
                                         type="button"
-                                        onClick={() => onPick(option.id)}
-                                        disabled={disabled || option.disabled || picking !== null}
+                                        role={choosing ? 'radio' : undefined}
+                                        aria-checked={choosing ? isChosen : undefined}
+                                        onClick={() =>
+                                             choosing ? setChosen(option.id) : onPick(option.id)
+                                        }
+                                        disabled={locked || option.disabled}
                                         aria-busy={busy || undefined}
                                         className={cn(
                                              'flex w-full items-center gap-4 rounded-2xl bg-white p-4 text-left shadow-card transition-shadow',
-                                             busy
+                                             busy || isChosen
                                                   ? 'ring-2 ring-saffron-500'
                                                   : 'enabled:hover:ring-1 enabled:hover:ring-line',
                                              'disabled:cursor-not-allowed',
@@ -127,22 +149,55 @@ export function PaymentMethodPicker<T extends string>({
                                                   </span>
                                              )}
                                         </span>
-                                        <span
-                                             aria-hidden
-                                             className="grid size-7 shrink-0 place-items-center rounded-lg bg-paper text-ink-2"
-                                        >
-                                             {busy ? (
-                                                  <Loader2 className="size-4 animate-spin" />
-                                             ) : (
-                                                  <ChevronRight className="size-4" />
-                                             )}
-                                        </span>
+                                        {choosing ? (
+                                             <span
+                                                  aria-hidden
+                                                  className={cn(
+                                                       'grid size-6 shrink-0 place-items-center rounded-full border-2',
+                                                       isChosen
+                                                            ? 'border-saffron-500 bg-saffron-500 text-white'
+                                                            : 'border-line bg-white',
+                                                  )}
+                                             >
+                                                  {isChosen && (
+                                                       <Check
+                                                            className="size-3.5"
+                                                            strokeWidth={3}
+                                                       />
+                                                  )}
+                                             </span>
+                                        ) : (
+                                             <span
+                                                  aria-hidden
+                                                  className="grid size-7 shrink-0 place-items-center rounded-lg bg-paper text-ink-2"
+                                             >
+                                                  {busy ? (
+                                                       <Loader2 className="size-4 animate-spin" />
+                                                  ) : (
+                                                       <ChevronRight className="size-4" />
+                                                  )}
+                                             </span>
+                                        )}
                                    </button>
                               </li>
                          )
                     })}
                </ul>
                {note && <p className="text-xs text-ink-2">{note}</p>}
+               {choosing && selected !== null && (
+                    <button
+                         type="button"
+                         onClick={() => onPick(selected)}
+                         disabled={locked}
+                         aria-busy={picking !== null || undefined}
+                         className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-saffron-500 text-[0.9375rem] font-semibold text-ink hover:bg-saffron-600 disabled:opacity-60"
+                    >
+                         {picking !== null && (
+                              <Loader2 aria-hidden className="size-4 animate-spin" />
+                         )}
+                         {confirmLabel(selected)}
+                    </button>
+               )}
                {secured && (
                     <p className="flex items-center justify-center gap-1.5 text-xs text-ink-3">
                          <Lock aria-hidden className="size-3.5" />

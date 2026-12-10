@@ -12,6 +12,7 @@ import {
 } from '@/modules/payment-methods/rules'
 import { isInAppBrowser, PaymentMethodPicker } from '@/shared/components/payment'
 import { toast } from '@/shared/components/toast'
+import { interpolate } from '@/shared/i18n/format'
 
 import { startOnlinePayment } from '../../online/actions'
 import { type GuestRef, refOf } from '../../online/components/pay-online'
@@ -27,7 +28,7 @@ const onPhone = () =>
 /**
  * The guest's payment method on their bill (guide S08, decided 2026-12-08), with the reusable
  * PaymentMethodPicker in ABA PayWay's style: ABA KHQR, Credit/Debit Card or Cash — those the owner
- * switched on — and a tap on a row starts it. ABA KHQR is ABA's combined flow (one ABA answer,
+ * switched on — chosen, then started by the button under the list (Pay / Call staff). ABA KHQR is ABA's combined flow (one ABA answer,
  * both a deeplink and a QR): on a phone it opens ABA Mobile at once, and the QR stays on the bill
  * as the fallback (no ABA app, or back from it) for any bank app; open only once everything is
  * served (or at once, paid first). Card / Cash call staff — they see "Bill requested · Card". `autoPay`: the guest already picked it at the
@@ -114,6 +115,12 @@ export function PaymentChoice({
                     setPicking(method)
                     pay(method)
                }}
+               // Choose, then "Pay $6.70" / "Call staff · pay in cash" starts it (decided 2026-12-10)
+               confirmLabel={(method) =>
+                    isOnlinePayMethod(method)
+                         ? interpolate(copy.payNow, { amount: amount ?? '' }).trim()
+                         : copy.callStaff[method]
+               }
                picking={pending ? picking : null}
                note={
                     !onlineReady && choices.some(isOnlinePayMethod)

@@ -79,8 +79,9 @@ test('guest asks for the bill, staff take cash with change, the guest gets the r
      await expect(guest.getByText(/^≈ .*47,400.* @ 4,100$/)).toBeVisible()
      await expect(guest.getByText(/Some dishes are still on their way/)).toBeVisible()
      await guest.waitForLoadState('networkidle')
-     // The payment method (guide S08): Cash calls staff to the table
-     await guest.getByRole('button', { name: /^Cash/ }).click()
+     // The payment method (guide S08): choose Cash, then "Call staff · pay in cash"
+     await guest.getByRole('radio', { name: /^Cash/ }).click()
+     await guest.getByRole('button', { name: 'Call staff · pay in cash' }).click()
      await expect(guest.getByRole('heading', { name: 'Bill requested' })).toBeVisible()
      await expect(guest).toHaveURL(/[?&]v=/)
 

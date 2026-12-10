@@ -28,7 +28,7 @@ import { useCart } from './cart'
  * sheet edits quantities and notes, shows the estimated total (the server prices the order), and
  * "Send order" asks once more (flow 4) before sending it to the kitchen. At a pay-first branch
  * (decided 2026-12-08) it is a shop's checkout in two steps: 1 the cart → "Checkout" · 2 the order
- * summary and the payment method (the reusable PaymentMethodPicker, ABA's tap-a-row style) — a tap
+ * summary and the payment method (the reusable PaymentMethodPicker: choose, then Pay) — Pay
  * places the order and goes on to pay it on the bill (the QR, or "staff coming" for cash / card). The kitchen gets
  * it once it is paid.
  */
@@ -214,6 +214,14 @@ export function CartBar({
                                         setPaying(method)
                                         send(method)
                                    }}
+                                   // Choose, then "Pay $6.70" / "Call staff · pay in cash" places it
+                                   confirmLabel={(method) =>
+                                        isOnlinePayMethod(method)
+                                             ? interpolate(billing.guest.payNow, {
+                                                    amount: formatMoney(totals.total),
+                                               })
+                                             : billing.guest.callStaff[method]
+                                   }
                                    picking={pending ? paying : null}
                                    disabled={preview}
                                    secured={
