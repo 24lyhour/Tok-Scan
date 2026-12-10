@@ -56,7 +56,16 @@ async function guestVisit(input: unknown): Promise<
      }
 }
 
-export type StartOnlineResult = { ok: true; link: string; deeplink: string | null } | Fail
+export type StartOnlineResult =
+     | {
+            ok: true
+            link: string
+            /** ABA's web checkout page (`checkout_qr_url`): where a phone goes to pay */
+            pageUrl: string | null
+            /** ABA Mobile's link, only when ABA gave no checkout page */
+            deeplink: string | null
+       }
+     | Fail
 
 /**
  * The guest's ABA KHQR (Module 4 spec §1, guide S08 → S09): the shared startCheckout asks ABA
@@ -85,8 +94,14 @@ export async function startOnlinePayment(input: unknown): Promise<StartOnlineRes
           ).toString(),
      })
      if (!started.ok) return started
-     // Opened exactly as ABA returned it (ABA: no encoding changes)
-     return { ok: true, link, deeplink: started.checkout.deeplink || null }
+     // ABA's website guideline: its own web checkout, exactly as returned — not a custom app link
+     const pageUrl = started.checkout.checkoutUrl || null
+     return {
+          ok: true,
+          link,
+          pageUrl,
+          deeplink: pageUrl ? null : started.checkout.deeplink || null,
+     }
 }
 
 export type OnlineStatusResult = { ok: true; status: CheckoutPaymentStatus | 'none' } | Fail

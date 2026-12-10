@@ -13,13 +13,7 @@ import {
      type GuestParams,
      type GuestSearchParams,
 } from '@/modules/ordering'
-import {
-     abaAppLink,
-     abaFakeMode,
-     abaIsOn,
-     guestChoices,
-     guestPaymentsOf,
-} from '@/modules/payment-methods'
+import { abaFakeMode, abaIsOn, guestChoices, guestPaymentsOf } from '@/modules/payment-methods'
 import { qrSvg } from '@/modules/tables/rules'
 import type { Invoice, Payment } from '@/payload-types'
 import { LiveRefresh } from '@/shared/components/live-refresh'
@@ -196,15 +190,10 @@ export async function GuestBillPage({
                                    restaurant={organization.name}
                                    amount={money(checkout.amount)}
                                    qrSvg={await qrSvg(checkout.qrString)}
-                                   // ABA's link exactly as it came (ABA: no encoding changes)
-                                   deeplink={checkout.deeplink || null}
-                                   // The same link with %20 for its spaces: the fallback if ABA Mobile
-                                   // says "Invalid QR" (sandbox and live alike)
-                                   abaOtherLink={
-                                        checkout.deeplink &&
-                                        abaAppLink(checkout.deeplink) !== checkout.deeplink
-                                             ? abaAppLink(checkout.deeplink)
-                                             : null
+                                   // ABA's website guideline: its web checkout page; ABA Mobile's own link
+                                   // only when ABA gave no page
+                                   deeplink={
+                                        checkout.checkoutUrl ? null : checkout.deeplink || null
                                    }
                                    pageUrl={checkout.checkoutUrl ?? null}
                                    expiresAt={checkout.expiresAt}

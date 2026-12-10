@@ -18,19 +18,15 @@ import { startOnlinePayment } from '../../online/actions'
 import { type GuestRef, refOf } from '../../online/components/pay-online'
 import { requestBill } from '../actions'
 
-/**
- * A touch phone or tablet in its own browser — where ABA Mobile is opened (a computer shows the QR
- * only; an app's own browser, a WebView, never opens it: ABA's guideline)
- */
-const onPhone = () =>
-     window.matchMedia('(pointer: coarse)').matches && !isInAppBrowser(navigator.userAgent)
+/** A touch phone or tablet (a computer shows the QR only) */
+const isPhone = () => window.matchMedia('(pointer: coarse)').matches
 
 /**
  * The guest's payment method on their bill (guide S08, decided 2026-12-08), with the reusable
  * PaymentMethodPicker in ABA PayWay's style: ABA KHQR, Credit/Debit Card or Cash — those the owner
  * switched on — chosen, then started by the button under the list (Pay / Call staff). ABA KHQR is ABA's combined flow (one ABA answer,
- * both a deeplink and a QR): on a phone it opens ABA Mobile at once, and the QR stays on the bill
- * as the fallback (no ABA app, or back from it) for any bank app; open only once everything is
+ * both ABA's web checkout and a QR): on a phone it goes to ABA's checkout page (it opens ABA Mobile
+ * where it can), and the QR stays on the bill for any bank app; open only once everything is
  * served (or at once, paid first). Card / Cash call staff — they see "Bill requested · Card". `autoPay`: the guest already picked it at the
  * cart's checkout — it starts by itself.
  */
@@ -85,11 +81,18 @@ export function PaymentChoice({
                     `?${new URLSearchParams({ k: ref.tableKey, lang: ref.lang, v: result.link })}`,
                )
                router.refresh()
-               // ABA's combined flow: on a phone, straight into ABA Mobile (the link exactly as ABA
-               // gave it; the guest switches back to this bill, which then checks at once); the QR
-               // is the fallback. On a computer: the QR, to scan with a phone.
+               // ABA's website guideline (2026-12-10): on a phone, ABA's own web checkout — it opens
+               // ABA Mobile itself where it can, and sends the guest back to this bill once paid.
+               // On a computer: the QR here, to scan with a phone.
+               if (!isPhone()) return
+               const pageUrl = 'pageUrl' in result ? result.pageUrl : null
                const deeplink = 'deeplink' in result ? result.deeplink : null
-               if (typeof deeplink === 'string' && deeplink && onPhone()) {
+               if (typeof pageUrl === 'string' && pageUrl) window.location.href = pageUrl
+               else if (
+                    typeof deeplink === 'string' &&
+                    deeplink &&
+                    !isInAppBrowser(navigator.userAgent)
+               ) {
                     window.location.href = deeplink
                }
           })

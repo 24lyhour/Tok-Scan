@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-     abaAppLink,
      abaPageUrl,
      abaReqTime,
-     isValidKhqr,
-     khqrChecksum,
      paidInFull,
      purchaseFields,
      purchaseHashText,
@@ -148,43 +145,10 @@ describe('ABA QR page (checkout_qr_url)', () => {
 })
 
 describe('ABA app link (abapay_deeplink)', () => {
-     // A KHQR with spaces (bank and shop names), as ABA makes it — its checksum computed here
-     const body =
-          '00020101021230510016abaakhppxxx@abaa0115111111111111111020' +
-          '8ABA Bank5204599953038405404' +
-          '6.705802KH5911Test Coffee6304'
-     const khqr = body + khqrChecksum(body)
-     const asAbaSends = `abamobilebank://ababank.com?type=payway&qrcode=${new URLSearchParams({ q: khqr }).toString().slice(2)}`
-
-     it('checks a KHQR checksum (EMV CRC-16)', () => {
-          expect(khqrChecksum('123456789')).toBe('29B1')
-          expect(isValidKhqr(khqr)).toBe(true)
-          expect(isValidKhqr(khqr.replace('ABA Bank', 'ABA+Bank'))).toBe(false)
-     })
-
-     it('rewrites the KHQR’s "+" spaces as %20, so ABA Mobile reads the real code', () => {
-          expect(asAbaSends).toContain('ABA+Bank')
-          const link = abaAppLink(asAbaSends)
-          expect(link).toContain('ABA%20Bank')
-          expect(link).not.toContain('+')
-          // Read either way (as a URL, or as a form) → the same valid code
-          const raw = link.split('qrcode=')[1]
-          expect(decodeURIComponent(raw)).toBe(khqr)
-          expect(new URL(link).searchParams.get('qrcode')).toBe(khqr)
-          expect(link.startsWith('abamobilebank://ababank.com?type=payway&qrcode=')).toBe(true)
-     })
-
-     it('keeps a link it can’t check exactly as ABA sent it', () => {
-          expect(abaAppLink('')).toBe('')
-          expect(abaAppLink('abamobilebank://ababank.com?type=payway')).toBe(
-               'abamobilebank://ababank.com?type=payway',
-          )
-          const odd = 'abamobilebank://ababank.com?type=payway&qrcode=NOT+A+KHQR'
-          expect(abaAppLink(odd)).toBe(odd)
-     })
-
-     it('readPurchase keeps ABA’s link exactly as it came (fixed only when opened)', () => {
-          const result = readPurchase({ qr_string: khqr, abapay_deeplink: asAbaSends })
-          expect(result.ok && result.deeplink).toBe(asAbaSends)
+     it('is kept exactly as ABA returned it', () => {
+          const link =
+               'abamobilebank://ababank.com?type=payway&qrcode=000201%40x0208ABA+Bank6304ABCD'
+          const result = readPurchase({ qr_string: '000201', abapay_deeplink: link })
+          expect(result.ok && result.deeplink).toBe(link)
      })
 })

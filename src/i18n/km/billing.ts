@@ -57,10 +57,9 @@ export const billing: BillingContent = {
           dontPayTwice:
                'ថតអេក្រង់កូដនេះ ឬបើកកម្មវិធីធនាគាររបស់អ្នក ហើយស្កេនវា។ យើងបញ្ជាក់ដោយស្វ័យប្រវត្តិ ដូច្នេះសូមកុំបង់ពីរដង។',
           openAba: 'បើកក្នុង ABA Mobile',
-          openAbaPage: 'បង់នៅទំព័រទូទាត់របស់ ABA',
+          openAbaPage: 'បង់ដោយ ABA KHQR',
           abaDidntOpen:
                'ABA Mobile មិនបើក បង្ហាញ «Invalid QR» ឬអ្នកត្រឡប់មកវិញដោយមិនទាន់បង់? សាកល្បងម្តងទៀតខាងក្រោម ឬបង់នៅទំព័ររបស់ ABA ដោយកម្មវិធីធនាគារណាមួយ។',
-          abaOtherLink: 'បើក ABA Mobile តាមវិធីផ្សេង',
           inAppBrowser:
                'ដើម្បីបង់ដោយ ABA Mobile សូមបើកទំព័រនេះក្នុងកម្មវិធីរុករករបស់ទូរស័ព្ទអ្នក (Safari ឬ Chrome)៖ ចុច ⋯ → បើកក្នុងកម្មវិធីរុករក។ ឬស្កេនកូដខាងក្រោម។',
           changeMethod: 'ប្តូរវិធីបង់',

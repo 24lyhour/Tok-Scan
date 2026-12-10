@@ -8,7 +8,6 @@ import { ONLINE_PAYMENT_MINUTES } from '../collections/payment-methods/constants
 import {
      ABA_BASE,
      ABA_PATHS,
-     abaAppLink,
      type AbaCheck,
      type AbaPurchaseResult,
      abaMessage,
@@ -180,14 +179,8 @@ export async function createAbaPurchase(
                ...(result.ok
                     ? {
                            qr: result.qrString !== '',
+                           page: result.checkoutUrl !== null,
                            abaAppLink: appLinkTarget(result.deeplink),
-                           // Sandbox only: ABA's link (opened as it came) and the fallback (abaAppLink)
-                           ...(account.sandbox
-                                ? {
-                                       abaAppLinkFull: result.deeplink,
-                                       abaAppLinkFallback: abaAppLink(result.deeplink),
-                                  }
-                                : {}),
                       }
                     : { message: result.message }),
           })
