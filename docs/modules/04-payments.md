@@ -25,14 +25,16 @@ p.19 (Payments). Decisions taken with the product owner on 2026-12-07 are marked
        guest can still change their mind (another method, or pay online).
 3. **Pay** shows the S09 card: the KHQR code, the amount, a countdown (5 min), **Open in ABA
    Mobile**, "Waiting for payment… please don't pay twice", and **Change method**.
-   After paying in ABA Mobile, the guest switches back to the browser and the bill checks at
-   once. tok-scan sends **no** `return_deeplink`: ABA defines it as a native app's scheme, and an
-   https link there makes ABA Mobile reject the ABA PAY link as invalid (decided 2026-12-10). ABA's
-   QR page (`checkout_qr_url`) returns the guest to the bill via `continue_success_url`.
-   **Open in ABA Mobile** uses ABA's `abapay_deeplink` with its KHQR re-encoded: ABA writes the
-   code's spaces as `+`, and ABA Mobile reading that as a URL got a failing checksum ("Invalid QR")
-   while the same QR scanned fine. tok-scan writes them as `%20` (only when the code passes its
-   KHQR checksum; otherwise the link exactly as ABA sent it) — `abaAppLink`, decided 2026-12-10.
+   ABA's purchase-checkout deeplink guideline, followed as written (decided 2026-12-10):
+   - `payment_option = abapay_khqr_deeplink`; `return_deeplink` = Base64 JSON with `ios_scheme` and
+     `android_scheme` (tok-scan has no app: the guest's bill link for both);
+   - **Open in ABA Mobile** opens `abapay_deeplink` exactly as ABA returned it, by the phone itself;
+     `checkout_qr_url` (ABA's QR page) is the fallback — when the app doesn't open, or the guest
+     comes back without paying;
+   - never from a WebView: inside an app's own browser (Facebook, Messenger, Instagram, LINE…) the
+     ABA link isn't opened — the guest is asked to open the page in Safari / Chrome, or pays by QR;
+   - sandbox: test with ABA's test app / simulator only, never with the production ABA app on the
+     same phone (they can share `abamobilebank://` and the production app says "Invalid QR").
 4. **Paid only after the bank says so (guide p.6):** tok-scan asks ABA (Check transaction) when
    ABA calls back **and** every few seconds while the guest's screen waits. Only ABA's answer
    "approved, this amount, USD" counts. The callback's own body is never trusted.

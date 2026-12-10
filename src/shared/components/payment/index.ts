@@ -4,6 +4,7 @@
  * orders. The caller talks to the server; these show it.
  */
 export { CustomerQrScreen } from './customer-qr-screen'
+export { isInAppBrowser, useInAppBrowser } from './in-app-browser'
 export { KhqrCode } from './khqr-code'
 export { KhqrPayCard } from './khqr-pay-card'
 export { PaymentMethodPicker, type PaymentMethodOption } from './payment-method-picker'

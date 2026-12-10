@@ -99,6 +99,7 @@ export function OnlineQrCard({
                     openApp: copy.openAba,
                     openPage: copy.openAbaPage,
                     appDidntOpen: copy.abaDidntOpen,
+                    inAppBrowser: copy.inAppBrowser,
                     changeMethod: copy.changeMethod,
                     secured: copy.secured,
                }}

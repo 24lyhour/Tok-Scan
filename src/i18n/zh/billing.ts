@@ -59,6 +59,8 @@ export const billing: BillingContent = {
           openAbaPage: '在 ABA 支付页面付款',
           abaDidntOpen:
                'ABA Mobile 没有打开，或您未付款就返回了？请在 ABA 页面付款——用任何银行 App 扫描其二维码。',
+          inAppBrowser:
+               '如需使用 ABA Mobile 付款，请在手机浏览器（Safari 或 Chrome）中打开此页面：点击 ⋯ → 在浏览器中打开。或扫描下方二维码。',
           changeMethod: '更换支付方式',
           secured: '安全 · 仅由您的银行确认',
           lateCheck: '此二维码已失效，仍在向您的银行确认…',

@@ -3,6 +3,7 @@
 import { ExternalLink, Loader2, Lock, Smartphone } from 'lucide-react'
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 
+import { useInAppBrowser } from './in-app-browser'
 import { KhqrCode } from './khqr-code'
 import { mmss, useCountdown } from './use-countdown'
 
@@ -48,6 +49,8 @@ export function KhqrPayCard({
           openApp: string
           openPage?: string
           appDidntOpen?: string
+          /** Inside an app's own browser (WebView): open the page in the phone's browser instead */
+          inAppBrowser?: string
           changeMethod: string
           secured: string
      }
@@ -57,6 +60,9 @@ export function KhqrPayCard({
 }) {
      const left = useCountdown(expiresAt)
      const titleId = useId()
+     // ABA's guideline: never open its app link from a WebView — the QR / ABA's page instead
+     const inApp = useInAppBrowser()
+     const appLink = inApp ? null : deeplink
      const [showPage, setShowPage] = useState(!deeplink)
      const triedApp = useRef(false)
      const appTimer = useRef<number | undefined>(undefined)
@@ -109,9 +115,14 @@ export function KhqrPayCard({
                </p>
                <p className="text-center text-sm text-ink-2">{copy.dontPayTwice}</p>
 
-               {deeplink && (
+               {inApp && deeplink && copy.inAppBrowser && (
+                    <p className="rounded-2xl bg-saffron-50 px-4 py-3 text-center text-sm text-ink">
+                         {copy.inAppBrowser}
+                    </p>
+               )}
+               {appLink && (
                     <a
-                         href={deeplink}
+                         href={appLink}
                          onClick={openApp}
                          className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-saffron-500 text-[0.9375rem] font-semibold text-ink hover:bg-saffron-600"
                     >
@@ -119,9 +130,9 @@ export function KhqrPayCard({
                          {copy.openApp}
                     </a>
                )}
-               {pageUrl && showPage && copy.openPage && (
+               {pageUrl && (showPage || inApp) && copy.openPage && (
                     <div className="space-y-2">
-                         {deeplink && copy.appDidntOpen && (
+                         {appLink && copy.appDidntOpen && (
                               <p className="text-center text-sm text-ink-2">{copy.appDidntOpen}</p>
                          )}
                          <a

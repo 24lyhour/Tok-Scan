@@ -58,6 +58,8 @@ export type BillingContent = {
           /** ABA's QR payment page: the fallback when ABA Mobile doesn't open */
           openAbaPage: string
           abaDidntOpen: string
+          /** The page is open inside an app's own browser (WebView): ABA Mobile isn't opened from there */
+          inAppBrowser: string
           changeMethod: string
           secured: string
           lateCheck: string
@@ -586,6 +588,8 @@ export const billing: BillingContent = {
           openAbaPage: 'Pay on ABA’s payment page',
           abaDidntOpen:
                'ABA Mobile didn’t open, or you came back without paying? Pay on ABA’s page — scan its QR with any banking app.',
+          inAppBrowser:
+               'To pay with ABA Mobile, open this page in your phone’s browser (Safari or Chrome): tap ⋯ → Open in browser. Or scan the code below.',
           changeMethod: 'Change method',
           secured: 'Secured · confirmed by your bank only',
           lateCheck: 'This code has run out. Still checking with your bank…',

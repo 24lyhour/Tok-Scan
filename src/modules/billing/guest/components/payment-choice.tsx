@@ -10,15 +10,19 @@ import {
      isOnlinePayMethod,
      type StaffPayMethod,
 } from '@/modules/payment-methods/rules'
-import { PaymentMethodPicker } from '@/shared/components/payment'
+import { isInAppBrowser, PaymentMethodPicker } from '@/shared/components/payment'
 import { toast } from '@/shared/components/toast'
 
 import { startOnlinePayment } from '../../online/actions'
 import { type GuestRef, refOf } from '../../online/components/pay-online'
 import { requestBill } from '../actions'
 
-/** A touch phone or tablet — where ABA Mobile can be opened (a computer shows the QR only) */
-const onPhone = () => window.matchMedia('(pointer: coarse)').matches
+/**
+ * A touch phone or tablet in its own browser — where ABA Mobile is opened (a computer shows the QR
+ * only; an app's own browser, a WebView, never opens it: ABA's guideline)
+ */
+const onPhone = () =>
+     window.matchMedia('(pointer: coarse)').matches && !isInAppBrowser(navigator.userAgent)
 
 /**
  * The guest's payment method on their bill (guide S08, decided 2026-12-08), with the reusable
