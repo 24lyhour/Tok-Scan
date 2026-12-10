@@ -38,6 +38,7 @@ import * as migration_20261208_083918_customer_displays from './20261208_083918_
 import * as migration_20261208_084518_pos_payments from './20261208_084518_pos_payments';
 import * as migration_20261209_092108_checkout_page_url from './20261209_092108_checkout_page_url';
 import * as migration_20261210_132041_checkout_flow from './20261210_132041_checkout_flow';
+import * as migration_20261210_140558_inventory from './20261210_140558_inventory';
 
 export const migrations = [
   {
@@ -238,6 +239,11 @@ export const migrations = [
   {
     up: migration_20261210_132041_checkout_flow.up,
     down: migration_20261210_132041_checkout_flow.down,
-    name: '20261210_132041_checkout_flow'
+    name: '20261210_132041_checkout_flow',
+  },
+  {
+    up: migration_20261210_140558_inventory.up,
+    down: migration_20261210_140558_inventory.down,
+    name: '20261210_140558_inventory'
   },
 ];
