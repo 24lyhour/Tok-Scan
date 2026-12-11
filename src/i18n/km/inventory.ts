@@ -12,6 +12,7 @@ export const inventory: InventoryContent = {
           transfers: 'ផ្ទេរស្តុក',
           movements: 'ចលនា',
           items: 'ទំនិញ',
+          groups: 'ក្រុម',
           products: 'ផលិតផល',
           locations: 'ទីតាំង',
           recipes: 'រូបមន្ត',

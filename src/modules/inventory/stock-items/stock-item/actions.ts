@@ -34,6 +34,16 @@ export async function saveStockItem(
      if (id && !id.success) return { status: 'error', formError: 'generic' }
      const { averageCost, ...rest } = result.data
      const data = averageCost === undefined ? rest : { ...rest, averageCost }
+     // The group must be one of this restaurant's own
+     if (rest.group !== null) {
+          const { totalDocs } = await payload.count({
+               collection: 'stock-groups',
+               where: { id: { equals: rest.group }, tenant: { equals: organization.id } },
+               user,
+               overrideAccess: false,
+          })
+          if (totalDocs === 0) return { status: 'error', fieldErrors: { group: 'required' } }
+     }
      try {
           if (id) {
                await payload.update({
@@ -57,6 +67,7 @@ export async function saveStockItem(
           return { status: 'error', formError: 'generic' }
      }
      revalidatePath(APP_ROUTES.stockItems)
+     revalidatePath(APP_ROUTES.stockGroups)
      return { status: 'idle' }
 }
 

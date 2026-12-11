@@ -21,6 +21,37 @@ test.beforeAll(async () => {
      orgId = await createTestRestaurant()
 })
 
+test('Groups: the usual ones in one tap, then your own — add, rename, delete', async ({ page }) => {
+     await apiLogin(page, testOwner)
+     await page.goto('/inventory/groups')
+     await expect(page.getByText(/No groups yet/)).toBeVisible()
+     await page.getByRole('button', { name: 'Add the usual groups' }).click()
+     const groups = page.getByRole('table', { name: 'Stock groups' })
+     await expect(groups.getByRole('row', { name: /Dry goods/ })).toContainText('ទំនិញស្ងួត')
+     await expect(groups.getByRole('row')).toHaveCount(8)
+
+     // Your own group, in three languages, then renamed
+     await page.getByRole('button', { name: 'Add group' }).click()
+     const add = page.getByRole('dialog', { name: 'Add group' })
+     await add.getByLabel('Name (English)').fill('Sauces')
+     await add.getByLabel('Name (Khmer)').fill('ទឹកជ្រលក់')
+     await add.getByLabel('Order').fill('9')
+     await add.getByRole('button', { name: 'Save' }).click()
+     await expect(add).toBeHidden()
+     await groups.getByRole('button', { name: 'Rename · Sauces' }).click()
+     const edit = page.getByRole('dialog', { name: 'Rename group' })
+     await edit.getByLabel('Name (English)').fill('Sauces & spices')
+     await edit.getByRole('button', { name: 'Save' }).click()
+     await expect(edit).toBeHidden()
+     const sauces = groups.getByRole('row', { name: /Sauces & spices/ })
+     await expect(sauces).toContainText('0 items')
+
+     // An empty group can be deleted
+     await sauces.getByRole('button', { name: 'Delete · Sauces & spices' }).click()
+     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
+     await expect(sauces).toHaveCount(0)
+})
+
 test('Stock items: add with a buying unit and cost, edit, archive', async ({ page }) => {
      await apiLogin(page, testOwner)
      // The sidebar's Inventory opens its first tab, Stock
@@ -40,7 +71,7 @@ test('Stock items: add with a buying unit and cost, edit, archive', async ({ pag
      const add = page.getByRole('dialog', { name: 'Add stock item' })
      await add.getByLabel('Name (English)').fill('Jasmine rice')
      await add.getByLabel('Name (Khmer)').fill('អង្ករម្លិះ')
-     await add.getByLabel('Group').selectOption('dry_goods')
+     await add.getByLabel('Group').selectOption({ label: 'Dry goods' })
      await add.getByLabel('Counted in').selectOption('g')
      await add.getByLabel('Bought as').fill('sack 25 kg')
      await add.getByLabel('How many g in one').fill('25000')
@@ -57,6 +88,19 @@ test('Stock items: add with a buying unit and cost, edit, archive', async ({ pag
      await expect(rice).toContainText('5,000 g')
      // The group's tab counts it
      await expect(page.getByRole('link', { name: /^Dry goods/ })).toContainText('1')
+
+     // A group with items can't be deleted
+     await page.goto('/inventory/groups')
+     const dry = page
+          .getByRole('table', { name: 'Stock groups' })
+          .getByRole('row', { name: /Dry goods/ })
+     await expect(dry).toContainText('1 item')
+     await dry.getByRole('button', { name: 'Delete · Dry goods' }).click()
+     const refuse = page.getByRole('alertdialog')
+     await expect(refuse).toContainText('Items are still in this group')
+     await expect(refuse.getByRole('button', { name: 'Delete' })).toHaveCount(0)
+     await refuse.getByRole('button', { name: 'Cancel' }).click()
+     await page.goto('/inventory/items')
 
      // Edit: a new name, the cost left empty keeps it
      await rice.getByRole('button', { name: 'Edit · Jasmine rice' }).click()
@@ -111,7 +155,6 @@ test('Stock: opening stock, waste, a count — on hand and the ledger follow', a
           data: {
                tenant: orgId,
                name: { en: 'Coconut milk' },
-               group: 'dairy',
                baseUnit: 'ml',
                buyFactor: 1,
                averageCost: 0.003,

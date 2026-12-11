@@ -16,7 +16,12 @@
 import config from '@payload-config'
 import { getPayload } from 'payload'
 
-import type { StockGroup, StockUnit } from '../collections/stock-items/constants'
+import { inventoryStockGroups as en } from '@/i18n/en/inventory-stock-groups'
+import { inventoryStockGroups as km } from '@/i18n/km/inventory-stock-groups'
+import { inventoryStockGroups as zh } from '@/i18n/zh/inventory-stock-groups'
+
+import { USUAL_STOCK_GROUPS, type UsualStockGroup } from '../collections/stock-groups/constants'
+import type { StockUnit } from '../collections/stock-items/constants'
 import { roundQty } from '../logic/stock'
 import { writeMovement } from '../server/stock-writes'
 
@@ -37,7 +42,8 @@ if (!['localhost', '127.0.0.1', '::1', '[::1]'].includes(dbHost)) {
 type Text = { en: string; km: string; zh: string }
 type Item = {
      name: Text
-     group: StockGroup
+     /** One of the usual groups — created for the restaurant (names from the i18n files) */
+     group: UsualStockGroup
      baseUnit: StockUnit
      /** The unit it is bought in, and how many base units that is */
      buy: [unit: string, factor: number]
@@ -55,7 +61,7 @@ const t = (en: string, km: string, zh: string): Text => ({ en, km, zh })
 const ITEMS = {
      rice: {
           name: t('Jasmine rice', 'អង្ករម្លិះ', '茉莉香米'),
-          group: 'dry_goods',
+          group: 'dryGoods',
           baseUnit: 'g',
           buy: ['sack 25 kg', 25_000],
           cost: 30,
@@ -64,7 +70,7 @@ const ITEMS = {
      },
      riceNoodles: {
           name: t('Rice noodles', 'គុយទាវ', '米粉'),
-          group: 'dry_goods',
+          group: 'dryGoods',
           baseUnit: 'g',
           buy: ['pack 1 kg', 1_000],
           cost: 2,
@@ -73,7 +79,7 @@ const ITEMS = {
      },
      eggNoodles: {
           name: t('Egg noodles', 'មីពងទា', '鸡蛋面'),
-          group: 'dry_goods',
+          group: 'dryGoods',
           baseUnit: 'g',
           buy: ['pack 1 kg', 1_000],
           cost: 2.5,
@@ -82,7 +88,7 @@ const ITEMS = {
      },
      baguette: {
           name: t('Baguette', 'នំបុ័ង', '法棍'),
-          group: 'dry_goods',
+          group: 'dryGoods',
           baseUnit: 'piece',
           buy: ['bag 10', 10],
           cost: 3,
@@ -91,7 +97,7 @@ const ITEMS = {
      },
      oil: {
           name: t('Cooking oil', 'ប្រេងឆា', '食用油'),
-          group: 'dry_goods',
+          group: 'dryGoods',
           baseUnit: 'ml',
           buy: ['bottle 5 L', 5_000],
           cost: 9,
@@ -100,7 +106,7 @@ const ITEMS = {
      },
      fishSauce: {
           name: t('Fish sauce', 'ទឹកត្រី', '鱼露'),
-          group: 'dry_goods',
+          group: 'dryGoods',
           baseUnit: 'ml',
           buy: ['bottle 700 ml', 700],
           cost: 1.5,
@@ -109,7 +115,7 @@ const ITEMS = {
      },
      prahok: {
           name: t('Prahok', 'ប្រហុក', '鱼酱'),
-          group: 'dry_goods',
+          group: 'dryGoods',
           baseUnit: 'g',
           buy: ['jar 500 g', 500],
           cost: 2,
@@ -118,7 +124,7 @@ const ITEMS = {
      },
      kroeung: {
           name: t('Kroeung paste', 'គ្រឿង', '高棉香料酱'),
-          group: 'dry_goods',
+          group: 'dryGoods',
           baseUnit: 'g',
           buy: ['kg', 1_000],
           cost: 6,
@@ -127,7 +133,7 @@ const ITEMS = {
      },
      sugar: {
           name: t('Palm sugar', 'ស្ករត្នោត', '棕榈糖'),
-          group: 'dry_goods',
+          group: 'dryGoods',
           baseUnit: 'g',
           buy: ['bag 1 kg', 1_000],
           cost: 1.5,
@@ -136,7 +142,7 @@ const ITEMS = {
      },
      coffee: {
           name: t('Coffee beans', 'គ្រាប់កាហ្វេ', '咖啡豆'),
-          group: 'dry_goods',
+          group: 'dryGoods',
           baseUnit: 'g',
           buy: ['bag 1 kg', 1_000],
           cost: 12,
@@ -145,7 +151,7 @@ const ITEMS = {
      },
      tea: {
           name: t('Tea leaves', 'ស្លឹកតែ', '茶叶'),
-          group: 'dry_goods',
+          group: 'dryGoods',
           baseUnit: 'g',
           buy: ['bag 500 g', 500],
           cost: 4,
@@ -154,7 +160,7 @@ const ITEMS = {
      },
      pork: {
           name: t('Pork', 'សាច់ជ្រូក', '猪肉'),
-          group: 'meat_fish',
+          group: 'meatFish',
           baseUnit: 'g',
           buy: ['kg', 1_000],
           cost: 7,
@@ -163,7 +169,7 @@ const ITEMS = {
      },
      porkRibs: {
           name: t('Pork ribs', 'ឆ្អឹងជំនីជ្រូក', '猪排骨'),
-          group: 'meat_fish',
+          group: 'meatFish',
           baseUnit: 'g',
           buy: ['kg', 1_000],
           cost: 8,
@@ -172,7 +178,7 @@ const ITEMS = {
      },
      chicken: {
           name: t('Chicken', 'សាច់មាន់', '鸡肉'),
-          group: 'meat_fish',
+          group: 'meatFish',
           baseUnit: 'g',
           buy: ['kg', 1_000],
           cost: 5,
@@ -181,7 +187,7 @@ const ITEMS = {
      },
      beef: {
           name: t('Beef', 'សាច់គោ', '牛肉'),
-          group: 'meat_fish',
+          group: 'meatFish',
           baseUnit: 'g',
           buy: ['kg', 1_000],
           cost: 10,
@@ -190,7 +196,7 @@ const ITEMS = {
      },
      fish: {
           name: t('Fish fillet', 'សាច់ត្រី', '鱼片'),
-          group: 'meat_fish',
+          group: 'meatFish',
           baseUnit: 'g',
           buy: ['kg', 1_000],
           cost: 8,
@@ -199,7 +205,7 @@ const ITEMS = {
      },
      squid: {
           name: t('Squid', 'មឹក', '鱿鱼'),
-          group: 'meat_fish',
+          group: 'meatFish',
           baseUnit: 'g',
           buy: ['kg', 1_000],
           cost: 9,
@@ -612,6 +618,26 @@ const english = (name: unknown) =>
 const relId = (v: number | { id: number } | null | undefined) =>
      v == null ? null : typeof v === 'number' ? v : v.id
 
+// 0. The usual groups (the restaurant's own; an existing one with the same English name is reused)
+const existingGroups = await payload.find({ collection: 'stock-groups', where: tenant, ...all })
+const groupByName = new Map(existingGroups.docs.map((g) => [english(g.name), g.id]))
+const groupOf = new Map<UsualStockGroup, number>()
+let newGroups = 0
+for (const [i, key] of USUAL_STOCK_GROUPS.entries()) {
+     const name = { en: en.usual.names[key], km: km.usual.names[key], zh: zh.usual.names[key] }
+     let id = groupByName.get(english(name))
+     if (id === undefined) {
+          const created = await payload.create({
+               collection: 'stock-groups',
+               data: { tenant: organization.id, name, sortOrder: i + 1 },
+               overrideAccess: true,
+          })
+          id = created.id
+          newGroups++
+     }
+     groupOf.set(key, id)
+}
+
 // 1. Stock items (the organization's, shared by its branches)
 const existingItems = await payload.find({ collection: 'stock-items', where: tenant, ...all })
 const itemByName = new Map(existingItems.docs.map((i) => [english(i.name), i]))
@@ -626,7 +652,7 @@ for (const [key, item] of Object.entries(ITEMS) as [ItemKey, Item][]) {
                data: {
                     tenant: organization.id,
                     name: item.name,
-                    group: item.group,
+                    group: groupOf.get(item.group),
                     baseUnit: item.baseUnit,
                     buyUnit,
                     buyFactor,
@@ -638,6 +664,14 @@ for (const [key, item] of Object.entries(ITEMS) as [ItemKey, Item][]) {
                overrideAccess: true,
           })
           newItems++
+     } else if (doc.group == null) {
+          // An item from before groups: put it in its usual group
+          doc = await payload.update({
+               collection: 'stock-items',
+               id: doc.id,
+               data: { group: groupOf.get(item.group) },
+               overrideAccess: true,
+          })
      }
      itemOf.set(key, { id: doc.id, averageCost: doc.averageCost })
 }
@@ -745,7 +779,7 @@ for (const outlet of outlets.docs) {
 }
 
 console.log(
-     `${organization.name}: added ${newItems} stock items, ${newRecipes} recipes, ` +
+     `${organization.name}: added ${newGroups} groups, ${newItems} stock items, ${newRecipes} recipes, ` +
           `${newLocations} locations and ${openingLines} opening stock lines ` +
           `in ${outlets.docs.length} branch${outlets.docs.length === 1 ? '' : 'es'}.` +
           (missingDishes

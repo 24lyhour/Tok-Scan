@@ -13,8 +13,9 @@ import { formatMoney, interpolate, localizeDigits } from '@/shared/i18n/format'
 import { pickText } from '@/shared/i18n/translated-text'
 import { listHref } from '@/shared/lib/list-query'
 
+import type { StockGroupOption } from '../../types/stock-group'
 import type { StockItemRow } from '../../types/stock-item'
-import { STOCK_ITEM_TABS, type StockItemsQuery } from '../query'
+import { NO_GROUP_TAB, type StockItemsQuery } from '../query'
 import { archiveStockItem } from '../stock-item/actions'
 import { StockItemFormModal } from '../stock-item/form'
 
@@ -27,10 +28,13 @@ const number = (v: number) => v.toLocaleString('en-US', { maximumFractionDigits:
  */
 export function StockItemsWorkspace({
      rows,
+     groups,
      query,
      canEdit,
 }: {
      rows: StockItemRow[]
+     /** The restaurant's own groups, in their order */
+     groups: StockGroupOption[]
      query: StockItemsQuery
      canEdit: boolean
 }) {
@@ -41,9 +45,13 @@ export function StockItemsWorkspace({
      const [pending, startTransition] = useTransition()
      const money = (v: number) => formatMoney(v, 'USD', { cents: true })
      const search = query.q.toLowerCase()
+     const groupName = new Map(groups.map((g) => [g.id, pickText(g.name, locale)]))
+     /** Is this row in this tab? */
+     const inTab = (r: StockItemRow, tab: string) =>
+          tab === 'all' || (tab === NO_GROUP_TAB ? r.group === null : String(r.group) === tab)
      const shown = rows.filter(
           (r) =>
-               (query.tab === 'all' || r.group === query.tab) &&
+               inTab(r, query.tab) &&
                (!search ||
                     [r.name.en, r.name.km, r.name.zh, r.sku].some((v) =>
                          v?.toLowerCase().includes(search),
@@ -69,7 +77,7 @@ export function StockItemsWorkspace({
                id: 'group',
                header: m.columns.group,
                className: 'text-ink-2',
-               cell: (r) => m.groups[r.group],
+               cell: (r) => (r.group !== null && groupName.get(r.group)) || m.list.noGroup,
           },
           {
                id: 'unit',
@@ -213,22 +221,30 @@ export function StockItemsWorkspace({
                     tabs={{
                          label: m.list.tabsLabel,
                          active: query.tab,
-                         items: STOCK_ITEM_TABS.filter(
-                              (t) =>
-                                   t === 'all' ||
-                                   t === query.tab ||
-                                   rows.some((r) => r.group === t),
-                         ).map((t) => ({
-                              id: t,
-                              label: t === 'all' ? m.list.all : m.groups[t],
-                              count: localizeDigits(
-                                   t === 'all'
-                                        ? rows.length
-                                        : rows.filter((r) => r.group === t).length,
-                                   locale,
-                              ),
-                              href: listHref(APP_ROUTES.stockItems, { tab: t, q: query.q }),
-                         })),
+                         // Every item · each group (in its order) · items with no group (when any)
+                         items: [
+                              { id: 'all', label: m.list.all },
+                              ...groups.map((g) => ({
+                                   id: String(g.id),
+                                   label: pickText(g.name, locale),
+                              })),
+                              { id: NO_GROUP_TAB, label: m.list.noGroup },
+                         ]
+                              .filter(
+                                   (t) =>
+                                        t.id !== NO_GROUP_TAB ||
+                                        t.id === query.tab ||
+                                        rows.some((r) => r.group === null),
+                              )
+                              .map(({ id: t, label }) => ({
+                                   id: t,
+                                   label,
+                                   count: localizeDigits(
+                                        rows.filter((r) => inTab(r, t)).length,
+                                        locale,
+                                   ),
+                                   href: listHref(APP_ROUTES.stockItems, { tab: t, q: query.q }),
+                              })),
                     }}
                     search={{
                          action: APP_ROUTES.stockItems,
@@ -247,11 +263,21 @@ export function StockItemsWorkspace({
                     />
                </TokScanList>
 
-               <StockItemFormModal isOpen={adding} onOpenChange={setAdding} />
+               <StockItemFormModal
+                    isOpen={adding}
+                    onOpenChange={setAdding}
+                    groups={groups}
+                    defaultGroup={
+                         query.tab === 'all' || query.tab === NO_GROUP_TAB
+                              ? null
+                              : Number(query.tab)
+                    }
+               />
                {editing && (
                     <StockItemFormModal
                          key={editing.id}
                          item={editing}
+                         groups={groups}
                          isOpen
                          onOpenChange={(open) => !open && setEditing(null)}
                     />

@@ -127,7 +127,7 @@ describe('planImport', () => {
                ],
                {
                     categories: [{ id: 7, name: 'Khmer Classics' }],
-                    dishes: [{ category: 7, name: 'fish amok' }],
+                    dishes: [{ id: 50, category: 7, name: 'fish amok', hasPhoto: true }],
                },
           )
           expect(plan.newCategories).toEqual(['Drinks'])
@@ -136,5 +136,30 @@ describe('planImport', () => {
                { row: 2, name: 'Fish Amok', reason: 'onMenu' },
                { row: 5, name: 'Iced Coffee', reason: 'twiceInFile' },
           ])
+     })
+
+     it('a dish already on the menu without a photo gets the one its row names; never replaces one', () => {
+          const withPhoto = (row: number, name: string, photo: string) => ({
+               ...dish(row, 'Drinks', name),
+               photo,
+          })
+          const plan = planImport(
+               [
+                    withPhoto(2, 'Hot Coffee', 'photos/1-hot-coffee.jpg'),
+                    withPhoto(3, 'Iced Tea', 'photos/2-iced-tea.jpg'),
+                    withPhoto(4, 'Juice', ''),
+                    withPhoto(5, 'hot coffee', 'photos/9-again.jpg'),
+               ],
+               {
+                    categories: [{ id: 7, name: 'Drinks' }],
+                    dishes: [
+                         { id: 11, category: 7, name: 'Hot Coffee', hasPhoto: false },
+                         { id: 12, category: 7, name: 'Iced Tea', hasPhoto: true },
+                         { id: 13, category: 7, name: 'Juice', hasPhoto: false },
+                    ],
+               },
+          )
+          expect(plan.dishes).toEqual([])
+          expect(plan.photosForExisting).toEqual([{ product: 11, path: 'photos/1-hot-coffee.jpg' }])
      })
 })

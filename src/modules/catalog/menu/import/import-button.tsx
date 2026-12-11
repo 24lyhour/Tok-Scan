@@ -108,7 +108,8 @@ export function ImportMenuButton() {
                          const added = await attachImportedPhoto(one).catch(() => ({ ok: false }))
                          if (!added.ok) failed++
                     }
-                    toast.success(plural(locale, result.count, copy.done))
+                    if (result.count > 0) toast.success(plural(locale, result.count, copy.done))
+                    else toast.success(plural(locale, photos.length - failed, copy.photosAdded))
                     if (failed) toast.warning(plural(locale, failed, copy.photosFailed))
                     close(false)
                } else {
@@ -118,6 +119,11 @@ export function ImportMenuButton() {
      }
 
      const preview = step.kind === 'preview' ? step.preview : null
+     /** Photos in the .zip for dishes already on the menu without one */
+     const existingFound =
+          preview && sheet
+               ? preview.existingPhotos.filter((p) => findPhoto(sheet.photos, p)).length
+               : 0
 
      return (
           <>
@@ -209,6 +215,7 @@ export function ImportMenuButton() {
                                                     ).length
                                                   : 0
                                         }
+                                        existingFound={existingFound}
                                    />
                               )}
                          </div>
@@ -224,7 +231,11 @@ export function ImportMenuButton() {
                          <button
                               type="button"
                               onClick={runImport}
-                              disabled={!preview || preview.dishes === 0 || importing}
+                              disabled={
+                                   !preview ||
+                                   (preview.dishes === 0 && existingFound === 0) ||
+                                   importing
+                              }
                               className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-45"
                          >
                               {adding
@@ -234,7 +245,9 @@ export function ImportMenuButton() {
                                      })
                                    : importing
                                      ? copy.importing
-                                     : plural(locale, preview?.dishes ?? 0, copy.import)}
+                                     : preview && preview.dishes === 0 && existingFound > 0
+                                       ? plural(locale, existingFound, copy.addPhotos)
+                                       : plural(locale, preview?.dishes ?? 0, copy.import)}
                          </button>
                     </ModalFooter>
                </TokScanModal>
@@ -247,11 +260,14 @@ function PreviewPanel({
      preview,
      n,
      found,
+     existingFound,
 }: {
      preview: ImportPreview
      n: (v: number) => string
      /** The new dishes' photos found in the .zip */
      found: number
+     /** Photos found for dishes already on the menu without one */
+     existingFound: number
 }) {
      const { m, locale } = useTranslations('catalog')
      const copy = m.import
@@ -273,6 +289,12 @@ function PreviewPanel({
                     <p className="flex items-start gap-2 text-sm text-ink-2">
                          <ImageIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-ink-3" />
                          {plural(locale, found, copy.photosReady)}
+                    </p>
+               )}
+               {existingFound > 0 && (
+                    <p className="flex items-start gap-2 text-sm text-ink-2">
+                         <ImageIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-ink-3" />
+                         {plural(locale, existingFound, copy.photosForExisting)}
                     </p>
                )}
                {preview.photos.length > found && (

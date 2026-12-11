@@ -17,6 +17,11 @@ export * from './collections/stock-items/constants'
 export type * from './types/stock-item'
 export { StockItemsPage, stockItemsMetadata } from './stock-items/page'
 
+/* Stock groups: the restaurant's own groups of items (Module 17 spec §3.1) */
+export * from './collections/stock-groups/constants'
+export type * from './types/stock-group'
+export { StockGroupsPage, stockGroupsMetadata } from './stock-groups/page'
+
 /* Stock locations (yarn make:submodule) */
 export * from './collections/stock-locations/constants'
 export type * from './types/stock-location'

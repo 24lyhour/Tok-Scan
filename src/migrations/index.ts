@@ -44,6 +44,7 @@ import * as migration_20261211_032206_recipes_stock_ledger from './20261211_0322
 import * as migration_20261211_033805_stock_receipts from './20261211_033805_stock_receipts';
 import * as migration_20261211_034747_stock_movement_order from './20261211_034747_stock_movement_order';
 import * as migration_20261211_052654_stock_transfers from './20261211_052654_stock_transfers';
+import * as migration_20261211_074010_stock_groups from './20261211_074010_stock_groups';
 
 export const migrations = [
   {
@@ -274,6 +275,11 @@ export const migrations = [
   {
     up: migration_20261211_052654_stock_transfers.up,
     down: migration_20261211_052654_stock_transfers.down,
-    name: '20261211_052654_stock_transfers'
+    name: '20261211_052654_stock_transfers',
+  },
+  {
+    up: migration_20261211_074010_stock_groups.up,
+    down: migration_20261211_074010_stock_groups.down,
+    name: '20261211_074010_stock_groups'
   },
 ];

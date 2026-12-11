@@ -10,6 +10,7 @@ export const inventory = {
           transfers: 'Transfers',
           movements: 'Movements',
           items: 'Items',
+          groups: 'Groups',
           products: 'Products',
           locations: 'Locations',
           recipes: 'Recipes',

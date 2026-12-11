@@ -9,7 +9,7 @@ import type { StockItem } from '@/payload-types'
 export type { StockItem }
 
 /** Allowed values */
-export type { StockGroup, StockItemStatus, StockUnit } from '../collections/stock-items/constants'
+export type { StockItemStatus, StockUnit } from '../collections/stock-items/constants'
 
 /** Errors and form results */
 export type { StockItemErrorCode, StockItemFormState } from '../validation/stock-item.errors'
@@ -23,11 +23,13 @@ export type StockItemRow = Pick<
      | 'id'
      | 'name'
      | 'sku'
-     | 'group'
      | 'baseUnit'
      | 'buyUnit'
      | 'buyFactor'
      | 'averageCost'
      | 'minLevel'
      | 'status'
->
+> & {
+     /** Its group's id; null = no group */
+     group: number | null
+}

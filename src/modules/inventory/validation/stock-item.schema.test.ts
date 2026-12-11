@@ -4,7 +4,7 @@ import { STOCK_ITEM_LIMITS } from '../collections/stock-items/constants'
 import { validate } from './stock-item.errors'
 import { stockItemSchema } from './stock-item.schema'
 
-const base = { nameEn: 'Jasmine rice', group: 'dry_goods', baseUnit: 'g' }
+const base = { nameEn: 'Jasmine rice', group: '7', baseUnit: 'g' }
 
 describe('stock item form', () => {
      it('accepts a name in three languages (trimmed) and the units', () => {
@@ -19,7 +19,7 @@ describe('stock item form', () => {
                zh: null,
           })
           expect(result.ok && result.data).toMatchObject({
-               group: 'dry_goods',
+               group: 7,
                baseUnit: 'g',
                buyUnit: null,
                buyFactor: 1,
@@ -78,6 +78,15 @@ describe('stock item form', () => {
           expect(!result.ok && result.fieldErrors).toEqual({
                group: 'required',
                baseUnit: 'required',
+          })
+     })
+
+     it('a group is one id or none (empty); anything else is refused', () => {
+          const none = validate(stockItemSchema, { ...base, group: '' })
+          expect(none.ok && none.data.group).toBeNull()
+          expect(validate(stockItemSchema, { ...base, group: 'dry_goods' })).toMatchObject({
+               ok: false,
+               fieldErrors: { group: 'required' },
           })
      })
 })

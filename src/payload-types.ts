@@ -93,6 +93,7 @@ export interface Config {
     'payment-methods': PaymentMethodSetting;
     'checkout-payments': CheckoutPayment;
     inventories: Inventory;
+    'stock-groups': StockGroup;
     'stock-items': StockItem;
     'stock-locations': StockLocation;
     recipes: Recipe;
@@ -133,6 +134,7 @@ export interface Config {
     'payment-methods': PaymentMethodsSelect<false> | PaymentMethodsSelect<true>;
     'checkout-payments': CheckoutPaymentsSelect<false> | CheckoutPaymentsSelect<true>;
     inventories: InventoriesSelect<false> | InventoriesSelect<true>;
+    'stock-groups': StockGroupsSelect<false> | StockGroupsSelect<true>;
     'stock-items': StockItemsSelect<false> | StockItemsSelect<true>;
     'stock-locations': StockLocationsSelect<false> | StockLocationsSelect<true>;
     recipes: RecipesSelect<false> | RecipesSelect<true>;
@@ -1035,6 +1037,26 @@ export interface Inventory {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "stock-groups".
+ */
+export interface StockGroup {
+  id: number;
+  tenant?: (number | null) | Organization;
+  name: {
+    en: string;
+    km?: string | null;
+    zh?: string | null;
+  };
+  /**
+   * English name (filled automatically)
+   */
+  title?: string | null;
+  sortOrder?: number | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "stock-items".
  */
 export interface StockItem {
@@ -1050,7 +1072,7 @@ export interface StockItem {
    */
   title?: string | null;
   sku?: string | null;
-  group: 'meat_fish' | 'vegetables' | 'dry_goods' | 'dairy' | 'drinks' | 'packaging' | 'other';
+  group?: (number | null) | StockGroup;
   baseUnit: 'g' | 'ml' | 'piece';
   buyUnit?: string | null;
   buyFactor: number;
@@ -1308,6 +1330,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'inventories';
         value: number | Inventory;
+      } | null)
+    | ({
+        relationTo: 'stock-groups';
+        value: number | StockGroup;
       } | null)
     | ({
         relationTo: 'stock-items';
@@ -2129,6 +2155,24 @@ export interface InventoriesSelect<T extends boolean = true> {
   tenant?: T;
   name?: T;
   status?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "stock-groups_select".
+ */
+export interface StockGroupsSelect<T extends boolean = true> {
+  tenant?: T;
+  name?:
+    | T
+    | {
+        en?: T;
+        km?: T;
+        zh?: T;
+      };
+  title?: T;
+  sortOrder?: T;
   updatedAt?: T;
   createdAt?: T;
 }

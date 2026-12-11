@@ -7,6 +7,7 @@ export const inventoryStockItems: InventoryStockItemsContent = {
      list: {
           tabsLabel: '分组',
           all: '全部',
+          noGroup: '无分组',
           searchPlaceholder: '搜索名称或编码',
           noMatch: '没有符合的物品。',
           add: '添加库存物品',
@@ -29,15 +30,6 @@ export const inventoryStockItems: InventoryStockItemsContent = {
           low: '低库存',
           actions: '操作',
      },
-     groups: {
-          meat_fish: '肉类和鱼类',
-          vegetables: '蔬菜和水果',
-          dry_goods: '干货',
-          dairy: '奶制品和蛋',
-          drinks: '饮料',
-          packaging: '包装',
-          other: '其他',
-     },
      units: { g: '克', ml: '毫升', piece: '个' },
      form: {
           addTitle: '添加库存物品',
@@ -47,6 +39,8 @@ export const inventoryStockItems: InventoryStockItemsContent = {
           nameKm: '名称（高棉文）',
           nameZh: '名称（中文）',
           group: '分组',
+          noGroup: '无分组',
+          groupHint: '分组由你自定义：在“分组”标签中添加或重命名。',
           sku: '编码或条形码',
           baseUnit: '计量单位',
           baseUnitHint: '库存按此单位计量：克、毫升或个。',

@@ -7,8 +7,13 @@ import { Field, inputClass, Select } from '@/shared/components/form'
 import { TokScanFormModal } from '@/shared/components/tok-scan-modal'
 import { formValues } from '@/shared/lib/validation'
 
+import Link from 'next/link'
+
+import { APP_ROUTES } from '@/shared/config/app-routes'
+import { pickText } from '@/shared/i18n/translated-text'
+
+import type { StockGroupOption } from '../../types/stock-group'
 import {
-     STOCK_GROUPS,
      STOCK_ITEM_LIMITS,
      STOCK_UNITS,
      type StockUnit,
@@ -31,12 +36,18 @@ export function StockItemFormModal({
      isOpen,
      onOpenChange,
      item,
+     groups,
+     defaultGroup,
 }: {
      isOpen: boolean
      onOpenChange: (open: boolean) => void
      item?: StockItemRow
+     /** The restaurant's own groups to choose from */
+     groups: StockGroupOption[]
+     /** A new item starts in this group (the tab it was added from) */
+     defaultGroup?: number | null
 }) {
-     const { m } = useTranslations('inventoryStockItems')
+     const { m, locale } = useTranslations('inventoryStockItems')
      const copy = m.form
      const [unit, setUnit] = useState<StockUnit>(item?.baseUnit ?? 'g')
      const [buyUnit, setBuyUnit] = useState(item?.buyUnit ?? '')
@@ -108,18 +119,28 @@ export function StockItemFormModal({
                                    id={form.id('group')}
                                    label={copy.group}
                                    error={form.error('group')}
-                                   required
                               >
                                    <Select
                                         {...form.fieldProps('group')}
-                                        defaultValue={item?.group ?? 'other'}
+                                        defaultValue={String(
+                                             (item ? item.group : defaultGroup) ?? '',
+                                        )}
                                    >
-                                        {STOCK_GROUPS.map((g) => (
-                                             <option key={g} value={g}>
-                                                  {m.groups[g]}
+                                        <option value="">{copy.noGroup}</option>
+                                        {groups.map((g) => (
+                                             <option key={g.id} value={g.id}>
+                                                  {pickText(g.name, locale)}
                                              </option>
                                         ))}
                                    </Select>
+                                   <p className="mt-1.5 text-xs text-ink-3">
+                                        <Link
+                                             href={APP_ROUTES.stockGroups}
+                                             className="text-brand-700 underline-offset-2 hover:underline"
+                                        >
+                                             {copy.groupHint}
+                                        </Link>
+                                   </p>
                               </Field>
                               <Field id={form.id('sku')} label={copy.sku} error={form.error('sku')}>
                                    <input

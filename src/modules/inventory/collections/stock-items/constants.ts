@@ -21,15 +21,3 @@ export type StockItemStatus = (typeof STOCK_ITEM_STATUSES)[number]
 /** The unit stock is counted in: grams, millilitres, pieces (decided 2026-12-11: spec §3) */
 export const STOCK_UNITS = ['g', 'ml', 'piece'] as const
 export type StockUnit = (typeof STOCK_UNITS)[number]
-
-/** How the list groups items */
-export const STOCK_GROUPS = [
-     'meat_fish',
-     'vegetables',
-     'dry_goods',
-     'dairy',
-     'drinks',
-     'packaging',
-     'other',
-] as const
-export type StockGroup = (typeof STOCK_GROUPS)[number]

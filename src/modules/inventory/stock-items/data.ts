@@ -3,6 +3,7 @@ import 'server-only'
 import type { Payload } from 'payload'
 
 import type { OrgContext } from '@/modules/tenancy'
+import { relationId } from '@/shared/lib/payload'
 
 import type { StockItemRow } from '../types/stock-item'
 
@@ -40,7 +41,7 @@ export async function loadStockItems(
                id,
                name,
                sku,
-               group,
+               group: relationId(group) ?? null,
                baseUnit,
                buyUnit,
                buyFactor,

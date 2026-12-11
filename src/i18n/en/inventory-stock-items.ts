@@ -1,10 +1,5 @@
 /** English — the source of truth for stock items (inventory module): km and zh must match it. */
-import type {
-     StockGroup,
-     StockItemErrorCode,
-     StockItemStatus,
-     StockUnit,
-} from '@/modules/inventory'
+import type { StockItemErrorCode, StockItemStatus, StockUnit } from '@/modules/inventory'
 
 export const inventoryStockItems = {
      meta: { title: 'Stock items' },
@@ -12,6 +7,7 @@ export const inventoryStockItems = {
      list: {
           tabsLabel: 'Group',
           all: 'All',
+          noGroup: 'No group',
           searchPlaceholder: 'Search name or code',
           noMatch: 'No items match.',
           add: 'Add stock item',
@@ -40,15 +36,6 @@ export const inventoryStockItems = {
           low: 'Low at',
           actions: 'Actions',
      },
-     groups: {
-          meat_fish: 'Meat & fish',
-          vegetables: 'Vegetables & fruit',
-          dry_goods: 'Dry goods',
-          dairy: 'Dairy & eggs',
-          drinks: 'Drinks',
-          packaging: 'Packaging',
-          other: 'Other',
-     } satisfies Record<StockGroup, string>,
      units: { g: 'g', ml: 'ml', piece: 'piece' } satisfies Record<StockUnit, string>,
      form: {
           addTitle: 'Add stock item',
@@ -58,6 +45,8 @@ export const inventoryStockItems = {
           nameKm: 'Name (Khmer)',
           nameZh: 'Name (Chinese)',
           group: 'Group',
+          noGroup: 'No group',
+          groupHint: 'Groups are your own: add or rename them on the Groups tab.',
           sku: 'Code or barcode',
           baseUnit: 'Counted in',
           baseUnitHint: 'Stock is counted in this unit: grams, millilitres or pieces.',

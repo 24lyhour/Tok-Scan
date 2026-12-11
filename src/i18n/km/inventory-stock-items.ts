@@ -7,6 +7,7 @@ export const inventoryStockItems: InventoryStockItemsContent = {
      list: {
           tabsLabel: 'ក្រុម',
           all: 'ទាំងអស់',
+          noGroup: 'គ្មានក្រុម',
           searchPlaceholder: 'ស្វែងរកឈ្មោះ ឬលេខកូដ',
           noMatch: 'គ្មានទំនិញត្រូវគ្នា។',
           add: 'បន្ថែមទំនិញក្នុងស្តុក',
@@ -29,15 +30,6 @@ export const inventoryStockItems: InventoryStockItemsContent = {
           low: 'ទាបនៅ',
           actions: 'សកម្មភាព',
      },
-     groups: {
-          meat_fish: 'សាច់ និងត្រី',
-          vegetables: 'បន្លែ និងផ្លែឈើ',
-          dry_goods: 'ទំនិញស្ងួត',
-          dairy: 'ទឹកដោះគោ និងពង',
-          drinks: 'ភេសជ្ជៈ',
-          packaging: 'វេចខ្ចប់',
-          other: 'ផ្សេងៗ',
-     },
      units: { g: 'ក្រាម', ml: 'មីលីលីត្រ', piece: 'ដុំ' },
      form: {
           addTitle: 'បន្ថែមទំនិញក្នុងស្តុក',
@@ -47,6 +39,8 @@ export const inventoryStockItems: InventoryStockItemsContent = {
           nameKm: 'ឈ្មោះ (ខ្មែរ)',
           nameZh: 'ឈ្មោះ (ចិន)',
           group: 'ក្រុម',
+          noGroup: 'គ្មានក្រុម',
+          groupHint: 'ក្រុមជារបស់អ្នក៖ បន្ថែម ឬប្តូរឈ្មោះនៅផ្ទាំងក្រុម។',
           sku: 'លេខកូដ ឬបាកូដ',
           baseUnit: 'រាប់ជា',
           baseUnitHint: 'ស្តុកត្រូវរាប់ជាឯកតានេះ៖ ក្រាម មីលីលីត្រ ឬដុំ។',

@@ -10,7 +10,9 @@ import {
      translatedTextField,
 } from '@/modules/core/payload'
 
-import { STOCK_GROUPS, STOCK_ITEM_LIMITS, STOCK_ITEM_STATUSES, STOCK_UNITS } from './constants'
+import { relationId } from '@/shared/lib/payload'
+
+import { STOCK_ITEM_LIMITS, STOCK_ITEM_STATUSES, STOCK_UNITS } from './constants'
 
 /**
  * Stock items (Module 17 spec §3.1): what the restaurant buys and keeps — raw materials (rice,
@@ -37,13 +39,17 @@ export const StockItems: CollectionConfig = {
           translatedTextField({ name: 'name', required: true, maxLength: STOCK_ITEM_LIMITS.name }),
           adminTitleField(),
           { name: 'sku', type: 'text', maxLength: STOCK_ITEM_LIMITS.sku, index: true },
+          /** The restaurant's own group (empty = no group) */
           {
                name: 'group',
-               type: 'select',
-               options: [...STOCK_GROUPS],
-               defaultValue: 'other',
-               required: true,
+               type: 'relationship',
+               relationTo: 'stock-groups',
                index: true,
+               // Only groups of the item's own organization
+               filterOptions: ({ data }) => {
+                    const tenant = relationId(data?.tenant as number | { id: number } | undefined)
+                    return tenant ? { tenant: { equals: tenant } } : true
+               },
           },
           {
                name: 'baseUnit',

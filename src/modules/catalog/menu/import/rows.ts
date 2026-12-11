@@ -197,6 +197,11 @@ export type ImportPlan = {
      dishes: ImportDish[]
      /** Rows left out: already on the menu, or twice in the file */
      skipped: { row: number; name: string; reason: 'onMenu' | 'twiceInFile' }[]
+     /**
+      * Dishes already on the menu with NO photo, whose row names one: they get it (an earlier
+      * import without the photos is completed by importing the .zip again). Never replaces a photo.
+      */
+     photosForExisting: { product: number; path: string }[]
 }
 
 /** What the import will add, against what the menu has now */
@@ -204,20 +209,26 @@ export function planImport(
      dishes: readonly ImportDish[],
      existing: {
           categories: readonly { id: number; name: string }[]
-          dishes: readonly { category: number; name: string }[]
+          dishes: readonly { id: number; category: number; name: string; hasPhoto: boolean }[]
      },
 ): ImportPlan {
      const categoryId = new Map(existing.categories.map((c) => [sameText(c.name), c.id]))
-     const onMenu = new Set(existing.dishes.map((d) => `${d.category}|${sameText(d.name)}`))
+     const onMenu = new Map(existing.dishes.map((d) => [`${d.category}|${sameText(d.name)}`, d]))
      const newCategories = new Map<string, string>()
      const seen = new Set<string>()
-     const plan: ImportPlan = { newCategories: [], dishes: [], skipped: [] }
+     const plan: ImportPlan = { newCategories: [], dishes: [], skipped: [], photosForExisting: [] }
+     const gettingPhoto = new Set<number>()
      for (const dish of dishes) {
           const key = sameText(dish.category)
           const id = categoryId.get(key)
           const dishKey = `${key}|${sameText(dish.name.en)}`
-          if (id !== undefined && onMenu.has(`${id}|${sameText(dish.name.en)}`)) {
+          const there = id === undefined ? undefined : onMenu.get(`${id}|${sameText(dish.name.en)}`)
+          if (there) {
                plan.skipped.push({ row: dish.row, name: dish.name.en, reason: 'onMenu' })
+               if (dish.photo && !there.hasPhoto && !gettingPhoto.has(there.id)) {
+                    gettingPhoto.add(there.id)
+                    plan.photosForExisting.push({ product: there.id, path: dish.photo })
+               }
           } else if (seen.has(dishKey)) {
                plan.skipped.push({ row: dish.row, name: dish.name.en, reason: 'twiceInFile' })
           } else {

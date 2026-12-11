@@ -447,3 +447,35 @@ test('Products: tick dishes for a bulk Sold out, Available, Move to category and
      await expect(deluxe).toHaveCount(0)
      await expect(amok).toBeVisible()
 })
+
+test('Import the .zip again: a dish already on the menu without a photo gets it', async ({
+     page,
+}) => {
+     await apiLogin(page, testOwner)
+     await page.goto('/menu/products')
+     const download = page.waitForEvent('download')
+     await page.getByRole('button', { name: 'Export to Excel' }).click()
+     const zip = await readFile(await (await download).path())
+
+     // Fish Amok loses its photo (like an earlier import without the photos)
+     const amok = page.getByRole('row', { name: /Fish Amok(?! Deluxe)/ })
+     await amok.getByRole('button', { name: 'Edit Fish Amok' }).click()
+     const drawer = page.getByRole('dialog', { name: 'Edit dish' })
+     await drawer.getByRole('button', { name: 'Remove photo' }).click()
+     await drawer.getByRole('button', { name: 'Save' }).click()
+     await expect(drawer).toBeHidden()
+     await expect(amok.locator('img')).toHaveCount(0)
+
+     await page.getByRole('button', { name: 'Import from Excel' }).click()
+     const dialog = page.getByRole('dialog', { name: 'Import dishes from Excel' })
+     await dialog.getByLabel('Choose file').setInputFiles({
+          name: 'menu.zip',
+          mimeType: 'application/zip',
+          buffer: zip,
+     })
+     await expect(dialog).toContainText('1 dish already on your menu gets its photo')
+     await dialog.getByRole('button', { name: 'Add 1 photo' }).click()
+     await expect(dialog).toBeHidden({ timeout: 30_000 })
+     await expect(page.getByText('1 photo added')).toBeVisible()
+     await expect(amok.locator('img')).toHaveAttribute('src', /fish-amok/)
+})

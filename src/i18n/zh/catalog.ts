@@ -267,6 +267,9 @@ export const catalog: CatalogContent = {
                other: '文件中缺少 {count} 张照片——这些菜品将没有照片',
           },
           addingPhotos: '正在添加照片… {done} / {total}',
+          photosForExisting: { other: '菜单中已有的 {count} 道菜将添加照片' },
+          addPhotos: { other: '添加 {count} 张照片' },
+          photosAdded: { other: '已添加 {count} 张照片' },
           photosFailed: {
                other: '{count} 张照片无法添加（JPG、PNG 或 WebP，最大 2 MB）。请在菜品上添加。',
           },

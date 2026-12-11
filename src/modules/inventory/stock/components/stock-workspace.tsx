@@ -251,7 +251,6 @@ export function StockWorkspace({
                               movements={movements}
                               items={new Map(items.map((i) => [i.id, i]))}
                               locations={new Map(locations.map((l) => [l.id, l.name]))}
-                              paged={false}
                          />
                     </div>
                </section>

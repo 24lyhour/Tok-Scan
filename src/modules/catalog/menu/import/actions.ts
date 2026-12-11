@@ -34,6 +34,8 @@ export type ImportPreview = {
      problems: ImportProblem[]
      /** The photo paths the new dishes name (found in the .zip by the browser) */
      photos: string[]
+     /** The photo paths of dishes already on the menu without a photo — they get it */
+     existingPhotos: string[]
      /** The first dishes, to see the file was read right */
      sample: { row: number; category: string; name: string; price: number }[]
 }
@@ -74,15 +76,17 @@ async function check(ctx: MenuContext, formData: FormData): Promise<Checked> {
           payload.find({
                collection: 'products',
                where: { tenant: { equals: organization.id } },
-               select: { name: true, category: true },
+               select: { name: true, category: true, photo: true },
                ...read,
           }),
      ])
      const plan = planImport(dishes, {
           categories: categories.docs.map((c) => ({ id: c.id, name: c.name.en })),
           dishes: products.docs.map((p) => ({
+               id: p.id,
                category: typeof p.category === 'number' ? p.category : p.category.id,
                name: p.name.en,
+               hasPhoto: p.photo != null,
           })),
      })
      return { ok: true, plan, problems }
@@ -105,6 +109,7 @@ export async function previewMenuImport(
                skipped: plan.skipped,
                problems,
                photos: plan.dishes.flatMap((d) => (d.photo ? [d.photo] : [])),
+               existingPhotos: plan.photosForExisting.map((p) => p.path),
                sample: plan.dishes.slice(0, 8).map((d) => ({
                     row: d.row,
                     category: d.category,
@@ -118,7 +123,8 @@ export async function previewMenuImport(
 /**
  * Import from Excel → Import: the file is checked again (the menu may have changed since the
  * preview), then the new categories and every dish are saved in ONE database transaction — all of
- * them or none. New categories go into the default menu (with menus), so guests see them.
+ * them or none. New categories go into the default menu (with menus), so guests see them. Returns
+ * the photos to send next: the new dishes', and those of dishes already on the menu without one.
  */
 export async function importMenu(
      formData: FormData,
@@ -131,7 +137,10 @@ export async function importMenu(
      const checked = await check(ctx, formData)
      if (!checked.ok) return checked
      const { plan } = checked
-     if (plan.dishes.length === 0) return { ok: false, error: 'empty' }
+     if (plan.dishes.length === 0 && plan.photosForExisting.length === 0)
+          return { ok: false, error: 'empty' }
+     // Only photos for dishes already on the menu: nothing to save here
+     if (plan.dishes.length === 0) return { ok: true, count: 0, photos: plan.photosForExisting }
 
      const { payload, user, organization } = ctx
      const transactionID = await payload.db.beginTransaction()
@@ -146,7 +155,7 @@ export async function importMenu(
           return { ok: false, error: 'generic' }
      }
      revalidatePath(APP_ROUTES.menu, 'layout')
-     return { ok: true, count: plan.dishes.length, photos }
+     return { ok: true, count: plan.dishes.length, photos: [...photos, ...plan.photosForExisting] }
 }
 
 async function saveAll(

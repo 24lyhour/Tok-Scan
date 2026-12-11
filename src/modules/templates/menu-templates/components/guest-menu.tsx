@@ -14,6 +14,8 @@ import type { RestaurantProfile } from '../../server/profile'
 import { templateFontVariables } from '../fonts'
 import { isDarkTemplate, type MenuTemplate } from '../registry'
 import { templateStyle } from '../theme'
+import { CategoryChips } from './category-chips'
+import { categorySectionId } from './category-section'
 import { CopyButton } from './copy-button'
 import { FallbackImage } from './fallback-image'
 import { DishPlaceholder, HeroBackdrop, Monogram } from './placeholders'
@@ -23,7 +25,7 @@ type Dish = GuestMenuCategory['dishes'][number]
 
 /**
  * The menu as guests see it, in a template (guide S01–S02, browse only for now): restaurant hero,
- * sticky category chips, dishes in the template's layout, sold out greyed, "Powered by tok-scan".
+ * sticky category chips (the one in view filled), dishes in the template's layout, sold out greyed, "Powered by tok-scan".
  * The SAME component serves the guest QR page and the owner's preview, so the preview is exact.
  * Colours and fonts come only from the template's CSS variables.
  */
@@ -208,31 +210,19 @@ export function GuestMenu({
                          </p>
                     ) : (
                          <>
-                              <nav
-                                   aria-label={copy.categories}
-                                   className="sticky top-0 z-10 flex gap-2 overflow-x-auto border-b border-(--tpl-border) bg-(--tpl-bg)/95 px-5 py-3 backdrop-blur"
-                              >
-                                   {categories.map((c, i) => (
-                                        <a
-                                             key={c.id}
-                                             href={`#cat-${c.id}`}
-                                             className={cn(
-                                                  'shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold whitespace-nowrap',
-                                                  i === 0
-                                                       ? 'bg-(--tpl-accent) text-(--tpl-on-accent)'
-                                                       : 'border border-(--tpl-border) text-(--tpl-muted) hover:text-(--tpl-text)',
-                                             )}
-                                        >
-                                             {pickText(c.name, locale)}
-                                        </a>
-                                   ))}
-                              </nav>
+                              <CategoryChips
+                                   label={copy.categories}
+                                   categories={categories.map((c) => ({
+                                        id: c.id,
+                                        name: pickText(c.name, locale),
+                                   }))}
+                              />
 
                               <main className="flex-1 space-y-8 px-5 py-6">
                                    {categories.map((c) => (
                                         <section
                                              key={c.id}
-                                             id={`cat-${c.id}`}
+                                             id={categorySectionId(c.id)}
                                              className="scroll-mt-16"
                                         >
                                              <h2 className="mb-3 text-xl font-semibold [font-family:var(--tpl-heading)]">

@@ -299,6 +299,12 @@ export const catalog = {
           } as PluralForms,
           /** `{done}`, `{total}` */
           addingPhotos: 'Adding photos… {done} / {total}',
+          photosForExisting: {
+               one: '{count} dish already on your menu gets its photo',
+               other: '{count} dishes already on your menu get their photo',
+          } as PluralForms,
+          addPhotos: { one: 'Add {count} photo', other: 'Add {count} photos' } as PluralForms,
+          photosAdded: { one: '{count} photo added', other: '{count} photos added' } as PluralForms,
           photosFailed: {
                one: '{count} photo could not be added (JPG, PNG or WebP up to 2 MB). Add it on the dish.',
                other: '{count} photos could not be added (JPG, PNG or WebP up to 2 MB). Add them on the dishes.',

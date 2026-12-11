@@ -1,11 +1,16 @@
 import { type ListQuery, parseListQuery } from '@/shared/lib/list-query'
 
-import { STOCK_GROUPS, type StockGroup } from '../collections/stock-items/constants'
-
-/** The Items tab's tabs: every item, or one group */
-export const STOCK_ITEM_TABS = ['all', ...STOCK_GROUPS] as const
-export type StockItemTab = 'all' | StockGroup
+/**
+ * The Items tab's tabs: every item, one of the restaurant's groups (its id), or the items with no
+ * group. The groups are the restaurant's own (decided 2026-12-11), so the tabs come from them.
+ */
+export type StockItemTab = string
 export type StockItemsQuery = ListQuery<StockItemTab>
 
-export const parseStockItemsQuery = (params: Record<string, string | string[] | undefined>) =>
-     parseListQuery<StockItemTab>(params, STOCK_ITEM_TABS)
+/** The tab for items with no group */
+export const NO_GROUP_TAB = 'none'
+
+export const parseStockItemsQuery = (
+     params: Record<string, string | string[] | undefined>,
+     groupIds: readonly number[],
+) => parseListQuery<StockItemTab>(params, ['all', NO_GROUP_TAB, ...groupIds.map(String)])

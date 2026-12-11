@@ -161,7 +161,6 @@ beforeAll(async () => {
                data: {
                     tenant: org.id,
                     name: { en: 'Fish fillet' },
-                    group: 'meat_fish',
                     baseUnit: 'g',
                     buyFactor: 1,
                     averageCost: 0.008,
@@ -173,7 +172,6 @@ beforeAll(async () => {
                data: {
                     tenant: org.id,
                     name: { en: 'Coconut milk' },
-                    group: 'dairy',
                     baseUnit: 'ml',
                     buyFactor: 1,
                     averageCost: 0.003,

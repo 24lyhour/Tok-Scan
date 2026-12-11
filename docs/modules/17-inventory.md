@@ -54,17 +54,25 @@ costs, like the menu's prices elsewhere.
 
 ### 3.1 `stock-items` (org)
 
-| Field         | Type                         | Notes                                                                                                                    |
-| ------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `name`        | text, localized (en/km/zh)   | like products                                                                                                            |
-| `sku`         | text, optional, unique / org | barcode or own code                                                                                                      |
-| `group`       | select                       | Meat & fish · Vegetables · Dry goods · Dairy · Drinks · Packaging · Other **(to decide: fixed list or the owner's own)** |
-| `baseUnit`    | select                       | `g` · `ml` · `piece`                                                                                                     |
-| `buyUnit`     | text, optional               | "sack 25 kg", "case of 24"                                                                                               |
-| `buyFactor`   | number                       | base units per buying unit (25 000 g; 24 pieces)                                                                         |
-| `averageCost` | number                       | USD per base unit, weighted average, set by receipts only                                                                |
-| `minLevel`    | number, optional             | low-stock line (default for every location)                                                                              |
-| `status`      | select                       | `active` · `archived` (never deleted: the ledger names it)                                                               |
+| Field         | Type                         | Notes                                                                                      |
+| ------------- | ---------------------------- | ------------------------------------------------------------------------------------------ |
+| `name`        | text, localized (en/km/zh)   | like products                                                                              |
+| `sku`         | text, optional, unique / org | barcode or own code                                                                        |
+| `group`       | → `stock-groups` (optional)  | the restaurant's own group — **decided 2026-12-11: the owner's own list**, not a fixed one |
+| `baseUnit`    | select                       | `g` · `ml` · `piece`                                                                       |
+| `buyUnit`     | text, optional               | "sack 25 kg", "case of 24"                                                                 |
+| `buyFactor`   | number                       | base units per buying unit (25 000 g; 24 pieces)                                           |
+| `averageCost` | number                       | USD per base unit, weighted average, set by receipts only                                  |
+| `minLevel`    | number, optional             | low-stock line (default for every location)                                                |
+| `status`      | select                       | `active` · `archived` (never deleted: the ledger names it)                                 |
+
+### 3.1b `stock-groups` (org)
+
+The owner's own groups of stock items (Meat & fish, Dry goods, Bar…): `name` (en/km/zh), `sortOrder`.
+Managed on **Inventory → Groups** (owner only, like items): add, rename, delete — refused while an
+item in use is in the group. A new restaurant can add the usual seven in one tap (names from the
+i18n files). Migration `20261211_074010_stock_groups` turned the old fixed groups into each
+restaurant's own (only those its items used) and linked every item to its group.
 
 ### 3.2 `stock-locations` (outlet)
 

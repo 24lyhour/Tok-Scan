@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { toTranslatedText } from '@/shared/i18n/translated-text'
 import { numberField, optionalText, requiredText, type SchemaField } from '@/shared/lib/validation'
 
-import { STOCK_GROUPS, STOCK_ITEM_LIMITS, STOCK_UNITS } from '../collections/stock-items/constants'
+import { STOCK_ITEM_LIMITS, STOCK_UNITS } from '../collections/stock-items/constants'
 
 /** Empty → null; else a number in range (or `numberInvalid`) */
 const optionalNumber = (max: number) =>
@@ -19,7 +19,11 @@ export const stockItemSchema = z
           nameKm: optionalText(STOCK_ITEM_LIMITS.name),
           nameZh: optionalText(STOCK_ITEM_LIMITS.name),
           sku: optionalText(STOCK_ITEM_LIMITS.sku),
-          group: z.enum(STOCK_GROUPS, 'required'),
+          /** One of the restaurant's groups (the server checks it is theirs); empty = no group */
+          group: z.preprocess(
+               (v) => (v === '' || v === null ? undefined : v),
+               z.coerce.number('required').int('required').positive('required').optional(),
+          ),
           baseUnit: z.enum(STOCK_UNITS, 'required'),
           buyUnit: optionalText(STOCK_ITEM_LIMITS.buyUnit),
           /** Base units per buying unit; empty = 1 (bought in the base unit) */
@@ -36,7 +40,7 @@ export const stockItemSchema = z
           return {
                name: toTranslatedText(v.nameEn, v.nameKm, v.nameZh),
                sku: v.sku || null,
-               group: v.group,
+               group: v.group ?? null,
                baseUnit: v.baseUnit,
                buyUnit: v.buyUnit || null,
                buyFactor,

@@ -3,6 +3,7 @@ import type { CollectionConfig } from 'payload'
 
 import { Inventories } from './inventories/collection'
 import { Recipes } from './recipes/collection'
+import { StockGroups } from './stock-groups/collection'
 import { StockItems } from './stock-items/collection'
 import { StockLevels } from './stock-levels/collection'
 import { StockLocations } from './stock-locations/collection'
@@ -12,6 +13,7 @@ import { StockTransfers } from './stock-transfers/collection'
 
 export const inventoryCollections: CollectionConfig[] = [
      Inventories,
+     StockGroups,
      StockItems,
      StockLocations,
      Recipes,
@@ -28,6 +30,7 @@ export const inventoryCollections: CollectionConfig[] = [
  */
 export const inventoryTenantScoped = {
      inventories: {},
+     'stock-groups': {},
      'stock-items': {},
      'stock-locations': {},
      recipes: {},
@@ -40,6 +43,7 @@ export const inventoryTenantScoped = {
 export {
      Inventories,
      Recipes,
+     StockGroups,
      StockItems,
      StockLevels,
      StockLocations,

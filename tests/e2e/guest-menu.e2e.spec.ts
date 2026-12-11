@@ -27,10 +27,12 @@ const tableUrl = `/r/${testRestaurant.slug}/t/T01?k=e2ekey01`
 
 /** The business day the served order was filed in (read from the Sales summary) */
 let orderDay = ''
+/** The test restaurant */
+let orgId = 0
 
 test.beforeAll(async () => {
      await resetTestOwner()
-     const orgId = await createTestRestaurant()
+     orgId = await createTestRestaurant()
      const payload = await getPayload({ config })
      const category = await payload.create({
           collection: 'categories',
@@ -778,4 +780,58 @@ test('an old or wrong code gets a friendly message, not a 404', async ({ page })
 test('an unknown restaurant is a 404', async ({ page }) => {
      const response = await page.goto('/r/no-such-restaurant-xyz/t/T01?k=e2ekey01')
      expect(response?.status()).toBe(404)
+})
+
+test('the category chips: the tapped category is filled, and it follows the scroll', async ({
+     page,
+}) => {
+     // A second category with enough dishes to scroll
+     const payload = await getPayload({ config })
+     const drinks = await payload.create({
+          collection: 'categories',
+          data: { tenant: orgId, name: { en: 'Drinks' } },
+          overrideAccess: true,
+     })
+     for (const name of ['Iced Coffee', 'Fresh Coconut', 'Lime Juice', 'Iced Tea', 'Soda']) {
+          await payload.create({
+               collection: 'products',
+               data: {
+                    tenant: orgId,
+                    category: drinks.id,
+                    name: { en: name },
+                    price: 2,
+                    status: 'active',
+               },
+               overrideAccess: true,
+          })
+     }
+     await page.setViewportSize({ width: 390, height: 600 })
+     await page.goto(tableUrl)
+     const chips = page.getByRole('navigation', { name: 'Menu categories' })
+     await expect(chips.getByRole('link', { name: 'Khmer Classics' })).toHaveAttribute(
+          'aria-current',
+          'true',
+     )
+     await chips.getByRole('link', { name: 'Drinks' }).click()
+     await expect(chips.getByRole('link', { name: 'Drinks' })).toHaveAttribute(
+          'aria-current',
+          'true',
+     )
+     await expect(chips.getByRole('link', { name: 'Khmer Classics' })).not.toHaveAttribute(
+          'aria-current',
+          'true',
+     )
+     // Still Drinks once the scroll has settled
+     await page.waitForTimeout(1200)
+     await expect(chips.getByRole('link', { name: 'Drinks' })).toHaveAttribute(
+          'aria-current',
+          'true',
+     )
+
+     // Back to the top: Khmer Classics again
+     await page.evaluate(() => window.scrollTo(0, 0))
+     await expect(chips.getByRole('link', { name: 'Khmer Classics' })).toHaveAttribute(
+          'aria-current',
+          'true',
+     )
 })

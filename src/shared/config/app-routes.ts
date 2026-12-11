@@ -98,6 +98,8 @@ export const APP_ROUTES = {
      inventoryProducts: '/inventory/products',
      /** Stock items (inventory module) */
      stockItems: '/inventory/items',
+     /** Stock groups: the restaurant's own groups of stock items (inventory module) */
+     stockGroups: '/inventory/groups',
      /** Stock locations (inventory module) */
      stockLocations: '/inventory/locations',
 } as const

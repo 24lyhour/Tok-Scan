@@ -102,7 +102,6 @@ beforeAll(async () => {
           data: {
                tenant: org.id,
                name: { en: 'Jasmine rice' },
-               group: 'dry_goods',
                baseUnit: 'g',
                buyFactor: 1,
                averageCost: 0.0012,

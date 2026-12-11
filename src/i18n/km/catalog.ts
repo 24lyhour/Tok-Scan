@@ -268,6 +268,9 @@ export const catalog: CatalogContent = {
                other: 'រូបថត {count} មិនមានក្នុងឯកសារ — មុខម្ហូបទាំងនោះនឹងគ្មានរូបថត',
           },
           addingPhotos: 'កំពុងបន្ថែមរូបថត… {done} / {total}',
+          photosForExisting: { other: 'ម្ហូប {count} ដែលមានក្នុងម៉ឺនុយរួចហើយ នឹងទទួលបានរូបថត' },
+          addPhotos: { other: 'បន្ថែមរូបថត {count}' },
+          photosAdded: { other: 'បានបន្ថែមរូបថត {count}' },
           photosFailed: {
                other: 'មិនអាចបន្ថែមរូបថត {count} បានទេ (JPG, PNG ឬ WebP មិនលើស 2 MB)។ សូមបន្ថែមវានៅលើមុខម្ហូប។',
           },
