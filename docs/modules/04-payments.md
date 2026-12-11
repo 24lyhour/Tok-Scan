@@ -27,21 +27,25 @@ p.19 (Payments). Decisions taken with the product owner on 2026-12-07 are marked
    Mobile**, "Waiting for payment… please don't pay twice", and **Change method**.
    ABA's **website** guideline, followed as written (decided 2026-12-10, after the ABA PAY deeplink
    opened from the guest's browser showed "Invalid QR" while the same QR scanned paid):
-   - **Guest bill / cart (`flow: web`)**: Pay saves the payment and signs the purchase on the server
-     (`payment_option = abapay_khqr`, `continue_success_url` = the guest's bill, `return_url` = the
-     callback) — the hash leaves the server, never the key. The guest's browser sends it through
-     **ABA's JS plugin** (`checkout.payway.com.kh/plugins/checkout2-0.js`, ABA's published script;
-     sandbox or live comes from the form's address): ABA's window opens over the bill — a bottom
-     sheet on a phone (it opens ABA Mobile itself), a popup with ABA's QR on a computer. tok-scan
-     opens no app link of its own. The bill shows "Paying with ABA KHQR" (no QR), **Pay with ABA
-     KHQR** to open ABA's window again (the old payment is given up at ABA first, a new `tran_id`
-     signed) and **Change method**;
-   - **POS / customer display (`flow: qr`)**: the server asks ABA (`abapay_khqr_deeplink`) and draws
-     the QR from `qr_string`, as ABA's POS guideline asks (no hosted page). The local fake bank
-     (`ABA_FAKE=1`) uses this flow for guests too;
-   - a web payment ABA never received (the guest closed the window before sending) has nothing to
-     close: Change method / Pay again just cancel it; it runs out like an unpaid one;
-   - sandbox: test with ABA's test app / simulator only, never with the production ABA app.
+     - **Guest bill / cart (`flow: web`)**: Pay saves the payment and signs the purchase on the server
+       (`payment_option = abapay_khqr`, `continue_success_url` = the guest's bill, `return_url` = the
+       callback) — the hash leaves the server, never the key. The guest's browser sends it through
+       **ABA's JS plugin** (`checkout.payway.com.kh/plugins/checkout2-0.js`, ABA's published script;
+       sandbox or live comes from the form's address): ABA's window opens over the bill — a bottom
+       sheet on a phone (it opens ABA Mobile itself), a popup with ABA's QR on a computer. tok-scan
+       opens no app link of its own. The bill shows "Paying with ABA KHQR" (no QR), **Pay with ABA
+       KHQR** to open ABA's window again (the old payment is given up at ABA first, a new `tran_id`
+       signed) and **Change method**;
+     - **POS / customer display / counter QR (`flow: qr`)**: the server asks ABA's **QR Payment API**
+       (`generate-qr`, JSON, `payment_option = abapay_khqr`, `qr_image_template = template3_color`,
+       hash order confirmed by ABA — decided 2026-12-11: two ABA flows, not one) and draws the QR from
+       `qrString` exactly, as ABA's POS guideline asks (no hosted page). It needs QR-on-API on the
+       merchant profile and the domain whitelisted; if ABA refuses, the server falls back to the
+       Purchase API (`abapay_khqr_deeplink`, `qr_string`) and logs why. The local fake bank
+       (`ABA_FAKE=1`) uses this flow for guests too;
+     - a web payment ABA never received (the guest closed the window before sending) has nothing to
+       close: Change method / Pay again just cancel it; it runs out like an unpaid one;
+     - sandbox: test with ABA's test app / simulator only, never with the production ABA app.
 4. **Paid only after the bank says so (guide p.6):** tok-scan asks ABA (Check transaction) when
    ABA calls back **and** every few seconds while the guest's screen waits. Only ABA's answer
    "approved, this amount, USD" counts. The callback's own body is never trusted.
@@ -95,12 +99,33 @@ Owner / admin only (`canSetUp`), in their own browser (never a staff device).
        member takes it).
        The server checks too: `takePayment` / `startCounterQr` refuse a method off for the POS,
        `requestBill` one not offered to guests (`methodOff`).
-6. **Exchange rate** (decided 2026-12-09: the rate moves, so it is set here, not only at setup):
-   this branch's KHR per 1 USD (`outlets.currency.exchangeRate`, 1,000–10,000, `rateRange`), with
-   a live "$10.00 ≈ KHR …" example; a rate typed but not saved stays on the device. New bills, the
-   POS (ticket, Take payment, change), the customer display and Riel prices use it at once, shown
-   as "≈ KHR 44,000 @ 4,000"; paid invoices keep the rate they were paid at.
-   Code: `src/modules/payment-methods/exchange-rate/`.
+6. **Settings → Rates & taxes** (`/settings/rates`, its own tab next to Payments, decided
+   2026-12-11) holds the two below; Payments keeps ABA PayWay and the payment methods.
+   **Taxes & charges:** VAT and the service charge of this branch (`outlets.taxes`) — each switched
+   on / off at once and its % changed (0–100, `percentRange`), with a live $10.00 example. New
+   orders use them; orders already placed keep their amounts. Takeaway pays no service charge.
+   **Exchange rate** (decided 2026-12-09: the rate moves, so it is set here; 2026-12-11: a list
+   with scheduling, and an Automatic option):
+   - **A list per branch** (`exchange-rates`: rate 1,000–10,000, `activeFrom`, source `manual` /
+     `market`). The rate in use = the row with the latest `activeFrom` that has started. No new
+     rate → the last one stays in use. Owner / admin: **Add rate** (now, or **on a date**: from
+     00:00 that day in Phnom Penh, tomorrow or later → "Scheduled"), **Use today** (an earlier or
+     scheduled rate in use from now on), **Edit** (the number; a scheduled one may move day),
+     **Delete** (the one before is in use again; the last rate that started can't go: `lastRate`).
+   - **Where it's read:** `exchangeRateNow(payload, outlet)` — new bills, Take payment, the cash
+     drawer, the guest bill, the guest menu and Menu Riel prices. A scheduled rate is used from
+     00:00 exactly. The number is also copied to `outlets.currency.exchangeRate` on every change
+     and by the daily job (previews still read it). Paid invoices keep the rate they were paid at.
+   - **Automatic (daily)** (`outlets.currency.rateMode`): the market rate from ExchangeRate-API
+     (`open.er-api.com/v6/latest/USD`, no key, daily; NBC's site refuses automated reads), rounded
+     to the nearest 1 / 10 / 50 / 100 (default 100) plus an adjustment of ±500. A `market` row is
+     added only when the resulting rate changes. Source down → the last rate stays (card says so;
+     no market rate yet → `rateSource`). The credit "Rates By Exchange Rate API" is shown (their
+     terms). A rate added by hand on Automatic is in use until the next daily update changes it.
+   - **Daily job:** `GET /cron/exchange-rate` (vercel.json, 17:05 UTC = 00:05 Phnom Penh), only
+     with `Authorization: Bearer $CRON_SECRET`: copies started rates to the branches, then
+     Automatic branches get today's market rate. By hand: `yarn rate:refresh`.
+   Code: `src/modules/payment-methods/exchange-rate/`, `server/rates.ts`, `server/market-rate.ts`.
 
 ## 3. The checkout (`checkout-payments`)
 

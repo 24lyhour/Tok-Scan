@@ -18,8 +18,12 @@ import {
      checkHashText,
      purchaseFields,
      purchaseHashText,
+     qrBody,
+     qrFields,
+     qrHashText,
      readCheck,
      readPurchase,
+     readQr,
 } from '../logic/aba'
 import { abaFakeMode, fakeCheck, fakeClose, fakePurchase } from './aba-fake'
 import { decryptSecret } from './secret'
@@ -48,7 +52,7 @@ const TIMEOUT_MS = 15_000
  */
 function logAba(
      account: AbaAccount,
-     call: 'purchase' | 'check' | 'close',
+     call: 'purchase' | 'qr' | 'check' | 'close',
      tranId: string,
      started: number,
      answer: { failed: boolean } & Record<string, unknown>,
@@ -191,6 +195,69 @@ export async function createAbaPurchase(
      } catch (error) {
           const message = errorText(error)
           logAba(account, 'purchase', input.tranId, started, {
+               ...asked,
+               http: null,
+               failed: true,
+               message,
+          })
+          return { ok: false, message }
+     }
+}
+
+/**
+ * A KHQR from ABA's QR Payment API (`generate-qr`, ABA's POS flow): the POS, customer display and
+ * counter QR — the guest scans it with any bank app. Needs QR-on-API on the merchant profile and
+ * the domain whitelisted; refused otherwise (the caller falls back to the Purchase API).
+ */
+export async function createAbaQr(
+     account: AbaAccount,
+     input: {
+          tranId: string
+          amountUsd: number
+          items: { name: string; quantity: number; price: number }[]
+          callbackUrl: string
+          customFields?: Record<string, string>
+     },
+     now = new Date(),
+): Promise<AbaPurchaseResult> {
+     if (abaFakeMode()) return fakePurchase(input.tranId, input.amountUsd)
+     const fields = qrFields({
+          reqTime: abaReqTime(now),
+          merchantId: account.merchantId,
+          minutes: ONLINE_PAYMENT_MINUTES,
+          ...input,
+     })
+     const body = qrBody(fields, abaHash(qrHashText(fields), account.apiKey))
+     const started = Date.now()
+     const asked = {
+          amount: fields.amount,
+          lifetimeMinutes: Number(fields.lifetime),
+          api: 'generate-qr',
+     }
+     try {
+          const response = await fetch(baseOf(account) + ABA_PATHS.generateQr, {
+               method: 'POST',
+               headers: { 'Content-Type': 'application/json' },
+               body: JSON.stringify(body),
+               signal: AbortSignal.timeout(TIMEOUT_MS),
+               cache: 'no-store',
+          })
+          const answer = await readBody(response)
+          const result: AbaPurchaseResult = response.ok
+               ? readQr(answer)
+               : { ok: false, message: `${response.status} · ${abaMessage(answer)}` }
+          logAba(account, 'qr', input.tranId, started, {
+               ...asked,
+               http: response.status,
+               failed: !result.ok,
+               ...(result.ok
+                    ? { qr: true, abaAppLink: appLinkTarget(result.deeplink) }
+                    : { message: result.message }),
+          })
+          return result
+     } catch (error) {
+          const message = errorText(error)
+          logAba(account, 'qr', input.tranId, started, {
                ...asked,
                http: null,
                failed: true,

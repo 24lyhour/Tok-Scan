@@ -11,7 +11,14 @@ import {
 
 import { SHIFT_MODES } from '../../shifts/logic'
 import { shiftsField } from '../../shifts/fields'
-import { OUTLET_DEFAULTS, OUTLET_LIMITS, WEEKDAYS } from './constants'
+import {
+     OUTLET_DEFAULTS,
+     OUTLET_LIMITS,
+     RATE_ADJUST_LIMIT,
+     RATE_DEFAULTS,
+     RATE_MODES,
+     WEEKDAYS,
+} from './constants'
 
 const percent = (name: string, defaultValue: number) =>
      ({ name, type: 'number', defaultValue, min: 0, max: 100 }) as const
@@ -26,12 +33,15 @@ const percent = (name: string, defaultValue: number) =>
  * transaction as the delete.
  */
 const deleteBranchPrices: CollectionBeforeDeleteHook = async ({ id, req }) => {
-     await req.payload.delete({
-          collection: 'outlet-product-overrides',
-          where: { outlet: { equals: id } },
-          overrideAccess: true,
-          req,
-     })
+     // Its prices per branch and its exchange rates (Settings → Payments) go with it
+     for (const collection of ['outlet-product-overrides', 'exchange-rates'] as const) {
+          await req.payload.delete({
+               collection,
+               where: { outlet: { equals: id } },
+               overrideAccess: true,
+               req,
+          })
+     }
 }
 
 export const Outlets: CollectionConfig = {
@@ -87,7 +97,40 @@ export const Outlets: CollectionConfig = {
                          type: 'number',
                          defaultValue: OUTLET_DEFAULTS.exchangeRate,
                          min: 1,
-                         admin: { description: 'KHR per 1 USD' },
+                         admin: { description: 'KHR per 1 USD — the rate in use' },
+                    },
+                    {
+                         // Automatic: the daily job (cron/exchange-rate) sets exchangeRate from the
+                         // market rate, rounded and adjusted. Manual: typed in Settings → Payments
+                         name: 'rateMode',
+                         type: 'select',
+                         defaultValue: RATE_DEFAULTS.mode,
+                         options: [...RATE_MODES],
+                    },
+                    {
+                         name: 'rateRounding',
+                         type: 'number',
+                         defaultValue: RATE_DEFAULTS.rounding,
+                         min: 1,
+                         admin: { description: 'Automatic: round to the nearest … KHR' },
+                    },
+                    {
+                         name: 'rateAdjust',
+                         type: 'number',
+                         defaultValue: RATE_DEFAULTS.adjust,
+                         min: -RATE_ADJUST_LIMIT,
+                         max: RATE_ADJUST_LIMIT,
+                         admin: { description: 'Automatic: KHR added after rounding (may be < 0)' },
+                    },
+                    {
+                         name: 'marketRate',
+                         type: 'number',
+                         admin: { readOnly: true, description: 'Last market rate fetched' },
+                    },
+                    {
+                         name: 'marketRateAt',
+                         type: 'date',
+                         admin: { readOnly: true, description: 'When the source published it' },
                     },
                ],
           },

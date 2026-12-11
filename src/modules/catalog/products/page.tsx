@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 
 import { TranslationsProvider } from '@/i18n/provider'
 import { getTranslations } from '@/i18n/server'
-import { OUTLET_DEFAULTS } from '@/modules/tenancy/rules'
+import { exchangeRateNow } from '@/modules/payment-methods'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { MediaLibrary } from '@/modules/media'
 
@@ -31,9 +31,7 @@ export async function ProductsPage({ searchParams }: { searchParams: SearchParam
                          query={query}
                          base={APP_ROUTES.menuProducts}
                          canEdit={canEdit}
-                         exchangeRate={
-                              outlet.currency?.exchangeRate ?? OUTLET_DEFAULTS.exchangeRate
-                         }
+                         exchangeRate={await exchangeRateNow(payload, outlet)}
                     />
                </MediaLibrary>
           </TranslationsProvider>

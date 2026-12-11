@@ -178,7 +178,7 @@ export const catalog = {
           addTitle: 'Add Products',
           editTitle: 'Edit dish',
           photo: 'Photo',
-          photoHint: 'JPG, PNG or WebP · 1200 × 900 · max 2 MB',
+          photoHint: 'JPG, PNG or WebP · 1200 × 900 · max 10 MB',
           choosePhoto: 'Choose photo',
           replacePhoto: 'Replace photo',
           removePhoto: 'Remove photo',
@@ -306,8 +306,8 @@ export const catalog = {
           addPhotos: { one: 'Add {count} photo', other: 'Add {count} photos' } as PluralForms,
           photosAdded: { one: '{count} photo added', other: '{count} photos added' } as PluralForms,
           photosFailed: {
-               one: '{count} photo could not be added (JPG, PNG or WebP up to 2 MB). Add it on the dish.',
-               other: '{count} photos could not be added (JPG, PNG or WebP up to 2 MB). Add them on the dishes.',
+               one: '{count} photo could not be added (JPG, PNG or WebP up to 10 MB). Add it on the dish.',
+               other: '{count} photos could not be added (JPG, PNG or WebP up to 10 MB). Add them on the dishes.',
           } as PluralForms,
           another: 'Choose another file',
           fileErrors: {
@@ -357,7 +357,7 @@ export const catalog = {
           optionsInvalid:
                'Each option group needs a name and at least one choice; extra prices can’t be negative.',
           photoType: 'Use a JPG, PNG or WebP image.',
-          photoSize: 'The photo must be 2 MB or smaller.',
+          photoSize: 'The photo must be 10 MB or smaller.',
           categoryInvalid: 'Choose one of your categories.',
           categoryInUse: 'This category still has dishes. Move or delete them first.',
           menuLimit: 'Your plan includes 3 menus. Upgrade to Growth for more.',

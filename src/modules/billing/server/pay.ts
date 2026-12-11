@@ -2,6 +2,7 @@ import 'server-only'
 
 import { randomBytes } from 'node:crypto'
 
+import { exchangeRateNow } from '@/modules/payment-methods'
 import { endPaidVisit } from '@/modules/ordering'
 import type { OrgContext } from '@/modules/tenancy'
 import type { TableSession } from '@/payload-types'
@@ -79,7 +80,7 @@ export async function payBill(
      const parts = payment.parts ?? []
      const last = parts.length ? splitRemaining(totals.total, parts) : totals.total
      if (last === null) return { ok: false, error: 'amountInvalid' }
-     const rate = outlet.currency?.exchangeRate ?? 0
+     const rate = await exchangeRateNow(payload, outlet)
      const cash = payment.method === 'cash'
      // No rate set: Riel can't be taken
      if (cash && payment.receivedKhr > 0 && rate <= 0) return { ok: false, error: 'amountInvalid' }

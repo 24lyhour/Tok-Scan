@@ -5,6 +5,7 @@ import { type DragEvent, useEffect, useRef, useState } from 'react'
 
 import { useTranslations } from '@/i18n/client'
 import { MediaLibraryModal, useMediaLibrary } from '@/shared/components/media-library'
+import { shrinkImage } from '@/shared/lib/shrink-image'
 import { cn } from '@/shared/lib/utils'
 
 import { Field } from './field'
@@ -41,6 +42,7 @@ export function ImageInput({
      onPick,
      labels,
      libraryName,
+     maxBytes = 2 * 1024 * 1024,
 }: {
      id: string
      /** `form.fieldProps(name, { hint: true })` — gives the input its name and error wiring */
@@ -62,6 +64,8 @@ export function ImageInput({
      labels: { choose: string; replace: string; remove: string }
      /** Hidden field for a photo picked from the media library, e.g. "photoId" */
      libraryName?: string
+     /** The server's limit: a bigger photo (up to 10 MB) is made smaller in the browser first */
+     maxBytes?: number
 }) {
      const fileRef = useRef<HTMLInputElement>(null)
      const [preview, setPreview] = useState<string | null>(currentUrl)
@@ -69,6 +73,8 @@ export function ImageInput({
      const [chosen, setChosen] = useState<number | null>(null)
      const [dragging, setDragging] = useState(false)
      const [libraryOpen, setLibraryOpen] = useState(false)
+     const [pickError, setPickError] = useState<string | null>(null)
+     const [shrinking, setShrinking] = useState(false)
      const library = useMediaLibrary()
      const text = useTranslations('common').m.mediaLibrary
      const useLibrary = Boolean(library && libraryName)
@@ -81,8 +87,31 @@ export function ImageInput({
           [preview],
      )
 
-     const pickFile = (file: File | undefined) => {
-          setPreview(file ? URL.createObjectURL(file) : currentUrl)
+     /**
+      * A file chosen or dropped: made smaller in the browser if it's big (a 10 MB phone photo → a
+      * sharp photo under the limit), then put in the form's file input, as if it had been chosen.
+      */
+     const pickFile = async (file: File | undefined) => {
+          setPickError(null)
+          if (!file || !fileRef.current) {
+               setPreview(currentUrl)
+               return
+          }
+          setShrinking(true)
+          const shrunk = await shrinkImage(file, {
+               maxBytes,
+               types: accept.split(',').map((t) => t.trim()),
+          })
+          setShrinking(false)
+          if (!shrunk.ok) {
+               fileRef.current.value = ''
+               setPickError(shrunk.error === 'type' ? text.errors.photoType : text.errors.photoSize)
+               return
+          }
+          const files = new DataTransfer()
+          files.items.add(shrunk.file)
+          fileRef.current.files = files.files
+          setPreview(URL.createObjectURL(shrunk.file))
           setRemoved(false)
           setChosen(null)
           onPick?.()
@@ -102,16 +131,11 @@ export function ImageInput({
           e.preventDefault()
           setDragging(false)
           const file = e.dataTransfer.files[0]
-          if (!file || !fileRef.current) return
-          // Put the dropped file in the form's file input, as if it had been chosen
-          const files = new DataTransfer()
-          files.items.add(file)
-          fileRef.current.files = files.files
-          pickFile(file)
+          if (file) void pickFile(file)
      }
 
      return (
-          <Field id={id} label={label} hint={hint} error={error}>
+          <Field id={id} label={label} hint={hint} error={error ?? pickError ?? undefined}>
                <div className="relative">
                     <button
                          type="button"
@@ -123,6 +147,8 @@ export function ImageInput({
                          onDragLeave={() => setDragging(false)}
                          onDrop={onDrop}
                          aria-label={preview ? labels.replace : labels.choose}
+                         aria-busy={shrinking || undefined}
+                         disabled={shrinking}
                          title={preview ? labels.replace : labels.choose}
                          style={{ height }}
                          className={cn(
@@ -181,7 +207,7 @@ export function ImageInput({
                          accept={accept}
                          tabIndex={-1}
                          className="sr-only"
-                         onChange={(e) => pickFile(e.target.files?.[0])}
+                         onChange={(e) => void pickFile(e.target.files?.[0])}
                     />
                     {removed && <input type="hidden" name={removeName} value="on" />}
                     {chosen !== null && libraryName && (

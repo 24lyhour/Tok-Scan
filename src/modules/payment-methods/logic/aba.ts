@@ -11,6 +11,8 @@ export const ABA_BASE = {
 
 export const ABA_PATHS = {
      purchase: '/api/payment-gateway/v1/payments/purchase',
+     /** QR Payment API (QR-on-API, enabled per merchant): the POS / customer display's QR */
+     generateQr: '/api/payment-gateway/v1/payments/generate-qr',
      /** Real time, last 7 days, 600 / s — not transaction-detail (10 / min, not real time) */
      check: '/api/payment-gateway/v1/payments/check-transaction-2',
      /** After it, the QR takes no payment (a late one is rejected; no callback) */
@@ -105,6 +107,19 @@ export const checkHashText = (reqTime: string, merchantId: string, tranId: strin
 
 const b64 = (text: string) => Buffer.from(text, 'utf8').toString('base64')
 
+/** `items`: description only (ABA doesn't price from it), at most 50 lines, Base64 JSON */
+const itemsField = (items: { name: string; quantity: number; price: number }[]) =>
+     items.length
+          ? b64(
+                 asciiJson(
+                      items.slice(0, 50).map((item) => ({
+                           ...item,
+                           price: Math.round(item.price * 100) / 100,
+                      })),
+                 ),
+            )
+          : ''
+
 /**
  * JSON as ABA's PHP sample makes it (`json_encode`): every non-ASCII letter written as \uXXXX, so
  * a Khmer or Chinese item / branch name reads the same in ABA Mobile whatever text decoding it uses
@@ -152,17 +167,7 @@ export function purchaseFields(input: {
           merchant_id: input.merchantId,
           tran_id: input.tranId,
           amount: abaAmount(input.amountUsd),
-          // Description only (ABA doesn't price from it), at most 50 lines
-          items: input.items.length
-               ? b64(
-                      asciiJson(
-                           input.items.slice(0, 50).map((item) => ({
-                                ...item,
-                                price: Math.round(item.price * 100) / 100,
-                           })),
-                      ),
-                 )
-               : '',
+          items: itemsField(input.items),
           shipping: '',
           firstname: '',
           lastname: '',
@@ -193,6 +198,123 @@ export function purchaseFields(input: {
           google_pay_token: '',
           skip_success_page: '',
      }
+}
+
+/**
+ * The QR Payment API's request (`generate-qr`, ABA's POS flow — decided 2026-12-11: the POS,
+ * customer display and counter QR use it; the guest's own phone uses the Purchase API). JSON;
+ * `amount` and `lifetime` are numbers in the body and their plain text in the hash.
+ */
+export type AbaQrFields = {
+     req_time: string
+     merchant_id: string
+     tran_id: string
+     amount: string
+     items: string
+     first_name: string
+     last_name: string
+     email: string
+     phone: string
+     purchase_type: string
+     payment_option: string
+     callback_url: string
+     return_deeplink: string
+     currency: string
+     custom_fields: string
+     return_params: string
+     payout: string
+     lifetime: string
+     qr_image_template: string
+}
+
+/** The order ABA signs a generate-qr request in (confirmed by ABA, 2026-12-11) */
+export const ABA_QR_HASH_ORDER: readonly (keyof AbaQrFields)[] = [
+     'req_time',
+     'merchant_id',
+     'tran_id',
+     'amount',
+     'items',
+     'first_name',
+     'last_name',
+     'email',
+     'phone',
+     'purchase_type',
+     'payment_option',
+     'callback_url',
+     'return_deeplink',
+     'currency',
+     'custom_fields',
+     'return_params',
+     'payout',
+     'lifetime',
+     'qr_image_template',
+]
+
+/** ABA's QR image template (one of template1 … template5_color; tok-scan draws `qrString` itself) */
+export const ABA_QR_TEMPLATE = 'template3_color'
+
+/** The fewest minutes ABA lets a QR live */
+const ABA_QR_MIN_MINUTES = 3
+
+/** A KHQR for the POS / customer display: USD, `abapay_khqr` (any Bakong bank app), `minutes` long */
+export function qrFields(input: {
+     reqTime: string
+     merchantId: string
+     tranId: string
+     amountUsd: number
+     items: { name: string; quantity: number; price: number }[]
+     callbackUrl: string
+     minutes: number
+     customFields?: Record<string, string>
+}): AbaQrFields {
+     return {
+          req_time: input.reqTime,
+          merchant_id: input.merchantId,
+          tran_id: input.tranId,
+          // A plain number (13, 6.5): the JSON body's number and the hash's text agree
+          amount: String(Math.round(input.amountUsd * 100) / 100),
+          items: itemsField(input.items),
+          first_name: '',
+          last_name: '',
+          email: '',
+          phone: '',
+          purchase_type: 'purchase',
+          payment_option: 'abapay_khqr',
+          callback_url: b64(input.callbackUrl),
+          return_deeplink: '',
+          currency: 'USD',
+          custom_fields: input.customFields ? b64(asciiJson(input.customFields)) : '',
+          return_params: '',
+          payout: '',
+          lifetime: String(Math.max(ABA_QR_MIN_MINUTES, Math.round(input.minutes))),
+          qr_image_template: ABA_QR_TEMPLATE,
+     }
+}
+
+/** The text a generate-qr request signs (unused fields are empty: they add nothing) */
+export const qrHashText = (f: AbaQrFields) => ABA_QR_HASH_ORDER.map((k) => f[k]).join('')
+
+/** The JSON body: only the fields used (ABA: omit, never null); amount and lifetime as numbers */
+export function qrBody(f: AbaQrFields, hash: string): Record<string, string | number> {
+     const body: Record<string, string | number> = {}
+     for (const k of ABA_QR_HASH_ORDER) {
+          if (f[k] === '') continue
+          body[k] = k === 'amount' || k === 'lifetime' ? Number(f[k]) : f[k]
+     }
+     body.hash = hash
+     return body
+}
+
+/** Reads the generate-qr answer: the KHQR text (exactly as returned) and the ABA app link */
+export function readQr(body: unknown): AbaPurchaseResult {
+     const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>
+     const status = b.status as Record<string, unknown> | undefined
+     const code = status?.code
+     const qrString = text(b.qrString) || text(b.qr_string)
+     if (!qrString || (code !== undefined && String(code) !== '0')) {
+          return { ok: false, message: abaMessage(body) }
+     }
+     return { ok: true, qrString, deeplink: text(b.abapay_deeplink), checkoutUrl: null }
 }
 
 /** What the guest's browser sends ABA through its checkout plugin: the address and the signed fields */

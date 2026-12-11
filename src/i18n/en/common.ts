@@ -54,10 +54,10 @@ export const common = {
           noResults: 'No photos match.',
           loadMore: 'Load more',
           use: 'Use this photo',
-          hint: 'JPG, PNG or WebP · max 2 MB · double-click a photo to use it',
+          hint: 'JPG, PNG or WebP · max 10 MB · double-click a photo to use it',
           errors: {
                photoType: 'Use a JPG, PNG or WebP image.',
-               photoSize: 'The image must be 2 MB or smaller.',
+               photoSize: 'The image must be 10 MB or smaller.',
                generic: 'Something went wrong. Please try again.',
           },
      },

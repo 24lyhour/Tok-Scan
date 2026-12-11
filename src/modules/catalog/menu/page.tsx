@@ -5,6 +5,7 @@ import { getTranslations } from '@/i18n/server'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { MediaLibrary } from '@/modules/media'
 
+import { exchangeRateNow } from '@/modules/payment-methods'
 import { getPublicOrigin } from '@/modules/tenancy'
 import { buildTableQrUrl } from '@/modules/tables/rules'
 
@@ -42,7 +43,7 @@ export async function MenuPage({ searchParams }: { searchParams: SearchParams })
                          query={query}
                          base={APP_ROUTES.menu}
                          canEdit={canEdit}
-                         exchangeRate={outlet.currency?.exchangeRate ?? 4100}
+                         exchangeRate={await exchangeRateNow(payload, outlet)}
                          design={{ href: APP_ROUTES.menuDesign, label: design.open }}
                          tables={tables}
                          outletName={outlet.name}

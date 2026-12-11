@@ -20,6 +20,18 @@ export const PAYMENT_METHODS_ERROR_CODES = [
      'keepPosMethod',
      /** Exchange rate: KHR per 1 USD between 1,000 and 10,000 */
      'rateRange',
+     /** Automatic rate: rounding is not one we offer (1, 10, 50, 100) */
+     'roundingInvalid',
+     /** Automatic rate: adjustment beyond ±500 Riel */
+     'adjustRange',
+     /** Automatic rate: the market rate couldn't be fetched, and none was fetched before */
+     'rateSource',
+     /** Exchange rates: the last rate of a branch can't be deleted (one is always in use) */
+     'lastRate',
+     /** Exchange rates: a scheduled rate starts tomorrow or later */
+     'dateInvalid',
+     /** Taxes & charges: a % between 0 and 100 */
+     'percentRange',
 ] as const
 export type PaymentMethodsErrorCode = (typeof PAYMENT_METHODS_ERROR_CODES)[number]
 

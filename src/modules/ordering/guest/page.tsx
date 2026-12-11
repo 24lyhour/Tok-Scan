@@ -10,8 +10,7 @@ import {
      profileOf,
      todayAtRestaurant,
 } from '@/modules/templates'
-import { abaIsOn, guestChoices, guestPaymentsOf } from '@/modules/payment-methods'
-import { OUTLET_DEFAULTS } from '@/modules/tenancy/rules'
+import { abaIsOn, exchangeRateNow, guestChoices, guestPaymentsOf } from '@/modules/payment-methods'
 import { interpolate } from '@/shared/i18n/format'
 import { getLocaleConfig } from '@/shared/i18n/locales'
 
@@ -142,8 +141,7 @@ export async function GuestTablePage({
                               khrRate={
                                    organization.menuShowKhr === false
                                         ? null
-                                        : (outlet.currency?.exchangeRate ??
-                                          OUTLET_DEFAULTS.exchangeRate)
+                                        : await exchangeRateNow(payload, outlet)
                               }
                               renderAdd={(dish) => <AddToCart dish={dish} />}
                          />

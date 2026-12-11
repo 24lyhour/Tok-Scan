@@ -3,6 +3,8 @@ import Link from 'next/link'
 
 import { cn } from '@/shared/lib/utils'
 
+import { ScrollCurrentTab } from './scroll-current-tab'
+
 export type PageTab = {
      id: string
      label: string
@@ -15,7 +17,8 @@ export type PageTab = {
 /**
  * The sections of one page, as links with an underline under the current one (Sales Reports:
  * Summary · Transactions · …; Settings: Profile · Guest menu · …). Each section has its own
- * address. Stays at the top while the page scrolls; scrolls sideways on phones.
+ * address. Stays at the top while the page scrolls; scrolls sideways on phones, with the current
+ * section brought into view.
  *
  *   <PageTabs label="Report" active="summary" tabs={[{ id, label, href, icon }]} />
  */
@@ -72,6 +75,7 @@ export function PageTabs({
                          </Link>
                     )
                })}
+               <ScrollCurrentTab />
           </nav>
      )
 }

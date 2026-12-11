@@ -5,6 +5,7 @@ import { type DragEvent, useCallback, useEffect, useRef, useState } from 'react'
 
 import { useTranslations } from '@/i18n/client'
 import { ModalBody, ModalFooter, TokScanModal } from '@/shared/components/tok-scan-modal'
+import { shrinkImage } from '@/shared/lib/shrink-image'
 import { cn } from '@/shared/lib/utils'
 
 import { type MediaItem, useMediaLibrary } from './context'
@@ -25,7 +26,7 @@ export function MediaLibraryModal({
      onOpenChange: (open: boolean) => void
      onSelect: (item: MediaItem) => void
      accept?: string
-     /** Larger files are refused here, before uploading (the server checks again) */
+     /** The server's limit: bigger photos (up to 10 MB) are made smaller before uploading */
      maxBytes?: number
 }) {
      const source = useMediaLibrary()
@@ -70,13 +71,17 @@ export function MediaLibraryModal({
      const upload = async (file: File | undefined) => {
           if (!source || !file) return
           setError(null)
-          // Same rules as the server, checked first: no slow upload just to be refused
-          if (!accept.split(',').includes(file.type)) return setError(copy.errors.photoType)
-          if (file.size > maxBytes) return setError(copy.errors.photoSize)
           setUploading(true)
           try {
+               // Same rules as the server, checked first; a big photo (up to 10 MB) is made
+               // smaller here, so it fits the server's limit (and Vercel's 4.5 MB a request)
+               const shrunk = await shrinkImage(file, { maxBytes, types: accept.split(',') })
+               if (!shrunk.ok)
+                    return setError(
+                         shrunk.error === 'type' ? copy.errors.photoType : copy.errors.photoSize,
+                    )
                const data = new FormData()
-               data.set('file', file)
+               data.set('file', shrunk.file)
                const result = await source.upload(data)
                if (result.ok) {
                     setItems((prev) => [result.item, ...prev])

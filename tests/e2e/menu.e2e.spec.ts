@@ -5,6 +5,7 @@
 import { readFile } from 'node:fs/promises'
 
 import { expect, test } from '@playwright/test'
+import sharp from 'sharp'
 
 import { apiLogin } from '../helpers/api-login'
 import { createTestRestaurant, resetTestOwner, testOwner } from '../helpers/test-owner'
@@ -216,6 +217,42 @@ test('media library: upload a photo once, pick it for a product', async ({ page 
      await expect(library.getByRole('button', { name: 'fish amok' })).toBeVisible()
      await library.getByPlaceholder('Search photos').fill('noodle')
      await expect(library.getByText('No photos match.')).toBeVisible()
+
+     // A big phone photo (several MB, 3000 px): made smaller in the browser, then uploaded
+     const big = await sharp({
+          create: {
+               width: 3000,
+               height: 2000,
+               channels: 3,
+               background: '#808080',
+               noise: { type: 'gaussian', mean: 128, sigma: 40 },
+          },
+     })
+          .jpeg({ quality: 92 })
+          .toBuffer()
+     expect(big.length).toBeGreaterThan(2 * 1024 * 1024)
+     expect(big.length).toBeLessThan(10 * 1024 * 1024)
+     await library.getByPlaceholder('Search photos').fill('')
+     await library.getByLabel('Upload photo').setInputFiles({
+          name: 'phone-photo.jpg',
+          mimeType: 'image/jpeg',
+          buffer: big,
+     })
+     const uploaded = library.getByRole('button', { name: 'phone photo' })
+     await expect(uploaded).toHaveAttribute('aria-pressed', 'true', { timeout: 30_000 })
+     const width = await uploaded.locator('img').evaluate(async (img: HTMLImageElement) => {
+          await img.decode().catch(() => undefined)
+          return img.naturalWidth
+     })
+     expect(width).toBeLessThanOrEqual(2000)
+
+     // Over 10 MB: refused before anything is sent
+     await library.getByLabel('Upload photo').setInputFiles({
+          name: 'huge.jpg',
+          mimeType: 'image/jpeg',
+          buffer: Buffer.alloc(11 * 1024 * 1024, 1),
+     })
+     await expect(library.getByRole('alert')).toContainText('The image must be 10 MB or smaller.')
 })
 
 test('Export with photos is a .zip; importing it brings the photo onto the new dish', async ({

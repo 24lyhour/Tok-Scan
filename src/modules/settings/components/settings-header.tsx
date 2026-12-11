@@ -1,11 +1,11 @@
-import { BookOpen, ChefHat, Clock, CreditCard, Store, type LucideIcon } from 'lucide-react'
+import { BookOpen, ChefHat, Clock, CreditCard, Percent, Store, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import { getTranslations } from '@/i18n/server'
 import { PageTabs } from '@/shared/components/ui/page-tabs'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 
-const TABS = ['profile', 'menu', 'service', 'shifts', 'payments'] as const
+const TABS = ['profile', 'menu', 'service', 'shifts', 'payments', 'rates'] as const
 export type SettingsTab = (typeof TABS)[number]
 
 const HREF: Record<SettingsTab, string> = {
@@ -14,6 +14,7 @@ const HREF: Record<SettingsTab, string> = {
      service: APP_ROUTES.settingsService,
      shifts: APP_ROUTES.settingsShifts,
      payments: APP_ROUTES.settingsPayments,
+     rates: APP_ROUTES.settingsRates,
 }
 const ICON: Record<SettingsTab, LucideIcon> = {
      profile: Store,
@@ -21,6 +22,7 @@ const ICON: Record<SettingsTab, LucideIcon> = {
      service: ChefHat,
      shifts: Clock,
      payments: CreditCard,
+     rates: Percent,
 }
 
 /** Top of every Settings page: the section tabs, the page title and subtitle, an optional action. */

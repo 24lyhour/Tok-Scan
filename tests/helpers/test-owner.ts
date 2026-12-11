@@ -61,6 +61,7 @@ export async function removeOwner(email: string): Promise<void> {
                     'stock-items',
                     'stock-groups',
                     'checkout-payments',
+                    'exchange-rates',
                     'payment-methods',
                     'refunds',
                     'payments',

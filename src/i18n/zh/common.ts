@@ -49,10 +49,10 @@ export const common: CommonMessages = {
           noResults: '没有匹配的图片。',
           loadMore: '加载更多',
           use: '使用此图片',
-          hint: 'JPG、PNG 或 WebP · 最大 2 MB · 双击图片即可使用',
+          hint: 'JPG、PNG 或 WebP · 最大 10 MB · 双击图片即可使用',
           errors: {
                photoType: '请使用 JPG、PNG 或 WebP 图片。',
-               photoSize: '图片不能超过 2 MB。',
+               photoSize: '图片不能超过 10 MB。',
                generic: '出了点问题，请重试。',
           },
      },

@@ -2,6 +2,7 @@ import 'server-only'
 
 import type { Where } from 'payload'
 
+import { exchangeRateNow } from '@/modules/payment-methods'
 import { loadOutletOrders, type StaffOrder } from '@/modules/ordering'
 import { isEarlierVisit, startOfRestaurantDay } from '@/modules/ordering/rules'
 import type { OrgContext } from '@/modules/tenancy'
@@ -382,7 +383,7 @@ export async function loadPos(
           held,
           bill,
           freeTable,
-          rate: outlet.currency?.exchangeRate ?? 0,
+          rate: await exchangeRateNow(payload, outlet),
      }
 }
 

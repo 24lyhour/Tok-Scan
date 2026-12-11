@@ -7,7 +7,9 @@ import {
      type AbaWebCheckout,
      type CheckoutFlow,
      type CheckoutSource,
+     type AbaAccount,
      createAbaPurchase,
+     createAbaQr,
      loadAbaAccount,
      newAbaTranId,
      ONLINE_PAYMENT_MINUTES,
@@ -32,9 +34,30 @@ export type StartCheckoutResult =
      | { ok: false; error: BillingErrorCode }
 
 /**
- * Asks ABA PayWay for a KHQR code (and an ABA Mobile link) for what a visit has served and not paid
- * yet (Module 4 spec §1) — one flow for every screen that takes an ABA payment: the guest's bill
- * and the cashier's POS (`source`). While one is waiting, the same one is given back (never pay
+ * The QR flow's KHQR (POS, customer display, counter QR): ABA's QR Payment API (`generate-qr`, its
+ * POS flow — decided 2026-12-11). Should ABA refuse it (QR-on-API not on the merchant profile, the
+ * domain not whitelisted), the Purchase API's QR instead, so the cashier can still take the payment.
+ */
+async function askAbaForQr(
+     payload: Payload,
+     account: AbaAccount,
+     purchase: Parameters<typeof createAbaPurchase>[1],
+) {
+     const { returnUrl: _guestOnly, ...qr } = purchase
+     const answer = await createAbaQr(account, qr)
+     if (answer.ok) return answer
+     payload.logger.warn({
+          msg: 'ABA payment: generate-qr refused — falling back to the Purchase API',
+          reason: answer.message,
+     })
+     return createAbaPurchase(account, purchase)
+}
+
+/**
+ * Asks ABA PayWay for a payment for what a visit has served and not paid yet (Module 4 spec §1),
+ * for the screen that takes it (`source`) — two ABA flows (decided 2026-12-11): `qr` (POS,
+ * customer display, counter) → ABA's QR Payment API, tok-scan shows the KHQR; `web` (the guest's
+ * own phone) → the Purchase API through ABA's checkout window. While one is waiting, the same one is given back (never pay
  * twice). Saved first, so a second tap meanwhile finds it; the QR is added once ABA answers.
  * `flow` web (the guest's bill on ABA's website guideline): nothing is asked of ABA here — the
  * purchase is signed and the guest's browser sends it through ABA's checkout plugin; Pay again
@@ -129,7 +152,7 @@ export async function startCheckout(
           if (flow === 'web') {
                return { ok: true, checkout, web: signAbaWebCheckout(account, purchase) }
           }
-          const answer = await createAbaPurchase(account, purchase)
+          const answer = await askAbaForQr(payload, account, purchase)
           const saved = await payload.update({
                collection: 'checkout-payments',
                id: checkout.id,

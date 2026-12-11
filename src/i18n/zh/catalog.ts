@@ -159,7 +159,7 @@ export const catalog: CatalogContent = {
           addTitle: '添加菜品',
           editTitle: '编辑菜品',
           photo: '图片',
-          photoHint: 'JPG、PNG 或 WebP · 1200 × 900 · 最大 2 MB',
+          photoHint: 'JPG、PNG 或 WebP · 1200 × 900 · 最大 10 MB',
           choosePhoto: '选择图片',
           replacePhoto: '更换图片',
           removePhoto: '移除图片',
@@ -271,7 +271,7 @@ export const catalog: CatalogContent = {
           addPhotos: { other: '添加 {count} 张照片' },
           photosAdded: { other: '已添加 {count} 张照片' },
           photosFailed: {
-               other: '{count} 张照片无法添加（JPG、PNG 或 WebP，最大 2 MB）。请在菜品上添加。',
+               other: '{count} 张照片无法添加（JPG、PNG 或 WebP，最大 10 MB）。请在菜品上添加。',
           },
           another: '选择其他文件',
           fileErrors: {
@@ -320,7 +320,7 @@ export const catalog: CatalogContent = {
           prepInvalid: '请输入 1 到 180 之间的分钟数。',
           optionsInvalid: '每个选项组需要名称和至少一个选项；加价不能为负数。',
           photoType: '请使用 JPG、PNG 或 WebP 图片。',
-          photoSize: '图片不能超过 2 MB。',
+          photoSize: '图片不能超过 10 MB。',
           categoryInvalid: '请选择您自己的分类。',
           categoryInUse: '此分类下还有菜品，请先移动或删除。',
           menuLimit: '您的套餐包含 3 个菜单。升级到 Growth 可添加更多。',

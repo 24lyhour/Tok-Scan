@@ -92,6 +92,7 @@ export interface Config {
     'customer-displays': CustomerDisplay;
     'payment-methods': PaymentMethodSetting;
     'checkout-payments': CheckoutPayment;
+    'exchange-rates': ExchangeRate;
     inventories: Inventory;
     'stock-groups': StockGroup;
     'stock-items': StockItem;
@@ -133,6 +134,7 @@ export interface Config {
     'customer-displays': CustomerDisplaysSelect<false> | CustomerDisplaysSelect<true>;
     'payment-methods': PaymentMethodsSelect<false> | PaymentMethodsSelect<true>;
     'checkout-payments': CheckoutPaymentsSelect<false> | CheckoutPaymentsSelect<true>;
+    'exchange-rates': ExchangeRatesSelect<false> | ExchangeRatesSelect<true>;
     inventories: InventoriesSelect<false> | InventoriesSelect<true>;
     'stock-groups': StockGroupsSelect<false> | StockGroupsSelect<true>;
     'stock-items': StockItemsSelect<false> | StockItemsSelect<true>;
@@ -398,9 +400,26 @@ export interface Outlet {
     primary?: ('USD' | 'KHR') | null;
     secondary?: ('KHR' | 'USD') | null;
     /**
-     * KHR per 1 USD
+     * KHR per 1 USD — the rate in use
      */
     exchangeRate?: number | null;
+    rateMode?: ('manual' | 'auto') | null;
+    /**
+     * Automatic: round to the nearest … KHR
+     */
+    rateRounding?: number | null;
+    /**
+     * Automatic: KHR added after rounding (may be < 0)
+     */
+    rateAdjust?: number | null;
+    /**
+     * Last market rate fetched
+     */
+    marketRate?: number | null;
+    /**
+     * When the source published it
+     */
+    marketRateAt?: string | null;
   };
   /**
    * Calculation order: subtotal → discount → service → VAT → rounding
@@ -1025,6 +1044,24 @@ export interface CheckoutPayment {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "exchange-rates".
+ */
+export interface ExchangeRate {
+  id: number;
+  tenant?: (number | null) | Organization;
+  outlet: number | Outlet;
+  /**
+   * KHR per 1 USD
+   */
+  rate: number;
+  activeFrom: string;
+  source: 'manual' | 'market';
+  marketRate?: number | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "inventories".
  */
 export interface Inventory {
@@ -1328,6 +1365,10 @@ export interface PayloadLockedDocument {
         value: number | CheckoutPayment;
       } | null)
     | ({
+        relationTo: 'exchange-rates';
+        value: number | ExchangeRate;
+      } | null)
+    | ({
         relationTo: 'inventories';
         value: number | Inventory;
       } | null)
@@ -1581,6 +1622,11 @@ export interface OutletsSelect<T extends boolean = true> {
         primary?: T;
         secondary?: T;
         exchangeRate?: T;
+        rateMode?: T;
+        rateRounding?: T;
+        rateAdjust?: T;
+        marketRate?: T;
+        marketRateAt?: T;
       };
   taxes?:
     | T
@@ -2144,6 +2190,20 @@ export interface CheckoutPaymentsSelect<T extends boolean = true> {
   apv?: T;
   paidAt?: T;
   message?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "exchange-rates_select".
+ */
+export interface ExchangeRatesSelect<T extends boolean = true> {
+  tenant?: T;
+  outlet?: T;
+  rate?: T;
+  activeFrom?: T;
+  source?: T;
+  marketRate?: T;
   updatedAt?: T;
   createdAt?: T;
 }

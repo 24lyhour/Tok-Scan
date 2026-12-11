@@ -51,3 +51,23 @@ export function clockAtRestaurant(now = new Date()): { weekday: string; time: st
           parts.find((p) => p.type === type)?.value ?? ''
      return { weekday: part('weekday').toLowerCase(), time: `${part('hour')}:${part('minute')}` }
 }
+
+/** A day at the restaurant (Phnom Penh), as YYYY-MM-DD */
+export function dayAtRestaurant(now = new Date()): string {
+     return new Intl.DateTimeFormat('en-CA', {
+          timeZone: RESTAURANT_TIME_ZONE,
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+     }).format(now)
+}
+
+/** The day after (YYYY-MM-DD) */
+export function nextDay(day: string): string {
+     const d = new Date(`${day}T00:00:00Z`)
+     d.setUTCDate(d.getUTCDate() + 1)
+     return d.toISOString().slice(0, 10)
+}
+
+/** 00:00 of that day at the restaurant — Cambodia is UTC+7 all year (no summer time) */
+export const startOfRestaurantDay = (day: string): Date => new Date(`${day}T00:00:00+07:00`)

@@ -6,11 +6,8 @@ import { getTranslations } from '@/i18n/server'
 import { SettingsHeader } from '@/modules/settings'
 import { SettingsSection } from '@/modules/settings/rules'
 import { getOrgContext, getPublicOrigin } from '@/modules/tenancy'
-import { OUTLET_DEFAULTS } from '@/modules/tenancy/rules'
 import { APP_ROUTES } from '@/shared/config/app-routes'
-import { interpolate } from '@/shared/i18n/format'
 
-import { ExchangeRateForm } from '../exchange-rate/form'
 import { GuestPaymentsGrid } from '../guest-payments/grid'
 import { guestPaymentsOf, posPaymentsOf } from '../logic/guest-payments'
 import { abaFakeMode } from '../server/aba-fake'
@@ -32,7 +29,7 @@ export const ABA_CALLBACK_PATH = '/payway/callback'
  * Payments page. Owner / admin edit; others don't see the page.
  */
 export async function PaymentMethodsPage() {
-     const { payload, organization, outlet, canSetUp, staffMode } = await getOrgContext()
+     const { payload, organization, canSetUp, staffMode } = await getOrgContext()
      if (staffMode || !canSetUp) redirect(APP_ROUTES.settingsProfile)
      const { m } = await getTranslations('paymentMethods')
      const { choiceNames: methods } = (await getTranslations('billing')).m.guest
@@ -66,17 +63,6 @@ export async function PaymentMethodsPage() {
                               }}
                               abaOn={view?.active ?? false}
                               names={methods}
-                              canEdit={canSetUp}
-                         />
-                    </SettingsSection>
-                    {/* The rate moves: set it here, per branch (decided 2026-12-09) */}
-                    <SettingsSection
-                         title={m.rate.title}
-                         note={interpolate(m.rate.note, { branch: outlet.name })}
-                    >
-                         <ExchangeRateForm
-                              outletId={outlet.id}
-                              rate={outlet.currency?.exchangeRate ?? OUTLET_DEFAULTS.exchangeRate}
                               canEdit={canSetUp}
                          />
                     </SettingsSection>

@@ -2,6 +2,7 @@ import 'server-only'
 
 import type { Payload } from 'payload'
 
+import { exchangeRateNow } from '@/modules/payment-methods'
 import type { OrgContext } from '@/modules/tenancy'
 import type { CashDrawer, CashMovement } from '@/payload-types'
 
@@ -335,7 +336,7 @@ async function closeCounted(
      const { totals } = await loadDrawerActivity(payload, scopeOf(cashier), drawer, {
           overrideAccess: true,
      })
-     const rate = outlet.currency?.exchangeRate ?? 0
+     const rate = await exchangeRateNow(payload, outlet)
      const difference = cashDifference(count.countedUsd, totals.expected)
      const differenceKhr = cashDifference(count.countedKhr, totals.khr.expected, 'KHR')
      if ((difference !== 0 || differenceKhr !== 0) && !count.note) {

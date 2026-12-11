@@ -18,7 +18,10 @@ import { toast } from '@/shared/components/toast'
 import { ModalBody, ModalFooter, TokScanModal } from '@/shared/components/tok-scan-modal'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formatMoney, interpolate, localizeDigits, plural } from '@/shared/i18n/format'
+import { shrinkImage } from '@/shared/lib/shrink-image'
 import { cn } from '@/shared/lib/utils'
+
+import { PHOTO_TYPES, PRODUCT_LIMITS } from '../../collections/products/constants'
 
 import {
      attachImportedPhoto,
@@ -102,9 +105,18 @@ export function ImportMenuButton() {
                     let failed = 0
                     for (const [i, p] of photos.entries()) {
                          setAdding({ done: i, total: photos.length })
+                         // A big photo in the zip (up to 10 MB) is made smaller first
+                         const shrunk = await shrinkImage(p.photo, {
+                              maxBytes: PRODUCT_LIMITS.photoBytes,
+                              types: PHOTO_TYPES,
+                         }).catch(() => null)
+                         if (!shrunk?.ok) {
+                              failed++
+                              continue
+                         }
                          const one = new FormData()
                          one.set('product', String(p.product))
-                         one.set('file', p.photo)
+                         one.set('file', shrunk.file)
                          const added = await attachImportedPhoto(one).catch(() => ({ ok: false }))
                          if (!added.ok) failed++
                     }

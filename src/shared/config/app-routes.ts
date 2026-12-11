@@ -74,6 +74,8 @@ export const APP_ROUTES = {
      settingsService: '/settings/service',
      /** Online payment (Module 4): the restaurant's ABA PayWay keys, Test connection, on / off */
      settingsPayments: '/settings/payments',
+     /** Taxes & charges, exchange rate (decided 2026-12-11) */
+     settingsRates: '/settings/rates',
      /** Payments (sidebar, Module 4): what guests can choose on their bill — KHQR, ABA Pay, card, cash */
      payments: '/payments',
      /** Staff (Module 12): the team, Add staff, roles & permissions, staff mode for a device */

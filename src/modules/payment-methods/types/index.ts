@@ -14,6 +14,10 @@ export type {
 } from '../collections/payment-methods/constants'
 export type { GuestPayments } from '../logic/guest-payments'
 export type { CheckoutPaymentStatus } from '../collections/checkout-payments/constants'
+export type { ExchangeRateSource } from '../collections/exchange-rates/constants'
+import type { ExchangeRateSource } from '../collections/exchange-rates/constants'
+import type { RateStatus } from '../logic/exchange-rate'
+export type { RateStatus } from '../logic/exchange-rate'
 
 /** Errors and form results */
 export type { PaymentMethodsErrorCode, PaymentMethodsFormState } from '../validation/errors'
@@ -29,4 +33,15 @@ export type AbaPaywayView = {
      sandbox: boolean
      active: boolean
      check: { at: string; ok: boolean; message: string } | null
+}
+
+/** A row of a branch's exchange rates (Settings → Payments). `id` null: the rate set at branch setup */
+export type ExchangeRateRow = {
+     id: number | null
+     rate: number
+     activeFrom: string | null
+     source: ExchangeRateSource
+     marketRate: number | null
+     /** scheduled (starts later) · inUse (the latest started) · earlier */
+     status: RateStatus
 }

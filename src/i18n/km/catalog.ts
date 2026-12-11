@@ -159,7 +159,7 @@ export const catalog: CatalogContent = {
           addTitle: 'បន្ថែមមុខម្ហូប',
           editTitle: 'កែប្រែមុខម្ហូប',
           photo: 'រូបភាព',
-          photoHint: 'JPG, PNG ឬ WebP · 1200 × 900 · អតិបរមា 2 MB',
+          photoHint: 'JPG, PNG ឬ WebP · 1200 × 900 · អតិបរមា 10 MB',
           choosePhoto: 'ជ្រើសរើសរូបភាព',
           replacePhoto: 'ប្ដូររូបភាព',
           removePhoto: 'ដករូបភាពចេញ',
@@ -272,7 +272,7 @@ export const catalog: CatalogContent = {
           addPhotos: { other: 'បន្ថែមរូបថត {count}' },
           photosAdded: { other: 'បានបន្ថែមរូបថត {count}' },
           photosFailed: {
-               other: 'មិនអាចបន្ថែមរូបថត {count} បានទេ (JPG, PNG ឬ WebP មិនលើស 2 MB)។ សូមបន្ថែមវានៅលើមុខម្ហូប។',
+               other: 'មិនអាចបន្ថែមរូបថត {count} បានទេ (JPG, PNG ឬ WebP មិនលើស 10 MB)។ សូមបន្ថែមវានៅលើមុខម្ហូប។',
           },
           another: 'ជ្រើសឯកសារផ្សេង',
           fileErrors: {
@@ -321,7 +321,7 @@ export const catalog: CatalogContent = {
           prepInvalid: 'បញ្ចូលនាទីចន្លោះ 1 ដល់ 180។',
           optionsInvalid: 'ក្រុមជម្រើសនីមួយៗត្រូវមានឈ្មោះ និងជម្រើសយ៉ាងហោចណាស់មួយ។ តម្លៃបន្ថែមមិនអាចអវិជ្ជមានទេ។',
           photoType: 'សូមប្រើរូបភាព JPG, PNG ឬ WebP។',
-          photoSize: 'រូបភាពត្រូវមានទំហំ 2 MB ឬតិចជាងនេះ។',
+          photoSize: 'រូបភាពត្រូវមានទំហំ 10 MB ឬតិចជាងនេះ។',
           categoryInvalid: 'សូមជ្រើសរើសប្រភេទមួយរបស់អ្នក។',
           categoryInUse: 'ប្រភេទនេះនៅមានមុខម្ហូប។ សូមផ្លាស់ទី ឬលុបវាជាមុនសិន។',
           menuLimit: 'គម្រោងរបស់អ្នកមាន 3 ម៉ឺនុយ។ ដំឡើងទៅ Growth ដើម្បីបានច្រើនទៀត។',

@@ -2,6 +2,7 @@ import 'server-only'
 
 import type { Payload, PayloadRequest } from 'payload'
 
+import { exchangeRateNow } from '@/modules/payment-methods'
 import { markOrdersPaid } from '@/modules/ordering'
 import type { Invoice, Organization, Outlet, TableSession } from '@/payload-types'
 import { usdToKhr } from '@/shared/i18n/format'
@@ -76,7 +77,7 @@ export async function saveInvoice(
      if (await alreadyBilled()) return { ok: false, error: 'alreadyPaid' }
 
      const at = now.toISOString()
-     const rate = outlet.currency?.exchangeRate ?? 0
+     const rate = await exchangeRateNow(payload, outlet)
      for (let attempt = 0; attempt < 3; attempt++) {
           const transactionID = await payload.db.beginTransaction()
           const req = transactionID != null ? { transactionID } : undefined

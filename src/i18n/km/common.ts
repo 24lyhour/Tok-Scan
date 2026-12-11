@@ -49,10 +49,10 @@ export const common: CommonMessages = {
           noResults: 'គ្មានរូបភាពត្រូវគ្នា។',
           loadMore: 'បង្ហាញបន្ថែម',
           use: 'ប្រើរូបនេះ',
-          hint: 'JPG, PNG ឬ WebP · អតិបរមា 2 MB · ចុចពីរដងលើរូប ដើម្បីប្រើ',
+          hint: 'JPG, PNG ឬ WebP · អតិបរមា 10 MB · ចុចពីរដងលើរូប ដើម្បីប្រើ',
           errors: {
                photoType: 'សូមប្រើរូបភាព JPG, PNG ឬ WebP។',
-               photoSize: 'រូបភាពត្រូវមានទំហំ 2 MB ឬតិចជាងនេះ។',
+               photoSize: 'រូបភាពត្រូវមានទំហំ 10 MB ឬតិចជាងនេះ។',
                generic: 'មានបញ្ហាអ្វីមួយ។ សូមព្យាយាមម្ដងទៀត។',
           },
      },

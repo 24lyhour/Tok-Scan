@@ -13,7 +13,13 @@ import {
      type GuestParams,
      type GuestSearchParams,
 } from '@/modules/ordering'
-import { abaFakeMode, abaIsOn, guestChoices, guestPaymentsOf } from '@/modules/payment-methods'
+import {
+     abaFakeMode,
+     abaIsOn,
+     exchangeRateNow,
+     guestChoices,
+     guestPaymentsOf,
+} from '@/modules/payment-methods'
 import { khqrSvg } from '@/modules/tables/rules'
 import type { Invoice, Payment } from '@/payload-types'
 import { LiveRefresh } from '@/shared/components/live-refresh'
@@ -111,7 +117,7 @@ export async function GuestBillPage({
      const requestedWith =
           bill?.session.status === 'awaiting_payment' ? (bill.session.billMethod ?? null) : null
      const guestRef = { org, table: label, tableKey: key, lang: locale, link }
-     const rate = outlet.currency?.exchangeRate ?? 0
+     const rate = await exchangeRateNow(payload, outlet)
      const languageHref = (to: Locale) =>
           `?${new URLSearchParams({ k: key, lang: to, ...(link ? { v: link } : {}) })}`
 
