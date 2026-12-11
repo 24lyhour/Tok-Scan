@@ -72,10 +72,13 @@ export function averageCostAfter(
      return Math.round(((before * oldCost + received * receivedCost) / total) * 1e6) / 1e6
 }
 
+/** TRF-MHB-2612- : every transfer number of that restaurant and month starts with this */
+export const transferPrefix = (code: string, month: string) => `TRF-${code.toUpperCase()}-${month}-`
+
 /** GRN-MHB-2612- : every receipt number of that restaurant and month starts with this */
 export const receiptPrefix = (code: string, month: string) => `GRN-${code.toUpperCase()}-${month}-`
 
-/** The next receipt number after the month's numbers so far: GRN-MHB-2612-00001 */
+/** The next number after the month's numbers so far: GRN-MHB-2612-00001, TRF-MHB-2612-00001 */
 export function nextReceiptNumber(last: string | undefined, prefix: string): string {
      const used = last?.startsWith(prefix) ? Number(last.slice(prefix.length)) : 0
      return `${prefix}${String((Number.isInteger(used) ? used : 0) + 1).padStart(5, '0')}`

@@ -288,3 +288,50 @@ test('Products: portions left per dish from the sales location, and what runs ou
      await expect(dish).toContainText('5')
      await expect(dish).toContainText('Coconut milk (550 ml left)')
 })
+
+test('Transfers: move stock from the kitchen to the bar — at once inside one branch', async ({
+     page,
+}) => {
+     await apiLogin(page, testOwner)
+     await page.goto('/inventory/transfers')
+     await expect(
+          page
+               .getByRole('navigation', { name: 'Inventory' })
+               .getByRole('link', { name: 'Transfers' }),
+     ).toHaveAttribute('aria-current', 'page')
+     await expect(page.getByText('No transfers yet.')).toBeVisible()
+
+     await page.getByRole('button', { name: 'New transfer' }).click()
+     const dialog = page.getByRole('dialog', { name: 'New transfer' })
+     await dialog.getByLabel('From').selectOption({ label: 'Kitchen' })
+     await dialog.getByLabel('To').selectOption({ label: 'Bar' })
+     await expect(dialog).toContainText('Inside this branch the stock moves at once.')
+     await dialog.getByLabel('Item 1', { exact: true }).selectOption({ label: 'Coconut milk' })
+     // What the kitchen has (1,500 ml after the earlier steps)
+     await expect(dialog).toContainText('1,500 ml in Kitchen')
+     await dialog.getByLabel('Quantity of item 1').fill('300')
+     await dialog.getByLabel('Note').fill('Bar top-up')
+     await dialog.getByRole('button', { name: 'Send' }).click()
+     await expect(dialog).toBeHidden()
+
+     const row = page.getByRole('row', { name: /TRF-/ })
+     await expect(row).toContainText('Kitchen → Bar')
+     await expect(row).toContainText('Coconut milk 300 ml')
+     await expect(row).toContainText('Received')
+     await expect(row).toContainText('Bar top-up')
+     await expect(page.getByRole('link', { name: /^Done/ })).toContainText('1')
+
+     // Stock follows: kitchen 1,200 ml, bar 850 ml; the ledger names the transfer
+     await page.goto('/inventory/stock')
+     const stock = page
+          .getByRole('table', { name: 'Stock on hand per location' })
+          .getByRole('row', { name: /Coconut milk/ })
+     await expect(stock).toContainText('1,200 ml')
+     await expect(stock).toContainText('850 ml')
+     await page.goto('/inventory/movements?tab=transfer_in')
+     await expect(
+          page
+               .getByRole('table', { name: 'Stock movements' })
+               .getByRole('row', { name: /Coconut milk/ }),
+     ).toContainText('+300 ml')
+})

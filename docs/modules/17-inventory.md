@@ -108,7 +108,11 @@ movement per line and updates each item's average cost.
 organization), `lines[]` {item, sent, received}, `status` (`draft` · `sent` · `received` ·
 `cancelled`), `sentAt`, `receivedAt`, `by` / `receivedBy`, `note`.
 **Sent** → `transfer_out` at `from`; **Received** → `transfer_in` at `to` with what arrived; a
-shortfall stays visible on the transfer **(to decide: also a `waste` line for the gap)**.
+shortfall stays visible on the transfer. _Decided 2026-12-11 (built): no draft step — inside one
+branch a transfer is sent and received at once; to another branch it is `sent` (stock out now) and
+that branch's owner / manager receives it from **Incoming** with what arrived (≤ sent); no automatic
+`waste` line for a shortfall; the sending branch may **cancel** while it is `sent` (stock back in
+`from`). Built: `/inventory/transfers` (tabs All / Incoming / On the way / Done), `server/transfers.ts`._
 
 ### 3.7 `stocktakes` (outlet)
 
@@ -185,7 +189,7 @@ same commit — production only gets tables through migrations.
 
 ## 8. Phases
 
-1. **Items, locations, levels, ledger** — _built (2026-12-11): **Stock** (`/inventory/stock`: on hand per item × location, value, low, below zero in red; **Adjust stock**: add / remove / waste / count with a reason), **Receive** (`/inventory/receipts`: goods received → `GRN-{CODE}-YYMM-NNNNN`, stock up, average cost per §4.1, one transaction), **Movements** (`/inventory/movements`: the whole ledger, tabs per kind with counts, search, 50 a page), **Items**, **Locations**; **Recipes** and **sales deduction** from phase 3 (an `afterChange` hook on orders: the first time an order becomes served or completed its recipes are taken from the `salesDefault` location as `sale` movements, inside the order's own transaction; voiding a sold order puts them back as `sale_return`). Every list uses the shared `TokScanList` table (tabs, search, pages). **Products** (`/inventory/products`): portions each dish can still make from the sales location (recipe ÷ on hand, whole portions), the item that runs out first, tabs All / Low / Out / No recipe. Next: stocktakes and transfers (phase 2), low stock → Sold out._ stock items, locations, opening stock, Receive, Waste,
+1. **Items, locations, levels, ledger** — _built (2026-12-11): **Stock** (`/inventory/stock`: on hand per item × location, value, low, below zero in red; **Adjust stock**: add / remove / waste / count with a reason), **Receive** (`/inventory/receipts`: goods received → `GRN-{CODE}-YYMM-NNNNN`, stock up, average cost per §4.1, one transaction), **Movements** (`/inventory/movements`: the whole ledger, tabs per kind with counts, search, 50 a page), **Items**, **Locations**; **Recipes** and **sales deduction** from phase 3 (an `afterChange` hook on orders: the first time an order becomes served or completed its recipes are taken from the `salesDefault` location as `sale` movements, inside the order's own transaction; voiding a sold order puts them back as `sale_return`). Every list uses the shared `TokScanList` table (tabs, search, pages). **Products** (`/inventory/products`): portions each dish can still make from the sales location (recipe ÷ on hand, whole portions), the item that runs out first, tabs All / Low / Out / No recipe. **Transfers** (`/inventory/transfers`, §3.6) between locations and branches. Next: stocktakes (phase 2), low stock → Sold out._ stock items, locations, opening stock, Receive, Waste,
    manual adjust, Stock levels, Movements.
 2. **Stocktakes and transfers** (between locations and branches).
 3. **Recipes and sales deduction**, low stock, the Sold out link.

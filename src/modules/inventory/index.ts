@@ -38,5 +38,11 @@ export * from './collections/stock-receipts/constants'
 export type * from './types/receipt'
 export { ReceiptsPage, receiptsMetadata } from './receipts/page'
 
+/* Stock transfers (Module 17 spec §3.6) */
+export * from './collections/stock-transfers/constants'
+export type * from './types/transfer'
+export type { TransferErrorCode } from './validation/transfer.errors'
+export { TransfersPage, transfersMetadata } from './transfers/page'
+
 /* The stock ledger tab (Module 17 spec §6) */
 export { MovementsPage, movementsMetadata } from './movements/page'

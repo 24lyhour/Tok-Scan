@@ -8,6 +8,7 @@ import { StockLevels } from './stock-levels/collection'
 import { StockLocations } from './stock-locations/collection'
 import { StockMovements } from './stock-movements/collection'
 import { StockReceipts } from './stock-receipts/collection'
+import { StockTransfers } from './stock-transfers/collection'
 
 export const inventoryCollections: CollectionConfig[] = [
      Inventories,
@@ -17,11 +18,13 @@ export const inventoryCollections: CollectionConfig[] = [
      StockMovements,
      StockLevels,
      StockReceipts,
+     StockTransfers,
 ]
 
 /**
  * The multi-tenant plugin adds `tenant` and scopes every read and write (Module 14 §5.2 rule 1).
- * Branch-level ones (stock-locations, -movements, -levels, -receipts) also carry `outlet`.
+ * Branch-level ones (stock-locations, -movements, -levels, -receipts, -transfers) also carry
+ * `outlet`.
  */
 export const inventoryTenantScoped = {
      inventories: {},
@@ -31,6 +34,7 @@ export const inventoryTenantScoped = {
      'stock-movements': {},
      'stock-levels': {},
      'stock-receipts': {},
+     'stock-transfers': {},
 }
 
 export {
@@ -41,4 +45,5 @@ export {
      StockLocations,
      StockMovements,
      StockReceipts,
+     StockTransfers,
 }

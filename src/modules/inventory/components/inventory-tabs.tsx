@@ -1,4 +1,5 @@
 import {
+     ArrowLeftRight,
      Boxes,
      UtensilsCrossed,
      ChefHat,
@@ -17,6 +18,7 @@ import { APP_ROUTES } from '@/shared/config/app-routes'
 export const INVENTORY_SECTIONS = [
      'stock',
      'receipts',
+     'transfers',
      'movements',
      'items',
      'products',
@@ -28,6 +30,7 @@ export type InventorySection = (typeof INVENTORY_SECTIONS)[number]
 const HREF: Record<InventorySection, string> = {
      stock: APP_ROUTES.inventoryStock,
      receipts: APP_ROUTES.inventoryReceipts,
+     transfers: APP_ROUTES.inventoryTransfers,
      movements: APP_ROUTES.inventoryMovements,
      items: APP_ROUTES.stockItems,
      products: APP_ROUTES.inventoryProducts,
@@ -37,6 +40,7 @@ const HREF: Record<InventorySection, string> = {
 const ICON: Record<InventorySection, LucideIcon> = {
      stock: Boxes,
      receipts: PackagePlus,
+     transfers: ArrowLeftRight,
      movements: History,
      items: Package,
      products: UtensilsCrossed,
@@ -44,7 +48,8 @@ const ICON: Record<InventorySection, LucideIcon> = {
      locations: Warehouse,
 }
 
-/** Top of every Inventory page: Stock · Receive · Movements · Items · Products · Recipes · Locations */
+/** Top of every Inventory page: Stock · Receive · Transfers · Movements · Items · Products · Recipes ·
+ * Locations */
 export async function InventoryTabs({ active }: { active: InventorySection }) {
      const { m } = await getTranslations('inventory')
      return (

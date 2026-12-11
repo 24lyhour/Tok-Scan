@@ -9,6 +9,7 @@ export const inventory: InventoryContent = {
           label: 'ស្តុក',
           stock: 'ស្តុក',
           receipts: 'ទទួលទំនិញ',
+          transfers: 'ផ្ទេរស្តុក',
           movements: 'ចលនា',
           items: 'ទំនិញ',
           products: 'ផលិតផល',

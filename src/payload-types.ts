@@ -99,6 +99,7 @@ export interface Config {
     'stock-movements': StockMovement;
     'stock-levels': StockLevel;
     'stock-receipts': StockReceipt;
+    'stock-transfers': StockTransfer;
     media: Media;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
@@ -138,6 +139,7 @@ export interface Config {
     'stock-movements': StockMovementsSelect<false> | StockMovementsSelect<true>;
     'stock-levels': StockLevelsSelect<false> | StockLevelsSelect<true>;
     'stock-receipts': StockReceiptsSelect<false> | StockReceiptsSelect<true>;
+    'stock-transfers': StockTransfersSelect<false> | StockTransfersSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -1156,6 +1158,35 @@ export interface StockReceipt {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "stock-transfers".
+ */
+export interface StockTransfer {
+  id: number;
+  tenant?: (number | null) | Organization;
+  number: string;
+  outlet: number | Outlet;
+  from: number | StockLocation;
+  toOutlet: number | Outlet;
+  to: number | StockLocation;
+  lines: {
+    item: number | StockItem;
+    sent: number;
+    received?: number | null;
+    id?: string | null;
+  }[];
+  status: 'sent' | 'received' | 'cancelled';
+  note?: string | null;
+  sentAt: string;
+  by: string;
+  staff?: (number | null) | StaffMember;
+  receivedAt?: string | null;
+  receivedBy?: string | null;
+  receivedStaff?: (number | null) | StaffMember;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -1301,6 +1332,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'stock-receipts';
         value: number | StockReceipt;
+      } | null)
+    | ({
+        relationTo: 'stock-transfers';
+        value: number | StockTransfer;
       } | null)
     | ({
         relationTo: 'media';
@@ -2212,6 +2247,36 @@ export interface StockReceiptsSelect<T extends boolean = true> {
   receivedAt?: T;
   by?: T;
   staff?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "stock-transfers_select".
+ */
+export interface StockTransfersSelect<T extends boolean = true> {
+  tenant?: T;
+  number?: T;
+  outlet?: T;
+  from?: T;
+  toOutlet?: T;
+  to?: T;
+  lines?:
+    | T
+    | {
+        item?: T;
+        sent?: T;
+        received?: T;
+        id?: T;
+      };
+  status?: T;
+  note?: T;
+  sentAt?: T;
+  by?: T;
+  staff?: T;
+  receivedAt?: T;
+  receivedBy?: T;
+  receivedStaff?: T;
   updatedAt?: T;
   createdAt?: T;
 }

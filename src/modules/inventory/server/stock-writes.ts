@@ -217,7 +217,7 @@ export async function returnSoldStock(
 }
 
 /** The stock level of an item at a location (inside the transaction) */
-async function levelOf(payload: Payload, req: Req, item: number, location: number) {
+export async function levelOf(payload: Payload, req: Req, item: number, location: number) {
      const { docs } = await payload.find({
           collection: 'stock-levels',
           where: { item: { equals: item }, location: { equals: location } },
