@@ -36,4 +36,23 @@ describe('permissionsOf', () => {
                viewDashboard: false,
           })
      })
+
+     it('inventory: the kitchen sees stock and receives goods; transfers are for managers', () => {
+          expect(permissionsOf('manager')).toMatchObject({
+               viewStock: true,
+               receiveStock: true,
+               moveStock: true,
+          })
+          expect(permissionsOf('kitchen')).toMatchObject({
+               viewStock: true,
+               receiveStock: true,
+               moveStock: false,
+          })
+          for (const role of ['cashier', 'waiter'] as const)
+               expect(permissionsOf(role)).toMatchObject({
+                    viewStock: false,
+                    receiveStock: false,
+                    moveStock: false,
+               })
+     })
 })

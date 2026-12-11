@@ -18,6 +18,85 @@ export type TableColumn<Row> = {
 
 const ALIGN = { left: 'text-left', right: 'text-right', center: 'text-center' } as const
 
+/** Tick boxes for bulk actions: a first column, "select all" in its header. */
+export type TableSelection<Row> = {
+     selected: ReadonlySet<string | number>
+     onChange: (next: Set<string | number>) => void
+     /** Accessible name of a row's tick box, e.g. "Select Beef lok lak" */
+     rowLabel: (row: Row) => string
+     /** Accessible name of the header's tick box */
+     allLabel: string
+}
+
+function SelectAll({
+     checked,
+     mixed,
+     label,
+     onChange,
+}: {
+     checked: boolean
+     mixed: boolean
+     label: string
+     onChange: () => void
+}) {
+     return (
+          <input
+               type="checkbox"
+               aria-label={label}
+               checked={checked}
+               ref={(el) => {
+                    if (el) el.indeterminate = mixed
+               }}
+               onChange={onChange}
+               className="size-4 cursor-pointer align-middle accent-brand-700"
+          />
+     )
+}
+
+/** Prepends the tick-box column (selection over every row given, not only the page shown). */
+function withSelection<Row>(
+     columns: TableColumn<Row>[],
+     rows: Row[],
+     rowKey: (row: Row) => string | number,
+     selection: TableSelection<Row>,
+): TableColumn<Row>[] {
+     const keys = rows.map(rowKey)
+     const ticked = keys.filter((k) => selection.selected.has(k)).length
+     const all = keys.length > 0 && ticked === keys.length
+     return [
+          {
+               id: '__select',
+               header: (
+                    <SelectAll
+                         checked={all}
+                         mixed={ticked > 0 && !all}
+                         label={selection.allLabel}
+                         onChange={() => selection.onChange(new Set(all ? [] : keys))}
+                    />
+               ),
+               className: 'w-10',
+               cell: (row) => {
+                    const key = rowKey(row)
+                    return (
+                         <input
+                              type="checkbox"
+                              aria-label={selection.rowLabel(row)}
+                              checked={selection.selected.has(key)}
+                              onChange={() => {
+                                   const next = new Set(selection.selected)
+                                   if (next.has(key)) next.delete(key)
+                                   else next.add(key)
+                                   selection.onChange(next)
+                              }}
+                              className="size-4 cursor-pointer align-middle accent-brand-700"
+                         />
+                    )
+               },
+          },
+          ...columns,
+     ]
+}
+
 /**
  * tok-scan data table (guide p.27 / p.10 / p.12): small uppercase headers, quiet row lines,
  * highlighted selected row, numbers right-aligned. Scrolls sideways on phones. **Pages by
@@ -32,7 +111,7 @@ const ALIGN = { left: 'text-left', right: 'text-right', center: 'text-center' } 
  *   />
  */
 export function TokScanTable<Row>({
-     columns,
+     columns: baseColumns,
      rows,
      rowKey,
      isSelected,
@@ -40,6 +119,7 @@ export function TokScanTable<Row>({
      minWidth = '44rem',
      caption,
      paged = true,
+     selection,
 }: {
      columns: TableColumn<Row>[]
      rows: Row[]
@@ -54,7 +134,10 @@ export function TokScanTable<Row>({
      caption?: string
      /** false: no pages here (the page pages the list on the server) */
      paged?: boolean
+     /** Tick boxes for bulk actions */
+     selection?: TableSelection<Row>
 }) {
+     const columns = selection ? withSelection(baseColumns, rows, rowKey, selection) : baseColumns
      const head = (
           <thead>
                <tr className="border-y border-line bg-paper/60 text-[0.6875rem] font-semibold tracking-[0.08em] text-ink-3 uppercase">
@@ -87,11 +170,12 @@ export function TokScanTable<Row>({
           </tr>
      )
      const body = rows.map((row) => {
-          const selected = isSelected?.(row) ?? false
+          const selected =
+               (isSelected?.(row) ?? false) || (selection?.selected.has(rowKey(row)) ?? false)
           return (
                <tr
                     key={rowKey(row)}
-                    aria-selected={isSelected ? selected : undefined}
+                    aria-selected={isSelected || selection ? selected : undefined}
                     className={cn(
                          'border-b border-line last:border-0',
                          selected ? 'bg-brand-50/60' : 'hover:bg-paper/60',

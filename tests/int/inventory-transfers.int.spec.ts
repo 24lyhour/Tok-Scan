@@ -15,6 +15,8 @@ vi.mock('server-only', () => ({}))
 
 const { sendTransfer, receiveTransfer, cancelTransfer } =
      await import('@/modules/inventory/server/transfers')
+const { adjustStock } = await import('@/modules/inventory/server/ledger')
+const { writeMovement } = await import('@/modules/inventory/server/stock-writes')
 
 const run = Date.now().toString(36)
 let payload: Payload
@@ -275,5 +277,76 @@ describe('stock transfers', () => {
                     who,
                ),
           ).toEqual({ ok: false, error: 'notFound' })
+     })
+})
+
+describe('stock levels under load', () => {
+     it('20 sales-style writes at the same moment: none lost, the level equals the ledger', async () => {
+          const scope = { organizationId: org.id, outletId: river.id }
+          const before = await onHand(riverKitchen)
+          // Each in its own transaction, without any lock first — like 20 orders served at once
+          await Promise.all(
+               Array.from({ length: 20 }, async () => {
+                    const transactionID = await payload.db.beginTransaction()
+                    const req = transactionID != null ? { transactionID } : undefined
+                    await writeMovement(payload, req, {
+                         scope,
+                         item: { id: rice.id },
+                         unitCost: 0.0012,
+                         location: riverKitchen.id,
+                         kind: 'sale',
+                         quantity: -10,
+                         reason: 'rush',
+                         who,
+                         at: new Date().toISOString(),
+                    })
+                    if (transactionID != null) await payload.db.commitTransaction(transactionID)
+               }),
+          )
+          expect(await onHand(riverKitchen)).toBe(before - 200)
+          const { docs } = await payload.find({
+               collection: 'stock-movements',
+               where: { location: { equals: riverKitchen.id } },
+               pagination: false,
+               depth: 0,
+               overrideAccess: true,
+          })
+          const ledger = docs.reduce((sum, d) => sum + d.quantity, 0)
+          expect(await onHand(riverKitchen)).toBe(Math.round(ledger * 1000) / 1000)
+     })
+
+     it('a count waits for a sale in progress, then compares with the real number', async () => {
+          const scope = { organizationId: org.id, outletId: river.id }
+          // A sale holds the row (not committed yet) while the count starts
+          const saleTx = await payload.db.beginTransaction()
+          const saleReq = saleTx != null ? { transactionID: saleTx } : undefined
+          await writeMovement(payload, saleReq, {
+               scope,
+               item: { id: rice.id },
+               unitCost: 0.0012,
+               location: riverKitchen.id,
+               kind: 'sale',
+               quantity: -100,
+               reason: 'slow sale',
+               who,
+               at: new Date().toISOString(),
+          })
+          const count = adjustStock(
+               payload,
+               scope,
+               {
+                    item: rice.id,
+                    location: riverKitchen.id,
+                    mode: 'count',
+                    quantity: 1000,
+                    reason: 'count',
+               },
+               who,
+          )
+          await new Promise((resolve) => setTimeout(resolve, 300))
+          if (saleTx != null) await payload.db.commitTransaction(saleTx)
+          expect(await count).toEqual({ ok: true, changed: true })
+          // Counted 1,000 g: the level is exactly what was counted, the sale not lost in between
+          expect(await onHand(riverKitchen)).toBe(1000)
      })
 })

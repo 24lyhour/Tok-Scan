@@ -405,3 +405,45 @@ test("menu drawer: pick the menu's categories and the tables that always show it
      await page.goto('/menu/categories')
      await expect(page.getByRole('row', { name: /Noodles/ })).toContainText('Not in any menu')
 })
+
+test('Products: tick dishes for a bulk Sold out, Available, Move to category and Delete', async ({
+     page,
+}) => {
+     await apiLogin(page, testOwner)
+     await page.goto('/menu/products')
+     const amok = page.getByRole('row', { name: /Fish Amok(?! Deluxe)/ })
+     const deluxe = page.getByRole('row', { name: /Fish Amok Deluxe/ })
+     await page.getByRole('checkbox', { name: 'Select Fish Amok', exact: true }).check()
+     await page.getByRole('checkbox', { name: 'Select Fish Amok Deluxe' }).check()
+     const bar = page.getByRole('toolbar', { name: '2 dishes selected' })
+     await expect(bar).toBeVisible()
+
+     await bar.getByRole('button', { name: 'Sold out' }).click()
+     await expect(page.getByText('2 dishes updated')).toBeVisible()
+     await expect(bar).toBeHidden()
+     await expect(amok).toContainText('Sold out')
+     await expect(deluxe).toContainText('Sold out')
+
+     // "Select all" ticks every dish in the list
+     await page.getByRole('checkbox', { name: 'Select every dish in the list' }).check()
+     await expect(page.getByRole('checkbox', { name: 'Select Fish Amok Deluxe' })).toBeChecked()
+     await page.getByRole('toolbar').getByRole('button', { name: 'Available' }).click()
+     await expect(amok).toContainText('Active')
+     await expect(deluxe).toContainText('Active')
+
+     await page.getByRole('checkbox', { name: 'Select Fish Amok Deluxe' }).check()
+     await page
+          .getByRole('toolbar')
+          .getByLabel('Move to category')
+          .selectOption({ label: 'Noodles' })
+     await page.getByRole('toolbar').getByRole('button', { name: 'Move' }).click()
+     await expect(deluxe).toContainText('Noodles')
+
+     await page.getByRole('checkbox', { name: 'Select Fish Amok Deluxe' }).check()
+     await page.getByRole('toolbar').getByRole('button', { name: 'Delete' }).click()
+     const confirm = page.getByRole('alertdialog', { name: 'Delete 1 dish?' })
+     await confirm.getByRole('button', { name: 'Delete' }).click()
+     await expect(page.getByText('1 dish deleted')).toBeVisible()
+     await expect(deluxe).toHaveCount(0)
+     await expect(amok).toBeVisible()
+})

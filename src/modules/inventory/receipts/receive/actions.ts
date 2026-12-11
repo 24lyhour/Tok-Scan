@@ -23,8 +23,8 @@ export async function saveReceipt(
      _prev: ReceiptFormState<ReceiptField>,
      formData: FormData,
 ): Promise<ReceiptFormState<ReceiptField>> {
-     const { payload, user, organization, outlet, member, canEdit } = await getOrgContext()
-     if (!canEdit) return { status: 'error', formError: 'generic' }
+     const { payload, user, organization, outlet, member, can } = await getOrgContext()
+     if (!can.receiveStock) return { status: 'error', formError: 'generic' }
      const result = validate(receiptSchema, formValues(formData, RECEIPT_LIST_FIELDS))
      if (!result.ok) return { status: 'error', fieldErrors: result.fieldErrors }
      const saved = await receiveGoods(

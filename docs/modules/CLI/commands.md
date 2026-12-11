@@ -13,6 +13,7 @@ All the commands of tok-scan in one place: what each does, and when to run it. A
 | add a migration after changing a collection | `yarn payload migrate:create <name>`                   |
 | fill a local restaurant with a demo menu    | `SEED_ORG=<slug> yarn seed:menu`                       |
 | …and demo inventory tied to that menu       | `SEED_ORG=<slug> yarn seed:inventory`                  |
+| check stock levels against the ledger       | `yarn stock:recount` (`APPLY=1` to repair)             |
 | fill a local restaurant with demo orders    | `SEED_ORG=<slug> yarn seed:demo`                       |
 | create a tok-scan staff login (`/admin`)    | `yarn seed:admin`                                      |
 | tell search engines about new public pages  | `yarn seo:indexnow` (after the deploy)                 |

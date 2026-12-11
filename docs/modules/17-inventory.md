@@ -152,7 +152,14 @@ choice (Large = +50 %) **(to decide)**.
 | Transfers · stocktakes            | ✓     | ✓       | –       | –       | –      |
 | Stock items, recipes, locations 🛡 | ✓     | –       | –       | –       | –      |
 
-All **(to decide)**; 🛡 = owner only, like Manage staff.
+**Decided 2026-12-11** as `viewStock`, `receiveStock` and `moveStock` in
+`src/modules/core/staff-permissions.ts`. Stock items and locations are 🛡 owner only (like Manage
+staff); recipes follow **Edit menu**. Every inventory page checks `viewStock` itself; other roles
+see "Your role can’t open Inventory".
+
+Stock levels are written atomically (`INSERT … ON CONFLICT … quantity + n` in one statement; a
+count locks its row with `FOR UPDATE`). `yarn stock:recount` checks every level against the
+ledger (`APPLY=1` repairs any difference).
 
 ## 6. Screens
 

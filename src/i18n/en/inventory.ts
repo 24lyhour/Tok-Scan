@@ -14,6 +14,8 @@ export const inventory = {
           locations: 'Locations',
           recipes: 'Recipes',
      },
+     /** A role that may not see stock (cashier, waiter) */
+     denied: 'Your role can’t open Inventory. Ask the owner or a manager.',
      meta: { title: 'Inventories' },
      intro: 'Every inventory of your restaurant, in one place.',
      list: {

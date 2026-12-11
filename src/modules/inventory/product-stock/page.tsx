@@ -4,6 +4,7 @@ import { TranslationsProvider } from '@/i18n/provider'
 import { getTranslations } from '@/i18n/server'
 import { getOrgContext } from '@/modules/tenancy'
 
+import { InventoryDenied } from '../components/inventory-denied'
 import { InventoryTabs } from '../components/inventory-tabs'
 import { ProductStockWorkspace } from './components/product-stock-workspace'
 import { loadProductStock } from './data'
@@ -22,7 +23,8 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>
  * recipe, search, pages.
  */
 export async function ProductStockPage({ searchParams }: { searchParams: SearchParams }) {
-     const { payload, user, organization, outlet } = await getOrgContext()
+     const { payload, user, organization, outlet, can } = await getOrgContext()
+     if (!can.viewStock) return <InventoryDenied />
      const query = parseProductStockQuery(await searchParams)
      const data = await loadProductStock(payload, user, {
           organizationId: organization.id,

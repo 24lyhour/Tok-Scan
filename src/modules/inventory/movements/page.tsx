@@ -4,6 +4,7 @@ import { TranslationsProvider } from '@/i18n/provider'
 import { getTranslations } from '@/i18n/server'
 import { getOrgContext } from '@/modules/tenancy'
 
+import { InventoryDenied } from '../components/inventory-denied'
 import { InventoryTabs } from '../components/inventory-tabs'
 import { MovementsWorkspace } from './components/movements-workspace'
 import { loadMovements } from './data'
@@ -18,7 +19,8 @@ export async function movementsMetadata(): Promise<Metadata> {
 
 /** /inventory/movements — this branch's stock ledger (Module 17 spec §3.3, §6), with filters. */
 export async function MovementsPage({ searchParams }: { searchParams: SearchParams }) {
-     const { payload, user, organization, outlet } = await getOrgContext()
+     const { payload, user, organization, outlet, can } = await getOrgContext()
+     if (!can.viewStock) return <InventoryDenied />
      const filter = parseMovementsFilter(await searchParams)
      const data = await loadMovements(
           payload,

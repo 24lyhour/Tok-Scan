@@ -19,8 +19,8 @@ export async function saveStockAdjustment(
      _prev: StockAdjustFormState<StockAdjustField>,
      formData: FormData,
 ): Promise<StockAdjustFormState<StockAdjustField>> {
-     const { payload, user, organization, outlet, member, canEdit } = await getOrgContext()
-     if (!canEdit) return { status: 'error', formError: 'generic' }
+     const { payload, user, organization, outlet, member, can } = await getOrgContext()
+     if (!can.receiveStock) return { status: 'error', formError: 'generic' }
      const result = validate(stockAdjustSchema, formValues(formData))
      if (!result.ok) return { status: 'error', fieldErrors: result.fieldErrors }
      const saved = await adjustStock(

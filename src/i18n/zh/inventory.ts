@@ -16,6 +16,8 @@ export const inventory: InventoryContent = {
           locations: '位置',
           recipes: '配方',
      },
+     /** A role that may not see stock (cashier, waiter) */
+     denied: '您的角色无法打开库存。请联系店主或经理。',
      meta: { title: 'Inventories' },
      intro: 'Every inventory of your restaurant, in one place.',
      list: {

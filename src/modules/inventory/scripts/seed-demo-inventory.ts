@@ -733,7 +733,6 @@ for (const outlet of outlets.docs) {
                          reason: 'Demo opening stock',
                          who,
                          at: new Date().toISOString(),
-                         level: null,
                     })
                     openingLines++
                }

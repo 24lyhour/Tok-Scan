@@ -130,6 +130,33 @@ export const catalog = {
                'Your categories are ready. Add dishes with a photo, a price and options.',
           needCategory: 'Add a category first',
           branchPrices: 'Branch prices',
+          bulk: {
+               selectAll: 'Select every dish in the list',
+               select: 'Select {name}',
+               selected: {
+                    one: '{count} dish selected',
+                    other: '{count} dishes selected',
+               } as PluralForms,
+               available: 'Available',
+               soldOut: 'Sold out',
+               moveTo: 'Move to category',
+               move: 'Move',
+               delete: 'Delete',
+               clear: 'Clear',
+               deleteTitle: {
+                    one: 'Delete {count} dish?',
+                    other: 'Delete {count} dishes?',
+               } as PluralForms,
+               deleteBody: 'Guests won’t see them any more. This can’t be undone.',
+               updated: {
+                    one: '{count} dish updated',
+                    other: '{count} dishes updated',
+               } as PluralForms,
+               deleted: {
+                    one: '{count} dish deleted',
+                    other: '{count} dishes deleted',
+               } as PluralForms,
+          },
      },
      categoryForm: {
           addTitle: 'Add category',

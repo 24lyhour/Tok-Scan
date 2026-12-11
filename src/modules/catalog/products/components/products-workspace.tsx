@@ -2,11 +2,11 @@
 
 import { Plus } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import { useTranslations } from '@/i18n/client'
 import { TokScanList } from '@/shared/components/tok-scan-table'
-import { localizeDigits } from '@/shared/i18n/format'
+import { interpolate, localizeDigits } from '@/shared/i18n/format'
 import { pickText } from '@/shared/i18n/translated-text'
 import { Select } from '@/shared/components/form'
 
@@ -17,6 +17,7 @@ import { DishFormModal } from '../../menu/dish/form'
 import { ExportMenuButton } from '../../menu/export/export-button'
 import { ImportMenuButton } from '../../menu/import/import-button'
 import { MENU_TABS, menuHref } from '../../menu/query'
+import { ProductsBulkBar } from './bulk-bar'
 
 /**
  * Products page (sidebar → Products): every product of the restaurant in one table — status tabs,
@@ -40,6 +41,12 @@ export function ProductsWorkspace({
      const router = useRouter()
      const [editing, setEditing] = useState<{ open: boolean; item?: MenuDish }>({ open: false })
      const hasCategories = data.categories.length > 0
+     // Ticked dishes for bulk actions — only those still in the list (tabs, search, filter)
+     const [ticked, setTicked] = useState<Set<string | number>>(new Set())
+     const selectedIds = useMemo(
+          () => data.dishes.map((d) => d.id).filter((id) => ticked.has(id)),
+          [data.dishes, ticked],
+     )
 
      return (
           <div className="space-y-4">
@@ -110,11 +117,31 @@ export function ProductsWorkspace({
                          </>
                     }
                >
+                    {canEdit && selectedIds.length > 0 && (
+                         <ProductsBulkBar
+                              ids={selectedIds}
+                              categories={data.categories}
+                              onDone={() => setTicked(new Set())}
+                         />
+                    )}
                     <DishesTable
                          dishes={data.dishes}
                          categories={data.categories}
                          canEdit={canEdit}
                          onEdit={(item) => setEditing({ open: true, item })}
+                         selection={
+                              canEdit
+                                   ? {
+                                          selected: ticked,
+                                          onChange: setTicked,
+                                          allLabel: copy.bulk.selectAll,
+                                          rowLabel: (d) =>
+                                               interpolate(copy.bulk.select, {
+                                                    name: pickText(d.name, locale),
+                                               }),
+                                     }
+                                   : undefined
+                         }
                     />
                </TokScanList>
 

@@ -4,6 +4,7 @@ import { TranslationsProvider } from '@/i18n/provider'
 import { getTranslations } from '@/i18n/server'
 import { getOrgContext } from '@/modules/tenancy'
 
+import { InventoryDenied } from '../components/inventory-denied'
 import { InventoryTabs } from '../components/inventory-tabs'
 import { StockItemsWorkspace } from './components/stock-items-workspace'
 import { loadStockItems } from './data'
@@ -21,7 +22,8 @@ export async function stockItemsMetadata(): Promise<Metadata> {
  * archive. Everyone with access sees them; the owner changes them (spec §5).
  */
 export async function StockItemsPage({ searchParams }: { searchParams: SearchParams }) {
-     const { payload, user, organization, canSetUp } = await getOrgContext()
+     const { payload, user, organization, canSetUp, can } = await getOrgContext()
+     if (!can.viewStock) return <InventoryDenied />
      const query = parseStockItemsQuery(await searchParams)
      const rows = await loadStockItems(payload, user, organization.id)
      return (

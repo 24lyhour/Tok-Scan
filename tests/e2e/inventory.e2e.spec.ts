@@ -335,3 +335,55 @@ test('Transfers: move stock from the kitchen to the bar — at once inside one b
                .getByRole('row', { name: /Coconut milk/ }),
      ).toContainText('+300 ml')
 })
+
+test('Roles: a cook counts and receives stock but can’t move it; a cashier can’t open Inventory', async ({
+     page,
+}) => {
+     await apiLogin(page, testOwner)
+     await page.goto('/staff')
+     for (const [name, role, pin] of [
+          ['Cook Sokha', 'Kitchen', '5678'],
+          ['Cashier Vanna', 'Cashier', '2468'],
+     ]) {
+          await page.getByRole('button', { name: 'Add staff' }).click()
+          const drawer = page.getByRole('dialog', { name: 'Add staff' })
+          await drawer.getByLabel('Name').fill(name)
+          await drawer.getByRole('radio', { name: role }).click()
+          await drawer.getByLabel('4-digit PIN').fill(pin)
+          await drawer.getByRole('button', { name: 'Save' }).click()
+          await expect(drawer).toBeHidden()
+     }
+     await page.getByRole('button', { name: 'Use this device for staff sign-in' }).click()
+     await page
+          .getByRole('alertdialog')
+          .getByRole('button', { name: 'Use this device for staff sign-in' })
+          .click()
+     await expect(page).toHaveURL(/\/staff-sign-in/)
+     const signIn = async (pin: string) => {
+          for (const digit of pin) {
+               await page.getByRole('button', { name: digit, exact: true }).click()
+          }
+          await expect(page).toHaveURL(/\/my-shift/)
+     }
+
+     // The cook: Inventory in the sidebar; stock and receiving, no new transfer
+     await signIn('5678')
+     await expect(page.getByRole('link', { name: 'Inventory' })).toBeVisible()
+     await page.goto('/inventory/stock')
+     await expect(page.getByRole('button', { name: 'Adjust stock', exact: true })).toBeVisible()
+     await page.goto('/inventory/receipts')
+     await expect(page.getByRole('button', { name: 'Receive goods', exact: true })).toBeVisible()
+     await page.goto('/inventory/transfers')
+     await expect(page.getByRole('table', { name: 'Transfers' })).toBeVisible()
+     await expect(page.getByRole('button', { name: 'New transfer', exact: true })).toHaveCount(0)
+
+     // The cashier: no Inventory at all
+     await page.getByRole('button', { name: 'Switch staff' }).click()
+     await signIn('2468')
+     await expect(page.getByRole('link', { name: 'Inventory' })).toHaveCount(0)
+     await page.goto('/inventory/stock')
+     await expect(
+          page.getByText('Your role can’t open Inventory. Ask the owner or a manager.'),
+     ).toBeVisible()
+     await expect(page.getByRole('button', { name: 'Adjust stock', exact: true })).toHaveCount(0)
+})

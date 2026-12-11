@@ -22,6 +22,9 @@ export const PERMISSIONS = [
      'issueRefunds',
      'voidPaidOrders',
      'viewReports',
+     'viewStock',
+     'receiveStock',
+     'moveStock',
      'manageStaff',
 ] as const
 export type Permission = (typeof PERMISSIONS)[number]
@@ -40,6 +43,12 @@ export const PERMISSION_MATRIX: Record<Permission, readonly WorkRole[]> = {
      issueRefunds: ['admin', 'manager'],
      voidPaidOrders: ['admin', 'manager'],
      viewReports: ['admin', 'manager'],
+     // Inventory (Module 17 spec §5, decided 2026-12-11): the kitchen sees stock, receives
+     // deliveries and records waste; transfers and stocktakes are for managers. Stock items,
+     // locations stay the owner's (canSetUp); recipes follow editMenu.
+     viewStock: ['admin', 'manager', 'kitchen'],
+     receiveStock: ['admin', 'manager', 'kitchen'],
+     moveStock: ['admin', 'manager'],
      manageStaff: ['admin'],
 }
 

@@ -39,14 +39,14 @@ const refresh = () => {
 
 /**
  * Send stock from a location of THIS branch (Module 17 spec §3.6): inside the branch it moves at
- * once; to another branch it waits there as Incoming. The owner or a manager (spec §5).
+ * once; to another branch it waits there as Incoming. The owner or a manager (spec §5: moveStock).
  */
 export async function saveTransfer(
      _prev: TransferFormState<TransferField>,
      formData: FormData,
 ): Promise<TransferFormState<TransferField>> {
-     const { payload, organization, canEdit, who, scope } = await context()
-     if (!canEdit) return { status: 'error', formError: 'generic' }
+     const { payload, organization, can, who, scope } = await context()
+     if (!can.moveStock) return { status: 'error', formError: 'generic' }
      const result = validate(transferSchema, formValues(formData, TRANSFER_LIST_FIELDS))
      if (!result.ok) return { status: 'error', fieldErrors: result.fieldErrors }
      const sent = await sendTransfer(
@@ -68,8 +68,8 @@ export async function saveTransferReceipt(
      _prev: TransferFormState<ReceiveTransferField>,
      formData: FormData,
 ): Promise<TransferFormState<ReceiveTransferField>> {
-     const { payload, canEdit, who, scope } = await context()
-     if (!canEdit) return { status: 'error', formError: 'generic' }
+     const { payload, can, who, scope } = await context()
+     if (!can.moveStock) return { status: 'error', formError: 'generic' }
      const result = validate(
           receiveTransferSchema,
           formValues(formData, RECEIVE_TRANSFER_LIST_FIELDS),
@@ -83,9 +83,9 @@ export async function saveTransferReceipt(
 
 /** THIS branch takes back a transfer it sent that was not received yet. The owner or a manager. */
 export async function cancelStockTransfer(rawId: unknown): Promise<{ ok: boolean }> {
-     const { payload, canEdit, who, scope } = await context()
+     const { payload, can, who, scope } = await context()
      const id = idSchema.safeParse(rawId)
-     if (!canEdit || !id.success) return { ok: false }
+     if (!can.moveStock || !id.success) return { ok: false }
      const done = await cancelTransfer(payload, scope, id.data, who)
      if (done.ok) refresh()
      return { ok: done.ok }

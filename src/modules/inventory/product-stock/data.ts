@@ -27,8 +27,11 @@ export async function loadProductStock(
                collection: 'products',
                where: tenant,
                sort: 'title',
-               select: { name: true, category: true, status: true },
+               select: { name: true, category: true, status: true, photo: true },
                ...read,
+               // The photo's address only (the dish's thumbnail)
+               depth: 1,
+               populate: { media: { url: true } },
           }),
           payload.find({
                collection: 'categories',
@@ -86,7 +89,12 @@ export async function loadProductStock(
           const limit = left ? itemOf.get(left.limit) : undefined
           const category = relationId(p.category)
           return {
-               product: { id: p.id, name: p.name, draft: p.status === 'draft' },
+               product: {
+                    id: p.id,
+                    name: p.name,
+                    draft: p.status === 'draft',
+                    photo: typeof p.photo === 'object' ? (p.photo?.url ?? null) : null,
+               },
                category: (category != null && categoryOf.get(category)) || null,
                portions: left?.portions ?? null,
                limit:

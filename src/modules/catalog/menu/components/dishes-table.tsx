@@ -6,7 +6,11 @@ import { Button } from 'react-aria-components'
 
 import { useTranslations } from '@/i18n/client'
 import { TokScanConfirmModal } from '@/shared/components/tok-scan-modal'
-import { TokScanTable, type TableColumn } from '@/shared/components/tok-scan-table'
+import {
+     TokScanTable,
+     type TableColumn,
+     type TableSelection,
+} from '@/shared/components/tok-scan-table'
 import { StatusPill } from '@/shared/components/ui/status-pill'
 import { formatMoney, interpolate } from '@/shared/i18n/format'
 import { pickText } from '@/shared/i18n/translated-text'
@@ -22,11 +26,14 @@ export function DishesTable({
      categories,
      canEdit,
      onEdit,
+     selection,
 }: {
      dishes: MenuDish[]
      categories: MenuCategory[]
      canEdit: boolean
      onEdit: (dish: MenuDish) => void
+     /** Tick boxes for bulk actions (Products page) */
+     selection?: TableSelection<MenuDish>
 }) {
      const { m, locale } = useTranslations('catalog')
      const copy = m.dishes
@@ -137,6 +144,7 @@ export function DishesTable({
                columns={columns}
                empty={copy.empty}
                caption={m.meta.title}
+               selection={selection}
           />
      )
 }

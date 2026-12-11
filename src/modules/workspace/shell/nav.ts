@@ -106,8 +106,8 @@ export const NAV: { group: NavGroupId; items: NavItem[] }[] = [
                },
                // Full screen, no sidebar: the dark ticket board for a kitchen tablet (Module 6)
                { id: 'kitchen', icon: ChefHat, href: APP_ROUTES.kitchen, need: 'useKitchen' },
-               // Inventory (Module 17): stock items, locations — tabs under /inventory; owner for now
-               { id: 'inventory', icon: Boxes, href: APP_ROUTES.inventory, need: 'owner' },
+               // Inventory (Module 17): tabs under /inventory — owner, managers and the kitchen
+               { id: 'inventory', icon: Boxes, href: APP_ROUTES.inventory, need: 'viewStock' },
                // Online payment (Module 4): ABA PayWay, and what guests can choose on their bill
                { id: 'payments', icon: Wallet, href: APP_ROUTES.payments, need: 'owner' },
                { id: 'tables', icon: UtensilsCrossed, href: APP_ROUTES.tables, need: 'owner' },

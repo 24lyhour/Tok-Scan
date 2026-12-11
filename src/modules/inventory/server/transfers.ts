@@ -6,7 +6,7 @@ import { relationId } from '@/shared/lib/payload'
 import { monthAtRestaurant } from '@/shared/lib/time'
 
 import { nextReceiptNumber, roundQty, transferPrefix } from '../logic/stock'
-import { levelOf, type Req, type Scope, type Who, writeMovement } from './stock-writes'
+import { type Req, type Scope, type Who, writeMovement } from './stock-writes'
 
 export type TransferResult =
      | { ok: true; number: string; received: boolean }
@@ -27,7 +27,7 @@ async function activeLocation(payload: Payload, id: number, organizationId: numb
           : null
 }
 
-/** One ledger line + its level, the level read inside the transaction */
+/** One ledger line + its level */
 async function move(
      payload: Payload,
      req: Req,
@@ -52,7 +52,6 @@ async function move(
           reason: line.reason,
           who: line.who,
           at: line.at,
-          level: await levelOf(payload, req, line.item.id, line.location),
      })
 }
 

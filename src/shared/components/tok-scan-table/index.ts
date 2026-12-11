@@ -23,7 +23,7 @@
  */
 export { TokScanList } from './list'
 export { PAGE_SIZES, PagedTable } from './paged-table'
-export { TableCard, TokScanTable, type TableColumn } from './table'
+export { TableCard, TokScanTable, type TableColumn, type TableSelection } from './table'
 export { TablePagination, visiblePages } from './table-pagination'
 export { TableSearch, TableToolButton } from './table-search'
 export { TableTabs, type TableTab } from './table-tabs'

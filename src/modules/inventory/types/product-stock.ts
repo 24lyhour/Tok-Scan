@@ -4,7 +4,8 @@ import type { StockUnit } from '../collections/stock-items/constants'
 
 /** A dish on Inventory → Products: how many portions the stock can still make */
 export type ProductStockRow = {
-     product: { id: number; name: TranslatedText; draft: boolean }
+     /** `photo`: the dish photo's address, null = none */
+     product: { id: number; name: TranslatedText; draft: boolean; photo: string | null }
      category: TranslatedText | null
      /** Whole portions from the sales location; null = no recipe */
      portions: number | null

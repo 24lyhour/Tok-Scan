@@ -1,5 +1,6 @@
 'use client'
 
+import { ImageIcon } from 'lucide-react'
 import Link from 'next/link'
 
 import { useTranslations } from '@/i18n/client'
@@ -68,6 +69,18 @@ export function ProductStockWorkspace({
                header: m.columns.product,
                cell: (r) => (
                     <span className="flex flex-wrap items-center gap-2">
+                         <span className="flex aspect-4/3 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-paper text-ink-3">
+                              {r.product.photo ? (
+                                   // eslint-disable-next-line @next/next/no-img-element -- stored photo (local or blob storage)
+                                   <img
+                                        src={r.product.photo}
+                                        alt=""
+                                        className="size-full object-cover"
+                                   />
+                              ) : (
+                                   <ImageIcon aria-hidden className="size-4" />
+                              )}
+                         </span>
                          <span className="font-medium text-ink">
                               {pickText(r.product.name, locale)}
                          </span>

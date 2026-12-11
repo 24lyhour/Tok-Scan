@@ -22,6 +22,7 @@
           "seed:demo": "cross-env NODE_OPTIONS=--no-deprecation payload run src/modules/ordering/scripts/seed-demo-orders.ts",
           "seed:menu": "cross-env NODE_OPTIONS=--no-deprecation payload run src/modules/catalog/scripts/seed-demo-menu.ts",
           "seed:inventory": "cross-env NODE_OPTIONS=--no-deprecation payload run src/modules/inventory/scripts/seed-demo-inventory.ts",
+          "stock:recount": "cross-env NODE_OPTIONS=--no-deprecation payload run src/modules/inventory/scripts/recount-stock-levels.ts",
           "start": "cross-env NODE_OPTIONS=--no-deprecation next start",
           "test": "yarn test:unit && yarn test:int && yarn test:e2e",
           "test:e2e": "cross-env NODE_OPTIONS=\"--no-deprecation --import=tsx/esm\" playwright test --config=playwright.config.ts",

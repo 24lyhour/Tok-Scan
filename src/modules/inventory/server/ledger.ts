@@ -15,7 +15,7 @@ import {
      roundUsd,
 } from '../logic/stock'
 
-import { type Scope, type Who, writeMovement } from './stock-writes'
+import { lockedOnHand, type Scope, type Who, writeMovement } from './stock-writes'
 
 export type AdjustStockResult =
      { ok: true; changed: boolean } | { ok: false; error: 'notFound' | 'generic' }
@@ -63,22 +63,14 @@ export async function adjustStock(
           return { ok: false, error: 'notFound' }
      }
 
-     // Twice at most: two adjustments of a new item at once may both try to create its level
+     // Twice at most: a passing database error gets one more try
      for (let attempt = 0; attempt < 2; attempt++) {
           const transactionID = await payload.db.beginTransaction()
           const req = transactionID != null ? { transactionID } : undefined
           try {
-               const { docs } = await payload.find({
-                    collection: 'stock-levels',
-                    where: { item: { equals: item.id }, location: { equals: location.id } },
-                    limit: 1,
-                    pagination: false,
-                    depth: 0,
-                    overrideAccess: true,
-                    req,
-               })
-               const level = docs[0] ? { id: docs[0].id, quantity: docs[0].quantity } : null
-               const line = adjustmentLine(input.mode, input.quantity, level?.quantity ?? 0, !level)
+               // Locked: a count compares with the real number, a sale meanwhile waits
+               const onHand = await lockedOnHand(payload, req, item.id, location.id)
+               const line = adjustmentLine(input.mode, input.quantity, onHand ?? 0, onHand === null)
                if (!line) {
                     if (transactionID != null) await payload.db.commitTransaction(transactionID)
                     return { ok: true, changed: false }
@@ -93,7 +85,6 @@ export async function adjustStock(
                     reason: input.reason || null,
                     who,
                     at: now.toISOString(),
-                    level,
                })
                if (transactionID != null) await payload.db.commitTransaction(transactionID)
                return { ok: true, changed: true }
@@ -174,7 +165,7 @@ export async function receiveGoods(
      const prefix = receiptPrefix(scope.organizationCode, monthAtRestaurant(now))
      const at = now.toISOString()
 
-     // A few times: two deliveries saved at once may pick the same number, or create the same level
+     // A few times: two deliveries saved at once may pick the same number
      for (let attempt = 0; attempt < 3; attempt++) {
           const transactionID = await payload.db.beginTransaction()
           const req = transactionID != null ? { transactionID } : undefined
@@ -234,7 +225,6 @@ export async function receiveGoods(
                          req,
                     })
                     const onHand = levels.reduce((sum, l) => sum + l.quantity, 0)
-                    const here = levels.find((l) => relationId(l.location) === location.id)
                     await writeMovement(payload, req, {
                          scope,
                          item: { id: line.item.id },
@@ -245,7 +235,6 @@ export async function receiveGoods(
                          reason: number,
                          who,
                          at,
-                         level: here ? { id: here.id, quantity: here.quantity } : null,
                     })
                     await payload.update({
                          collection: 'stock-items',

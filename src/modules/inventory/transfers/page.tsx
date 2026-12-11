@@ -4,6 +4,7 @@ import { TranslationsProvider } from '@/i18n/provider'
 import { getTranslations } from '@/i18n/server'
 import { getOrgContext } from '@/modules/tenancy'
 
+import { InventoryDenied } from '../components/inventory-denied'
 import { InventoryTabs } from '../components/inventory-tabs'
 import { TransfersWorkspace } from './components/transfers-workspace'
 import { loadTransfers } from './data'
@@ -22,7 +23,8 @@ export async function transfersMetadata(): Promise<Metadata> {
  * spec §5), every transfer of this branch.
  */
 export async function TransfersPage({ searchParams }: { searchParams: SearchParams }) {
-     const { payload, user, organization, outlet, canEdit } = await getOrgContext()
+     const { payload, user, organization, outlet, can } = await getOrgContext()
+     if (!can.viewStock) return <InventoryDenied />
      const query = parseTransferQuery(await searchParams)
      const data = await loadTransfers(payload, user, {
           organizationId: organization.id,
@@ -31,7 +33,7 @@ export async function TransfersPage({ searchParams }: { searchParams: SearchPara
      return (
           <TranslationsProvider namespaces={['inventoryTransfers', 'inventoryStockItems']}>
                <InventoryTabs active="transfers" />
-               <TransfersWorkspace {...data} query={query} canEdit={canEdit} />
+               <TransfersWorkspace {...data} query={query} canEdit={can.moveStock} />
           </TranslationsProvider>
      )
 }

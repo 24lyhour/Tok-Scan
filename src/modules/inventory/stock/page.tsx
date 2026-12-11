@@ -4,6 +4,7 @@ import { TranslationsProvider } from '@/i18n/provider'
 import { getTranslations } from '@/i18n/server'
 import { getOrgContext } from '@/modules/tenancy'
 
+import { InventoryDenied } from '../components/inventory-denied'
 import { InventoryTabs } from '../components/inventory-tabs'
 import { StockWorkspace } from './components/stock-workspace'
 import { loadStock } from './data'
@@ -22,7 +23,8 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>
  * ledger lines.
  */
 export async function StockPage({ searchParams }: { searchParams: SearchParams }) {
-     const { payload, user, organization, outlet, canEdit } = await getOrgContext()
+     const { payload, user, organization, outlet, can } = await getOrgContext()
+     if (!can.viewStock) return <InventoryDenied />
      const query = parseStockQuery(await searchParams)
      const data = await loadStock(payload, user, {
           organizationId: organization.id,
@@ -31,7 +33,12 @@ export async function StockPage({ searchParams }: { searchParams: SearchParams }
      return (
           <TranslationsProvider namespaces={['inventoryStock', 'inventoryStockItems']}>
                <InventoryTabs active="stock" />
-               <StockWorkspace {...data} query={query} canAdjust={canEdit} branch={outlet.name} />
+               <StockWorkspace
+                    {...data}
+                    query={query}
+                    canAdjust={can.receiveStock}
+                    branch={outlet.name}
+               />
           </TranslationsProvider>
      )
 }

@@ -4,6 +4,8 @@
  * it, and Payload's own tools (types, migrations) load every collection hook. Still server code:
  * nothing here is imported by a browser file.
  */
+import type { PostgresAdapter } from '@payloadcms/db-postgres'
+import { sql } from '@payloadcms/db-postgres/drizzle'
 import type { Payload, PayloadRequest } from 'payload'
 
 import { relationId } from '@/shared/lib/payload'
@@ -15,10 +17,18 @@ export type Scope = { organizationId: number; outletId: number }
 export type Who = { by: string; staff: number | null }
 export type Req = Partial<PayloadRequest> | undefined
 
+/** The database session of the caller's transaction (`req`), or the plain connection */
+async function sessionOf(payload: Payload, req: Req) {
+     const db = payload.db as unknown as PostgresAdapter
+     const id = req?.transactionID != null ? await req.transactionID : undefined
+     return (id != null && db.sessions[String(id)]?.db) || db.drizzle
+}
+
 /**
  * One ledger line and its stock level, inside the caller's transaction (`req`): the movement at the
- * item's average cost, then the level (created the first time). The only place stock changes
- * (Module 17 spec §3.3) — receipts, transfers and sales will call it too.
+ * item's average cost, then the level — added to IN the database (`quantity = quantity + n`, created
+ * the first time), never read-then-written, so two sales at the same moment can't overwrite each
+ * other (fixed 2026-12-11). The only place stock changes (Module 17 spec §3.3).
  */
 export async function writeMovement(
      payload: Payload,
@@ -34,7 +44,6 @@ export async function writeMovement(
           reason: string | null
           who: Who
           at: string
-          level: { id: number; quantity: number } | null
           /** A sale or its return: the order */
           order?: number
      },
@@ -59,31 +68,35 @@ export async function writeMovement(
           overrideAccess: true,
           req,
      })
-     const quantity = roundQty((line.level?.quantity ?? 0) + line.quantity)
-     if (line.level) {
-          await payload.update({
-               collection: 'stock-levels',
-               id: line.level.id,
-               data: { quantity },
-               depth: 0,
-               overrideAccess: true,
-               req,
-          })
-     } else {
-          await payload.create({
-               collection: 'stock-levels',
-               data: {
-                    tenant: line.scope.organizationId,
-                    outlet: line.scope.outletId,
-                    item: line.item.id,
-                    location: line.location,
-                    quantity,
-               },
-               depth: 0,
-               overrideAccess: true,
-               req,
-          })
-     }
+     const db = await sessionOf(payload, req)
+     // One row per item × location (unique index item_location_idx): add to it, or create it
+     await db.execute(sql`
+          INSERT INTO stock_levels (tenant_id, outlet_id, item_id, location_id, quantity)
+          VALUES (${line.scope.organizationId}, ${line.scope.outletId}, ${line.item.id},
+               ${line.location}, ${roundQty(line.quantity)})
+          ON CONFLICT (item_id, location_id) DO UPDATE
+          SET quantity = round(stock_levels.quantity + excluded.quantity, 3), updated_at = now()
+     `)
+}
+
+/**
+ * What a location has of an item, LOCKED until the caller's transaction ends (a count must compare
+ * with the real number: another sale waits instead of slipping in between). null = never counted.
+ */
+export async function lockedOnHand(
+     payload: Payload,
+     req: Req,
+     item: number,
+     location: number,
+): Promise<number | null> {
+     const db = await sessionOf(payload, req)
+     const result = await db.execute(sql`
+          SELECT quantity FROM stock_levels
+          WHERE item_id = ${item} AND location_id = ${location}
+          FOR UPDATE
+     `)
+     const row = result.rows[0] as { quantity: string | number } | undefined
+     return row ? Number(row.quantity) : null
 }
 
 /** An order as the sales deduction reads it (from the orders collection's hook) */
@@ -170,7 +183,6 @@ export async function takeSoldStock(
                reason: order.number,
                who: { by: order.by, staff: order.staff },
                at: now.toISOString(),
-               level: await levelOf(payload, req, item.id, location.id),
                order: order.id,
           })
      }
@@ -210,22 +222,7 @@ export async function returnSoldStock(
                reason: order.number,
                who: { by: order.by, staff: order.staff },
                at: now.toISOString(),
-               level: await levelOf(payload, req, item, location),
                order: order.id,
           })
      }
-}
-
-/** The stock level of an item at a location (inside the transaction) */
-export async function levelOf(payload: Payload, req: Req, item: number, location: number) {
-     const { docs } = await payload.find({
-          collection: 'stock-levels',
-          where: { item: { equals: item }, location: { equals: location } },
-          limit: 1,
-          pagination: false,
-          depth: 0,
-          overrideAccess: true,
-          req,
-     })
-     return docs[0] ? { id: docs[0].id, quantity: docs[0].quantity } : null
 }
