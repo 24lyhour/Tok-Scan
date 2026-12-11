@@ -1,24 +1,19 @@
 import type { Metadata } from 'next'
+import { redirect } from 'next/navigation'
 
-import { TranslationsProvider } from '@/i18n/provider'
 import { getTranslations } from '@/i18n/server'
-import { getOrgContext } from '@/modules/tenancy'
-
-import { InventoriesWorkspace } from './components/inventories-workspace'
-import { loadInventories } from './data'
+import { APP_ROUTES } from '@/shared/config/app-routes'
 
 export async function inventoriesMetadata(): Promise<Metadata> {
      const { m } = await getTranslations('inventory')
      return { title: m.meta.title }
 }
 
-/** /inventory — the organization's inventories: list, add, delete. */
-export async function InventoriesPage() {
-     const { payload, user, organization, canEdit } = await getOrgContext()
-     const rows = await loadInventories(payload, user, organization.id)
-     return (
-          <TranslationsProvider namespaces={['inventory']}>
-               <InventoriesWorkspace rows={rows} canEdit={canEdit} />
-          </TranslationsProvider>
-     )
+/**
+ * /inventory — the Inventory entry in the sidebar: opens its first tab, Stock (Module 17 spec §6).
+ * The generator's placeholder list
+ * (`inventories`) is no longer shown (spec §2: to be replaced).
+ */
+export async function InventoriesPage(): Promise<never> {
+     redirect(APP_ROUTES.inventoryStock)
 }

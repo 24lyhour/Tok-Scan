@@ -93,6 +93,12 @@ export interface Config {
     'payment-methods': PaymentMethodSetting;
     'checkout-payments': CheckoutPayment;
     inventories: Inventory;
+    'stock-items': StockItem;
+    'stock-locations': StockLocation;
+    recipes: Recipe;
+    'stock-movements': StockMovement;
+    'stock-levels': StockLevel;
+    'stock-receipts': StockReceipt;
     media: Media;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
@@ -126,6 +132,12 @@ export interface Config {
     'payment-methods': PaymentMethodsSelect<false> | PaymentMethodsSelect<true>;
     'checkout-payments': CheckoutPaymentsSelect<false> | CheckoutPaymentsSelect<true>;
     inventories: InventoriesSelect<false> | InventoriesSelect<true>;
+    'stock-items': StockItemsSelect<false> | StockItemsSelect<true>;
+    'stock-locations': StockLocationsSelect<false> | StockLocationsSelect<true>;
+    recipes: RecipesSelect<false> | RecipesSelect<true>;
+    'stock-movements': StockMovementsSelect<false> | StockMovementsSelect<true>;
+    'stock-levels': StockLevelsSelect<false> | StockLevelsSelect<true>;
+    'stock-receipts': StockReceiptsSelect<false> | StockReceiptsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -1021,6 +1033,129 @@ export interface Inventory {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "stock-items".
+ */
+export interface StockItem {
+  id: number;
+  tenant?: (number | null) | Organization;
+  name: {
+    en: string;
+    km?: string | null;
+    zh?: string | null;
+  };
+  /**
+   * English name (filled automatically)
+   */
+  title?: string | null;
+  sku?: string | null;
+  group: 'meat_fish' | 'vegetables' | 'dry_goods' | 'dairy' | 'drinks' | 'packaging' | 'other';
+  baseUnit: 'g' | 'ml' | 'piece';
+  buyUnit?: string | null;
+  buyFactor: number;
+  averageCost: number;
+  minLevel?: number | null;
+  status?: ('active' | 'archived') | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "stock-locations".
+ */
+export interface StockLocation {
+  id: number;
+  tenant?: (number | null) | Organization;
+  outlet: number | Outlet;
+  name: string;
+  kind: 'store' | 'kitchen' | 'bar';
+  salesDefault?: boolean | null;
+  status?: ('active' | 'archived') | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "recipes".
+ */
+export interface Recipe {
+  id: number;
+  tenant?: (number | null) | Organization;
+  product: number | Product;
+  lines?:
+    | {
+        item: number | StockItem;
+        quantity: number;
+        id?: string | null;
+      }[]
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "stock-movements".
+ */
+export interface StockMovement {
+  id: number;
+  tenant?: (number | null) | Organization;
+  outlet: number | Outlet;
+  item: number | StockItem;
+  location: number | StockLocation;
+  kind: 'opening' | 'adjust' | 'waste' | 'receive' | 'sale' | 'sale_return' | 'transfer_out' | 'transfer_in';
+  quantity: number;
+  unitCost: number;
+  order?: (number | null) | Order;
+  reason?: string | null;
+  by: string;
+  staff?: (number | null) | StaffMember;
+  at: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "stock-levels".
+ */
+export interface StockLevel {
+  id: number;
+  tenant?: (number | null) | Organization;
+  outlet: number | Outlet;
+  item: number | StockItem;
+  location: number | StockLocation;
+  quantity: number;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "stock-receipts".
+ */
+export interface StockReceipt {
+  id: number;
+  tenant?: (number | null) | Organization;
+  number: string;
+  outlet: number | Outlet;
+  location: number | StockLocation;
+  supplier?: string | null;
+  invoiceRef?: string | null;
+  lines: {
+    item: number | StockItem;
+    quantity: number;
+    cost: number;
+    baseQuantity: number;
+    buyUnit?: string | null;
+    id?: string | null;
+  }[];
+  total: number;
+  status: 'received' | 'cancelled';
+  receivedAt: string;
+  by: string;
+  staff?: (number | null) | StaffMember;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -1142,6 +1277,30 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'inventories';
         value: number | Inventory;
+      } | null)
+    | ({
+        relationTo: 'stock-items';
+        value: number | StockItem;
+      } | null)
+    | ({
+        relationTo: 'stock-locations';
+        value: number | StockLocation;
+      } | null)
+    | ({
+        relationTo: 'recipes';
+        value: number | Recipe;
+      } | null)
+    | ({
+        relationTo: 'stock-movements';
+        value: number | StockMovement;
+      } | null)
+    | ({
+        relationTo: 'stock-levels';
+        value: number | StockLevel;
+      } | null)
+    | ({
+        relationTo: 'stock-receipts';
+        value: number | StockReceipt;
       } | null)
     | ({
         relationTo: 'media';
@@ -1935,6 +2094,124 @@ export interface InventoriesSelect<T extends boolean = true> {
   tenant?: T;
   name?: T;
   status?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "stock-items_select".
+ */
+export interface StockItemsSelect<T extends boolean = true> {
+  tenant?: T;
+  name?:
+    | T
+    | {
+        en?: T;
+        km?: T;
+        zh?: T;
+      };
+  title?: T;
+  sku?: T;
+  group?: T;
+  baseUnit?: T;
+  buyUnit?: T;
+  buyFactor?: T;
+  averageCost?: T;
+  minLevel?: T;
+  status?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "stock-locations_select".
+ */
+export interface StockLocationsSelect<T extends boolean = true> {
+  tenant?: T;
+  outlet?: T;
+  name?: T;
+  kind?: T;
+  salesDefault?: T;
+  status?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "recipes_select".
+ */
+export interface RecipesSelect<T extends boolean = true> {
+  tenant?: T;
+  product?: T;
+  lines?:
+    | T
+    | {
+        item?: T;
+        quantity?: T;
+        id?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "stock-movements_select".
+ */
+export interface StockMovementsSelect<T extends boolean = true> {
+  tenant?: T;
+  outlet?: T;
+  item?: T;
+  location?: T;
+  kind?: T;
+  quantity?: T;
+  unitCost?: T;
+  order?: T;
+  reason?: T;
+  by?: T;
+  staff?: T;
+  at?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "stock-levels_select".
+ */
+export interface StockLevelsSelect<T extends boolean = true> {
+  tenant?: T;
+  outlet?: T;
+  item?: T;
+  location?: T;
+  quantity?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "stock-receipts_select".
+ */
+export interface StockReceiptsSelect<T extends boolean = true> {
+  tenant?: T;
+  number?: T;
+  outlet?: T;
+  location?: T;
+  supplier?: T;
+  invoiceRef?: T;
+  lines?:
+    | T
+    | {
+        item?: T;
+        quantity?: T;
+        cost?: T;
+        baseQuantity?: T;
+        buyUnit?: T;
+        id?: T;
+      };
+  total?: T;
+  status?: T;
+  receivedAt?: T;
+  by?: T;
+  staff?: T;
   updatedAt?: T;
   createdAt?: T;
 }

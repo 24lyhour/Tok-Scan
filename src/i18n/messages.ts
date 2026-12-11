@@ -59,4 +59,6 @@ export type {
      StaffContent,
      PaymentMethodsContent,
      InventoryContent,
+     InventoryStockItemsContent,
+     InventoryStockLocationsContent,
 } from './en'

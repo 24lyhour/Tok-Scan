@@ -2,10 +2,43 @@
 import type { CollectionConfig } from 'payload'
 
 import { Inventories } from './inventories/collection'
+import { Recipes } from './recipes/collection'
+import { StockItems } from './stock-items/collection'
+import { StockLevels } from './stock-levels/collection'
+import { StockLocations } from './stock-locations/collection'
+import { StockMovements } from './stock-movements/collection'
+import { StockReceipts } from './stock-receipts/collection'
 
-export const inventoryCollections: CollectionConfig[] = [Inventories]
+export const inventoryCollections: CollectionConfig[] = [
+     Inventories,
+     StockItems,
+     StockLocations,
+     Recipes,
+     StockMovements,
+     StockLevels,
+     StockReceipts,
+]
 
-/** Organization-wide: the multi-tenant plugin adds `tenant` and scopes every read and write. */
-export const inventoryTenantScoped = { inventories: {} }
+/**
+ * The multi-tenant plugin adds `tenant` and scopes every read and write (Module 14 §5.2 rule 1).
+ * Branch-level ones (stock-locations, -movements, -levels, -receipts) also carry `outlet`.
+ */
+export const inventoryTenantScoped = {
+     inventories: {},
+     'stock-items': {},
+     'stock-locations': {},
+     recipes: {},
+     'stock-movements': {},
+     'stock-levels': {},
+     'stock-receipts': {},
+}
 
-export { Inventories }
+export {
+     Inventories,
+     Recipes,
+     StockItems,
+     StockLevels,
+     StockLocations,
+     StockMovements,
+     StockReceipts,
+}

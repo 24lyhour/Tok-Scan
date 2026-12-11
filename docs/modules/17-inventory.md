@@ -1,0 +1,201 @@
+# Module 17 — Inventory (stock)
+
+Not in the design guide: a tok-scan module of its own (proposed 2026-12-11). Scope from
+`src/modules/inventory/flow.md`: **raw materials, warehouse locations, stock transfers and
+stocktakes**. Points still to decide are marked **(to decide)**; once decided, mark them
+**(decided YYYY-MM-DD)** like the other specs.
+
+## 1. What it does
+
+1. The owner lists what the restaurant buys and keeps: **stock items** (raw materials — rice,
+   chicken, coffee beans, milk — and ready goods — Coca-Cola cans, water bottles). Each has a
+   **base unit** (g, ml, piece) and a **buying unit** (sack 25 kg, case 24 cans) that converts to it.
+2. Each branch has **stock locations**: Store room, Kitchen, Bar… Stock is counted per location.
+3. **Receive goods**: a delivery adds stock to a location, at its cost (the item's average cost
+   follows).
+4. **Transfer**: stock moves from one location to another — in the same branch, or to another
+   branch of the organization. Sent → in transit → received (with what really arrived).
+5. **Stocktake**: staff count a location; the difference with what tok-scan expected becomes an
+   adjustment, with a reason.
+6. **Waste / spoilage**: a quick "thrown away" entry, with a reason (expired, burnt, spilled).
+7. **Recipes** (phase 3): a dish uses stock items (Fish Amok = 180 g fish + 100 ml coconut milk…);
+   every dish sold takes its recipe out of the kitchen's stock automatically.
+8. **Stock levels** at a glance: on hand per item and location, **low stock** below a minimum, the
+   stock's value.
+
+Every change of stock is one line in the **stock ledger** (`stock-movements`): never edited, never
+deleted — a mistake is fixed by a new line. On-hand quantities are the sum of the ledger.
+
+## 2. Tenancy (Module 14 §5)
+
+| Collection        | Scope      | Why                                                                   |
+| ----------------- | ---------- | --------------------------------------------------------------------- |
+| `stock-items`     | **org**    | the same rice everywhere; one list for all branches                   |
+| `suppliers`       | **org**    | phase 4                                                               |
+| `recipes`         | **org**    | follows the menu (products are org-level)                             |
+| `stock-locations` | **outlet** | a branch's store room, kitchen, bar                                   |
+| `stock-levels`    | **outlet** | on hand per item × location (kept from the ledger)                    |
+| `stock-movements` | **outlet** | the ledger                                                            |
+| `stock-receipts`  | **outlet** | goods received at a branch                                            |
+| `stock-transfers` | **outlet** | owned by the sending branch; the receiving branch sees it as incoming |
+| `stocktakes`      | **outlet** | a count of one location                                               |
+
+Rules (§5.2): every collection registered in the multi-tenant plugin; outlet-level ones use
+`outletField()`; no hard delete of movements, receipts, transfers or stocktakes (archive / cancel);
+running numbers **per outlet**.
+
+The generator's placeholder collection `inventories` (name + status) has no role in this structure
+**(to decide: replace it with `stock-locations` in phase 1 — its table is empty, one migration)**.
+
+## 3. Data
+
+Quantities are stored in the item's **base unit**, 3 decimals. Money in USD, 4 decimals for unit
+costs, like the menu's prices elsewhere.
+
+### 3.1 `stock-items` (org)
+
+| Field         | Type                         | Notes                                                                                                                    |
+| ------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `name`        | text, localized (en/km/zh)   | like products                                                                                                            |
+| `sku`         | text, optional, unique / org | barcode or own code                                                                                                      |
+| `group`       | select                       | Meat & fish · Vegetables · Dry goods · Dairy · Drinks · Packaging · Other **(to decide: fixed list or the owner's own)** |
+| `baseUnit`    | select                       | `g` · `ml` · `piece`                                                                                                     |
+| `buyUnit`     | text, optional               | "sack 25 kg", "case of 24"                                                                                               |
+| `buyFactor`   | number                       | base units per buying unit (25 000 g; 24 pieces)                                                                         |
+| `averageCost` | number                       | USD per base unit, weighted average, set by receipts only                                                                |
+| `minLevel`    | number, optional             | low-stock line (default for every location)                                                                              |
+| `status`      | select                       | `active` · `archived` (never deleted: the ledger names it)                                                               |
+
+### 3.2 `stock-locations` (outlet)
+
+`name` (Store room, Kitchen, Bar), `kind` (`store` · `kitchen` · `bar`), `salesDefault` (checkbox:
+where sold dishes take their recipe from — one per branch), `status` (`active` · `archived`).
+A new branch gets **Store room** and **Kitchen** **(to decide)**.
+
+### 3.3 `stock-movements` (outlet) — the ledger
+
+| Field         | Type                  | Notes                                                                                                |
+| ------------- | --------------------- | ---------------------------------------------------------------------------------------------------- |
+| `item`        | → stock-items         | required                                                                                             |
+| `location`    | → stock-locations     | required                                                                                             |
+| `kind`        | select                | `receive` · `sale` · `sale_return` · `transfer_out` · `transfer_in` · `adjust` · `waste` · `opening` |
+| `quantity`    | number                | signed: + in, − out (base unit)                                                                      |
+| `unitCost`    | number                | the cost it moved at (average cost at that moment; receipt cost on receive)                          |
+| `source`      | group                 | what caused it: receipt / transfer / stocktake / order id + its number                               |
+| `reason`      | text                  | required for `adjust` and `waste`                                                                    |
+| `by`, `staff` | text, → staff-members | who did it (like payments)                                                                           |
+| `at`          | date                  | when                                                                                                 |
+
+Read-only for everyone; written only by the module's server code, together with
+`stock-levels`, in **one database transaction** (like invoices + payments in billing).
+
+### 3.4 `stock-levels` (outlet)
+
+`item`, `location`, `quantity` (sum of the ledger), `minLevel` (optional, overrides the item's),
+unique per item × location. A cache for fast screens; `yarn` script to rebuild it from the ledger
+**(to decide)**.
+
+### 3.5 `stock-receipts` (outlet)
+
+`number` (`GRN-{CODE}-YYMM-NNNNN`), `location`, `supplier` (text now; → suppliers in phase 4),
+`invoiceRef`, `lines[]` {item, quantity in buying units, cost per buying unit}, `total`, `status`
+(`draft` · `received` · `cancelled`), `receivedAt`, `by`. **Received** writes one `receive`
+movement per line and updates each item's average cost.
+
+### 3.6 `stock-transfers` (outlet = the sending branch)
+
+`number` (`TRF-…`), `from` (location), `to` (location — same branch or another branch of the
+organization), `lines[]` {item, sent, received}, `status` (`draft` · `sent` · `received` ·
+`cancelled`), `sentAt`, `receivedAt`, `by` / `receivedBy`, `note`.
+**Sent** → `transfer_out` at `from`; **Received** → `transfer_in` at `to` with what arrived; a
+shortfall stays visible on the transfer **(to decide: also a `waste` line for the gap)**.
+
+### 3.7 `stocktakes` (outlet)
+
+`number` (`STK-…`), `location`, `lines[]` {item, expected, counted, difference, reason},
+`status` (`counting` · `completed` · `cancelled`), `startedAt`, `completedAt`, `by`.
+`expected` is frozen when counting starts. **Complete** writes one `adjust` movement per line with a
+difference. Movements during the count **(to decide: block the location, or adjust from the freeze)**.
+
+### 3.8 `recipes` (org, phase 3)
+
+`product` (→ products, unique), `lines[]` {item, quantity in base units}, optional per option
+choice (Large = +50 %) **(to decide)**.
+
+## 4. Flows and rules
+
+1. **Receive**: draft → Received. Average cost = (on hand × old cost + received × cost) ÷ (on hand +
+   received), per organization.
+2. **Transfer** between branches: the receiving branch sees **Incoming** and confirms; its staff
+   need no access to the sending branch.
+3. **Stocktake**: open → count (phone-friendly list, search, scan) → review differences → Complete
+   (Manager PIN above a value **(to decide)**).
+4. **Sales (phase 3)**: when an order is **served** (counter / pay-first: when **paid**), each
+   dish's recipe is taken out of the branch's `salesDefault` location as `sale` movements; a
+   **void** puts it back (`sale_return`). Cancelled before cooking: nothing moves **(to decide:
+   served vs accepted by the kitchen)**.
+5. **Never below zero?** Stock may go negative (a sale is never blocked by stock); negative shows
+   in red on Stock levels **(to decide)**.
+6. **Low stock**: on hand ≤ min → badge on Stock levels and the dashboard **(to decide: Telegram
+   alert)**. **Sold out link (to decide)**: a recipe item at 0 → offer to mark the dish Sold out.
+
+## 5. Permissions (Module 12 matrix — new rows)
+
+| Permission                        | Admin | Manager | Cashier | Kitchen | Waiter |
+| --------------------------------- | ----- | ------- | ------- | ------- | ------ |
+| View stock levels                 | ✓     | ✓       | –       | ✓       | –      |
+| Receive goods · record waste      | ✓     | ✓       | –       | ✓       | –      |
+| Transfers · stocktakes            | ✓     | ✓       | –       | –       | –      |
+| Stock items, recipes, locations 🛡 | ✓     | –       | –       | –       | –      |
+
+All **(to decide)**; 🛡 = owner only, like Manage staff.
+
+## 6. Screens
+
+One sidebar item **Inventory**, tabs like the POS:
+
+| Tab          | Route                   | What                                                      |
+| ------------ | ----------------------- | --------------------------------------------------------- |
+| Stock levels | `/inventory`            | per location: item, on hand, min, value; Low stock filter |
+| Items        | `/inventory/items`      | stock items (add / edit / archive), unit + buying unit    |
+| Receive      | `/inventory/receipts`   | goods received: list, new receipt (drawer), Received      |
+| Transfers    | `/inventory/transfers`  | Outgoing / Incoming, send, receive                        |
+| Stocktakes   | `/inventory/stocktakes` | open counts, count screen, differences, Complete          |
+| Movements    | `/inventory/movements`  | the ledger: filters (item, location, kind, days), Excel   |
+| Locations    | `/inventory/locations`  | a branch's locations (owner)                              |
+
+Every dialog and form follows the house rule: persistent, typed values kept until Save / Cancel.
+Texts in en / km / zh.
+
+## 7. Code layout (docs/ARCHITECTURE.md)
+
+```
+src/modules/inventory/
+  collections/        stock-items, stock-locations, stock-levels, stock-movements,
+                      stock-receipts, stock-transfers, stocktakes (+ recipes, suppliers later)
+  logic/              units (buy ↔ base), average cost, stocktake differences — plain, unit-tested
+  server/ledger.ts    the only writer of movements + levels (one transaction)
+  levels/  items/  receipts/  transfers/  stocktakes/  movements/  locations/   ← one per tab
+  validation/  types/  index.ts  rules.ts  payload.ts
+```
+
+New submodules: `yarn make:submodule inventory --entity stock-item` (then receipt, transfer…).
+**Every collection change ships with its migration** (`yarn payload migrate:create <name>`) in the
+same commit — production only gets tables through migrations.
+
+## 8. Phases
+
+1. **Items, locations, levels, ledger** — _built (2026-12-11): **Stock** (`/inventory/stock`: on hand per item × location, value, low, below zero in red; **Adjust stock**: add / remove / waste / count with a reason), **Receive** (`/inventory/receipts`: goods received → `GRN-{CODE}-YYMM-NNNNN`, stock up, average cost per §4.1, one transaction), **Movements** (`/inventory/movements`: the whole ledger, tabs per kind with counts, search, 50 a page), **Items**, **Locations**; **Recipes** and **sales deduction** from phase 3 (an `afterChange` hook on orders: the first time an order becomes served or completed its recipes are taken from the `salesDefault` location as `sale` movements, inside the order's own transaction; voiding a sold order puts them back as `sale_return`). Every list uses the shared `TokScanList` table (tabs, search, pages). Next: stocktakes and transfers (phase 2), low stock → Sold out._ stock items, locations, opening stock, Receive, Waste,
+   manual adjust, Stock levels, Movements.
+2. **Stocktakes and transfers** (between locations and branches).
+3. **Recipes and sales deduction**, low stock, the Sold out link.
+4. **Suppliers, purchase orders, reports**: stock value, usage vs sales, waste — in Sales Reports
+   (Module 11) and Excel.
+
+## 9. Open questions
+
+- Is inventory part of every plan, or a paid plan's feature (Module 15)?
+- Which unit list (add `kg`, `L`, `pack`?) and whether the owner can add units.
+- Cost per organization or per branch.
+- Who may receive goods without the owner (Kitchen?).
+- Everything marked **(to decide)** above.

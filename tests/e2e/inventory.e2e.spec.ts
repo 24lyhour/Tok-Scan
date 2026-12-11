@@ -1,0 +1,251 @@
+/**
+ * Inventory (docs/modules/17-inventory.md): the owner lists stock items — counted in a base unit,
+ * bought in a buying unit, with a starting cost — edits and archives them, sets up the branch's
+ * stock locations, adjusts stock (opening, waste, a count: on hand and the ledger follow), gives a
+ * dish its recipe (its cost and margin), receives goods (stock and average cost follow) and reads
+ * the whole ledger with its filters.
+ */
+import config from '@payload-config'
+import { expect, test } from '@playwright/test'
+import { getPayload } from 'payload'
+
+import { apiLogin } from '../helpers/api-login'
+import { createTestRestaurant, resetTestOwner, testOwner } from '../helpers/test-owner'
+
+test.describe.configure({ mode: 'serial' })
+
+let orgId: number
+
+test.beforeAll(async () => {
+     await resetTestOwner()
+     orgId = await createTestRestaurant()
+})
+
+test('Stock items: add with a buying unit and cost, edit, archive', async ({ page }) => {
+     await apiLogin(page, testOwner)
+     // The sidebar's Inventory opens its first tab, Stock
+     await page.goto('/inventory')
+     await expect(page).toHaveURL(/\/inventory\/stock$/)
+     await page
+          .getByRole('navigation', { name: 'Inventory' })
+          .getByRole('link', { name: 'Items' })
+          .click()
+     await expect(page).toHaveURL(/\/inventory\/items$/)
+     const tabs = page.getByRole('navigation', { name: 'Inventory' })
+     await expect(tabs.getByRole('link', { name: 'Items' })).toHaveAttribute('aria-current', 'page')
+     await expect(page.getByText(/No stock items yet/)).toBeVisible()
+
+     // A 25 kg sack of rice for $30, low at 5 kg
+     await page.getByRole('button', { name: 'Add stock item' }).click()
+     const add = page.getByRole('dialog', { name: 'Add stock item' })
+     await add.getByLabel('Name (English)').fill('Jasmine rice')
+     await add.getByLabel('Name (Khmer)').fill('អង្ករម្លិះ')
+     await add.getByLabel('Group').selectOption('dry_goods')
+     await add.getByLabel('Counted in').selectOption('g')
+     await add.getByLabel('Bought as').fill('sack 25 kg')
+     await add.getByLabel('How many g in one').fill('25000')
+     await add.getByLabel('Cost per sack 25 kg (USD)').fill('30')
+     await add.getByLabel('Low stock at (g)').fill('5000')
+     await add.getByRole('button', { name: 'Save' }).click()
+     await expect(add).toBeHidden()
+
+     const items = page.getByRole('table', { name: 'Stock items' })
+     const rice = items.getByRole('row', { name: /Jasmine rice/ })
+     await expect(rice).toContainText('Dry goods')
+     await expect(rice).toContainText('sack 25 kg (25,000 g)')
+     await expect(rice).toContainText('$30.00 / sack 25 kg')
+     await expect(rice).toContainText('5,000 g')
+     // The group's tab counts it
+     await expect(page.getByRole('link', { name: /^Dry goods/ })).toContainText('1')
+
+     // Edit: a new name, the cost left empty keeps it
+     await rice.getByRole('button', { name: 'Edit · Jasmine rice' }).click()
+     const edit = page.getByRole('dialog', { name: 'Edit stock item' })
+     await expect(edit.getByLabel('Name (English)')).toHaveValue('Jasmine rice')
+     await edit.getByLabel('Name (English)').fill('Jasmine rice A1')
+     await edit.getByRole('button', { name: 'Save' }).click()
+     await expect(edit).toBeHidden()
+     const riceA1 = items.getByRole('row', { name: /Jasmine rice A1/ })
+     await expect(riceA1).toContainText('$30.00 / sack 25 kg')
+
+     // Archive: gone from the list
+     await riceA1.getByRole('button', { name: 'Archive · Jasmine rice A1' }).click()
+     const confirm = page.getByRole('alertdialog', { name: 'Archive “Jasmine rice A1”?' })
+     await confirm.getByRole('button', { name: 'Archive' }).click()
+     await expect(confirm).toBeHidden()
+     await expect(page.getByText('Jasmine rice A1', { exact: true })).toBeHidden()
+     await expect(page.getByText(/No stock items yet/)).toBeVisible()
+})
+
+test('Stock locations: the usual two, then a bar that takes the sales', async ({ page }) => {
+     await apiLogin(page, testOwner)
+     await page.goto('/inventory/locations')
+     const tabs = page.getByRole('navigation', { name: 'Inventory' })
+     await expect(tabs.getByRole('link', { name: 'Locations' })).toHaveAttribute(
+          'aria-current',
+          'page',
+     )
+     await page.getByRole('button', { name: 'Add Store room and Kitchen' }).click()
+     await expect(page.getByRole('row', { name: /^Store room/ })).toBeVisible()
+     const kitchen = page.getByRole('row', { name: /^Kitchen/ })
+     await expect(kitchen.getByText('Sold dishes take stock from here')).toBeVisible()
+
+     // A bar as the sales location: the kitchen loses it (one per branch)
+     await page.getByRole('button', { name: 'Add location' }).click()
+     const add = page.getByRole('dialog', { name: 'Add stock location' })
+     await add.getByLabel('Name').fill('Bar')
+     await add.getByLabel('Kind').selectOption('bar')
+     await add.getByRole('switch', { name: 'Sold dishes take stock from here' }).click()
+     await add.getByRole('button', { name: 'Save' }).click()
+     await expect(add).toBeHidden()
+     const bar = page.getByRole('row', { name: /^Bar/ })
+     await expect(bar.getByText('Sold dishes take stock from here')).toBeVisible()
+     await expect(kitchen.getByText('Sold dishes take stock from here')).toHaveCount(0)
+})
+
+test('Stock: opening stock, waste, a count — on hand and the ledger follow', async ({ page }) => {
+     // Coconut milk, counted in ml, $0.003 a ml, low at 2 L (the locations come from the test above)
+     const payload = await getPayload({ config })
+     await payload.create({
+          collection: 'stock-items',
+          data: {
+               tenant: orgId,
+               name: { en: 'Coconut milk' },
+               group: 'dairy',
+               baseUnit: 'ml',
+               buyFactor: 1,
+               averageCost: 0.003,
+               minLevel: 2000,
+          },
+          overrideAccess: true,
+     })
+     await apiLogin(page, testOwner)
+     await page.goto('/inventory/stock')
+     const table = page.getByRole('table', { name: 'Stock on hand per location' })
+     const row = table.getByRole('row', { name: /Coconut milk/ })
+     await expect(row).toContainText('0 ml')
+
+     const adjust = async (mode: string, quantity: string, reason: string) => {
+          await row.getByRole('button', { name: 'Adjust stock · Coconut milk' }).click()
+          const dialog = page.getByRole('dialog', { name: 'Adjust stock' })
+          await dialog.getByLabel('Location').selectOption({ label: 'Kitchen' })
+          await dialog.getByLabel('What happened').selectOption(mode)
+          await dialog.getByLabel(/^(Quantity|Counted) \(ml\)/).fill(quantity)
+          await dialog.getByLabel('Reason').fill(reason)
+          await dialog.getByRole('button', { name: 'Save' }).click()
+          await expect(dialog).toBeHidden()
+     }
+
+     // 5 L opening stock in the kitchen
+     await adjust('add', '5000', 'Opening stock')
+     await expect(row).toContainText('5,000 ml')
+     const ledger = page.getByRole('region', { name: 'Latest movements' })
+     await expect(ledger.getByText('Opening stock').first()).toBeVisible()
+     await expect(ledger).toContainText('+5,000 ml')
+
+     // 200 ml spoiled → 4,800
+     await adjust('waste', '200', 'Expired')
+     await expect(row).toContainText('4,800 ml')
+     await expect(ledger).toContainText('-200 ml')
+
+     // Counted 1,500: the difference is recorded (-3,300), and it is now low
+     await adjust('count', '1500', 'Weekly count')
+     await expect(row).toContainText('1,500 ml')
+     await expect(row).toContainText('Low')
+     await expect(ledger).toContainText('-3,300 ml')
+     // Value: 1,500 ml × $0.003
+     await expect(row).toContainText('$4.50')
+})
+
+test('Recipes: a dish uses stock items — its cost and margin', async ({ page }) => {
+     const payload = await getPayload({ config })
+     const category = await payload.create({
+          collection: 'categories',
+          data: { tenant: orgId, name: { en: 'Khmer Classics' } },
+          overrideAccess: true,
+     })
+     await payload.create({
+          collection: 'products',
+          data: {
+               tenant: orgId,
+               category: category.id,
+               name: { en: 'Fish Amok' },
+               price: 6.5,
+               status: 'active',
+          },
+          overrideAccess: true,
+     })
+     await apiLogin(page, testOwner)
+     await page.goto('/inventory/recipes')
+     const dish = page.getByRole('row', { name: /Fish Amok/ })
+     await expect(dish).toContainText('No recipe yet')
+
+     // 100 ml coconut milk ($0.003 a ml) → cost $0.30, margin $6.20
+     await dish.getByRole('button', { name: 'Set recipe · Fish Amok' }).click()
+     const dialog = page.getByRole('dialog', { name: 'Recipe · Fish Amok' })
+     await dialog
+          .getByLabel('Ingredient 1', { exact: true })
+          .selectOption({ label: 'Coconut milk' })
+     await dialog.getByLabel('Quantity of ingredient 1').fill('100')
+     await expect(dialog).toContainText('$0.30')
+     await dialog.getByRole('button', { name: 'Save recipe' }).click()
+     await expect(dialog).toBeHidden()
+
+     await expect(dish).toContainText('Coconut milk 100 ml')
+     await expect(dish).toContainText('$6.50')
+     await expect(dish).toContainText('$0.30')
+     await expect(dish).toContainText('$6.20 · 95.4%')
+     await expect(page.getByRole('link', { name: /^With recipe/ })).toContainText('1')
+     await expect(dish.getByRole('button', { name: 'Edit recipe · Fish Amok' })).toBeVisible()
+})
+
+test('Receive goods: stock goes up, the average cost follows, a GRN number', async ({ page }) => {
+     await apiLogin(page, testOwner)
+     await page.goto('/inventory/receipts')
+     await expect(page.getByText('No goods received yet.')).toBeVisible()
+
+     // 1,000 ml of coconut milk at $0.005 a ml into the store room
+     await page.getByRole('button', { name: 'Receive goods' }).click()
+     const dialog = page.getByRole('dialog', { name: 'Receive goods' })
+     await dialog.getByLabel('Into').selectOption({ label: 'Store room' })
+     await dialog.getByLabel('Supplier', { exact: true }).fill('Lucky Market')
+     await dialog.getByLabel('Item 1', { exact: true }).selectOption({ label: 'Coconut milk' })
+     await dialog.getByLabel('How many (ml)').fill('1000')
+     await dialog.getByLabel('Cost per ml (USD)').fill('0.005')
+     await expect(dialog.getByText('Total')).toBeVisible()
+     await dialog.getByRole('button', { name: 'Receive', exact: true }).click()
+     await expect(dialog).toBeHidden()
+
+     const receipt = page.getByRole('row', { name: /GRN-/ }).first()
+     await expect(receipt).toContainText(/GRN-[A-Z0-9]+-\d{4}-00001/)
+     await expect(receipt).toContainText('Lucky Market')
+     await expect(receipt).toContainText('$5.00')
+
+     // Stock: 1,500 ml in the kitchen + 1,000 in the store room; average cost
+     // (1,500 × $0.003 + 1,000 × $0.005) ÷ 2,500 = $0.0038 → value $9.50
+     await page.goto('/inventory/stock')
+     const row = page
+          .getByRole('table', { name: 'Stock on hand per location' })
+          .getByRole('row', { name: /Coconut milk/ })
+     await expect(row).toContainText('2,500 ml')
+     await expect(row).toContainText('$9.50')
+     await expect(row).not.toContainText('Low')
+})
+
+test('Movements: the whole ledger, tabs by kind with counts', async ({ page }) => {
+     await apiLogin(page, testOwner)
+     await page.goto('/inventory/movements')
+     const ledger = page.getByRole('table', { name: 'Stock movements' })
+     // Opening, waste, the count and the delivery (+ the header row)
+     await expect(ledger.getByRole('row')).toHaveCount(5)
+     await expect(page.getByRole('link', { name: /^All/ })).toContainText('4')
+
+     await page.getByRole('link', { name: /^Received/ }).click()
+     await expect(page).toHaveURL(/tab=receive/)
+     await expect(ledger.getByRole('row')).toHaveCount(2)
+     await expect(ledger.getByRole('row', { name: /Coconut milk/ })).toContainText('+1,000 ml')
+
+     await page.getByRole('link', { name: /^Waste/ }).click()
+     await expect(page).toHaveURL(/tab=waste/)
+     await expect(ledger.getByRole('row', { name: /Coconut milk/ })).toContainText('-200 ml')
+})

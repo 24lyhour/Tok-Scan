@@ -2,6 +2,16 @@
 import type { InventoryErrorCode, InventoryStatus } from '@/modules/inventory'
 
 export const inventory = {
+     /** The tabs of every Inventory page (Module 17 spec §6) */
+     tabs: {
+          label: 'Inventory',
+          stock: 'Stock',
+          receipts: 'Receive',
+          movements: 'Movements',
+          items: 'Items',
+          locations: 'Locations',
+          recipes: 'Recipes',
+     },
      meta: { title: 'Inventories' },
      intro: 'Every inventory of your restaurant, in one place.',
      list: {

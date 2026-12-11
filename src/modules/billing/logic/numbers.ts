@@ -2,19 +2,10 @@
  * Invoice and transaction numbers (guide p.19, decision #1/#2), pure. Invoices: restaurant code +
  * month + running number per organization — INV-MHB-2611-00482. Transactions: random — TXN-8F3K29QX.
  */
-import { RESTAURANT_TIME_ZONE } from '@/shared/lib/time'
+import { monthAtRestaurant } from '@/shared/lib/time'
 
 /** YYMM in Phnom Penh */
-export function invoiceMonth(now = new Date()): string {
-     const parts = new Intl.DateTimeFormat('en-GB', {
-          year: '2-digit',
-          month: '2-digit',
-          timeZone: RESTAURANT_TIME_ZONE,
-     }).formatToParts(now)
-     const part = (type: Intl.DateTimeFormatPartTypes) =>
-          parts.find((p) => p.type === type)?.value ?? '00'
-     return `${part('year')}${part('month')}`
-}
+export const invoiceMonth = (now = new Date()): string => monthAtRestaurant(now)
 
 /** Every invoice number of that restaurant and month starts with this */
 export const invoicePrefix = (code: string, month: string) => `INV-${code.toUpperCase()}-${month}-`

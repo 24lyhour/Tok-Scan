@@ -39,6 +39,10 @@ import * as migration_20261208_084518_pos_payments from './20261208_084518_pos_p
 import * as migration_20261209_092108_checkout_page_url from './20261209_092108_checkout_page_url';
 import * as migration_20261210_132041_checkout_flow from './20261210_132041_checkout_flow';
 import * as migration_20261210_140558_inventory from './20261210_140558_inventory';
+import * as migration_20261211_025055_stock_items_locations from './20261211_025055_stock_items_locations';
+import * as migration_20261211_032206_recipes_stock_ledger from './20261211_032206_recipes_stock_ledger';
+import * as migration_20261211_033805_stock_receipts from './20261211_033805_stock_receipts';
+import * as migration_20261211_034747_stock_movement_order from './20261211_034747_stock_movement_order';
 
 export const migrations = [
   {
@@ -244,6 +248,26 @@ export const migrations = [
   {
     up: migration_20261210_140558_inventory.up,
     down: migration_20261210_140558_inventory.down,
-    name: '20261210_140558_inventory'
+    name: '20261210_140558_inventory',
+  },
+  {
+    up: migration_20261211_025055_stock_items_locations.up,
+    down: migration_20261211_025055_stock_items_locations.down,
+    name: '20261211_025055_stock_items_locations',
+  },
+  {
+    up: migration_20261211_032206_recipes_stock_ledger.up,
+    down: migration_20261211_032206_recipes_stock_ledger.down,
+    name: '20261211_032206_recipes_stock_ledger',
+  },
+  {
+    up: migration_20261211_033805_stock_receipts.up,
+    down: migration_20261211_033805_stock_receipts.down,
+    name: '20261211_033805_stock_receipts',
+  },
+  {
+    up: migration_20261211_034747_stock_movement_order.up,
+    down: migration_20261211_034747_stock_movement_order.down,
+    name: '20261211_034747_stock_movement_order'
   },
 ];

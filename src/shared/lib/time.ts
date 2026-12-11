@@ -23,6 +23,18 @@ export const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
 /** Restaurants are in Cambodia (Module 14: timezone Asia/Phnom_Penh) */
 export const RESTAURANT_TIME_ZONE = 'Asia/Phnom_Penh'
 
+/** The month where the restaurant is, as YYMM (2612) — running numbers start again each month */
+export function monthAtRestaurant(now = new Date()): string {
+     const parts = new Intl.DateTimeFormat('en-GB', {
+          year: '2-digit',
+          month: '2-digit',
+          timeZone: RESTAURANT_TIME_ZONE,
+     }).formatToParts(now)
+     const part = (type: Intl.DateTimeFormatPartTypes) =>
+          parts.find((p) => p.type === type)?.value ?? '00'
+     return `${part('year')}${part('month')}`
+}
+
 /**
  * The clock where the restaurant is (not where the server runs): weekday ("mon"…"sun") and time
  * ("HH:MM") — for "Open today" and which menu is on now.

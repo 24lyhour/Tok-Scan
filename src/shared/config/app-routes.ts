@@ -82,6 +82,18 @@ export const APP_ROUTES = {
      myShift: '/my-shift',
      /** Inventories (inventory module) */
      inventory: '/inventory',
+     /** Stock on hand, adjust stock (inventory module) */
+     inventoryStock: '/inventory/stock',
+     /** Goods received (inventory module) */
+     inventoryReceipts: '/inventory/receipts',
+     /** The stock ledger (inventory module) */
+     inventoryMovements: '/inventory/movements',
+     /** Recipes: what each dish uses from stock (inventory module) */
+     inventoryRecipes: '/inventory/recipes',
+     /** Stock items (inventory module) */
+     stockItems: '/inventory/items',
+     /** Stock locations (inventory module) */
+     stockLocations: '/inventory/locations',
 } as const
 
 /** tok-scan super-admin console (guide p.27) — route `src/app/(frontend)/console`. */

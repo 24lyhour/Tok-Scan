@@ -5,6 +5,15 @@
 import type { InventoryContent } from '../en/inventory'
 
 export const inventory: InventoryContent = {
+     tabs: {
+          label: 'ស្តុក',
+          stock: 'ស្តុក',
+          receipts: 'ទទួលទំនិញ',
+          movements: 'ចលនា',
+          items: 'ទំនិញ',
+          locations: 'ទីតាំង',
+          recipes: 'រូបមន្ត',
+     },
      meta: { title: 'Inventories' },
      intro: 'Every inventory of your restaurant, in one place.',
      list: {

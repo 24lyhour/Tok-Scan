@@ -22,6 +22,7 @@ export const workspace: WorkspaceContent = {
                design: 'ការរចនាម៉ឺនុយ',
                orders: 'ការកុម្ម៉ង់',
                kitchen: 'ផ្ទាំងបង្ហាញផ្ទះបាយ',
+               inventory: 'ស្តុក',
                payments: 'ការទូទាត់',
                tables: 'តុ',
                qr: 'កូដ QR',

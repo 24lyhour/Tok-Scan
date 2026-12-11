@@ -1,6 +1,7 @@
 import type { CollectionConfig } from 'payload'
 
 import { ADMIN_GROUPS, nobody, tenantManagers, tenantMembers } from '@/modules/core/payload'
+import { orderStockHook } from '@/modules/inventory/payload'
 
 import { serverOnly } from '../server-write'
 
@@ -26,7 +27,8 @@ export const Orders: CollectionConfig = {
           update: tenantManagers,
           delete: nobody,
      },
-     hooks: { beforeChange: [stampShift] },
+     // Stock (Module 17): served → its dishes' recipes out of stock; voided after → back
+     hooks: { beforeChange: [stampShift], afterChange: [orderStockHook] },
      // One number per branch (ORD-YYMMDD-NNNN is counted per branch per day)
      indexes: [{ fields: ['outlet', 'number'], unique: true }],
      fields: [

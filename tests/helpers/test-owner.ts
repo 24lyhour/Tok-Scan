@@ -50,6 +50,14 @@ export async function removeOwner(email: string): Promise<void> {
                     // invoices before their orders; discounts before their visits; ABA checkouts
                     // before the invoices, orders and visits they point at; customer displays first
                     'customer-displays',
+                    // Inventory (Module 17): the ledger, levels and receipts before their items and
+                    // locations, recipes before their dishes and items, locations before branches
+                    'stock-movements',
+                    'stock-levels',
+                    'stock-receipts',
+                    'recipes',
+                    'stock-locations',
+                    'stock-items',
                     'checkout-payments',
                     'payment-methods',
                     'refunds',

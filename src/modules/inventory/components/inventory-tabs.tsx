@@ -1,0 +1,59 @@
+import {
+     Boxes,
+     ChefHat,
+     History,
+     Package,
+     PackagePlus,
+     Warehouse,
+     type LucideIcon,
+} from 'lucide-react'
+
+import { getTranslations } from '@/i18n/server'
+import { PageTabs } from '@/shared/components/ui/page-tabs'
+import { APP_ROUTES } from '@/shared/config/app-routes'
+
+/** The Inventory pages (Module 17 spec §6) — more tabs come with each phase (§8) */
+export const INVENTORY_SECTIONS = [
+     'stock',
+     'receipts',
+     'movements',
+     'items',
+     'recipes',
+     'locations',
+] as const
+export type InventorySection = (typeof INVENTORY_SECTIONS)[number]
+
+const HREF: Record<InventorySection, string> = {
+     stock: APP_ROUTES.inventoryStock,
+     receipts: APP_ROUTES.inventoryReceipts,
+     movements: APP_ROUTES.inventoryMovements,
+     items: APP_ROUTES.stockItems,
+     recipes: APP_ROUTES.inventoryRecipes,
+     locations: APP_ROUTES.stockLocations,
+}
+const ICON: Record<InventorySection, LucideIcon> = {
+     stock: Boxes,
+     receipts: PackagePlus,
+     movements: History,
+     items: Package,
+     recipes: ChefHat,
+     locations: Warehouse,
+}
+
+/** Top of every Inventory page: Stock · Receive · Movements · Items · Recipes · Locations */
+export async function InventoryTabs({ active }: { active: InventorySection }) {
+     const { m } = await getTranslations('inventory')
+     return (
+          <PageTabs
+               label={m.tabs.label}
+               active={active}
+               className="mb-4"
+               tabs={INVENTORY_SECTIONS.map((id) => ({
+                    id,
+                    label: m.tabs[id],
+                    href: HREF[id],
+                    icon: ICON[id],
+               }))}
+          />
+     )
+}
