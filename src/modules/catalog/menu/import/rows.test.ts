@@ -114,6 +114,7 @@ describe('planImport', () => {
           description: { en: '', km: '', zh: '' },
           price: 1,
           prepMinutes: null,
+          photo: '',
      })
 
      it('matches categories by English name, adds the missing ones, skips dishes already there', () => {

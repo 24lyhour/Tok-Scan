@@ -30,3 +30,5 @@ Pages: `menu/` (Menu Management, with the Menus bar; `menu/schedule.ts` = which 
 Demo data (local databases only): `scripts/seed-demo-menu.ts` — `SEED_ORG=<slug> yarn seed:menu` adds ~40 dishes in 8 categories (en · km · zh, options, badges, one sold out), on every menu; safe to run again.
 
 Tests: `tests/int/catalog.int.spec.ts`, `tests/int/menus.int.spec.ts`. Entry points: `index.ts` (constants) · `payload.ts` (collections, registry only).
+
+Export / Import (Products and Menu pages): **Export to Excel** downloads every dish in the Import template's columns plus a Photo column — a `.zip` with the `.xlsx` and a `photos/` folder when dishes have photos (packed in the browser: Vercel's 4.5 MB limit). **Import from Excel** takes `.xlsx`, `.csv` or that `.zip`: the browser opens the zip, sends the spreadsheet, then each photo on its own onto its new dish (`attachImportedPhoto`). Dishes already on the menu are skipped, never overwritten.

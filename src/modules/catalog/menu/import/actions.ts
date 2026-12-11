@@ -6,6 +6,11 @@ import type { Payload } from 'payload'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { toTranslatedText } from '@/shared/i18n/translated-text'
 
+import { uploadMedia } from '@/modules/core/payload'
+import { imageFileField } from '@/shared/lib/validation'
+
+import { PHOTO_TYPES, PRODUCT_LIMITS } from '../../collections/products/constants'
+import { idSchema } from '../../validation/id.schema'
 import { getMenuContext, type MenuContext } from '../../server/context'
 import { importFileKind, importHeadings, readTable } from './file'
 import {
@@ -27,6 +32,8 @@ export type ImportPreview = {
      newCategories: string[]
      skipped: ImportPlan['skipped']
      problems: ImportProblem[]
+     /** The photo paths the new dishes name (found in the .zip by the browser) */
+     photos: string[]
      /** The first dishes, to see the file was read right */
      sample: { row: number; category: string; name: string; price: number }[]
 }
@@ -97,6 +104,7 @@ export async function previewMenuImport(
                newCategories: plan.newCategories,
                skipped: plan.skipped,
                problems,
+               photos: plan.dishes.flatMap((d) => (d.photo ? [d.photo] : [])),
                sample: plan.dishes.slice(0, 8).map((d) => ({
                     row: d.row,
                     category: d.category,
@@ -114,7 +122,10 @@ export async function previewMenuImport(
  */
 export async function importMenu(
      formData: FormData,
-): Promise<{ ok: true; count: number } | { ok: false; error: ImportFileError }> {
+): Promise<
+     | { ok: true; count: number; photos: { product: number; path: string }[] }
+     | { ok: false; error: ImportFileError }
+> {
      const ctx = await getMenuContext()
      if (!ctx.canEdit) return { ok: false, error: 'generic' }
      const checked = await check(ctx, formData)
@@ -125,8 +136,9 @@ export async function importMenu(
      const { payload, user, organization } = ctx
      const transactionID = await payload.db.beginTransaction()
      const req = transactionID != null ? { transactionID } : undefined
+     let photos: { product: number; path: string }[]
      try {
-          await saveAll(payload, { user, organizationId: organization.id, req }, plan)
+          photos = await saveAll(payload, { user, organizationId: organization.id, req }, plan)
           if (transactionID != null) await payload.db.commitTransaction(transactionID)
      } catch (error) {
           if (transactionID != null) await payload.db.rollbackTransaction(transactionID)
@@ -134,7 +146,7 @@ export async function importMenu(
           return { ok: false, error: 'generic' }
      }
      revalidatePath(APP_ROUTES.menu, 'layout')
-     return { ok: true, count: plan.dishes.length }
+     return { ok: true, count: plan.dishes.length, photos }
 }
 
 async function saveAll(
@@ -183,12 +195,65 @@ async function saveAll(
           idOf.set(sameText(name), created.id)
      }
 
-     for (const dish of plan.dishes)
-          await payload.create({
+     const photos: { product: number; path: string }[] = []
+     for (const dish of plan.dishes) {
+          const created = await payload.create({
                collection: 'products',
                data: productData(dish, organizationId, idOf.get(sameText(dish.category))!),
                ...write,
           })
+          if (dish.photo) photos.push({ product: created.id, path: dish.photo })
+     }
+     return photos
+}
+
+const photoField = imageFileField({
+     maxBytes: PRODUCT_LIMITS.photoBytes,
+     types: PHOTO_TYPES,
+     sizeCode: 'photoSize',
+     typeCode: 'photoType',
+})
+
+/**
+ * Import → the photos, after the dishes are saved: the browser sends each photo from the .zip on its
+ * own (Vercel takes at most 4.5 MB a request), for a dish of this restaurant that has none yet —
+ * into the media library, then onto the dish. A photo that fails leaves its dish without one.
+ */
+export async function attachImportedPhoto(formData: FormData): Promise<{ ok: boolean }> {
+     const { payload, user, organization, canEdit } = await getMenuContext()
+     const id = idSchema.safeParse(formData.get('product'))
+     const file = photoField.safeParse(formData.get('file'))
+     if (!canEdit || !id.success || !file.success || !file.data) return { ok: false }
+     try {
+          const product = await payload.findByID({
+               collection: 'products',
+               id: id.data,
+               depth: 0,
+               user,
+               overrideAccess: false,
+          })
+          const tenant = typeof product.tenant === 'number' ? product.tenant : product.tenant?.id
+          if (tenant !== organization.id || product.photo) return { ok: false }
+          const photo = await uploadMedia(payload, {
+               file: file.data,
+               alt: product.name.en,
+               tenant: organization.id,
+               user,
+          })
+          await payload.update({
+               collection: 'products',
+               id: product.id,
+               data: { photo },
+               depth: 0,
+               user,
+               overrideAccess: false,
+          })
+     } catch (error) {
+          payload.logger.error({ err: error, msg: 'Menu import: adding a photo failed' })
+          return { ok: false }
+     }
+     revalidatePath(APP_ROUTES.menu, 'layout')
+     return { ok: true }
 }
 
 const productData = (dish: ImportDish, tenant: number, category: number) => ({

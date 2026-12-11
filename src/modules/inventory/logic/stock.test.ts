@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+     portionsLeft,
      adjustmentLine,
      averageCostAfter,
      isSoldStatus,
@@ -128,5 +129,59 @@ describe('what an order uses from stock', () => {
           expect(isSoldStatus('completed')).toBe(true)
           expect(isSoldStatus('ready')).toBe(false)
           expect(isSoldStatus('cancelled')).toBe(false)
+     })
+})
+
+describe('portions left from stock (Inventory → Products)', () => {
+     const onHand = new Map([
+          [1, 3_600], // chicken, g
+          [2, 20_000], // rice, g
+          [3, 0.3], // a fraction left
+          [4, -50], // below zero
+     ])
+
+     it('is the smallest of on hand ÷ per portion, and names the item that limits it', () => {
+          // Fried Rice: 200 g rice (100 portions), 80 g chicken (45 portions) → 45, chicken
+          expect(
+               portionsLeft(
+                    [
+                         { item: 2, quantity: 200 },
+                         { item: 1, quantity: 80 },
+                    ],
+                    onHand,
+               ),
+          ).toEqual({ portions: 45, limit: 1 })
+     })
+
+     it('counts an item listed twice once, with both amounts', () => {
+          expect(
+               portionsLeft(
+                    [
+                         { item: 1, quantity: 100 },
+                         { item: 1, quantity: 100 },
+                    ],
+                    onHand,
+               ),
+          ).toEqual({ portions: 18, limit: 1 })
+     })
+
+     it('keeps whole portions without floating-point slips; nothing or below zero = 0', () => {
+          expect(portionsLeft([{ item: 3, quantity: 0.1 }], onHand)).toEqual({
+               portions: 3,
+               limit: 3,
+          })
+          expect(portionsLeft([{ item: 4, quantity: 10 }], onHand)).toEqual({
+               portions: 0,
+               limit: 4,
+          })
+          expect(portionsLeft([{ item: 9, quantity: 10 }], onHand)).toEqual({
+               portions: 0,
+               limit: 9,
+          })
+     })
+
+     it('is null without a recipe', () => {
+          expect(portionsLeft([], onHand)).toBeNull()
+          expect(portionsLeft([{ item: 1, quantity: 0 }], onHand)).toBeNull()
      })
 })

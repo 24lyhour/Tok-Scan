@@ -249,3 +249,42 @@ test('Movements: the whole ledger, tabs by kind with counts', async ({ page }) =
      await expect(page).toHaveURL(/tab=waste/)
      await expect(ledger.getByRole('row', { name: /Coconut milk/ })).toContainText('-200 ml')
 })
+
+test('Products: portions left per dish from the sales location, and what runs out first', async ({
+     page,
+}) => {
+     await apiLogin(page, testOwner)
+     await page.goto('/inventory/products')
+     await expect(
+          page
+               .getByRole('navigation', { name: 'Inventory' })
+               .getByRole('link', { name: 'Products' }),
+     ).toHaveAttribute('aria-current', 'page')
+     await expect(page.getByText(/from what is in Bar/)).toBeVisible()
+     const table = page.getByRole('table', { name: 'Portions left per dish' })
+     // The bar sells but holds no coconut milk yet: Fish Amok (100 ml a portion) is out
+     const dish = table.getByRole('row', { name: /Fish Amok/ })
+     await expect(dish).toContainText('Out')
+     await expect(dish).toContainText('Coconut milk (0 ml left)')
+     await expect(page.getByRole('link', { name: /^Out/ })).toContainText('1')
+
+     // 550 ml into the bar → 5 whole portions
+     await page.goto('/inventory/stock')
+     await page
+          .getByRole('table', { name: 'Stock on hand per location' })
+          .getByRole('row', { name: /Coconut milk/ })
+          .getByRole('button', { name: 'Adjust stock · Coconut milk' })
+          .click()
+     const dialog = page.getByRole('dialog', { name: 'Adjust stock' })
+     await dialog.getByLabel('Location').selectOption({ label: 'Bar' })
+     await dialog.getByLabel('What happened').selectOption('add')
+     await dialog.getByLabel(/^Quantity \(ml\)/).fill('550')
+     await dialog.getByLabel('Reason').fill('For the bar')
+     await dialog.getByRole('button', { name: 'Save' }).click()
+     await expect(dialog).toBeHidden()
+
+     await page.goto('/inventory/products')
+     await expect(dish).not.toContainText('Out')
+     await expect(dish).toContainText('5')
+     await expect(dish).toContainText('Coconut milk (550 ml left)')
+})

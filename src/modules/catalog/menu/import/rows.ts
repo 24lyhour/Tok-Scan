@@ -2,8 +2,8 @@
  * Menu import (decided 2026-12-07), pure: a spreadsheet of dishes → checked rows → what to create.
  *
  *   one row per dish: Category · Name (English, Khmer, Chinese) · Price (USD) · Description (English,
- *   Khmer, Chinese) · Prep minutes. Category, English name and price are required — the Add dish
- *   form's rules.
+ *   Khmer, Chinese) · Prep minutes · Photo (its file in the .zip that Export to Excel makes).
+ *   Category, English name and price are required — the Add dish form's rules.
  *
  * Columns are found by their heading in any of the three languages (the template's headings), so
  * they may be in any order. Categories are matched by English name (any capitals); dishes already
@@ -23,6 +23,7 @@ export const IMPORT_COLUMNS = [
      'descriptionKm',
      'descriptionZh',
      'prepMinutes',
+     'photo',
 ] as const
 export type ImportColumn = (typeof IMPORT_COLUMNS)[number]
 
@@ -50,6 +51,8 @@ export type ImportDish = {
      description: { en: string; km: string; zh: string }
      price: number
      prepMinutes: number | null
+     /** Its photo's path in the .zip (Export to Excel), '' = none */
+     photo: string
 }
 
 export type ImportProblem = { row: number; error: ImportRowError }
@@ -173,7 +176,16 @@ export function readImportRows(
                            ? 'prepInvalid'
                            : null
           if (error) problems.push({ row, error })
-          else dishes.push({ row, category, name, description, price: price!, prepMinutes: prep })
+          else
+               dishes.push({
+                    row,
+                    category,
+                    name,
+                    description,
+                    price: price!,
+                    prepMinutes: prep,
+                    photo: text('photo').slice(0, 300),
+               })
      })
      return { dishes, problems, found: true }
 }

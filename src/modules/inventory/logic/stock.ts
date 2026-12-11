@@ -102,3 +102,26 @@ export function stockUsed(
 /** An order's status counts as sold (stock out) once it reached the guest */
 export const isSoldStatus = (status: string | null | undefined) =>
      status === 'served' || status === 'completed'
+
+/**
+ * How many portions of a dish the stock can still make (Inventory → Products): what is on hand of
+ * each recipe item ÷ what one portion uses, the smallest of them, in whole portions — and the item
+ * that limits it (it runs out first). An item listed twice counts once with both amounts; nothing
+ * on hand or below zero = 0. `null` for a dish without a recipe.
+ */
+export function portionsLeft(
+     lines: readonly { item: number; quantity: number }[],
+     onHand: ReadonlyMap<number, number>,
+): { portions: number; limit: number } | null {
+     const perPortion = new Map<number, number>()
+     for (const l of lines)
+          if (l.quantity > 0)
+               perPortion.set(l.item, roundQty((perPortion.get(l.item) ?? 0) + l.quantity))
+     let best: { portions: number; limit: number } | null = null
+     for (const [item, quantity] of perPortion) {
+          // roundQty first: 0.3 / 0.1 is 2.9999… in floating point
+          const portions = Math.max(0, Math.floor(roundQty((onHand.get(item) ?? 0) / quantity)))
+          if (!best || portions < best.portions) best = { portions, limit: item }
+     }
+     return best
+}

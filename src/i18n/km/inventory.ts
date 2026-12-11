@@ -11,6 +11,7 @@ export const inventory: InventoryContent = {
           receipts: 'ទទួលទំនិញ',
           movements: 'ចលនា',
           items: 'ទំនិញ',
+          products: 'ផលិតផល',
           locations: 'ទីតាំង',
           recipes: 'រូបមន្ត',
      },

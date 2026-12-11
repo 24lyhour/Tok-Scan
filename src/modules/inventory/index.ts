@@ -31,6 +31,7 @@ export { StockPage, stockMetadata } from './stock/page'
 export * from './collections/recipes/constants'
 export type * from './types/recipe'
 export { RecipesPage, recipesMetadata } from './recipes/page'
+export { ProductStockPage, productStockMetadata } from './product-stock/page'
 
 /* Goods received (Module 17 spec §3.5) */
 export * from './collections/stock-receipts/constants'

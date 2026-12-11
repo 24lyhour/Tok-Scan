@@ -12,6 +12,7 @@ All the commands of tok-scan in one place: what each does, and when to run it. A
 | see which migrations ran                    | `yarn payload migrate:status`                          |
 | add a migration after changing a collection | `yarn payload migrate:create <name>`                   |
 | fill a local restaurant with a demo menu    | `SEED_ORG=<slug> yarn seed:menu`                       |
+| …and demo inventory tied to that menu       | `SEED_ORG=<slug> yarn seed:inventory`                  |
 | fill a local restaurant with demo orders    | `SEED_ORG=<slug> yarn seed:demo`                       |
 | create a tok-scan staff login (`/admin`)    | `yarn seed:admin`                                      |
 | tell search engines about new public pages  | `yarn seo:indexnow` (after the deploy)                 |
@@ -113,15 +114,16 @@ Rebuilds Payload's admin import map — only needed after adding custom componen
 
 ## 4. Demo data (local databases only)
 
-| Command                                       | What it adds                                                                          |
-| --------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `yarn seed:menu`                              | lists your local restaurants (their slug) — adds nothing                              |
-| `SEED_ORG=<slug> yarn seed:menu`              | ~40 Khmer dishes and drinks in 8 categories, in 3 languages, some with options        |
-| `yarn seed:demo`                              | lists your local restaurants — adds nothing                                           |
-| `SEED_ORG=<slug> yarn seed:demo`              | busy orders (every status, a late one) + a week of history for Sales Reports          |
-| `SEED_ORG=<slug> SEED_FRESH=1 yarn seed:demo` | the same, after deleting that restaurant's orders and visits                          |
-| `SEED_DAYS=14 SEED_ORG=<slug> yarn seed:demo` | 14 days of history (default 7, `0` = none)                                            |
-| `yarn seed:admin`                             | a tok-scan staff login for `/admin` (from `SEED_ADMIN_EMAIL` / `_PASSWORD` in `.env`) |
+| Command                                       | What it adds                                                                                                          |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `yarn seed:menu`                              | lists your local restaurants (their slug) — adds nothing                                                              |
+| `SEED_ORG=<slug> yarn seed:menu`              | ~40 Khmer dishes and drinks in 8 categories, in 3 languages, some with options                                        |
+| `SEED_ORG=<slug> yarn seed:inventory`         | ~36 stock items, Store room / Kitchen / Bar per branch, opening stock, a recipe per demo dish (run `seed:menu` first) |
+| `yarn seed:demo`                              | lists your local restaurants — adds nothing                                                                           |
+| `SEED_ORG=<slug> yarn seed:demo`              | busy orders (every status, a late one) + a week of history for Sales Reports                                          |
+| `SEED_ORG=<slug> SEED_FRESH=1 yarn seed:demo` | the same, after deleting that restaurant's orders and visits                                                          |
+| `SEED_DAYS=14 SEED_ORG=<slug> yarn seed:demo` | 14 days of history (default 7, `0` = none)                                                                            |
+| `yarn seed:admin`                             | a tok-scan staff login for `/admin` (from `SEED_ADMIN_EMAIL` / `_PASSWORD` in `.env`)                                 |
 
 All are safe to run again: dishes already there (same English name) are left alone.
 

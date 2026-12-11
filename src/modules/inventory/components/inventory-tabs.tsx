@@ -1,5 +1,6 @@
 import {
      Boxes,
+     UtensilsCrossed,
      ChefHat,
      History,
      Package,
@@ -18,6 +19,7 @@ export const INVENTORY_SECTIONS = [
      'receipts',
      'movements',
      'items',
+     'products',
      'recipes',
      'locations',
 ] as const
@@ -28,6 +30,7 @@ const HREF: Record<InventorySection, string> = {
      receipts: APP_ROUTES.inventoryReceipts,
      movements: APP_ROUTES.inventoryMovements,
      items: APP_ROUTES.stockItems,
+     products: APP_ROUTES.inventoryProducts,
      recipes: APP_ROUTES.inventoryRecipes,
      locations: APP_ROUTES.stockLocations,
 }
@@ -36,11 +39,12 @@ const ICON: Record<InventorySection, LucideIcon> = {
      receipts: PackagePlus,
      movements: History,
      items: Package,
+     products: UtensilsCrossed,
      recipes: ChefHat,
      locations: Warehouse,
 }
 
-/** Top of every Inventory page: Stock · Receive · Movements · Items · Recipes · Locations */
+/** Top of every Inventory page: Stock · Receive · Movements · Items · Products · Recipes · Locations */
 export async function InventoryTabs({ active }: { active: InventorySection }) {
      const { m } = await getTranslations('inventory')
      return (

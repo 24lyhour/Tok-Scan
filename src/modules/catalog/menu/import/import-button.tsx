@@ -6,6 +6,8 @@ import {
      Download,
      FileSpreadsheet,
      FolderPlus,
+     Image as ImageIcon,
+     ImageOff,
      SkipForward,
      Upload,
 } from 'lucide-react'
@@ -18,7 +20,14 @@ import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formatMoney, interpolate, localizeDigits, plural } from '@/shared/i18n/format'
 import { cn } from '@/shared/lib/utils'
 
-import { type ImportFileError, type ImportPreview, importMenu, previewMenuImport } from './actions'
+import {
+     attachImportedPhoto,
+     type ImportFileError,
+     type ImportPreview,
+     importMenu,
+     previewMenuImport,
+} from './actions'
+import { findPhoto, readImportZip, type ZipPhotos } from './zip'
 
 type Step =
      | { kind: 'choose' }
@@ -26,7 +35,7 @@ type Step =
      | { kind: 'preview'; preview: ImportPreview }
      | { kind: 'error'; error: ImportFileError }
 
-const secondary =
+export const secondaryButton =
      'inline-flex h-10 items-center gap-1.5 rounded-xl border border-line bg-white px-4 text-sm font-semibold text-ink hover:bg-paper'
 
 /**
@@ -40,6 +49,9 @@ export function ImportMenuButton() {
      const copy = m.import
      const [open, setOpen] = useState(false)
      const [file, setFile] = useState<File | null>(null)
+     /** The spreadsheet to send (the file itself, or the one inside a .zip) and the zip's photos */
+     const [sheet, setSheet] = useState<{ file: File; photos: ZipPhotos } | null>(null)
+     const [adding, setAdding] = useState<{ done: number; total: number } | null>(null)
      const [step, setStep] = useState<Step>({ kind: 'choose' })
      const [importing, startImport] = useTransition()
      const input = useRef<HTMLInputElement>(null)
@@ -47,6 +59,8 @@ export function ImportMenuButton() {
 
      const reset = () => {
           setFile(null)
+          setSheet(null)
+          setAdding(null)
           setStep({ kind: 'choose' })
           if (input.current) input.current.value = ''
      }
@@ -58,8 +72,15 @@ export function ImportMenuButton() {
      const check = async (picked: File) => {
           setFile(picked)
           setStep({ kind: 'checking' })
+          let read: { file: File; photos: ZipPhotos } = { file: picked, photos: new Map() }
+          if (picked.name.toLowerCase().endsWith('.zip')) {
+               const opened = await readImportZip(picked).catch(() => null)
+               if (!opened) return setStep({ kind: 'error', error: 'fileType' })
+               read = { file: opened.sheet, photos: opened.photos }
+          }
+          setSheet(read)
           const data = new FormData()
-          data.set('file', picked)
+          data.set('file', read.file)
           const result = await previewMenuImport(data).catch(() => null)
           if (!result) setStep({ kind: 'error', error: 'generic' })
           else if (result.ok) setStep({ kind: 'preview', preview: result.preview })
@@ -67,13 +88,28 @@ export function ImportMenuButton() {
      }
 
      const runImport = () => {
-          if (!file) return
+          if (!sheet) return
           startImport(async () => {
                const data = new FormData()
-               data.set('file', file)
+               data.set('file', sheet.file)
                const result = await importMenu(data).catch(() => null)
                if (result?.ok) {
+                    // Then each photo on its own, onto its new dish
+                    const photos = result.photos.flatMap((p) => {
+                         const photo = findPhoto(sheet.photos, p.path)
+                         return photo ? [{ product: p.product, photo }] : []
+                    })
+                    let failed = 0
+                    for (const [i, p] of photos.entries()) {
+                         setAdding({ done: i, total: photos.length })
+                         const one = new FormData()
+                         one.set('product', String(p.product))
+                         one.set('file', p.photo)
+                         const added = await attachImportedPhoto(one).catch(() => ({ ok: false }))
+                         if (!added.ok) failed++
+                    }
                     toast.success(plural(locale, result.count, copy.done))
+                    if (failed) toast.warning(plural(locale, failed, copy.photosFailed))
                     close(false)
                } else {
                     setStep({ kind: 'error', error: result ? result.error : 'generic' })
@@ -85,7 +121,7 @@ export function ImportMenuButton() {
 
      return (
           <>
-               <button type="button" onClick={() => setOpen(true)} className={secondary}>
+               <button type="button" onClick={() => setOpen(true)} className={secondaryButton}>
                     <FileSpreadsheet aria-hidden className="size-4 text-brand-700" />
                     {copy.button}
                </button>
@@ -104,7 +140,7 @@ export function ImportMenuButton() {
                                    <a
                                         href={APP_ROUTES.menuImportTemplate}
                                         download
-                                        className={secondary}
+                                        className={secondaryButton}
                                    >
                                         <Download aria-hidden className="size-4" />
                                         {copy.template}
@@ -117,7 +153,7 @@ export function ImportMenuButton() {
                                    <input
                                         ref={input}
                                         type="file"
-                                        accept=".xlsx,.csv"
+                                        accept=".xlsx,.csv,.zip"
                                         className="sr-only"
                                         aria-label={copy.choose}
                                         onChange={(e) => {
@@ -130,7 +166,7 @@ export function ImportMenuButton() {
                                              type="button"
                                              onClick={() => input.current?.click()}
                                              disabled={step.kind === 'checking' || importing}
-                                             className={cn(secondary, 'disabled:opacity-50')}
+                                             className={cn(secondaryButton, 'disabled:opacity-50')}
                                         >
                                              <Upload aria-hidden className="size-4" />
                                              {file ? copy.another : copy.choose}
@@ -162,11 +198,27 @@ export function ImportMenuButton() {
                                    </p>
                               )}
 
-                              {preview && <PreviewPanel preview={preview} n={n} />}
+                              {preview && (
+                                   <PreviewPanel
+                                        preview={preview}
+                                        n={n}
+                                        found={
+                                             sheet
+                                                  ? preview.photos.filter((p) =>
+                                                         findPhoto(sheet.photos, p),
+                                                    ).length
+                                                  : 0
+                                        }
+                                   />
+                              )}
                          </div>
                     </ModalBody>
                     <ModalFooter>
-                         <button type="button" onClick={() => close(false)} className={secondary}>
+                         <button
+                              type="button"
+                              onClick={() => close(false)}
+                              className={secondaryButton}
+                         >
                               {common.actions.cancel}
                          </button>
                          <button
@@ -175,9 +227,14 @@ export function ImportMenuButton() {
                               disabled={!preview || preview.dishes === 0 || importing}
                               className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-45"
                          >
-                              {importing
-                                   ? copy.importing
-                                   : plural(locale, preview?.dishes ?? 0, copy.import)}
+                              {adding
+                                   ? interpolate(copy.addingPhotos, {
+                                          done: n(adding.done),
+                                          total: n(adding.total),
+                                     })
+                                   : importing
+                                     ? copy.importing
+                                     : plural(locale, preview?.dishes ?? 0, copy.import)}
                          </button>
                     </ModalFooter>
                </TokScanModal>
@@ -186,7 +243,16 @@ export function ImportMenuButton() {
 }
 
 /** What the file will add: ready, new categories, skipped, rows with a mistake, the first dishes */
-function PreviewPanel({ preview, n }: { preview: ImportPreview; n: (v: number) => string }) {
+function PreviewPanel({
+     preview,
+     n,
+     found,
+}: {
+     preview: ImportPreview
+     n: (v: number) => string
+     /** The new dishes' photos found in the .zip */
+     found: number
+}) {
      const { m, locale } = useTranslations('catalog')
      const copy = m.import
      return (
@@ -201,6 +267,18 @@ function PreviewPanel({ preview, n }: { preview: ImportPreview; n: (v: number) =
                          {interpolate(copy.newCategories, {
                               list: preview.newCategories.join(', '),
                          })}
+                    </p>
+               )}
+               {found > 0 && (
+                    <p className="flex items-start gap-2 text-sm text-ink-2">
+                         <ImageIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-ink-3" />
+                         {plural(locale, found, copy.photosReady)}
+                    </p>
+               )}
+               {preview.photos.length > found && (
+                    <p className="flex items-start gap-2 text-sm text-ink-2">
+                         <ImageOff aria-hidden className="mt-0.5 size-4 shrink-0 text-ink-3" />
+                         {plural(locale, preview.photos.length - found, copy.photosMissing)}
                     </p>
                )}
                {preview.skipped.length > 0 && (

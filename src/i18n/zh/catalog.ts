@@ -210,6 +210,12 @@ export const catalog: CatalogContent = {
           note: '仅供预览：可以浏览和加入购物车，但订单不会发送到厨房。',
           noTables: '请先添加桌台（桌台）再预览顾客页面。',
      },
+     export: {
+          button: '导出为 Excel',
+          hint: '将所有菜品下载为 Excel，列与导入模板相同——修改后可再次导入，本店或其他餐厅均可。',
+          exporting: '正在导出… {done} / {total}',
+          failed: '导出失败，请重试。',
+     },
      import: {
           button: '从 Excel 导入',
           title: '从 Excel 导入菜品',
@@ -219,7 +225,7 @@ export const catalog: CatalogContent = {
                '在“菜单”工作表中每道菜一行——“示例”工作表里有一道填好的菜。分类、名称（英语）和价格为必填；照片和规格可以之后在菜单页面添加。',
           template: '下载模板 (.xlsx)',
           step2: '2. 上传你的文件',
-          step2Body: 'Excel (.xlsx) 或 CSV，最多 500 道菜、2 MB。',
+          step2Body: 'Excel（.xlsx）、CSV，或“导出为 Excel”生成的 .zip（含照片），最多 500 道菜。',
           choose: '选择文件',
           checking: '正在检查你的文件…',
           ready: {
@@ -238,6 +244,16 @@ export const catalog: CatalogContent = {
           importing: '正在导入…',
           done: {
                other: '已导入 {count} 道菜',
+          },
+          photosReady: {
+               other: '将添加 {count} 张照片',
+          },
+          photosMissing: {
+               other: '文件中缺少 {count} 张照片——这些菜品将没有照片',
+          },
+          addingPhotos: '正在添加照片… {done} / {total}',
+          photosFailed: {
+               other: '{count} 张照片无法添加（JPG、PNG 或 WebP，最大 2 MB）。请在菜品上添加。',
           },
           another: '选择其他文件',
           fileErrors: {
@@ -267,6 +283,7 @@ export const catalog: CatalogContent = {
                descriptionKm: '描述（高棉语）',
                descriptionZh: '描述（中文）',
                prepMinutes: '制作分钟数',
+               photo: '照片',
           },
           sheet: '菜单',
           exampleSheet: '示例',

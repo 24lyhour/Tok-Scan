@@ -2,6 +2,8 @@
  * Menu (Module 8, guide p.9): an owner builds the menu — category → dish with options → sold out —
  * and the rules hold (a category with dishes can't be deleted).
  */
+import { readFile } from 'node:fs/promises'
+
 import { expect, test } from '@playwright/test'
 
 import { apiLogin } from '../helpers/api-login'
@@ -74,6 +76,26 @@ test('a category with dishes can’t be deleted', async ({ page }) => {
      const confirm = page.getByRole('alertdialog')
      await expect(confirm).toContainText('Move or delete its dishes first.')
      await expect(confirm.getByRole('button', { name: 'Delete' })).toHaveCount(0)
+})
+
+test('Products: Export to Excel downloads every dish in the import columns', async ({ page }) => {
+     await apiLogin(page, testOwner)
+     await page.goto('/menu/products')
+     const download = page.waitForEvent('download')
+     await page.getByRole('button', { name: 'Export to Excel' }).click()
+     const file = await download
+     expect(file.suggestedFilename()).toMatch(/^tok-scan-menu-\d{4}-\d{2}-\d{2}\.xlsx$/)
+
+     const ExcelJS = (await import('exceljs')).default
+     const book = new ExcelJS.Workbook()
+     await book.xlsx.readFile(await file.path())
+     const sheet = book.worksheets[0]!
+     expect(sheet.getRow(1).getCell(1).value).toBe('Category')
+     expect(sheet.getRow(1).getCell(2).value).toBe('Name (English)')
+     const dish = sheet.getRow(2)
+     expect(dish.getCell(1).value).toBe('Khmer Classics')
+     expect(dish.getCell(2).value).toBe('Fish Amok')
+     expect(dish.getCell(5).value).toBe(6.5)
 })
 
 test('the dashboard checklist ticks "Add menu items"', async ({ page }) => {
@@ -194,6 +216,50 @@ test('media library: upload a photo once, pick it for a product', async ({ page 
      await expect(library.getByRole('button', { name: 'fish amok' })).toBeVisible()
      await library.getByPlaceholder('Search photos').fill('noodle')
      await expect(library.getByText('No photos match.')).toBeVisible()
+})
+
+test('Export with photos is a .zip; importing it brings the photo onto the new dish', async ({
+     page,
+}) => {
+     await apiLogin(page, testOwner)
+     await page.goto('/menu/products')
+     const download = page.waitForEvent('download')
+     await page.getByRole('button', { name: 'Export to Excel' }).click()
+     const file = await download
+     expect(file.suggestedFilename()).toMatch(/^tok-scan-menu-\d{4}-\d{2}-\d{2}\.zip$/)
+
+     // Inside: the spreadsheet and Fish Amok's photo, named in its Photo column
+     const JSZip = (await import('jszip')).default
+     const ExcelJS = (await import('exceljs')).default
+     const zip = await JSZip.loadAsync(await readFile(await file.path()))
+     const sheetName = Object.keys(zip.files).find((n) => n.endsWith('.xlsx'))!
+     const photoPath = Object.keys(zip.files).find((n) => /^photos\/\d+-fish-amok\.png$/.test(n))
+     expect(photoPath).toBeTruthy()
+     const book = new ExcelJS.Workbook()
+     await book.xlsx.load(await zip.file(sheetName)!.async('arraybuffer'))
+     const sheet = book.worksheets[0]!
+     expect(sheet.getRow(1).getCell(10).value).toBe('Photo')
+     let amok = 0
+     sheet.eachRow((row, i) => {
+          if (row.getCell(2).value === 'Fish Amok') amok = i
+     })
+     expect(sheet.getRow(amok).getCell(10).value).toBe(photoPath)
+
+     // The same file as a new dish (renamed), imported back with its photo
+     sheet.getRow(amok).getCell(2).value = 'Fish Amok Deluxe'
+     zip.file(sheetName, Buffer.from(await book.xlsx.writeBuffer()))
+     await page.getByRole('button', { name: 'Import from Excel' }).click()
+     const dialog = page.getByRole('dialog', { name: 'Import dishes from Excel' })
+     await dialog.getByLabel('Choose file').setInputFiles({
+          name: 'menu.zip',
+          mimeType: 'application/zip',
+          buffer: await zip.generateAsync({ type: 'nodebuffer' }),
+     })
+     await expect(dialog).toContainText('1 photo will be added')
+     await dialog.getByRole('button', { name: 'Import 1 dish' }).click()
+     await expect(dialog).toBeHidden({ timeout: 30_000 })
+     const row = page.getByRole('row', { name: /Fish Amok Deluxe/ })
+     await expect(row.locator('img')).toHaveAttribute('src', /fish-amok/)
 })
 
 test('categories page: hide a category, status tabs and search', async ({ page }) => {

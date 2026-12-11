@@ -12,6 +12,7 @@ import type { MenuCategory, MenuDish, MenuQuery, MenuSummary, MenuTable } from '
 import { CategoryFormModal } from '../category/form'
 import type { MenuData } from '../data'
 import { DishFormModal } from '../dish/form'
+import { ExportMenuButton } from '../export/export-button'
 import { ImportMenuButton } from '../import/import-button'
 import { type PreviewTable, PreviewGuestButton } from './preview-guest-button'
 import { MenuFormModal } from '../menus/form'
@@ -94,6 +95,7 @@ export function MenuWorkspace({
                               {design.label}
                          </Link>
                          {/* Import from Excel (decided 2026-12-07): many dishes at once */}
+                         {canEdit && <ExportMenuButton />}
                          {canEdit && <ImportMenuButton />}
                          {canEdit && (
                               <button

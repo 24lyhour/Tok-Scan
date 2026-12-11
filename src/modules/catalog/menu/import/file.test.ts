@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('server-only', () => ({}))
 
-const { importHeadings, readTable, templateWorkbook } = await import('./file')
+const { exportWorkbook, importHeadings, readTable, templateWorkbook } = await import('./file')
 const { readImportRows } = await import('./rows')
 
 const asFile = (bytes: Buffer | string, name: string) =>
@@ -50,6 +50,60 @@ describe('Import from Excel: the template, read back', () => {
           )
           expect(dishes.map((d) => [d.category, d.name.en, d.price])).toEqual([
                ['Drinks', 'Iced coffee, sweet', 1.5],
+          ])
+     })
+})
+
+describe('Export to Excel: the import reads it back', () => {
+     it('round-trips every column, an empty prep time and Khmer text', async () => {
+          const bytes = await exportWorkbook('zh', [
+               {
+                    category: 'Khmer classics',
+                    nameEn: 'Fish Amok',
+                    nameKm: 'អាម៉ុកត្រី',
+                    nameZh: '鱼肉阿莫克',
+                    price: 6.5,
+                    descriptionEn: 'Steamed fish curry',
+                    descriptionKm: '',
+                    descriptionZh: '',
+                    prepMinutes: 15,
+                    photo: 'photos/12-fish-amok.jpg',
+               },
+               {
+                    category: 'Drinks',
+                    nameEn: 'Iced coffee',
+                    nameKm: '',
+                    nameZh: '',
+                    price: 1.25,
+                    descriptionEn: '',
+                    descriptionKm: '',
+                    descriptionZh: '',
+                    prepMinutes: null,
+                    photo: '',
+               },
+          ])
+          const { dishes, problems, found } = readImportRows(
+               await readTable(asFile(bytes, 'tok-scan-menu.xlsx'), 'xlsx'),
+               await importHeadings(),
+          )
+          expect(found).toBe(true)
+          expect(problems).toEqual([])
+          expect(dishes).toMatchObject([
+               {
+                    category: 'Khmer classics',
+                    name: { en: 'Fish Amok', km: 'អាម៉ុកត្រី', zh: '鱼肉阿莫克' },
+                    description: { en: 'Steamed fish curry' },
+                    price: 6.5,
+                    prepMinutes: 15,
+                    photo: 'photos/12-fish-amok.jpg',
+               },
+               {
+                    category: 'Drinks',
+                    name: { en: 'Iced coffee' },
+                    price: 1.25,
+                    prepMinutes: null,
+                    photo: '',
+               },
           ])
      })
 })

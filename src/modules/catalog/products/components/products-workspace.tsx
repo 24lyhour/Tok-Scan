@@ -14,6 +14,7 @@ import type { MenuDish, MenuQuery } from '../../types'
 import { DishesTable } from '../../menu/components/dishes-table'
 import type { MenuData } from '../../menu/data'
 import { DishFormModal } from '../../menu/dish/form'
+import { ExportMenuButton } from '../../menu/export/export-button'
 import { ImportMenuButton } from '../../menu/import/import-button'
 import { MENU_TABS, menuHref } from '../../menu/query'
 
@@ -46,7 +47,8 @@ export function ProductsWorkspace({
                     <p className="max-w-2xl text-sm text-ink-3">{m.productsPage.intro}</p>
                     {canEdit && (
                          <div className="flex flex-wrap gap-2">
-                              {/* Import from Excel (decided 2026-12-07): many dishes at once */}
+                              {/* Export / Import from Excel (decided 2026-12-07): many dishes at once */}
+                              <ExportMenuButton />
                               <ImportMenuButton />
                               <button
                                    type="button"

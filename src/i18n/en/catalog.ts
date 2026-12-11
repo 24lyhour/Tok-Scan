@@ -221,6 +221,13 @@ export const catalog = {
           note: 'Preview only: you can browse and fill the cart, but orders are not sent to the kitchen.',
           noTables: 'Add a table first (Tables) to preview its guest page.',
      },
+     export: {
+          button: 'Export to Excel',
+          hint: "Download every dish as Excel, in the import template's columns — edit it and import it again, here or in another restaurant.",
+          /** `{done}`, `{total}` */
+          exporting: 'Exporting… {done} / {total}',
+          failed: 'The export failed. Please try again.',
+     },
      import: {
           button: 'Import from Excel',
           title: 'Import dishes from Excel',
@@ -230,7 +237,8 @@ export const catalog = {
                'One row per dish on the Menu sheet — the Example sheet shows a filled-in dish. Category, Name (English) and Price are required; photos and options can be added on the Menu page afterwards.',
           template: 'Download template (.xlsx)',
           step2: '2. Upload your file',
-          step2Body: 'Excel (.xlsx) or CSV, up to 500 dishes and 2 MB.',
+          step2Body:
+               'Excel (.xlsx), CSV, or the .zip that Export to Excel makes (with photos), up to 500 dishes.',
           choose: 'Choose file',
           checking: 'Checking your file…',
           ready: {
@@ -253,6 +261,20 @@ export const catalog = {
           done: {
                one: '{count} dish imported',
                other: '{count} dishes imported',
+          } as PluralForms,
+          photosReady: {
+               one: '{count} photo will be added',
+               other: '{count} photos will be added',
+          } as PluralForms,
+          photosMissing: {
+               one: '{count} photo is not in the file — that dish comes without one',
+               other: '{count} photos are not in the file — those dishes come without one',
+          } as PluralForms,
+          /** `{done}`, `{total}` */
+          addingPhotos: 'Adding photos… {done} / {total}',
+          photosFailed: {
+               one: '{count} photo could not be added (JPG, PNG or WebP up to 2 MB). Add it on the dish.',
+               other: '{count} photos could not be added (JPG, PNG or WebP up to 2 MB). Add them on the dishes.',
           } as PluralForms,
           another: 'Choose another file',
           fileErrors: {
@@ -282,6 +304,7 @@ export const catalog = {
                descriptionKm: 'Description (Khmer)',
                descriptionZh: 'Description (Chinese)',
                prepMinutes: 'Prep minutes',
+               photo: 'Photo',
           },
           sheet: 'Menu',
           exampleSheet: 'Example',

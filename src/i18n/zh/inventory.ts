@@ -11,6 +11,7 @@ export const inventory: InventoryContent = {
           receipts: '收货',
           movements: '变动',
           items: '物品',
+          products: '产品',
           locations: '位置',
           recipes: '配方',
      },

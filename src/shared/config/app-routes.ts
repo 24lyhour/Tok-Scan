@@ -13,6 +13,8 @@ export const APP_ROUTES = {
      menuDesign: '/menu/design',
      /** Import from Excel: the template file (.xlsx) */
      menuImportTemplate: '/menu/import-template',
+     /** Export to Excel: every dish (.xlsx, the template's columns) */
+     menuExport: '/menu/export',
      /** Every menu (Lunch, Dinner…) with its schedule (sidebar → Menus) */
      menuMenus: '/menu/menus',
      /** Every category (sidebar → Categories) */
@@ -90,6 +92,8 @@ export const APP_ROUTES = {
      inventoryMovements: '/inventory/movements',
      /** Recipes: what each dish uses from stock (inventory module) */
      inventoryRecipes: '/inventory/recipes',
+     /** Portions left per dish, from its recipe and the stock (inventory module) */
+     inventoryProducts: '/inventory/products',
      /** Stock items (inventory module) */
      stockItems: '/inventory/items',
      /** Stock locations (inventory module) */

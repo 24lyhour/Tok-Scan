@@ -9,6 +9,7 @@ export const inventory = {
           receipts: 'Receive',
           movements: 'Movements',
           items: 'Items',
+          products: 'Products',
           locations: 'Locations',
           recipes: 'Recipes',
      },

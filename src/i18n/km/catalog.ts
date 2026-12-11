@@ -210,6 +210,12 @@ export const catalog: CatalogContent = {
           note: 'សម្រាប់មើលជាមុនប៉ុណ្ណោះ៖ អ្នកអាចមើល និងដាក់ចូលកន្ត្រក ប៉ុន្តែការកុម្ម៉ង់មិនត្រូវបានផ្ញើទៅផ្ទះបាយទេ។',
           noTables: 'សូមបន្ថែមតុជាមុនសិន (តុ) ដើម្បីមើលទំព័រភ្ញៀវ។',
      },
+     export: {
+          button: 'នាំចេញជា Excel',
+          hint: 'ទាញយកមុខម្ហូបទាំងអស់ជា Excel តាមជួរឈរនៃគំរូនាំចូល — កែវា ហើយនាំចូលវិញ នៅទីនេះ ឬនៅភោជនីយដ្ឋានផ្សេង។',
+          exporting: 'កំពុងនាំចេញ… {done} / {total}',
+          failed: 'ការនាំចេញបរាជ័យ។ សូមព្យាយាមម្តងទៀត។',
+     },
      import: {
           button: 'នាំចូលពី Excel',
           title: 'នាំចូលមុខម្ហូបពី Excel',
@@ -219,7 +225,8 @@ export const catalog: CatalogContent = {
                'មួយជួរសម្រាប់មុខម្ហូបមួយ នៅលើសន្លឹក ម៉ឺនុយ — សន្លឹក ឧទាហរណ៍ បង្ហាញមុខម្ហូបដែលបានបំពេញ។ ប្រភេទ ឈ្មោះ (អង់គ្លេស) និងតម្លៃ ត្រូវតែមាន រូបភាព និងជម្រើសអាចបន្ថែមនៅទំព័រម៉ឺនុយពេលក្រោយ។',
           template: 'ទាញយកគំរូ (.xlsx)',
           step2: '2. ផ្ទុកឯកសាររបស់អ្នក',
-          step2Body: 'Excel (.xlsx) ឬ CSV រហូតដល់ 500 មុខម្ហូប និង 2 MB។',
+          step2Body:
+               'Excel (.xlsx), CSV ឬឯកសារ .zip ដែល «នាំចេញជា Excel» បង្កើត (មានរូបថត) រហូតដល់ 500 មុខម្ហូប។',
           choose: 'ជ្រើសឯកសារ',
           checking: 'កំពុងពិនិត្យឯកសាររបស់អ្នក…',
           ready: {
@@ -238,6 +245,16 @@ export const catalog: CatalogContent = {
           importing: 'កំពុងនាំចូល…',
           done: {
                other: 'បាននាំចូល {count} មុខម្ហូប',
+          },
+          photosReady: {
+               other: 'នឹងបន្ថែមរូបថត {count}',
+          },
+          photosMissing: {
+               other: 'រូបថត {count} មិនមានក្នុងឯកសារ — មុខម្ហូបទាំងនោះនឹងគ្មានរូបថត',
+          },
+          addingPhotos: 'កំពុងបន្ថែមរូបថត… {done} / {total}',
+          photosFailed: {
+               other: 'មិនអាចបន្ថែមរូបថត {count} បានទេ (JPG, PNG ឬ WebP មិនលើស 2 MB)។ សូមបន្ថែមវានៅលើមុខម្ហូប។',
           },
           another: 'ជ្រើសឯកសារផ្សេង',
           fileErrors: {
@@ -267,6 +284,7 @@ export const catalog: CatalogContent = {
                descriptionKm: 'ការពិពណ៌នា (ខ្មែរ)',
                descriptionZh: 'ការពិពណ៌នា (ចិន)',
                prepMinutes: 'នាទីរៀបចំ',
+               photo: 'រូបថត',
           },
           sheet: 'ម៉ឺនុយ',
           exampleSheet: 'ឧទាហរណ៍',

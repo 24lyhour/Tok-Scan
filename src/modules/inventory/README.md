@@ -12,3 +12,5 @@ Stock: items, locations, receive, waste, stocktakes, transfers, recipes — spec
 Who: everyone in the organization sees inventories; owner / admin add and delete them.
 Entry points: `index.ts` (pages) · `rules.ts` (browser-safe) · `payload.ts` (collections).
 Add a submodule: `yarn make:submodule inventory --entity <entity>`.
+
+Demo data (local databases only): `scripts/seed-demo-inventory.ts` — `SEED_ORG=<slug> yarn seed:inventory` adds ~36 stock items (en · km · zh, buying units, costs, low levels), Store room / Kitchen (sales) / Bar in every branch, opening stock through the ledger, and a recipe for each demo-menu dish (`yarn seed:menu` first); safe to run again.
