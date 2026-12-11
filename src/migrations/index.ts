@@ -47,6 +47,7 @@ import * as migration_20261211_052654_stock_transfers from './20261211_052654_st
 import * as migration_20261211_074010_stock_groups from './20261211_074010_stock_groups';
 import * as migration_20261211_085814_automatic_exchange_rate from './20261211_085814_automatic_exchange_rate';
 import * as migration_20261211_090541_exchange_rates_list from './20261211_090541_exchange_rates_list';
+import * as migration_20261211_100723_media_storage_fields from './20261211_100723_media_storage_fields';
 
 export const migrations = [
   {
@@ -292,6 +293,11 @@ export const migrations = [
   {
     up: migration_20261211_090541_exchange_rates_list.up,
     down: migration_20261211_090541_exchange_rates_list.down,
-    name: '20261211_090541_exchange_rates_list'
+    name: '20261211_090541_exchange_rates_list',
+  },
+  {
+    up: migration_20261211_100723_media_storage_fields.up,
+    down: migration_20261211_100723_media_storage_fields.down,
+    name: '20261211_100723_media_storage_fields'
   },
 ];
