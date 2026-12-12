@@ -6,9 +6,18 @@ import { PLAN_PERIODS } from '@/modules/core'
 import type { Organization } from '@/payload-types'
 
 import { SELF_SERVE_PLANS } from '../collections/plan-invoices/constants'
-import { daysUntil, limitsOf, overLimits, planState, quotePlan, type Usage } from '../logic/billing'
+import {
+     canAutoRenew,
+     daysUntil,
+     limitsOf,
+     overLimits,
+     planState,
+     quotePlan,
+     type Usage,
+} from '../logic/billing'
+import { autopayOf } from '../server/autopay-store'
 import { applyDueInvoices, subscriptionOf, voidStaleInvoices } from '../server/invoices'
-import { tokscanAbaReady } from '../server/tokscan-aba'
+import { tokscanAbaReady, tokscanBankTransfer } from '../server/tokscan-aba'
 
 /** Invoices shown in Billing history */
 const HISTORY = 12
@@ -78,6 +87,7 @@ export async function loadBilling(payload: Payload, organization: Organization, 
      const trialEndsAt = org.trialEndsAt ? new Date(org.trialEndsAt) : null
      const open = invoices.docs.find((i) => i.status === 'unpaid') ?? null
      const bookedInvoice = booked.docs[0] ?? null
+     const autopay = await autopayOf(payload, org.id)
 
      return {
           current,
@@ -107,9 +117,23 @@ export async function loadBilling(payload: Payload, organization: Organization, 
           open,
           booked: bookedInvoice,
           history: invoices.docs,
-          abaReady: tokscanAbaReady(payload),
-          /** How to pay by bank transfer (set by tok-scan: TOKSCAN_BANK_TRANSFER) */
-          bankTransfer: process.env.TOKSCAN_BANK_TRANSFER?.trim() || null,
+          abaReady: await tokscanAbaReady(payload),
+          /** How to pay by bank transfer (set by tok-scan in the console: Payment gateways) */
+          bankTransfer: await tokscanBankTransfer(payload),
+          /** Paying the open invoice by card can also turn auto-renew on (monthly, full price) */
+          autoRenewOffered: open ? canAutoRenew(open) : false,
+          /** Auto-renew (ABA Credentials on File): the saved card and how it stands — never its token */
+          autopay:
+               autopay && autopay.status !== 'off'
+                    ? {
+                           status: autopay.status,
+                           plan: autopay.plan,
+                           amount: autopay.amount,
+                           cardType: autopay.cardType ?? null,
+                           last4: autopay.last4 ?? null,
+                           lastError: autopay.lastError ?? null,
+                      }
+                    : null,
      }
 }
 

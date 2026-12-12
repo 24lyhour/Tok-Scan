@@ -7,7 +7,7 @@
  * Conventions: docs/ARCHITECTURE.md
  */
 import type { I18nOptions } from '@payloadcms/translations'
-import type { CollectionConfig, Plugin } from 'payload'
+import type { CollectionConfig, GlobalConfig, Plugin } from 'payload'
 
 import {
      adminI18n as coreAdminI18n,
@@ -28,7 +28,11 @@ import { staffCollections, staffTenantScoped } from './staff/payload'
 import { billingCollections, billingTenantScoped } from './billing/payload'
 import { paymentMethodsCollections, paymentMethodsTenantScoped } from './payment-methods/payload'
 import { inventoryCollections, inventoryTenantScoped } from './inventory/payload'
-import { subscriptionsCollections, subscriptionsTenantScoped } from './subscriptions/payload'
+import {
+     subscriptionsCollections,
+     subscriptionsTenantScoped,
+     TokscanBilling,
+} from './subscriptions/payload'
 
 export const collections: CollectionConfig[] = [
      ...superAdminCollections,
@@ -43,6 +47,9 @@ export const collections: CollectionConfig[] = [
      ...subscriptionsCollections,
      ...coreCollections,
 ]
+
+/** Platform-wide single records (not per organization) */
+export const globals: GlobalConfig[] = [TokscanBilling]
 
 /** Every collection whose rows belong to one organization (Module 14 §5.1). */
 const tenantScoped = {

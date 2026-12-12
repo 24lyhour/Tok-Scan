@@ -62,7 +62,7 @@ export const CONSOLE_NAV: { group: ConsoleGroupId; items: ConsoleNavItem[] }[] =
           items: [
                { id: 'plans', icon: CreditCard },
                { id: 'subscriptions', icon: FileText },
-               { id: 'gateways', icon: Network },
+               { id: 'gateways', icon: Network, href: CONSOLE_ROUTES.gateways },
           ],
      },
      {

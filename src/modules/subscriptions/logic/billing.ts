@@ -268,6 +268,14 @@ export function planState(current: Subscription, trialEndsAt: Date | null, now: 
      return left <= RENEW_SOON_DAYS * DAY ? 'renewSoon' : 'active'
 }
 
+/**
+ * A paid plan makes the restaurant active by itself, with no approval by tok-scan: from the free
+ * trial or while waiting for approval. Suspended / closed is tok-scan's decision: paying never
+ * undoes it.
+ */
+export const activatesOnPayment = (status: string | null | undefined) =>
+     !status || status === 'trial' || status === 'pending_approval'
+
 /** Why the dashboard asks the owner to act on the plan (null: nothing to do) */
 export type PlanNoticeKind = 'invoice' | 'trialSoon' | 'trialEnded' | 'renewSoon' | 'overdue'
 
@@ -280,7 +288,7 @@ export type PlanNoticeKind = 'invoice' | 'trialSoon' | 'trialEnded' | 'renewSoon
 export function planNotice(
      current: Subscription,
      trialEndsAt: Date | null,
-     invoices: { open: boolean; booked: boolean },
+     invoices: { open: boolean; booked: boolean; autoRenew?: boolean },
      now: Date,
 ): PlanNoticeKind | null {
      if (invoices.open) return 'invoice'
@@ -290,12 +298,61 @@ export function planNotice(
      if (state === 'trial') {
           return trialEndsAt && daysUntil(trialEndsAt, now) <= TRIAL_SOON_DAYS ? 'trialSoon' : null
      }
+     // Auto-renew charges the saved card itself: nothing to do before the period ends
+     if (state === 'renewSoon' && invoices.autoRenew) return null
      return state === 'trialEnded' || state === 'renewSoon' || state === 'overdue' ? state : null
+}
+
+/**
+ * Auto-renew (ABA Credentials on File, decided 2026-12-12): the saved card is charged from this
+ * many days before the paid period ends — one try a day, so a declined card has days to be fixed
+ */
+export const AUTO_RENEW_LEAD_DAYS = 3
+/** Declined this many times in a row → auto-renew stops; the owner pays the open invoice */
+export const AUTO_RENEW_MAX_FAILURES = 3
+/** At most one try per this long (the daily job; a re-run never charges twice) */
+const AUTO_RENEW_RETRY_MS = 20 * 60 * 60 * 1000
+
+/**
+ * Can paying this invoice also turn auto-renew on? ABA's subscription charges a FIXED amount every
+ * month (it has no yearly schedule): a monthly invoice at the plan's full monthly price — never a
+ * yearly plan or an upgrade's part-month difference.
+ */
+export const canAutoRenew = (invoice: {
+     plan: SelfServePlan
+     period: PlanPeriod
+     amount: number
+}) =>
+     invoice.period === 'month' && Math.abs(invoice.amount - priceOf(invoice.plan, 'month')) < 0.005
+
+/**
+ * What the daily job does with a restaurant's auto-renew: `charge` the saved card now, `wait`, or
+ * `stop` it — the plan, the period or the price changed since the card was saved (ABA's amount is
+ * fixed: the owner saves the card again with the new plan).
+ */
+export function autoRenewStep(
+     current: Subscription,
+     saved: { plan: SelfServePlan; amount: number; lastTriedAt: Date | null },
+     now: Date,
+): 'charge' | 'wait' | 'stop' {
+     if (current.plan !== saved.plan || current.period !== 'month') return 'stop'
+     if (Math.abs(priceOf(saved.plan, 'month') - saved.amount) >= 0.005) return 'stop'
+     if (!current.paidUntil) return 'wait'
+     if (current.paidUntil.getTime() - now.getTime() > AUTO_RENEW_LEAD_DAYS * DAY) return 'wait'
+     if (saved.lastTriedAt && now.getTime() - saved.lastTriedAt.getTime() < AUTO_RENEW_RETRY_MS)
+          return 'wait'
+     return 'charge'
 }
 
 /** Whole days from `now` until `date` (0 when it has passed) */
 export const daysUntil = (date: Date, now: Date) =>
      Math.max(0, Math.ceil((date.getTime() - now.getTime()) / DAY))
+
+/** The running number after the month's highest invoice ("TS-2612-0007" → 8; none → 1) */
+export function nextInvoiceSequence(highest: string | null): number {
+     const last = Number(highest?.split('-').at(-1))
+     return Number.isInteger(last) && last > 0 ? last + 1 : 1
+}
 
 /** "TS-2612-0001": `day` (YYYY-MM-DD, Phnom Penh) gives the year and month */
 export const planInvoiceNumber = (day: string, sequence: number) =>

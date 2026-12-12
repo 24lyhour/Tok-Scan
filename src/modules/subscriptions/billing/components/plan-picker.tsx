@@ -6,7 +6,12 @@ import { useState, useTransition } from 'react'
 
 import { useTranslations } from '@/i18n/client'
 import type { SubscriptionsContent } from '@/i18n/messages'
-import type { LimitedResource, PlanPeriod, PlanTier } from '@/modules/core'
+import {
+     type LimitedResource,
+     PLAN_HIGHLIGHT,
+     type PlanPeriod,
+     type PlanTier,
+} from '@/modules/core'
 import { ModalBody, ModalFooter, TokScanModal } from '@/shared/components/tok-scan-modal'
 import { toast } from '@/shared/components/toast'
 import { SUPPORT } from '@/shared/config/contact'
@@ -17,7 +22,7 @@ import { cn } from '@/shared/lib/utils'
 import type { PlanInvoiceKind, SelfServePlan } from '../../collections/plan-invoices/constants'
 import { priceOf } from '../../logic/billing'
 import { choosePlan } from '../actions'
-import { BTN_GHOST, BTN_PRIMARY } from './ui'
+import { BTN_GHOST, BTN_PAY, BTN_PRIMARY } from './ui'
 
 /** One plan × period, as the server priced it (dates as ISO text) */
 export type PlanChoiceView = {
@@ -45,9 +50,17 @@ export type PricingTexts = {
      /** Per plan: limits line (filled in) and features */
      plans: Record<
           'starter' | 'growth' | 'premium' | 'chain',
-          { limits: string; features: string[]; cta: string }
+          { limits: string; features: string[]; cta: string; badge: string }
      >
      names: Record<'starter' | 'growth' | 'premium' | 'chain', string>
+}
+
+/** What a plan gives, ready to show (the page fills in the numbers in the reader's language) */
+export type PlanDetails = {
+     /** Outlets / tables / staff (with what is used now), menus, menu designs */
+     rows: { label: string; value: string; note?: string }[]
+     /** Every feature, the lower plans' included */
+     features: string[]
 }
 
 const DAY = 24 * 60 * 60 * 1000
@@ -62,12 +75,14 @@ export function PlanPicker({
      choices,
      current,
      pricing,
+     details,
      locale,
      locked,
 }: {
      choices: PlanChoiceView[]
      current: { plan: PlanTier; period: PlanPeriod | null; active: boolean; renewDue: boolean }
      pricing: PricingTexts
+     details: Record<SelfServePlan, PlanDetails>
      locale: Locale
      /** A paid change is booked: nothing can be chosen until it starts */
      locked: boolean
@@ -133,28 +148,46 @@ export function PlanPicker({
                     </div>
                </div>
 
-               <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+               <ul className="grid gap-x-4 gap-y-6 pt-3 sm:grid-cols-2 xl:grid-cols-4">
                     {choices
                          .filter((c) => c.period === period)
                          .map((c) => {
                               const mine = isCurrent(c)
                               const tooBig = c.over.length > 0
                               const disabled = locked || tooBig || (mine && !current.renewDue)
+                              // Growth: brand green "Most popular" · Premium: gold (as on the landing page)
+                              const highlight = PLAN_HIGHLIGHT[c.plan]
+                              const gold = highlight === 'premium'
+                              const accented = gold || highlight === 'primary' || mine
+                              const badge = mine ? m.plans.current : pricing.plans[c.plan].badge
                               return (
                                    <li
                                         key={c.plan}
                                         aria-current={mine || undefined}
+                                        data-plan={c.plan}
                                         className={cn(
                                              'relative flex flex-col rounded-2xl border bg-white p-5',
-                                             mine
-                                                  ? 'border-saffron-500 ring-1 ring-saffron-500'
-                                                  : 'border-line',
+                                             gold
+                                                  ? 'border-saffron-500 bg-saffron-50/40 ring-1 ring-saffron-500'
+                                                  : accented
+                                                    ? 'border-brand-700 ring-1 ring-brand-700'
+                                                    : 'border-line',
+                                             tooBig && 'opacity-70',
                                         )}
                                    >
-                                        {mine && (
-                                             <span className="absolute -top-2.5 left-4 inline-flex items-center gap-1 rounded-md bg-saffron-500 px-2 py-0.5 text-[11px] font-bold text-ink uppercase">
-                                                  <Sparkles aria-hidden className="size-3" />
-                                                  {m.plans.current}
+                                        {badge && (
+                                             <span
+                                                  className={cn(
+                                                       'absolute -top-3 left-4 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[0.6875rem] font-semibold',
+                                                       gold
+                                                            ? 'bg-saffron-500 text-ink'
+                                                            : 'bg-brand-700 text-white',
+                                                  )}
+                                             >
+                                                  {mine && (
+                                                       <Sparkles aria-hidden className="size-3" />
+                                                  )}
+                                                  {badge}
                                              </span>
                                         )}
                                         <div className="flex items-baseline justify-between gap-2">
@@ -197,7 +230,9 @@ export function PlanPicker({
                                                   'mt-4',
                                                   mine || c.quote.kind === 'scheduled'
                                                        ? BTN_GHOST
-                                                       : BTN_PRIMARY,
+                                                       : gold
+                                                         ? cn(BTN_PAY, 'h-10')
+                                                         : BTN_PRIMARY,
                                                   'w-full',
                                              )}
                                         >
@@ -243,6 +278,7 @@ export function PlanPicker({
                          choice={picked}
                          name={pricing.names[picked.plan]}
                          periodName={picked.period === 'year' ? pricing.yearly : pricing.monthly}
+                         details={details[picked.plan]}
                          currentName={
                               current.plan === 'trial'
                                    ? m.current.trial
@@ -294,6 +330,7 @@ function ConfirmPlan({
      choice,
      name,
      periodName,
+     details,
      currentName,
      locale,
      money,
@@ -303,6 +340,7 @@ function ConfirmPlan({
      name: string
      /** "Monthly" / "Yearly" */
      periodName: string
+     details: PlanDetails
      currentName: string
      locale: Locale
      money: (n: number) => string
@@ -404,6 +442,10 @@ function ConfirmPlan({
                                                   </dd>
                                              </div>
                                         </dl>
+                                        <PlanIncluded
+                                             title={interpolate(copy.included, { plan: name })}
+                                             details={details}
+                                        />
                                    </>
                               )}
                          </ModalBody>
@@ -425,5 +467,33 @@ function ConfirmPlan({
                     </>
                )}
           </TokScanModal>
+     )
+}
+
+/** "What you get with Growth": the limits (what is used now beside them), then every feature */
+function PlanIncluded({ title, details }: { title: string; details: PlanDetails }) {
+     return (
+          <section aria-label={title} data-testid="plan-included" className="space-y-3">
+               <h3 className="text-sm font-semibold text-ink">{title}</h3>
+               <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {details.rows.map((row) => (
+                         <div key={row.label} className="rounded-xl border border-line px-3 py-2">
+                              <dt className="text-xs text-ink-3">{row.label}</dt>
+                              <dd className="tabular text-sm font-semibold text-ink">
+                                   {row.value}
+                              </dd>
+                              {row.note && <dd className="text-xs text-ink-3">{row.note}</dd>}
+                         </div>
+                    ))}
+               </dl>
+               <ul className="grid gap-1.5 text-sm text-ink-2 sm:grid-cols-2">
+                    {details.features.map((feature) => (
+                         <li key={feature} className="flex gap-2">
+                              <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />
+                              {feature}
+                         </li>
+                    ))}
+               </ul>
+          </section>
      )
 }

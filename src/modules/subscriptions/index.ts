@@ -5,18 +5,23 @@
  *
  *   collections/plan-invoices/   tok-scan's invoices to restaurants (+ constants)
  *   logic/billing.ts             prices, upgrade / renewal / booked change, staleness (unit-tested)
- *   server/                      invoices (create, pay, apply, void) · tokscan-aba.ts (env keys)
- *                                · callback.ts (ABA) · cron.ts (daily job)
+ *   collections/plan-autopay/    auto-renew: the card saved at ABA (Credentials on File)
+ *   server/                      invoices (create, pay, apply, void) · autopay (save card, charge
+ *                                monthly) · tokscan-aba.ts · callback.ts (ABA) · cron.ts (daily)
  *   billing/                     the /settings/billing page, its actions and components
- *   console/                     tok-scan staff: mark paid / cancel (used by the super-admin console)
+ *   console/                     tok-scan staff: mark paid / cancel · gateway/ (tok-scan's own ABA
+ *                                account, console → Payment gateways)
+ *   globals/                     tokscan-billing: that account, one record (API key encrypted)
  *   notice/                      PlanBanner (the green bar) · PlanNotice (dashboard, only when needed)
  *
  * Public API — what routes in src/app and other modules import.
  */
 export * from './collections/plan-invoices/constants'
+export * from './collections/plan-autopay/constants'
 export type * from './types'
 export { BillingPage, billingMetadata } from './billing/page'
 export { OrgBilling } from './console/org-billing'
+export { TokscanGatewaySettings } from './console/gateway/gateway-settings'
 export { PlanNotice } from './notice/plan-notice'
 export { planAbaCallback, planAbaCallbackAlive } from './server/callback'
 export { subscriptionsCron } from './server/cron'

@@ -29,5 +29,8 @@ export type PlanPaidVia = (typeof PLAN_PAID_VIA)[number]
 
 export const PLAN_INVOICE_LIMITS = { reference: 120 } as const
 
+/** tok-scan's own payment account (console → Payment gateways) */
+export const GATEWAY_LIMITS = { merchantId: 64, apiKey: 512, bankTransfer: 300 } as const
+
 /** Number prefix: TS-2612-0001 (tok-scan · year-month · running number in that month) */
 export const PLAN_INVOICE_PREFIX = 'TS'

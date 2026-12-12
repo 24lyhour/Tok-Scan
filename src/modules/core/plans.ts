@@ -36,6 +36,15 @@ export const PLAN_PRICES: Record<PlanId, number | null> = {
      chain: null,
 }
 
+/**
+ * How a plan stands out wherever plans are listed (landing page, Settings → Plan & billing):
+ * Growth = "Most popular" (brand green), Premium = gold. One place, so both lists look the same.
+ */
+export const PLAN_HIGHLIGHT: Partial<Record<PlanId, 'primary' | 'premium'>> = {
+     growth: 'primary',
+     premium: 'premium',
+}
+
 /** Yearly = 10 months charged (2 months free) */
 export const YEARLY_MONTHS_CHARGED = 10
 

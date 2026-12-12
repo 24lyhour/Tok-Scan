@@ -8,11 +8,13 @@
  *   console/server/          getConsoleContext (super-admin only) · platform.ts (KPIs, GMV query)
  *   console/organizations/   Organizations + Approvals pages, Approve / Suspend actions
  *     edit/                  Edit organization (basics, trial end, owner name + email)
+ *   console/gateways/        Payment gateways: tok-scan's own ABA account (from subscriptions)
  *   console/content/         en · km · zh (`console` namespace)
  *   admin/ · payload.ts      the Payload data admin at /admin (backend entry: ./payload)
  */
 export { ApprovalsPage, consoleMetadata, OrganizationsPage } from './console/organizations/page'
 export { OverviewPage } from './console/overview/page'
+export { GatewaysPage } from './console/gateways/page'
 export { OrgEditPage, orgEditMetadata } from './console/organizations/edit/page'
 export { ConsoleShell } from './console/shell/console-shell'
 export type { ConsoleGroupId, ConsoleItemId } from './console/shell/nav'

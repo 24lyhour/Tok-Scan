@@ -6,28 +6,38 @@ import type { Payload } from 'payload'
 
 import { planOf, type PlanPeriod } from '@/modules/core'
 import {
+     abaCtid,
+     abaFakeMode,
+     type AbaWebCheckout,
      checkAbaTransaction,
      closeAbaTransaction,
      createAbaPurchase,
      createAbaQr,
+     fakePurchase,
      newAbaTranId,
      ONLINE_PAYMENT_MINUTES,
      paidInFull,
+     signAbaWebCheckout,
 } from '@/modules/payment-methods'
 import type { Organization, PlanInvoice } from '@/payload-types'
 import { getPublicOrigin } from '@/modules/tenancy'
+import { APP_ROUTES } from '@/shared/config/app-routes'
 import { relationId } from '@/shared/lib/payload'
 import { dayAtRestaurant } from '@/shared/lib/time'
 
 import type { PlanPaidVia } from '../collections/plan-invoices/constants'
 import {
+     activatesOnPayment,
      afterPayment,
+     canAutoRenew,
      isStale,
+     nextInvoiceSequence,
      type OpenInvoice,
      planInvoiceNumber,
      type Quote,
      type Subscription,
 } from '../logic/billing'
+import { savingCard } from './autopay-store'
 import { tokscanAbaAccount } from './tokscan-aba'
 
 /** ABA tells this address when a plan payment changes (tok-scan's own account) */
@@ -68,7 +78,7 @@ export async function unpaidInvoices(payload: Payload, organizationId: number) {
 
 /** Voids an unpaid invoice; its ABA payment (if any) is closed so it takes no money */
 async function voidInvoice(payload: Payload, invoice: PlanInvoice) {
-     const account = invoice.tranId ? tokscanAbaAccount(payload) : null
+     const account = invoice.tranId ? await tokscanAbaAccount(payload, { any: true }) : null
      if (account && invoice.tranId) await closeAbaTransaction(account, invoice.tranId)
      await payload.update({
           collection: 'plan-invoices',
@@ -92,15 +102,23 @@ export async function voidStaleInvoices(payload: Payload, org: Organization, now
      }
 }
 
-/** "TS-2612-0007": the next number this month (Phnom Penh) */
+/**
+ * "TS-2612-0007": the next number this month (Phnom Penh) — after the HIGHEST one, never a count
+ * (a deleted invoice would make a count hand out a number that is still taken).
+ */
 async function nextNumber(payload: Payload, now: Date) {
-     const prefix = planInvoiceNumber(dayAtRestaurant(now), 0).slice(0, -4)
-     const { totalDocs } = await payload.count({
+     const day = dayAtRestaurant(now)
+     const prefix = planInvoiceNumber(day, 0).slice(0, -4)
+     const { docs } = await payload.find({
           collection: 'plan-invoices',
           where: { number: { like: prefix } },
+          sort: '-number',
+          limit: 1,
+          depth: 0,
+          select: { number: true },
           overrideAccess: true,
      })
-     return planInvoiceNumber(dayAtRestaurant(now), totalDocs + 1)
+     return planInvoiceNumber(day, nextInvoiceSequence(docs[0]?.number ?? null))
 }
 
 /**
@@ -143,12 +161,17 @@ export async function createPlanInvoice(
      }
 }
 
-/** Switches the restaurant to what a paid invoice gives it */
+/**
+ * Switches the restaurant to what a paid invoice gives it. Paying makes it active by itself — no
+ * approval by tok-scan (a trial or a restaurant waiting for approval); suspended / closed stay.
+ */
 async function switchPlan(
      payload: Payload,
      organizationId: number,
      next: { plan: string; period: PlanPeriod; paidUntil: Date },
 ) {
+     const org = await findOrg(payload, organizationId)
+     const activate = activatesOnPayment(org.status)
      await payload.update({
           collection: 'organizations',
           id: organizationId,
@@ -156,10 +179,18 @@ async function switchPlan(
                plan: next.plan as Organization['plan'],
                planPeriod: next.period,
                paidUntil: next.paidUntil.toISOString(),
+               ...(activate ? { status: 'active' as const } : {}),
           },
           depth: 0,
           overrideAccess: true,
      })
+     if (activate) {
+          payload.logger.info({
+               msg: 'Plan & billing: paid plan → organization active',
+               organizationId,
+               was: org.status,
+          })
+     }
 }
 
 /**
@@ -188,6 +219,13 @@ export async function recordPlanPayment(
           overrideAccess: true,
      })
      const organizationId = relationId(invoice.tenant)!
+     // Its first payment is in: a card saved with it (ABA's token already came) renews from now on
+     if (invoice.tranId) {
+          await db(payload).execute(sql`
+               UPDATE plan_autopay SET status = 'active', updated_at = now()
+               WHERE tran_id = ${invoice.tranId} AND status = 'pending' AND pwt IS NOT NULL
+          `)
+     }
      const org = await findOrg(payload, organizationId)
      const result = afterPayment(subscriptionOf(org), openInvoiceOf(invoice), now)
      await payload.update({
@@ -264,7 +302,8 @@ export async function settlePlanPayment(
      now = new Date(),
 ): Promise<PlanInvoice['status']> {
      if (invoice.status !== 'unpaid' || !invoice.tranId) return invoice.status
-     const account = tokscanAbaAccount(payload)
+     // A QR already given is checked even after the switch went off
+     const account = await tokscanAbaAccount(payload, { any: true })
      if (!account) return invoice.status
      const check = await checkAbaTransaction(account, invoice.tranId, now)
      if (paidInFull(check, invoice.amount)) {
@@ -286,6 +325,24 @@ export async function settlePlanPayment(
      return 'unpaid'
 }
 
+/** One ABA payment for an invoice, as tok-scan's ABA portal shows it */
+async function purchaseOf(invoice: PlanInvoice, organizationName: string) {
+     return {
+          tranId: newAbaTranId(),
+          amountUsd: invoice.amount,
+          items: [
+               {
+                    name: `tok-scan ${invoice.plan} · ${invoice.number}`,
+                    quantity: 1,
+                    price: invoice.amount,
+               },
+          ],
+          callbackUrl: new URL(PLAN_ABA_CALLBACK_PATH, await getPublicOrigin()).toString(),
+          // Matched to the restaurant and invoice in tok-scan's ABA portal
+          customFields: { restaurant: organizationName.slice(0, 50), invoice: invoice.number },
+     }
+}
+
 /**
  * The KHQR for paying an invoice with tok-scan's ABA (ABA's QR API; the Purchase API when refused).
  * A QR still valid is given back (never pay twice); a run-out one is closed and a new one made.
@@ -299,7 +356,7 @@ export async function startPlanPayment(
      | { ok: true; qrString: string; deeplink: string | null; expiresAt: string }
      | { ok: false; error: 'abaOff' | 'abaFailed' }
 > {
-     const account = tokscanAbaAccount(payload)
+     const account = await tokscanAbaAccount(payload)
      if (!account) return { ok: false, error: 'abaOff' }
      if (
           invoice.tranId &&
@@ -315,20 +372,7 @@ export async function startPlanPayment(
           }
      }
      if (invoice.tranId) await closeAbaTransaction(account, invoice.tranId)
-     const purchase = {
-          tranId: newAbaTranId(),
-          amountUsd: invoice.amount,
-          items: [
-               {
-                    name: `tok-scan ${invoice.plan} · ${invoice.number}`,
-                    quantity: 1,
-                    price: invoice.amount,
-               },
-          ],
-          callbackUrl: new URL(PLAN_ABA_CALLBACK_PATH, await getPublicOrigin()).toString(),
-          // Matched to the restaurant and invoice in tok-scan's ABA portal
-          customFields: { restaurant: organizationName.slice(0, 50), invoice: invoice.number },
-     }
+     const purchase = await purchaseOf(invoice, organizationName)
      let answer = await createAbaQr(account, purchase, now)
      if (!answer.ok) answer = await createAbaPurchase(account, purchase, now)
      if (!answer.ok || !answer.qrString) {
@@ -352,6 +396,68 @@ export async function startPlanPayment(
 }
 
 /**
+ * Paying an invoice by card in ABA's own window (its web checkout, card form) — the owner's browser
+ * sends the signed fields. `autoRenew` (a monthly plan at its full price only): the same payment
+ * saves the card at ABA (Credentials on File) and the plan renews by itself each month. Any QR or
+ * window opened before for this invoice is given up first. Local fake bank: no window — the test
+ * payment is made here and settled by "Simulate payment".
+ */
+export async function startPlanCardPayment(
+     payload: Payload,
+     invoice: PlanInvoice,
+     organizationName: string,
+     { autoRenew }: { autoRenew: boolean },
+     now = new Date(),
+): Promise<
+     | { ok: true; web: AbaWebCheckout | null; expiresAt: string }
+     | { ok: false; error: 'abaOff' | 'abaFailed' | 'autoRenewMonthly' }
+> {
+     const account = await tokscanAbaAccount(payload)
+     if (!account) return { ok: false, error: 'abaOff' }
+     if (autoRenew && !canAutoRenew(invoice)) return { ok: false, error: 'autoRenewMonthly' }
+     if (invoice.tranId) await closeAbaTransaction(account, invoice.tranId)
+     const organizationId = relationId(invoice.tenant)!
+     const purchase = {
+          ...(await purchaseOf(invoice, organizationName)),
+          // ABA's page sends the owner back to Plan & billing once paid
+          returnUrl: new URL(APP_ROUTES.settingsBilling, await getPublicOrigin()).toString(),
+          paymentOption: 'cards' as const,
+     }
+     const ctid = abaCtid(organizationId)
+     let web: AbaWebCheckout | null = null
+     if (abaFakeMode()) fakePurchase(purchase.tranId, purchase.amountUsd)
+     else
+          web = signAbaWebCheckout(
+               account,
+               autoRenew ? { ...purchase, subscription: { ctid, option: 'cards' } } : purchase,
+               now,
+          )
+     const expiresAt = new Date(now.getTime() + ONLINE_PAYMENT_MINUTES * 60_000).toISOString()
+     await payload.update({
+          collection: 'plan-invoices',
+          id: invoice.id,
+          data: {
+               tranId: purchase.tranId,
+               qrString: null,
+               deeplink: null,
+               payExpiresAt: expiresAt,
+          },
+          depth: 0,
+          overrideAccess: true,
+     })
+     if (autoRenew) {
+          await savingCard(payload, {
+               organizationId,
+               ctid,
+               tranId: purchase.tranId,
+               plan: invoice.plan,
+               amount: invoice.amount,
+          })
+     }
+     return { ok: true, web, expiresAt }
+}
+
+/**
  * tok-scan saw the bank transfer and marks the invoice paid (console). An open ABA QR is asked
  * first (paid there → recorded as ABA, not twice) and then closed, so it takes no more money.
  * 'paid': marked now · 'aba': ABA had already been paid · 'notUnpaid': no longer waiting.
@@ -365,7 +471,7 @@ export async function markPlanInvoicePaid(
      if (invoice.status !== 'unpaid') return 'notUnpaid'
      if (invoice.tranId) {
           if ((await settlePlanPayment(payload, invoice, now)) === 'paid') return 'aba'
-          const account = tokscanAbaAccount(payload)
+          const account = await tokscanAbaAccount(payload, { any: true })
           if (account) await closeAbaTransaction(account, invoice.tranId)
      }
      const recorded = await recordPlanPayment(

@@ -349,7 +349,7 @@ Status chip colors reuse the guide's semantic palette:
 
 ## 13. Changes from Tok_UIUX_Design_Guide v1.0 (p.20–27). These override the sections above where they differ.
 
-1. **Organization status:** a new organization starts as **`trial`** (14 days). The status values become `trial | pending_approval | active | overdue | suspended | closed`. Before approval, the restaurant can build everything and take **cash** orders. Online payments (KHQR, ABA) switch on only after tok-scan approves it (p.22 step 8, p.27).
+1. **Organization status:** a new organization starts as **`trial`** (14 days). The status values become `trial | pending_approval | active | overdue | suspended | closed`. Before approval, the restaurant can build everything and take **cash** orders. Online payments (KHQR, ABA) switch on only after tok-scan approves it (p.22 step 8, p.27). **Changed 2026-12-12:** paying for a plan (Module 15) makes the organization `active` by itself, with no approval; tok-scan still approves free-trial restaurants by hand and can suspend any.
 2. **URLs (p.20):**
      - Customer QR: `tok-scan.app/r/{orgSlug}/t/{table}?k={key}`. The outlet is resolved from the table key, so the outlet slug isn't in the QR link. `/r/{orgSlug}/{outletSlug}` remains the browse-only menu.
      - Staff app: `app.tok-scan.app/{orgSlug}/{outletSlug}/…` (for example `/mahob/bkk1/orders` or `/mahob/bkk1/kitchen`).

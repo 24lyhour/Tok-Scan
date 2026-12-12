@@ -156,7 +156,7 @@ export const onboarding = {
           },
           editSetup: 'Edit setup',
           approvalNote:
-               'Before approval you can build everything and take cash orders. Online payments switch on after a quick verification by our team.',
+               'Build everything and take cash orders during the free trial. Choose and pay for a plan (ABA KHQR) and your restaurant is active at once — no waiting for our team.',
      },
      errors: {
           required: 'This field is required.',

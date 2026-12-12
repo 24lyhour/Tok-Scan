@@ -152,7 +152,7 @@ export const onboarding: OnboardingContent = {
           },
           editSetup: '修改设置',
           approvalNote:
-               '审核通过前，您可以完成所有设置并接受现金订单。我们的团队快速审核后，即可开通在线支付。',
+               '免费试用期间，您可以完成所有设置并接受现金订单。选择并支付套餐（ABA KHQR）后，您的餐厅立即生效——无需等待我们的团队审核。',
      },
      errors: {
           required: '此项为必填项。',

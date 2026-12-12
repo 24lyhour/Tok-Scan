@@ -52,6 +52,7 @@ export async function removeOwner(email: string): Promise<void> {
                     'customer-displays',
                     // tok-scan's plan invoices (Plan & billing)
                     'plan-invoices',
+                    'plan-autopay',
                     // Inventory (Module 17): the ledger, levels and receipts before their items and
                     // locations, recipes before their dishes and items, locations before branches
                     'stock-movements',

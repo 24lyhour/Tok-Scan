@@ -1,0 +1,12 @@
+/** Auto-renew values (ABA Credentials on File, tok-scan's plan subscription) — plain data */
+
+/**
+ * pending = the first payment is on its way, ABA hasn't sent the saved card yet · active = renews
+ * each month · off = turned off (by the owner, or the plan changed) · failed = declined too often
+ */
+export const PLAN_AUTOPAY_STATUSES = ['pending', 'active', 'off', 'failed'] as const
+export type PlanAutopayStatus = (typeof PLAN_AUTOPAY_STATUSES)[number]
+
+/** Why it stopped: the owner · the plan / period / price changed · declined · removed at ABA */
+export const PLAN_AUTOPAY_STOPS = ['owner', 'planChanged', 'declined', 'removedAtAba'] as const
+export type PlanAutopayStop = (typeof PLAN_AUTOPAY_STOPS)[number]

@@ -2,39 +2,40 @@ import 'server-only'
 
 import type { Payload } from 'payload'
 
-import { type AbaAccount, abaFakeMode } from '@/modules/payment-methods'
+import { type AbaAccount } from '@/modules/payment-methods'
+import { decryptSecret } from '@/modules/payment-methods/payload'
 
 /**
  * tok-scan's OWN ABA PayWay account — the one restaurants pay their plan into. Separate from every
- * restaurant's ABA account (theirs take their guests' bills, saved encrypted in Settings →
- * Payments): this one comes only from the server's environment, set by tok-scan:
- *
- *   TOKSCAN_ABA_MERCHANT_ID   the merchant id ABA gave tok-scan
- *   TOKSCAN_ABA_API_KEY       its API key (never sent to a browser)
- *   TOKSCAN_ABA_SANDBOX=1     ABA's sandbox while testing
- *
- * Not set → paying online is not offered (owners pay by transfer; tok-scan marks it paid).
- * Local testing: ABA_FAKE=1 gives a fake account (no money, "Simulate payment").
+ * restaurant's ABA account (theirs take their guests' bills, in Settings → Payments). It is set by
+ * tok-scan staff in the console (Payment gateways) and saved in ONE record (the `tokscan-billing`
+ * global), the API key encrypted. Local testing: ABA_FAKE=1 answers every ABA call with a fake
+ * bank (no money, "Simulate payment") — the account still has to be saved and switched on.
  */
-export function tokscanAbaAccount(payload: Payload): AbaAccount | null {
-     if (abaFakeMode()) {
-          return {
-               merchantId: 'tokscan-fake',
-               apiKey: 'fake',
-               sandbox: true,
-               logger: payload.logger,
-          }
-     }
-     const merchantId = process.env.TOKSCAN_ABA_MERCHANT_ID?.trim()
-     const apiKey = process.env.TOKSCAN_ABA_API_KEY?.trim()
+export async function loadTokscanBilling(payload: Payload) {
+     return payload.findGlobal({ slug: 'tokscan-billing', depth: 0, overrideAccess: true })
+}
+
+/**
+ * The account to charge, or null. `any`: also when switched off — to check or close a payment
+ * already started (an open QR must still be checked after the switch goes off).
+ */
+export async function tokscanAbaAccount(
+     payload: Payload,
+     { any = false }: { any?: boolean } = {},
+): Promise<AbaAccount | null> {
+     const billing = await loadTokscanBilling(payload)
+     if (!any && !billing.abaActive) return null
+     const merchantId = billing.abaMerchantId?.trim()
+     const apiKey = billing.abaApiKey ? decryptSecret(billing.abaApiKey) : null
      if (!merchantId || !apiKey) return null
-     return {
-          merchantId,
-          apiKey,
-          sandbox: process.env.TOKSCAN_ABA_SANDBOX === '1',
-          logger: payload.logger,
-     }
+     return { merchantId, apiKey, sandbox: billing.abaSandbox ?? true, logger: payload.logger }
 }
 
 /** Can restaurants pay their plan online right now? */
-export const tokscanAbaReady = (payload: Payload) => tokscanAbaAccount(payload) !== null
+export const tokscanAbaReady = async (payload: Payload) =>
+     (await tokscanAbaAccount(payload)) !== null
+
+/** How to pay by bank transfer (bank, account, name), or null: contact the tok-scan team */
+export const tokscanBankTransfer = async (payload: Payload) =>
+     (await loadTokscanBilling(payload)).bankTransfer?.trim() || null

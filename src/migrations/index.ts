@@ -49,6 +49,8 @@ import * as migration_20261211_085814_automatic_exchange_rate from './20261211_0
 import * as migration_20261211_090541_exchange_rates_list from './20261211_090541_exchange_rates_list';
 import * as migration_20261211_100723_media_storage_fields from './20261211_100723_media_storage_fields';
 import * as migration_20261212_092510_subscriptions from './20261212_092510_subscriptions';
+import * as migration_20261212_101302_tokscan_billing from './20261212_101302_tokscan_billing';
+import * as migration_20261212_103401_plan_autopay from './20261212_103401_plan_autopay';
 
 export const migrations = [
   {
@@ -304,6 +306,16 @@ export const migrations = [
   {
     up: migration_20261212_092510_subscriptions.up,
     down: migration_20261212_092510_subscriptions.down,
-    name: '20261212_092510_subscriptions'
+    name: '20261212_092510_subscriptions',
+  },
+  {
+    up: migration_20261212_101302_tokscan_billing.up,
+    down: migration_20261212_101302_tokscan_billing.down,
+    name: '20261212_101302_tokscan_billing',
+  },
+  {
+    up: migration_20261212_103401_plan_autopay.up,
+    down: migration_20261212_103401_plan_autopay.down,
+    name: '20261212_103401_plan_autopay'
   },
 ];

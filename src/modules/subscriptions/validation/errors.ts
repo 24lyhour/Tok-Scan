@@ -22,6 +22,14 @@ export const SUBSCRIPTIONS_ERROR_CODES = [
      'abaFailed',
      /** The invoice is no longer waiting for payment */
      'notUnpaid',
+     /** Auto-renew: a monthly plan at its full price only (ABA's fixed monthly amount) */
+     'autoRenewMonthly',
+     /** Console → Payment gateways: letters, digits, - and _ only */
+     'merchantInvalid',
+     /** Console → Payment gateways: the first save needs the API key */
+     'apiKeyRequired',
+     /** Console → Payment gateways: switching on needs a successful Test connection */
+     'testFirst',
 ] as const
 export type SubscriptionsErrorCode = (typeof SUBSCRIPTIONS_ERROR_CODES)[number]
 

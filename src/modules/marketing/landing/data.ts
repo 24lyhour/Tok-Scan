@@ -3,7 +3,7 @@
  * Source: Tok_UIUX_Design_Guide.pdf p.21–22, p.26.
  */
 
-import { PLAN_NAMES, PLAN_PRICES, YEARLY_MONTHS_CHARGED } from '@/modules/core'
+import { PLAN_HIGHLIGHT, PLAN_NAMES, PLAN_PRICES, YEARLY_MONTHS_CHARGED } from '@/modules/core'
 import { localizedPath, type Locale } from '@/shared/i18n/locales'
 
 import { ABOUT_PATH } from '../about/data'
@@ -92,24 +92,15 @@ export type Plan = {
 export const yearlyMonthsCharged = YEARLY_MONTHS_CHARGED
 
 // Prices: core/plans.ts (PLAN_PRICES), shared with Settings → Plan & billing
-export const plans: Plan[] = [
-     { id: 'starter', name: PLAN_NAMES.starter, monthly: PLAN_PRICES.starter, href: links.signup },
-     {
-          id: 'growth',
-          name: PLAN_NAMES.growth,
-          monthly: PLAN_PRICES.growth,
-          href: links.signup,
-          highlight: 'primary',
-     },
-     {
-          id: 'premium',
-          name: PLAN_NAMES.premium,
-          monthly: PLAN_PRICES.premium,
-          href: links.signup,
-          highlight: 'premium',
-     },
-     { id: 'chain', name: PLAN_NAMES.chain, monthly: PLAN_PRICES.chain, href: links.demo },
-]
+export const plans: Plan[] = (['starter', 'growth', 'premium', 'chain'] as const).map((id) => ({
+     id,
+     name: PLAN_NAMES[id],
+     monthly: PLAN_PRICES[id],
+     // Chain: a contract — book a demo instead of signing up
+     href: id === 'chain' ? links.demo : links.signup,
+     // Growth / Premium stand out the same way in Settings → Plan & billing (core/plans.ts)
+     highlight: PLAN_HIGHLIGHT[id],
+}))
 
 /** Cheapest monthly plan ("Plans start at $19") */
 export const startingPrice = Math.min(

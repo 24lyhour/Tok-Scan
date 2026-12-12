@@ -3,34 +3,57 @@ import 'server-only'
 import config from '@payload-config'
 import { getPayload } from 'payload'
 
+import { readCredential } from '@/modules/payment-methods'
+
+import { saveCardToken } from './autopay-store'
 import { settlePlanPayment } from './invoices'
 
 /** Our tran_ids: letters and digits, at most 20 */
 const TRAN_ID = /^[A-Za-z0-9]{1,20}$/
 
-/** ABA sends JSON (or a form): only its `tran_id` is read — never its status */
-async function readTranId(request: Request): Promise<string | null> {
+/** ABA sends JSON (or a form) */
+async function readBody(request: Request): Promise<Record<string, unknown> | null> {
      try {
           const type = request.headers.get('content-type') ?? ''
-          const value = type.includes('application/json')
-               ? ((await request.json()) as Record<string, unknown>).tran_id
-               : (await request.formData()).get('tran_id')
-          return typeof value === 'string' && TRAN_ID.test(value) ? value : null
+          if (type.includes('application/json')) {
+               const body: unknown = await request.json()
+               return body && typeof body === 'object' ? (body as Record<string, unknown>) : null
+          }
+          return Object.fromEntries((await request.formData()).entries())
      } catch {
           return null
      }
 }
 
 /**
- * POST /payway/plan-callback: tok-scan's OWN ABA account says a plan payment changed (separate
- * from /payway/callback, the restaurants' guest payments). Public — so the body is never trusted:
- * the invoice is found by its `tran_id`, then ABA is asked (signed with tok-scan's key) and the
- * answer settles it. Always 200, so ABA doesn't retry forever.
+ * POST /payway/plan-callback: tok-scan's OWN ABA account (separate from /payway/callback, the
+ * restaurants' guest payments) says
+ * - a plan payment changed: only its `tran_id` is read — the invoice is found by it, then ABA is
+ *   asked (signed with tok-scan's key) and the answer settles it, never this body's status;
+ * - a card was saved for auto-renew (Credentials on File, `payment_credential`) — the same address
+ *   is given to ABA as the COF callback; see autopay-store.ts → saveCardToken for what is believed.
+ * Public. Always 200, so ABA doesn't retry forever.
  */
 export async function planAbaCallback(request: Request): Promise<Response> {
-     const tranId = await readTranId(request)
+     const body = await readBody(request)
+     if (!body) return Response.json({ ok: true })
+     const payload = await getPayload({ config })
+     const credential = readCredential(body)
+     if (credential) {
+          try {
+               const result = await saveCardToken(payload, credential)
+               payload.logger.info({
+                    msg: 'Plan & billing: ABA card callback',
+                    ctid: credential.ctid,
+                    result,
+               })
+          } catch (error) {
+               payload.logger.error({ err: error, msg: 'Plan & billing: card callback failed' })
+          }
+     }
+     const tranId =
+          typeof body.tran_id === 'string' && TRAN_ID.test(body.tran_id) ? body.tran_id : null
      if (tranId) {
-          const payload = await getPayload({ config })
           try {
                const { docs } = await payload.find({
                     collection: 'plan-invoices',

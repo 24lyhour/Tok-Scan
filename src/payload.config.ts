@@ -11,6 +11,7 @@ import {
      adminI18n,
      collections,
      emailAdapter,
+     globals,
      localization,
      Admins,
      plugins,
@@ -42,6 +43,8 @@ export default buildConfig({
           },
      },
      collections,
+     // Platform-wide single records: tok-scan's own payment account (console → Payment gateways)
+     globals,
      // Content languages (menu, receipts…): en · km · zh — src/modules/core/i18n/localization.ts
      localization,
      // Admin UI languages: en · zh — src/modules/core/i18n/admin-i18n.ts

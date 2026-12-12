@@ -20,16 +20,26 @@ export { RatesTaxesPage, ratesTaxesMetadata } from './rates-taxes/page'
 export {
      type AbaAccount,
      abaIsOn,
+     chargeAbaCredential,
      checkAbaTransaction,
      closeAbaTransaction,
      createAbaPurchase,
      createAbaQr,
      loadAbaAccount,
      newAbaTranId,
+     removeAbaCredential,
      signAbaWebCheckout,
 } from './server/aba-payway'
 /** Local testing only (ABA_FAKE=1, never in production) */
-export { abaFakeMode, fakeSettle } from './server/aba-fake'
+export { abaFakeMode, fakePurchase, fakeSettle, fakeToken } from './server/aba-fake'
+/** Credentials on File (auto-payments) — tok-scan's own plan subscription only */
+export {
+     abaCtid,
+     type AbaCofOption,
+     type AbaCredential,
+     isAbaCtid,
+     readCredential,
+} from './logic/aba-cof'
 export { type AbaCheck, type AbaStatus, type AbaWebCheckout, paidInFull } from './logic/aba'
 /** Daily job: automatic exchange rates (route src/app/(frontend)/cron/exchange-rate) */
 export { exchangeRateCron } from './server/rate-cron'

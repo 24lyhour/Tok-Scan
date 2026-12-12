@@ -115,6 +115,8 @@ export const CONSOLE_ROUTES = {
      login: '/admin/login',
      organizations: '/console/organizations',
      approvals: '/console/approvals',
+     /** tok-scan's own ABA account (restaurants pay their plan into it) */
+     gateways: '/console/gateways',
      /** Edit one organization (support) */
      editOrganization: (id: number | string) => `/console/organizations/${id}/edit`,
      /** Payload's raw data admin (edit any record) */

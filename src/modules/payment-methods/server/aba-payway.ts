@@ -25,7 +25,17 @@ import {
      readPurchase,
      readQr,
 } from '../logic/aba'
-import { abaFakeMode, fakeCheck, fakeClose, fakePurchase } from './aba-fake'
+import {
+     ABA_COF_PATHS,
+     type AbaCofOption,
+     chargeBody,
+     chargeFields,
+     chargeHashText,
+     removeHashText,
+     subscriptionFields,
+     subscriptionHashText,
+} from '../logic/aba-cof'
+import { abaFakeMode, fakeCharge, fakeCheck, fakeClose, fakePurchase } from './aba-fake'
 import { decryptSecret } from './secret'
 
 /** A restaurant's ABA PayWay account, ready to use (the key decrypted; `logger`: the server log) */
@@ -52,7 +62,7 @@ const TIMEOUT_MS = 15_000
  */
 function logAba(
      account: AbaAccount,
-     call: 'purchase' | 'qr' | 'check' | 'close',
+     call: 'purchase' | 'qr' | 'check' | 'close' | 'charge' | 'remove',
      tranId: string,
      started: number,
      answer: { failed: boolean } & Record<string, unknown>,
@@ -282,21 +292,35 @@ export function signAbaWebCheckout(
           callbackUrl: string
           customFields?: Record<string, string>
           returnUrl?: string
+          /** Default abapay_khqr (ABA's QR / ABA Mobile); `cards`: ABA's card form */
+          paymentOption?: 'abapay_khqr' | 'cards'
+          /**
+           * Credentials on File (tok-scan's plan subscription only): this first payment also saves
+           * the card / ABA account under `ctid` for monthly charges (CITR_FIX, 1M)
+           */
+          subscription?: { ctid: string; option: AbaCofOption }
      },
      now = new Date(),
 ): AbaWebCheckout {
-     const fields = purchaseFields({
+     const { subscription, ...purchase } = input
+     const base = purchaseFields({
           reqTime: abaReqTime(now),
           merchantId: account.merchantId,
           minutes: ONLINE_PAYMENT_MINUTES,
-          paymentOption: 'abapay_khqr',
-          ...input,
+          ...purchase,
+          paymentOption: purchase.paymentOption ?? 'abapay_khqr',
      })
+     const fields: Record<string, string> = subscription
+          ? subscriptionFields(base, subscription)
+          : base
      const signed: Record<string, string> = {}
      // ABA's plugin writes each value into value='…': an apostrophe would break its form
      for (const [k, v] of Object.entries(fields)) if (v !== '') signed[k] = v.replace(/'/g, '%27')
+     const all = { ...fields, ...signed }
      signed.hash = abaHash(
-          purchaseHashText({ ...fields, ...signed } as typeof fields),
+          subscription
+               ? subscriptionHashText(all as ReturnType<typeof subscriptionFields>)
+               : purchaseHashText(all as typeof base),
           account.apiKey,
      )
      // Not signed (ABA's sample): the Checkout service
@@ -306,9 +330,95 @@ export function signAbaWebCheckout(
           tranId: input.tranId,
           merchantId: account.merchantId,
           sandbox: account.sandbox,
-          amount: fields.amount,
+          amount: base.amount,
+          option: fields.payment_option,
+          saves: Boolean(subscription),
      })
      return { formUrl: baseOf(account) + ABA_PATHS.purchase, fields: signed }
+}
+
+/**
+ * Credentials on File: charges a saved card / ABA account for a later period (tok-scan's plan
+ * subscription — never a guest). The answer is only logged: like every payment, it counts once
+ * check-transaction says approved.
+ */
+export async function chargeAbaCredential(
+     account: AbaAccount,
+     input: { tranId: string; ctid: string; pwt: string; amountUsd: number; callbackUrl: string },
+     now = new Date(),
+): Promise<{ sent: boolean; message: string }> {
+     if (abaFakeMode()) return fakeCharge(input.tranId, input.amountUsd, input.pwt)
+     const fields = chargeFields({
+          requestTime: abaReqTime(now),
+          merchantId: account.merchantId,
+          ...input,
+     })
+     const started = Date.now()
+     try {
+          const response = await fetch(baseOf(account) + ABA_COF_PATHS.charge, {
+               method: 'POST',
+               headers: { 'Content-Type': 'application/json' },
+               body: JSON.stringify(
+                    chargeBody(fields, abaHash(chargeHashText(fields), account.apiKey)),
+               ),
+               signal: AbortSignal.timeout(TIMEOUT_MS),
+               cache: 'no-store',
+          })
+          const message = abaMessage(await readBody(response))
+          logAba(account, 'charge', input.tranId, started, {
+               amount: fields.amount,
+               http: response.status,
+               failed: !response.ok,
+               message,
+          })
+          return { sent: response.ok, message }
+     } catch (error) {
+          const message = errorText(error)
+          logAba(account, 'charge', input.tranId, started, { http: null, failed: true, message })
+          return { sent: false, message }
+     }
+}
+
+/** Credentials on File: removes a saved card / ABA account at ABA (auto-renew turned off) */
+export async function removeAbaCredential(
+     account: AbaAccount,
+     input: { ctid: string; pwt: string },
+     now = new Date(),
+): Promise<boolean> {
+     if (abaFakeMode()) return true
+     const requestTime = abaReqTime(now)
+     const started = Date.now()
+     try {
+          const response = await fetch(baseOf(account) + ABA_COF_PATHS.remove, {
+               method: 'POST',
+               headers: { 'Content-Type': 'application/json' },
+               body: JSON.stringify({
+                    request_time: requestTime,
+                    merchant_id: account.merchantId,
+                    ctid: input.ctid,
+                    pwt: input.pwt,
+                    hash: abaHash(
+                         removeHashText(account.merchantId, input.ctid, requestTime, input.pwt),
+                         account.apiKey,
+                    ),
+               }),
+               signal: AbortSignal.timeout(TIMEOUT_MS),
+               cache: 'no-store',
+          })
+          logAba(account, 'remove', input.ctid, started, {
+               http: response.status,
+               failed: !response.ok,
+               ...(response.ok ? {} : { message: abaMessage(await readBody(response)) }),
+          })
+          return response.ok
+     } catch (error) {
+          logAba(account, 'remove', input.ctid, started, {
+               http: null,
+               failed: true,
+               message: errorText(error),
+          })
+          return false
+     }
 }
 
 /** Asks ABA how a transaction stands — the only proof of payment tok-scan trusts */

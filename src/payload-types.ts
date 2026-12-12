@@ -103,6 +103,7 @@ export interface Config {
     'stock-receipts': StockReceipt;
     'stock-transfers': StockTransfer;
     'plan-invoices': PlanInvoice;
+    'plan-autopay': PlanAutopay;
     media: Media;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
@@ -146,6 +147,7 @@ export interface Config {
     'stock-receipts': StockReceiptsSelect<false> | StockReceiptsSelect<true>;
     'stock-transfers': StockTransfersSelect<false> | StockTransfersSelect<true>;
     'plan-invoices': PlanInvoicesSelect<false> | PlanInvoicesSelect<true>;
+    'plan-autopay': PlanAutopaySelect<false> | PlanAutopaySelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -156,8 +158,12 @@ export interface Config {
     defaultIDType: number;
   };
   fallbackLocale: ('false' | 'none' | 'null') | false | null | ('en' | 'km' | 'zh') | ('en' | 'km' | 'zh')[];
-  globals: {};
-  globalsSelect: {};
+  globals: {
+    'tokscan-billing': TokscanBilling;
+  };
+  globalsSelect: {
+    'tokscan-billing': TokscanBillingSelect<false> | TokscanBillingSelect<true>;
+  };
   locale: 'en' | 'km' | 'zh';
   widgets: {
     collections: CollectionsWidget;
@@ -1281,6 +1287,30 @@ export interface PlanInvoice {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "plan-autopay".
+ */
+export interface PlanAutopay {
+  id: number;
+  tenant?: (number | null) | Organization;
+  customerId: string;
+  pwt?: string | null;
+  status: 'pending' | 'active' | 'off' | 'failed';
+  stopped?: ('owner' | 'planChanged' | 'declined' | 'removedAtAba') | null;
+  plan: 'starter' | 'growth' | 'premium';
+  amount: number;
+  tranId?: string | null;
+  cardType?: string | null;
+  last4?: string | null;
+  expiresAt?: string | null;
+  failures?: number | null;
+  lastTriedAt?: string | null;
+  lastChargedAt?: string | null;
+  lastError?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -1442,6 +1472,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'plan-invoices';
         value: number | PlanInvoice;
+      } | null)
+    | ({
+        relationTo: 'plan-autopay';
+        value: number | PlanAutopay;
       } | null)
     | ({
         relationTo: 'media';
@@ -2455,6 +2489,29 @@ export interface PlanInvoicesSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "plan-autopay_select".
+ */
+export interface PlanAutopaySelect<T extends boolean = true> {
+  tenant?: T;
+  customerId?: T;
+  pwt?: T;
+  status?: T;
+  stopped?: T;
+  plan?: T;
+  amount?: T;
+  tranId?: T;
+  cardType?: T;
+  last4?: T;
+  expiresAt?: T;
+  failures?: T;
+  lastTriedAt?: T;
+  lastChargedAt?: T;
+  lastError?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "media_select".
  */
 export interface MediaSelect<T extends boolean = true> {
@@ -2513,6 +2570,40 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
   batch?: T;
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "tokscan-billing".
+ */
+export interface TokscanBilling {
+  id: number;
+  abaMerchantId?: string | null;
+  abaApiKey?: string | null;
+  abaSandbox?: boolean | null;
+  abaActive?: boolean | null;
+  checkedAt?: string | null;
+  checkOk?: boolean | null;
+  checkMessage?: string | null;
+  bankTransfer?: string | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "tokscan-billing_select".
+ */
+export interface TokscanBillingSelect<T extends boolean = true> {
+  abaMerchantId?: T;
+  abaApiKey?: T;
+  abaSandbox?: T;
+  abaActive?: T;
+  checkedAt?: T;
+  checkOk?: T;
+  checkMessage?: T;
+  bankTransfer?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

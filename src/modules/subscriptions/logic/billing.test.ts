@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+     activatesOnPayment,
+     autoRenewStep,
+     canAutoRenew,
      addPeriod,
      afterPayment,
      daysUntil,
      isStale,
+     nextInvoiceSequence,
      overLimits,
      planInvoiceNumber,
      planNotice,
@@ -234,5 +238,78 @@ describe('planNotice', () => {
      it('a contract (Chain, or set by tok-scan) never warns', () => {
           const chain: Subscription = { plan: 'chain', period: null, paidUntil: null }
           expect(planNotice(chain, null, none, now)).toBeNull()
+     })
+})
+
+describe('activatesOnPayment', () => {
+     it('paying activates a trial or a restaurant waiting for approval — no approval needed', () => {
+          expect(activatesOnPayment('trial')).toBe(true)
+          expect(activatesOnPayment('pending_approval')).toBe(true)
+          expect(activatesOnPayment(null)).toBe(true)
+     })
+     it('never undoes tok-scan suspending or closing it; active stays active', () => {
+          expect(activatesOnPayment('suspended')).toBe(false)
+          expect(activatesOnPayment('closed')).toBe(false)
+          expect(activatesOnPayment('active')).toBe(false)
+     })
+})
+
+describe('nextInvoiceSequence', () => {
+     it('follows the highest number, even with gaps (a deleted invoice)', () => {
+          expect(nextInvoiceSequence(null)).toBe(1)
+          expect(nextInvoiceSequence('TS-2612-0006')).toBe(7)
+          expect(nextInvoiceSequence('TS-2612-0099')).toBe(100)
+     })
+})
+
+describe('planNotice with auto-renew', () => {
+     it('no "renew soon" while the saved card renews it — but still "overdue"', () => {
+          const now = pp('2026-12-12T10:00:00')
+          const soon: Subscription = { ...growthMonthly, paidUntil: pp('2026-12-20T00:00:00') }
+          const gone: Subscription = { ...growthMonthly, paidUntil: pp('2026-12-01T00:00:00') }
+          const auto = { open: false, booked: false, autoRenew: true }
+          expect(planNotice(soon, null, auto, now)).toBeNull()
+          expect(planNotice(gone, null, auto, now)).toBe('overdue')
+     })
+})
+
+describe('canAutoRenew', () => {
+     it('a monthly invoice at the full monthly price only', () => {
+          expect(canAutoRenew({ plan: 'growth', period: 'month', amount: 49 })).toBe(true)
+          expect(canAutoRenew({ plan: 'growth', period: 'year', amount: 490 })).toBe(false)
+          // An upgrade pays only the difference for the days left: not ABA's fixed amount
+          expect(canAutoRenew({ plan: 'premium', period: 'month', amount: 31.5 })).toBe(false)
+     })
+})
+
+describe('autoRenewStep', () => {
+     const saved = { plan: 'growth' as const, amount: 49, lastTriedAt: null }
+     const until = (text: string): Subscription => ({ ...growthMonthly, paidUntil: pp(text) })
+     it('charges from 3 days before the period ends, not earlier', () => {
+          expect(
+               autoRenewStep(until('2026-12-31T10:00:00'), saved, pp('2026-12-27T10:00:00')),
+          ).toBe('wait')
+          expect(
+               autoRenewStep(until('2026-12-31T10:00:00'), saved, pp('2026-12-28T10:00:00')),
+          ).toBe('charge')
+          // Ran out already (the job missed a day): still charged
+          expect(
+               autoRenewStep(until('2026-12-31T10:00:00'), saved, pp('2027-01-02T10:00:00')),
+          ).toBe('charge')
+     })
+     it('one try a day', () => {
+          const tried = { ...saved, lastTriedAt: pp('2026-12-28T00:10:00') }
+          expect(
+               autoRenewStep(until('2026-12-31T10:00:00'), tried, pp('2026-12-28T09:00:00')),
+          ).toBe('wait')
+          expect(
+               autoRenewStep(until('2026-12-31T10:00:00'), tried, pp('2026-12-29T00:10:00')),
+          ).toBe('charge')
+     })
+     it('stops when the plan, the period or the price changed', () => {
+          const now = pp('2026-12-30T10:00:00')
+          expect(autoRenewStep({ ...growthMonthly, plan: 'premium' }, saved, now)).toBe('stop')
+          expect(autoRenewStep({ ...growthMonthly, period: 'year' }, saved, now)).toBe('stop')
+          expect(autoRenewStep(growthMonthly, { ...saved, amount: 39 }, now)).toBe('stop')
      })
 })

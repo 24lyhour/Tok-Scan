@@ -3,7 +3,13 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
-import { abaFakeMode, fakeSettle } from '@/modules/payment-methods'
+import {
+     abaCtid,
+     abaFakeMode,
+     type AbaWebCheckout,
+     fakeSettle,
+     fakeToken,
+} from '@/modules/payment-methods'
 import { getOrgContext } from '@/modules/tenancy'
 import { khqrSvg } from '@/modules/tables/rules'
 import type { LimitedResource } from '@/modules/core'
@@ -12,10 +18,12 @@ import { overLimits, quotePlan } from '../logic/billing'
 import type { SubscriptionsErrorCode } from '../validation/errors'
 import { planChoiceSchema } from '../validation/plan.schema'
 import { usageOf } from './data'
+import { autopayOf, saveCardToken, stopAutopay } from '../server/autopay-store'
 import {
      cancelPlanInvoice,
      createPlanInvoice,
      settlePlanPayment,
+     startPlanCardPayment,
      startPlanPayment,
      subscriptionOf,
 } from '../server/invoices'
@@ -148,6 +156,54 @@ export async function payPlanOnline(input: unknown): Promise<
      }
 }
 
+const cardSchema = z.object({ invoiceId: invoiceIdSchema, autoRenew: z.boolean().default(false) })
+
+/**
+ * Pay by card: ABA's own window (its card form), opened by the owner's browser with the fields
+ * signed here. `autoRenew` (monthly plans): the card is also saved at ABA and the plan renews
+ * itself each month. `web` null: the local fake bank (no window — Simulate payment instead).
+ */
+export async function payPlanByCard(
+     input: unknown,
+): Promise<{ ok: true; web: AbaWebCheckout | null; expiresAt: string; fake: boolean } | Fail> {
+     const ctx = await owner()
+     if (!ctx) return { ok: false, error: 'forbidden' }
+     const parsed = cardSchema.safeParse(input)
+     if (!parsed.success) return { ok: false, error: 'generic' }
+     const invoice = await ownInvoice(ctx, parsed.data.invoiceId)
+     if (!invoice || invoice.status !== 'unpaid') return { ok: false, error: 'notUnpaid' }
+     try {
+          const started = await startPlanCardPayment(ctx.payload, invoice, ctx.organization.name, {
+               autoRenew: parsed.data.autoRenew,
+          })
+          if (!started.ok) return { ok: false, error: started.error }
+          return { ok: true, web: started.web, expiresAt: started.expiresAt, fake: abaFakeMode() }
+     } catch (error) {
+          ctx.payload.logger.error({ err: error, msg: 'Plan & billing: starting card failed' })
+          return { ok: false, error: 'abaFailed' }
+     }
+}
+
+/**
+ * The owner turns auto-renew off (or puts away one stopped after declines): the card is removed at
+ * ABA; the plan runs to its end
+ */
+export async function stopAutoRenew(): Promise<{ ok: true } | Fail> {
+     const ctx = await owner()
+     if (!ctx) return { ok: false, error: 'forbidden' }
+     const row = await autopayOf(ctx.payload, ctx.organization.id)
+     if (row && row.status !== 'off')
+          // Stopped after declines: only put away (why it stopped is kept)
+          await stopAutopay(
+               ctx.payload,
+               row,
+               'off',
+               row.status === 'failed' ? (row.stopped ?? 'declined') : 'owner',
+          )
+     refresh()
+     return { ok: true }
+}
+
 /** The waiting screen asks every few seconds: paid yet? (ABA's callback may answer first) */
 export async function checkPlanPayment(
      input: unknown,
@@ -172,5 +228,10 @@ export async function simulatePlanPayment(
      const invoice = await ownInvoice(ctx, input)
      if (!invoice?.tranId) return { ok: false, error: 'notUnpaid' }
      fakeSettle(invoice.tranId, outcome === 'approved' ? 'approved' : 'declined')
+     // A card being saved for auto-renew: the token ABA would post (a test Visa ending 4242)
+     const ctid = abaCtid(ctx.organization.id)
+     const saving = await autopayOf(ctx.payload, ctx.organization.id)
+     if (outcome === 'approved' && saving?.status === 'pending' && saving.tranId === invoice.tranId)
+          await saveCardToken(ctx.payload, fakeToken(ctid))
      return checkPlanPayment(invoice.id)
 }

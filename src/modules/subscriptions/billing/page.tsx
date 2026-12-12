@@ -3,7 +3,14 @@ import { redirect } from 'next/navigation'
 
 import { TranslationsProvider } from '@/i18n/provider'
 import { getTranslations } from '@/i18n/server'
-import { PLAN_LIMITS, PLAN_NAMES, PLAN_PRICES, type PlanId } from '@/modules/core'
+import {
+     MENU_LIMITS,
+     MENU_TEMPLATE_ACCESS,
+     PLAN_LIMITS,
+     PLAN_NAMES,
+     PLAN_PRICES,
+     type PlanId,
+} from '@/modules/core'
 import { SettingsHeader } from '@/modules/settings'
 import { getOrgContext } from '@/modules/tenancy'
 import { TableCard, TokScanTable } from '@/shared/components/tok-scan-table'
@@ -13,10 +20,11 @@ import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formatDate, formatMoney, interpolate, localizeDigits, plural } from '@/shared/i18n/format'
 import { cn } from '@/shared/lib/utils'
 
-import type { SelfServePlan } from '../collections/plan-invoices/constants'
+import { SELF_SERVE_PLANS, type SelfServePlan } from '../collections/plan-invoices/constants'
 import { isPaidActive, priceOf } from '../logic/billing'
+import { AutoRenew } from './components/auto-renew'
 import { OpenInvoice } from './components/open-invoice'
-import { PlanPicker, type PricingTexts } from './components/plan-picker'
+import { type PlanDetails, PlanPicker, type PricingTexts } from './components/plan-picker'
 import { PlanBanner } from '../notice/plan-banner'
 import { loadBilling } from './data'
 
@@ -73,11 +81,54 @@ export async function BillingPage() {
                                    : text.limits,
                               features: [...text.features],
                               cta: text.cta,
+                              badge: text.badge,
                          },
                     ]
                }),
           ) as PricingTexts['plans'],
      }
+
+     // What each plan gives, for its confirmation: limits next to what is used now, menus,
+     // designs, and every feature (each plan's list starts with "Everything in <the one below>":
+     // that line is replaced by the plan below's own features)
+     const details = Object.fromEntries(
+          SELF_SERVE_PLANS.map((plan, index) => {
+               const limits = PLAN_LIMITS[plan]!
+               const menus = MENU_LIMITS[plan]
+               const features = SELF_SERVE_PLANS.slice(0, index + 1).flatMap((p, i) =>
+                    i === 0 ? landing.plans[p].features : landing.plans[p].features.slice(1),
+               )
+               return [
+                    plan,
+                    {
+                         rows: [
+                              ...(['outlets', 'tables', 'staff'] as const).map((resource) => ({
+                                   label: m.usage[resource],
+                                   value: n(limits[resource]),
+                                   note: interpolate(m.confirm.youUse, {
+                                        used: n(data.usage[resource]),
+                                   }),
+                              })),
+                              {
+                                   label: m.confirm.menus,
+                                   value:
+                                        menus === null
+                                             ? m.confirm.unlimited
+                                             : interpolate(m.confirm.upTo, { count: n(menus) }),
+                              },
+                              {
+                                   label: m.confirm.designs,
+                                   value:
+                                        MENU_TEMPLATE_ACCESS[plan] === 'all'
+                                             ? m.confirm.designsAll
+                                             : m.confirm.designsFree,
+                              },
+                         ],
+                         features,
+                    },
+               ]
+          }),
+     ) as Record<SelfServePlan, PlanDetails>
 
      const bannerText = {
           trial: data.trialEndsAt ? interpolate(m.banner.trial, { days }) : m.banner.trialNoEnd,
@@ -97,8 +148,9 @@ export async function BillingPage() {
           contract: interpolate(m.banner.contract, { plan: planName }),
      }[state]
      const renewDue = state === 'renewSoon' || state === 'overdue'
+     const autoRenewOn = data.autopay?.status === 'active'
      const bannerAction =
-          data.open || data.booked
+          data.open || data.booked || (autoRenewOn && state === 'renewSoon')
                ? null
                : state === 'trial' || state === 'trialEnded'
                  ? m.banner.choose
@@ -146,6 +198,22 @@ export async function BillingPage() {
                               })}
                               abaReady={data.abaReady}
                               bankTransfer={data.bankTransfer}
+                              autoRenewOffered={data.autoRenewOffered}
+                         />
+                    )}
+
+                    {data.autopay && (
+                         <AutoRenew
+                              status={data.autopay.status}
+                              card={
+                                   data.autopay.last4
+                                        ? `${data.autopay.cardType ?? ''} •••• ${data.autopay.last4}`.trim()
+                                        : null
+                              }
+                              amount={formatMoney(data.autopay.amount, 'USD', { cents: true })}
+                              plan={PLAN_NAMES[data.autopay.plan]}
+                              until={current.paidUntil ? date(current.paidUntil) : null}
+                              lastError={data.autopay.lastError}
                          />
                     )}
 
@@ -328,6 +396,7 @@ export async function BillingPage() {
                               renewDue,
                          }}
                          pricing={pricing}
+                         details={details}
                          locale={locale}
                          locked={data.booked !== null}
                     />

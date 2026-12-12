@@ -24,7 +24,7 @@ export async function PlanNotice({
      organization: Organization
 }) {
      const now = new Date()
-     const [open, booked] = await Promise.all([
+     const [open, booked, autoRenew] = await Promise.all([
           payload.find({
                collection: 'plan-invoices',
                where: { tenant: { equals: organization.id }, status: { equals: 'unpaid' } },
@@ -42,6 +42,12 @@ export async function PlanNotice({
                },
                overrideAccess: true,
           }),
+          // A card saved for auto-renew: no "renew soon" (it renews itself)
+          payload.count({
+               collection: 'plan-autopay',
+               where: { tenant: { equals: organization.id }, status: { equals: 'active' } },
+               overrideAccess: true,
+          }),
      ])
      const current = subscriptionOf(organization)
      // One that no longer fits the plan is voided by Plan & billing / the daily job: not shown
@@ -50,7 +56,11 @@ export async function PlanNotice({
      const kind = planNotice(
           current,
           trialEndsAt,
-          { open: invoice !== null, booked: booked.totalDocs > 0 },
+          {
+               open: invoice !== null,
+               booked: booked.totalDocs > 0,
+               autoRenew: autoRenew.totalDocs > 0,
+          },
           now,
      )
      if (!kind) return null

@@ -133,9 +133,10 @@ export const asciiJson = (value: unknown) =>
 /**
  * How a purchase is taken: `abapay_khqr_deeplink` — tok-scan's server asks, ABA answers with the
  * KHQR to show (POS, customer display); `abapay_khqr` — ABA's web checkout, sent by the guest's
- * browser through ABA's JS plugin (ABA's website guideline, decided 2026-12-10)
+ * browser through ABA's JS plugin (ABA's website guideline, decided 2026-12-10); `cards` — ABA's
+ * web checkout on its card form (Visa, Mastercard, UnionPay, JCB)
  */
-export type AbaPaymentOption = 'abapay_khqr_deeplink' | 'abapay_khqr'
+export type AbaPaymentOption = 'abapay_khqr_deeplink' | 'abapay_khqr' | 'cards'
 
 /**
  * A payment: KHQR (any Bakong bank app) and ABA Mobile, in USD, living `minutes`. ABA confirms to
