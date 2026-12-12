@@ -33,7 +33,7 @@ export async function saveGateway(
      formData: FormData,
 ): Promise<SubscriptionsFormState<GatewayField>> {
      const auth = await staffOnly()
-     if (!auth) return { status: 'error', formError: 'forbidden' }
+     if (!auth) return { status: 'error', formError: 'staffOnly' }
      const result = validate(gatewaySchema, formValues(formData))
      if (!result.ok) return { status: 'error', fieldErrors: result.fieldErrors }
      const { merchantId, apiKey, sandbox, bankTransfer } = result.data
@@ -112,7 +112,7 @@ export async function setGatewayActive(
      raw: unknown,
 ): Promise<{ ok: true } | { ok: false; error: SubscriptionsErrorCode }> {
      const auth = await staffOnly()
-     if (!auth) return { ok: false, error: 'forbidden' }
+     if (!auth) return { ok: false, error: 'staffOnly' }
      const on = z.boolean().safeParse(raw)
      if (!on.success) return { ok: false, error: 'generic' }
      if (on.data) {

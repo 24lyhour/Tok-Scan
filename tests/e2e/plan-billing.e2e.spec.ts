@@ -109,17 +109,18 @@ test('tok-scan staff set up tok-scan’s own ABA account in the console (Payment
 
      // Online payment can't be switched on before a successful test
      const online = page.getByRole('switch', {
-          name: 'Restaurants can pay their plan with ABA KHQR',
+          name: 'Restaurants can pay their plan online',
      })
      await expect(online).toBeDisabled()
 
      await page.getByLabel(/^Merchant ID/).fill('tokscan-e2e')
      await page.getByLabel(/^API key/).fill('e2e-secret-key')
      await page.getByLabel(/^Bank transfer details/).fill(BANK_DETAILS)
-     await page.getByRole('button', { name: 'Save' }).click()
+     await page.getByRole('button', { name: 'Save and lock' }).click()
      await expect(page.getByText('Saved', { exact: true })).toBeVisible()
-     // The key is never shown again; leaving it empty keeps it
-     await expect(page.getByText('A key is saved. Leave empty to keep it')).toBeVisible()
+     // Saved keys are locked (read-only); the key is never shown again
+     await expect(page.getByText('Saved · encrypted')).toBeVisible()
+     await expect(page.getByRole('status').filter({ hasText: 'Locked' })).toBeVisible()
 
      if (!fakeAba) return // A real ABA would refuse made-up keys: owners pay by transfer below
      await page.getByRole('button', { name: 'Test connection' }).click()
@@ -236,6 +237,15 @@ test('the owner chooses Growth monthly and pays it (ABA KHQR, or by transfer)', 
 
 test('the owner renews Growth by card with auto-renew on, then turns it off', async ({ page }) => {
      test.skip(!fakeAba, 'needs the dev server’s fake bank (ABA_FAKE=1)')
+     // Renew shows in the paid month's last two weeks: the month now ends in 10 days
+     const payload = await getPayload({ config })
+     await payload.update({
+          collection: 'organizations',
+          id: organizationId,
+          data: { paidUntil: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString() },
+          depth: 0,
+          overrideAccess: true,
+     })
      await apiLogin(page, testOwner)
      await page.goto('/settings/billing')
      await page.getByRole('radio', { name: /Monthly/ }).click()

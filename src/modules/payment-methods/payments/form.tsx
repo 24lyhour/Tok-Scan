@@ -1,15 +1,6 @@
 'use client'
 
-import {
-     CheckCircle2,
-     CircleDashed,
-     Copy,
-     Lock,
-     LockOpen,
-     PlugZap,
-     TriangleAlert,
-     XCircle,
-} from 'lucide-react'
+import { CheckCircle2, Copy, Lock, LockOpen, PlugZap, TriangleAlert, XCircle } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 
@@ -17,8 +8,10 @@ import { useTranslations } from '@/i18n/client'
 import { SettingsSection } from '@/modules/settings/rules'
 import {
      Field,
+     FieldLock,
      FormAlert,
      inputClass,
+     LockState,
      PasswordInput,
      SubmitButton,
      SwitchRow,
@@ -118,7 +111,7 @@ export function AbaPaywaySettings({
                <SettingsSection title={copy.title} note={copy.note}>
                     {/* The lock, next to the form: locked = the boxes can't be changed */}
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                         <KeysState
+                         <LockState
                               state={!view ? 'new' : locked ? 'locked' : 'unlocked'}
                               copy={copy}
                          />
@@ -336,44 +329,5 @@ export function AbaPaywaySettings({
                     ))}
                </SettingsSection>
           </div>
-     )
-}
-
-/** The padlock inside a locked box */
-function FieldLock() {
-     return (
-          <Lock
-               aria-hidden
-               className="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-ink-3"
-          />
-     )
-}
-
-/** Where the keys stand, always shown: not set up yet · 🔒 locked · 🔓 unlocked (being changed) */
-function KeysState({
-     state,
-     copy,
-}: {
-     state: 'new' | 'locked' | 'unlocked'
-     copy: { stateNew: string; stateLocked: string; stateUnlocked: string }
-}) {
-     const look = {
-          new: { icon: CircleDashed, label: copy.stateNew, className: 'bg-paper text-ink-2' },
-          locked: { icon: Lock, label: copy.stateLocked, className: 'bg-brand-50 text-brand-800' },
-          unlocked: {
-               icon: LockOpen,
-               label: copy.stateUnlocked,
-               className: 'bg-saffron-50 text-ink',
-          },
-     }[state]
-     const Icon = look.icon
-     return (
-          <p
-               role="status"
-               className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${look.className}`}
-          >
-               <Icon aria-hidden className="size-3.5" />
-               {look.label}
-          </p>
      )
 }

@@ -35,7 +35,7 @@ export async function markInvoicePaid(
      input: unknown,
 ): Promise<{ ok: true; via: 'manual' | 'aba' } | Fail> {
      const auth = await staffOnly()
-     if (!auth) return { ok: false, error: 'forbidden' }
+     if (!auth) return { ok: false, error: 'staffOnly' }
      const parsed = markPaidSchema.safeParse(input)
      if (!parsed.success) {
           const code = parsed.error.issues[0]?.message
@@ -60,7 +60,7 @@ export async function markInvoicePaid(
 /** The console: cancels a restaurant's unpaid invoice (its ABA QR is closed) */
 export async function cancelInvoice(input: unknown): Promise<{ ok: true } | Fail> {
      const auth = await staffOnly()
-     if (!auth) return { ok: false, error: 'forbidden' }
+     if (!auth) return { ok: false, error: 'staffOnly' }
      const id = z.coerce.number().int().positive().safeParse(input)
      if (!id.success) return { ok: false, error: 'generic' }
      const invoice = await findInvoice(auth.payload, id.data)

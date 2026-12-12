@@ -222,7 +222,7 @@ export const subscriptions = {
      /** Console → Payment gateways: tok-scan's OWN account, where restaurants pay their plan */
      gateway: {
           title: 'tok-scan’s ABA PayWay account',
-          note: 'Restaurants pay their tok-scan plan into this account with ABA KHQR. It is tok-scan’s own account — not a restaurant’s (theirs take their guests’ bills).',
+          note: 'Restaurants pay their tok-scan plan into this account online — ABA KHQR, or a card (which can renew the plan automatically each month). It is tok-scan’s own account — not a restaurant’s (theirs take their guests’ bills).',
           fake: 'Fake bank on (ABA_FAKE=1): Test connection and payments are answered by a fake ABA — no real money. Never on in production.',
           merchantId: 'Merchant ID',
           merchantIdHint: 'From ABA PayWay (letters, digits, - and _).',
@@ -245,10 +245,11 @@ export const subscriptions = {
           testing: 'Testing…',
           testOk: 'ABA accepted the keys',
           testFailed: 'ABA refused the keys',
-          active: 'Restaurants can pay their plan with ABA KHQR',
-          activeOnHint: 'On: owners see “Pay with ABA KHQR” on Plan & billing.',
+          active: 'Restaurants can pay their plan online',
+          activeOnHint:
+               'On: owners can pay with ABA KHQR or a card (Visa, Mastercard, UnionPay, JCB) on Plan & billing, and save the card to renew monthly plans automatically. Bank transfer is always offered too.',
           activeOffHint:
-               'Off: owners can only pay by bank transfer. Needs a successful test to switch on.',
+               'Off: owners can only pay by bank transfer, and saved cards are not charged. Needs a successful test to switch on.',
           activeOn: 'Online payment is on.',
           activeOff: 'Online payment is off.',
           setupTitle: 'Give ABA',
@@ -258,12 +259,28 @@ export const subscriptions = {
           callback: 'Callback URL',
           copy: 'Copy',
           copied: 'Copied',
+          lockNew: 'Lock',
+          saveAndLock: 'Save and lock',
+          stateNew: 'Not set up yet',
+          stateLocked: 'Locked',
+          stateUnlocked: 'Unlocked · changing keys',
+          lockAfterSave: 'After you save, the keys are locked so nobody changes them by mistake.',
+          keySaved: 'Saved · encrypted',
+          keyMissing: 'Missing — type it again',
+          lockedNote:
+               'Locked so they can’t be changed by mistake. Every restaurant’s plan payment goes to this merchant account.',
+          change: 'Unlock to change',
+          changeWarning:
+               'Check every character. A wrong merchant ID or key stops restaurants from paying online. Saving new keys turns online payment off until you test the connection again.',
+          cancel: 'Cancel and lock',
      },
      errors: {
           required: 'This is required.',
           tooLong: 'This is too long.',
           generic: 'Something went wrong. Please try again.',
           forbidden: 'Only the owner can change the plan.',
+          staffOnly:
+               'Only tok-scan staff can change this. This browser is now signed in as a restaurant owner — sign in to the console again (or use another browser window for the console).',
           planInvalid: 'Choose Starter, Growth or Premium — for Chain, talk to sales.',
           overLimit: 'This plan is too small for what you use now.',
           booked: 'A change is already paid and starts at your next period. Choose again after it starts.',

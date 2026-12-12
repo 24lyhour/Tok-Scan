@@ -10,6 +10,8 @@ export const SUBSCRIPTIONS_ERROR_CODES = [
      'generic',
      /** Only the owner / an admin, in their own browser */
      'forbidden',
+     /** Console: only tok-scan staff (this browser is signed in as a restaurant owner, or out) */
+     'staffOnly',
      /** Not a plan a restaurant can choose itself (Chain: talk to sales) */
      'planInvalid',
      /** The restaurant uses more than that plan allows */

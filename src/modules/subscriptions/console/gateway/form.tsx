@@ -1,6 +1,15 @@
 'use client'
 
-import { CheckCircle2, Copy, FlaskConical, PlugZap, XCircle } from 'lucide-react'
+import {
+     CheckCircle2,
+     Copy,
+     FlaskConical,
+     Lock,
+     LockOpen,
+     PlugZap,
+     TriangleAlert,
+     XCircle,
+} from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 
@@ -8,8 +17,10 @@ import { useTranslations } from '@/i18n/client'
 import { SettingsSection } from '@/modules/settings/rules'
 import {
      Field,
+     FieldLock,
      FormAlert,
      inputClass,
+     LockState,
      PasswordInput,
      SubmitButton,
      SwitchRow,
@@ -42,7 +53,9 @@ export type GatewayView = {
 /**
  * Console → Payment gateways: 1 tok-scan's ABA keys + bank-transfer details · 2 Test connection
  * and "Restaurants can pay their plan with ABA" (on only after a successful test) · 3 what to
- * give ABA (domain, callback URL). Same steps as a restaurant's own ABA setup.
+ * give ABA (domain, callback URL). Same steps as a restaurant's own ABA setup — and the same lock:
+ * once saved, the keys are read-only until "Unlock to change" (a wrong merchant ID would send every
+ * restaurant's plan payment nowhere).
  */
 export function GatewayForm({
      view,
@@ -60,12 +73,23 @@ export function GatewayForm({
      const common = useTranslations('common').m
      const copy = m.gateway
      const router = useRouter()
+     // Saved keys are locked; the lock button unlocks them (and locks them again)
+     const saved = !!view.merchantId
+     const [editing, setEditing] = useState(!saved)
+     const locked = saved && !editing
+     // Locking again puts the saved values back (the boxes are re-drawn)
+     const [formKey, setFormKey] = useState(0)
+     const relock = () => {
+          setEditing(false)
+          setFormKey((k) => k + 1)
+     }
      const form = useActionForm({
           action: saveGateway,
           validate: (data) => validate(gatewaySchema, formValues(data)),
           fields: GATEWAY_FIELDS,
           onSuccess: () => {
                toast.success(common.states.saved)
+               setEditing(false)
                router.refresh()
           },
      })
@@ -115,79 +139,156 @@ export function GatewayForm({
                )}
 
                <SettingsSection title={copy.title} note={copy.note}>
-                    <form {...form.formProps} className="space-y-4">
-                         <FormAlert
-                              message={
-                                   !form.hasErrors && form.state.formError
-                                        ? m.errors[form.state.formError]
-                                        : undefined
-                              }
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                         <LockState
+                              state={!saved ? 'new' : locked ? 'locked' : 'unlocked'}
+                              copy={copy}
                          />
-                         <Field
-                              id={form.id('merchantId')}
-                              label={copy.merchantId}
-                              hint={copy.merchantIdHint}
-                              error={error('merchantId')}
-                              required
+                         <button
+                              type="button"
+                              // Nothing saved yet: nothing to lock — "Save and lock" does it
+                              disabled={!saved}
+                              title={!saved ? copy.lockAfterSave : undefined}
+                              onClick={() => (locked ? setEditing(true) : relock())}
+                              aria-pressed={!locked}
+                              className={secondary}
                          >
-                              <input
+                              {locked ? (
+                                   <LockOpen aria-hidden className="size-4" />
+                              ) : (
+                                   <Lock aria-hidden className="size-4" />
+                              )}
+                              {!saved ? copy.lockNew : locked ? copy.change : copy.cancel}
+                         </button>
+                    </div>
+                    <form key={formKey} {...form.formProps} className="space-y-4">
+                         <fieldset
+                              disabled={locked}
+                              className={cn('space-y-4', locked && 'opacity-70')}
+                         >
+                              {saved && !locked && (
+                                   <p className="flex items-start gap-2 rounded-xl bg-saffron-50 p-3 text-sm text-ink">
+                                        <TriangleAlert
+                                             aria-hidden
+                                             className="mt-0.5 size-4 shrink-0 text-saffron-600"
+                                        />
+                                        {copy.changeWarning}
+                                   </p>
+                              )}
+                              <FormAlert
+                                   message={
+                                        !form.hasErrors && form.state.formError
+                                             ? m.errors[form.state.formError]
+                                             : undefined
+                                   }
+                              />
+                              <Field
                                    id={form.id('merchantId')}
-                                   name="merchantId"
-                                   required
-                                   autoComplete="off"
-                                   maxLength={GATEWAY_LIMITS.merchantId}
-                                   defaultValue={view.merchantId}
-                                   aria-invalid={!!error('merchantId')}
-                                   className={inputClass}
-                              />
-                         </Field>
-                         <Field
-                              id={form.id('apiKey')}
-                              label={copy.apiKey}
-                              hint={view.hasKey ? copy.apiKeyKeep : copy.apiKeyHint}
-                              error={error('apiKey')}
-                              required={!view.hasKey}
-                         >
-                              <PasswordInput
+                                   label={copy.merchantId}
+                                   hint={copy.merchantIdHint}
+                                   error={error('merchantId')}
+                                   required={!locked}
+                              >
+                                   <div className="relative">
+                                        <input
+                                             id={form.id('merchantId')}
+                                             name="merchantId"
+                                             required
+                                             autoComplete="off"
+                                             maxLength={GATEWAY_LIMITS.merchantId}
+                                             defaultValue={view.merchantId}
+                                             aria-invalid={!!error('merchantId')}
+                                             className={cn(inputClass, locked && 'pr-10')}
+                                        />
+                                        {locked && <FieldLock />}
+                                   </div>
+                              </Field>
+                              <Field
                                    id={form.id('apiKey')}
-                                   name="apiKey"
-                                   required={!view.hasKey}
-                                   autoComplete="new-password"
-                                   maxLength={GATEWAY_LIMITS.apiKey}
-                                   placeholder={view.hasKey ? '••••••••••••' : ''}
-                                   aria-invalid={!!error('apiKey')}
-                                   showLabel={copy.show}
-                                   hideLabel={copy.hide}
+                                   label={copy.apiKey}
+                                   hint={
+                                        locked
+                                             ? view.hasKey
+                                                  ? copy.keySaved
+                                                  : copy.keyMissing
+                                             : view.hasKey
+                                               ? copy.apiKeyKeep
+                                               : copy.apiKeyHint
+                                   }
+                                   error={error('apiKey')}
+                                   required={!locked && !view.hasKey}
+                              >
+                                   {locked ? (
+                                        <div className="relative">
+                                             <input
+                                                  id={form.id('apiKey')}
+                                                  readOnly
+                                                  value="••••••••••••"
+                                                  className={cn(inputClass, 'pr-10')}
+                                             />
+                                             <FieldLock />
+                                        </div>
+                                   ) : (
+                                        <PasswordInput
+                                             id={form.id('apiKey')}
+                                             name="apiKey"
+                                             required={!view.hasKey}
+                                             autoComplete="new-password"
+                                             maxLength={GATEWAY_LIMITS.apiKey}
+                                             placeholder={view.hasKey ? '••••••••••••' : ''}
+                                             aria-invalid={!!error('apiKey')}
+                                             showLabel={copy.show}
+                                             hideLabel={copy.hide}
+                                        />
+                                   )}
+                              </Field>
+                              <SwitchRow
+                                   name="sandbox"
+                                   label={copy.sandbox}
+                                   hint={copy.sandboxHint}
+                                   initial={view.sandbox}
                               />
-                         </Field>
-                         <SwitchRow
-                              name="sandbox"
-                              label={copy.sandbox}
-                              hint={copy.sandboxHint}
-                              initial={view.sandbox}
-                         />
-                         <Field
-                              id={form.id('bankTransfer')}
-                              label={copy.bankTransfer}
-                              hint={copy.bankTransferHint}
-                              error={error('bankTransfer')}
-                         >
-                              <textarea
+                              <Field
                                    id={form.id('bankTransfer')}
-                                   name="bankTransfer"
-                                   rows={3}
-                                   maxLength={GATEWAY_LIMITS.bankTransfer}
-                                   defaultValue={view.bankTransfer}
-                                   aria-invalid={!!error('bankTransfer')}
-                                   className={cn(inputClass, 'h-auto py-3')}
-                              />
-                         </Field>
-                         <SubmitButton
-                              pending={form.pending}
-                              disabled={!form.ready}
-                              label={copy.save}
-                              pendingLabel={copy.saving}
-                         />
+                                   label={copy.bankTransfer}
+                                   hint={copy.bankTransferHint}
+                                   error={error('bankTransfer')}
+                              >
+                                   <textarea
+                                        id={form.id('bankTransfer')}
+                                        name="bankTransfer"
+                                        rows={3}
+                                        maxLength={GATEWAY_LIMITS.bankTransfer}
+                                        defaultValue={view.bankTransfer}
+                                        aria-invalid={!!error('bankTransfer')}
+                                        className={cn(inputClass, 'h-auto py-3')}
+                                   />
+                              </Field>
+                              {locked ? (
+                                   <p className="flex items-start gap-2 text-xs text-ink-3">
+                                        <Lock aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                                        {copy.lockedNote}
+                                   </p>
+                              ) : (
+                                   <>
+                                        {!saved && (
+                                             <p className="flex items-start gap-2 text-xs text-ink-3">
+                                                  <Lock
+                                                       aria-hidden
+                                                       className="mt-0.5 size-3.5 shrink-0"
+                                                  />
+                                                  {copy.lockAfterSave}
+                                             </p>
+                                        )}
+                                        <SubmitButton
+                                             pending={form.pending}
+                                             disabled={!form.ready}
+                                             label={saved ? copy.save : copy.saveAndLock}
+                                             pendingLabel={copy.saving}
+                                        />
+                                   </>
+                              )}
+                         </fieldset>
                     </form>
                </SettingsSection>
 
