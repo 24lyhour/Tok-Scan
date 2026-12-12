@@ -1,19 +1,19 @@
 import { Building2, ChartColumn, Clock, MapPin, Wallet } from 'lucide-react'
 
-import { StatCard, StatNote } from '@/shared/components/ui/stat-card'
-import { interpolate, localizeDigits, plural } from '@/shared/i18n/format'
+import { StatCard, StatNote, TrendNote } from '@/shared/components/ui/stat-card'
+import { formatMoney, interpolate, localizeDigits, plural } from '@/shared/i18n/format'
 import type { Locale } from '@/shared/i18n/locales'
 
 import type { ConsoleContent } from '@/i18n/messages'
-import type { OrganizationsData } from './data'
+import type { PlatformKpis } from '../server/platform'
 
-/** The five numbers on top of the console (guide p.27). MRR / GMV arrive with billing. */
+/** The five numbers on top of the console (guide p.27). MRR arrives with subscriptions. */
 export function KpiRow({
      kpis,
      m,
      locale,
 }: {
-     kpis: OrganizationsData['kpis']
+     kpis: PlatformKpis
      m: ConsoleContent
      locale: Locale
 }) {
@@ -36,7 +36,19 @@ export function KpiRow({
                />
                <StatCard label={m.kpi.outlets} value={n(kpis.outletsLive)} icon={MapPin} />
                <StatCard label={m.kpi.mrr} value="—" icon={Wallet} footer={note(m.kpi.soon)} />
-               <StatCard label={m.kpi.gmv} value="—" icon={ChartColumn} footer={note(m.kpi.soon)} />
+               <StatCard
+                    label={m.kpi.gmv}
+                    value={formatMoney(kpis.gmv)}
+                    icon={ChartColumn}
+                    footer={
+                         <TrendNote
+                              change={kpis.gmvChange}
+                              label={m.kpi.gmvChange}
+                              none={m.kpi.gmvNone}
+                              locale={locale}
+                         />
+                    }
+               />
                <StatCard
                     label={m.kpi.pending}
                     value={n(kpis.pending)}
@@ -44,12 +56,14 @@ export function KpiRow({
                     footer={
                          days === null
                               ? note(m.kpi.noneWaiting)
-                              : note(
-                                     interpolate(m.kpi.oldest, {
-                                          days: plural(locale, days, m.kpi.days),
-                                     }),
-                                     'alert',
-                                )
+                              : days === 0
+                                ? note(m.kpi.oldestToday, 'alert')
+                                : note(
+                                       interpolate(m.kpi.oldest, {
+                                            days: plural(locale, days, m.kpi.days),
+                                       }),
+                                       'alert',
+                                  )
                     }
                />
           </div>

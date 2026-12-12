@@ -25,8 +25,8 @@ test.beforeAll(async () => {
 test('/admin opens the one console', async ({ page }) => {
      await apiLogin(page, testSuperAdmin)
      await page.goto('/admin')
-     await expect(page).toHaveURL(/\/console\/organizations$/)
-     await expect(page.getByRole('heading', { name: 'Organizations' })).toBeVisible()
+     await expect(page).toHaveURL(/\/console$/)
+     await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible()
 })
 
 test('a restaurant owner cannot open /admin', async ({ page }) => {
@@ -58,25 +58,49 @@ test('staff log in at their own address, /admin/login, and land in the console',
           timeout: 15000,
      })
      await page.getByRole('button', { name: 'Log in' }).click()
-     // Lands in the one console
-     await expect(page).toHaveURL(/\/console\/organizations$/)
-     await expect(page.getByRole('heading', { name: 'Organizations' })).toBeVisible()
+     // Lands in the one console, on Overview
+     await expect(page).toHaveURL(/\/console$/)
+     await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible()
 })
 
 test('tok-scan staff never onboard: the owner app sends them to the console', async ({ page }) => {
      await apiLogin(page, testSuperAdmin)
      for (const path of ['/dashboard', '/onboarding', '/onboarding/organization']) {
           await page.goto(path)
-          await expect(page).toHaveURL(/\/console\/organizations$/)
+          await expect(page).toHaveURL(/\/console$/)
      }
+})
+
+test('console Overview: the numbers, and the restaurant waiting for approval opens its panel', async ({
+     page,
+}) => {
+     await apiLogin(page, testSuperAdmin)
+     await page.goto('/console')
+     await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible()
+     // Overview is the current menu item — not Organizations, though every page is under /console
+     await expect(page.getByRole('link', { name: 'Overview', exact: true })).toHaveAttribute(
+          'aria-current',
+          'page',
+     )
+     await expect(page.getByText('GMV processed (30d)')).toBeVisible()
+     await expect(page.getByText('GMV per day')).toBeVisible()
+     await expect(page.getByText('Top restaurants')).toBeVisible()
+     await expect(page.getByText('New sign-ups')).toBeVisible()
+
+     // Needs attention → Review opens it on Approvals, its panel open
+     const waiting = page.getByRole('region', { name: 'Waiting for approval' })
+     await waiting.getByRole('link', { name: new RegExp(testPendingOrg.name) }).click()
+     await expect(page).toHaveURL(/\/console\/approvals\?org=\d+$/)
+     await expect(page.getByRole('heading', { name: 'Approvals' })).toBeVisible()
+     const panel = page.locator('aside').filter({ hasText: 'Verification' })
+     await expect(panel.getByText('Pending approval')).toBeVisible()
 })
 
 test('console: a super-admin approves, then suspends, a restaurant (guide p.27)', async ({
      page,
 }) => {
      await apiLogin(page, testSuperAdmin)
-     await page.goto('/console')
-     await expect(page).toHaveURL(/\/console\/organizations$/)
+     await page.goto('/console/organizations')
      await expect(page.getByRole('heading', { name: 'Organizations' })).toBeVisible()
      await expect(page.getByText('Platform console · staff only')).toBeVisible()
 

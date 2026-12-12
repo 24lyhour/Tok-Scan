@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/shared/components/ui/card'
 import { cn } from '@/shared/lib/utils'
 
-/** A titled card of the report (same look as the dashboard's) */
+/** A titled card (dashboard, reports, console): title, an optional note or link on the right, content */
 export function ReportCard({
      title,
      action,

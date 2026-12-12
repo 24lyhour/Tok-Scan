@@ -11,7 +11,7 @@ import type { Locale } from '@/shared/i18n/locales'
 import { cn } from '@/shared/lib/utils'
 
 import type { DrawerReportRow } from '../server/cash-drawers'
-import { ReportCard } from './report-card'
+import { ReportCard } from '@/shared/components/ui/report-card'
 
 type Currency = 'USD' | 'KHR'
 const money = (v: number, currency: Currency) => formatMoney(v, currency, { cents: true })

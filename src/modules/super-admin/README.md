@@ -2,13 +2,15 @@
 
 **`/console` is tok-scan's console (guide p.27)** — charcoal sidebar, KPI cards, status tabs, table,
 detail panel with Approve / Suspend. **`/admin` (Payload) is the raw data admin** for editing any
-record; its home links to the console. Later: Overview, audit log, plans & subscriptions, support,
+record; its home links to the console. Later: audit log, plans & subscriptions, support,
 "View as tenant", 2FA (shown as "Soon").
 
 | What                      | Where                                                                                                                                                       |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Who can open them         | super-admins only — `/console` checks `getConsoleContext()`, `/admin` checks `Users.access.admin`                                                           |
+| Console home              | `console/overview/` — Overview (`/console`): KPI cards, GMV per day, needs attention (approvals, trials ending), top restaurants, plans, sign-ups            |
 | Console pages             | `console/organizations/` — Organizations + Approvals (same view, Approvals = pending only), URL holds the filters                                           |
+| Platform numbers          | `console/server/platform.ts` — KPIs + GMV (paid on bills − refunds, summed in SQL per restaurant per day) · pure maths in `console/logic/overview.ts`     |
 | Approve / suspend         | `console/organizations/actions.ts` — allowed changes in `query.ts` (`STATUS_ACTIONS`); who/when recorded by hook                                            |
 | Menu                      | `console/shell/nav.ts` — items without `href` show "Soon"                                                                                                   |
 | Texts                     | `console/content/` (en · km · zh, `console` namespace) · `admin/translations.ts` (Payload admin, en · zh)                                                   |

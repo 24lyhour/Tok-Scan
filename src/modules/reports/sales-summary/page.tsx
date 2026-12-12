@@ -29,7 +29,7 @@ import { cn } from '@/shared/lib/utils'
 
 import { ActiveFilters, type ReportChip } from '../components/active-filters'
 import { DrawersReport } from '../components/drawers-report'
-import { ReportCard } from '../components/report-card'
+import { ReportCard } from '@/shared/components/ui/report-card'
 import { ReportsTabs, SECTION_HREF, type ReportSection } from '../components/reports-tabs'
 import { shiftHours } from '../components/shift-hours'
 import { daysBetween } from '../logic/day-range'

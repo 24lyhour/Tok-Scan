@@ -1,8 +1,6 @@
-import { redirect } from 'next/navigation'
+import { consoleMetadata, OverviewPage } from '@/modules/super-admin'
 
-import { CONSOLE_ROUTES } from '@/shared/config/app-routes'
+export const generateMetadata = consoleMetadata
 
-/** The console opens on Organizations (Overview comes later). */
-export default function ConsoleHome() {
-     redirect(CONSOLE_ROUTES.organizations)
-}
+/** /console — Overview, the console's home */
+export default OverviewPage

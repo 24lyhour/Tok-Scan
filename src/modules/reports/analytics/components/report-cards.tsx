@@ -5,7 +5,7 @@ import { formatMoney, localizeDigits } from '@/shared/i18n/format'
 import type { Locale } from '@/shared/i18n/locales'
 import { cn } from '@/shared/lib/utils'
 
-import { ReportCard } from '../../components/report-card'
+import { ReportCard } from '@/shared/components/ui/report-card'
 import type { CategoryRow, ProductRow, SalesSummary } from '../../logic/sales-report'
 
 /**

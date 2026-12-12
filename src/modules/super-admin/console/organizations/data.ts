@@ -8,6 +8,7 @@ import type { Organization, User } from '@/payload-types'
 import { relationId } from '@/shared/lib/payload'
 import { organizationProfileOf } from '@/modules/tenancy/rules'
 
+import { loadPlatformKpis } from '../server/platform'
 import { ORG_TABS, PAGE_SIZE, type OrgQuery, type OrgTab } from './query'
 
 const statusWhere = (tab: OrgTab): Where | undefined =>
@@ -16,19 +17,11 @@ const statusWhere = (tab: OrgTab): Where | undefined =>
 const userOf = (value: Organization['owner'] | Organization['statusChangedBy']) =>
      typeof value === 'object' && value ? (value as User) : null
 
-const DAY = 24 * 60 * 60 * 1000
-/** Whole days since a date (null when there is none) */
-const daysSince = (value?: string | null) =>
-     value ? Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / DAY)) : null
-
 /** Everything the Organizations page shows. Super-admin only — call after getConsoleContext(). */
 export async function loadOrganizations(payload: Payload, query: OrgQuery) {
-     const count = async (collection: 'organizations' | 'outlets' | 'tables', where?: Where) =>
-          (await payload.count({ collection, where, overrideAccess: true })).totalDocs
-
-     const monthStart = new Date()
-     monthStart.setDate(1)
-     monthStart.setHours(0, 0, 0, 0)
+     const count = async (where?: Where) =>
+          (await payload.count({ collection: 'organizations', where, overrideAccess: true }))
+               .totalDocs
 
      const search: Where | undefined = query.q
           ? {
@@ -41,23 +34,9 @@ export async function loadOrganizations(payload: Payload, query: OrgQuery) {
           : undefined
      const filters = [statusWhere(query.tab), search].filter(Boolean) as Where[]
 
-     const [tabCounts, activeThisMonth, outletsLive, oldestPending, list] = await Promise.all([
-          Promise.all(ORG_TABS.map((tab) => count('organizations', statusWhere(tab)))),
-          count('organizations', {
-               and: [
-                    { status: { equals: 'active' } },
-                    { createdAt: { greater_than_equal: monthStart.toISOString() } },
-               ],
-          }),
-          count('outlets', { 'tenant.status': { equals: 'active' } }),
-          payload.find({
-               collection: 'organizations',
-               where: { status: { equals: 'pending_approval' } },
-               sort: 'createdAt',
-               limit: 1,
-               depth: 0,
-               overrideAccess: true,
-          }),
+     const [tabCounts, platform, list] = await Promise.all([
+          Promise.all(ORG_TABS.map((tab) => count(statusWhere(tab)))),
+          loadPlatformKpis(payload),
           payload.find({
                collection: 'organizations',
                where: filters.length ? { and: filters } : undefined,
@@ -93,13 +72,7 @@ export async function loadOrganizations(payload: Payload, query: OrgQuery) {
 
      return {
           counts,
-          kpis: {
-               active: counts.active,
-               activeThisMonth,
-               outletsLive,
-               pending: counts.pending_approval,
-               oldestPendingDays: daysSince(oldestPending.docs[0]?.createdAt),
-          },
+          kpis: platform.kpis,
           rows: list.docs.map((o) => ({
                id: o.id,
                name: o.name,
@@ -112,6 +85,8 @@ export async function loadOrganizations(payload: Payload, query: OrgQuery) {
                     ? (o.status as OrgStatus)
                     : null,
                outlets: outletsByOrg.get(o.id) ?? 0,
+               /** Paid on its bills in the last 30 days, refunds taken off */
+               gmv: platform.gmv.byOrg.get(o.id)?.gmv ?? 0,
                createdAt: o.createdAt,
           })),
           page: list.page ?? 1,

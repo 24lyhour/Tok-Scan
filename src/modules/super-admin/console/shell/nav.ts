@@ -47,7 +47,7 @@ export const CONSOLE_NAV: { group: ConsoleGroupId; items: ConsoleNavItem[] }[] =
      {
           group: 'platform',
           items: [
-               { id: 'overview', icon: LayoutGrid },
+               { id: 'overview', icon: LayoutGrid, href: CONSOLE_ROUTES.home },
                { id: 'organizations', icon: Building2, href: CONSOLE_ROUTES.organizations },
                {
                     id: 'approvals',
@@ -76,13 +76,15 @@ export const CONSOLE_NAV: { group: ConsoleGroupId; items: ConsoleNavItem[] }[] =
      },
 ]
 
-/** The menu item for a URL — gives every console page its title. */
+/**
+ * The menu item for a URL — gives every console page its title. The most specific link wins
+ * (like the sidebar): Overview is /console, so every page starts with its link.
+ */
 export function consoleItemFor(pathname: string): ConsoleNavItem {
-     for (const { items } of CONSOLE_NAV) {
-          const item = items.find(
-               (i) => i.href && (pathname === i.href || pathname.startsWith(`${i.href}/`)),
-          )
-          if (item) return item
-     }
-     return CONSOLE_NAV[0]!.items[1]!
+     const items = CONSOLE_NAV.flatMap((g) => g.items)
+     return (
+          items
+               .filter((i) => i.href && (pathname === i.href || pathname.startsWith(`${i.href}/`)))
+               .sort((a, b) => (b.href?.length ?? 0) - (a.href?.length ?? 0))[0] ?? items[0]!
+     )
 }

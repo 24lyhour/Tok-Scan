@@ -13,7 +13,7 @@ import {
 } from '@/shared/components/tok-scan-table'
 import { OrgAvatar } from '@/shared/components/ui/org-avatar'
 import { CONSOLE_ROUTES } from '@/shared/config/app-routes'
-import { formatMonth, localizeDigits } from '@/shared/i18n/format'
+import { formatMoney, formatMonth, localizeDigits } from '@/shared/i18n/format'
 import type { Locale } from '@/shared/i18n/locales'
 
 import type { OrganizationsData, OrgRow } from './data'
@@ -55,7 +55,9 @@ export function OrgTable({
                          className="flex items-center gap-3 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-brand-300"
                     >
                          <OrgAvatar name={row.name} color={row.color} logoUrl={row.logoUrl} />
-                         <span className="min-w-0">
+                         {/* Capped: a long owner email ends in "…" instead of pushing the
+                             other columns out of the card */}
+                         <span className="max-w-44 min-w-0">
                               <span className="block truncate font-semibold text-ink">
                                    {row.name}
                               </span>
@@ -70,7 +72,7 @@ export function OrgTable({
                id: 'plan',
                header: m.table.plan,
                cell: (row) => (
-                    <span className="rounded-full bg-paper px-2 py-0.5 text-xs font-semibold text-ink-2">
+                    <span className="rounded-full bg-paper px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-ink-2">
                          {m.plans[row.plan]}
                     </span>
                ),
@@ -94,13 +96,20 @@ export function OrgTable({
                id: 'gmv',
                header: m.table.gmv,
                align: 'right',
-               className: 'text-ink-3',
-               cell: () => '—',
+               className: 'tabular whitespace-nowrap',
+               cell: (row) =>
+                    row.gmv > 0 ? (
+                         <span className="font-semibold text-ink">{formatMoney(row.gmv)}</span>
+                    ) : (
+                         <span className="text-ink-3">—</span>
+                    ),
           },
           {
                id: 'since',
                header: m.table.since,
-               className: 'whitespace-nowrap text-ink-2',
+               // Only on wide screens: next to the detail panel the table runs out of room, and
+               // the panel shows "Signed up" anyway
+               className: 'hidden whitespace-nowrap text-ink-2 2xl:table-cell',
                cell: (row) =>
                     isToday(row.createdAt) ? m.table.today : formatMonth(row.createdAt, locale),
           },

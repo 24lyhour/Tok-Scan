@@ -22,7 +22,7 @@ import { cn } from '@/shared/lib/utils'
 
 import { dayOf, REPORT_RANGES, restaurantHour } from '../logic/sales-report'
 import { loadSalesReport } from '../server/sales-report'
-import { ReportCard } from '../components/report-card'
+import { ReportCard } from '@/shared/components/ui/report-card'
 import { Categories, SummaryCard, TopProducts } from './components/report-cards'
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>
