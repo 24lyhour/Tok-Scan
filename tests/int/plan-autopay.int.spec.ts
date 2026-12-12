@@ -27,7 +27,7 @@ const { chargeDueAutopays } = await import('@/modules/subscriptions/server/autop
 const { fetchLinkedToken, savingCard } =
      await import('@/modules/subscriptions/server/autopay-store')
 const { startAutoRenewLink } = await import('@/modules/subscriptions/server/autopay-link')
-const { createPlanInvoice, subscriptionOf } =
+const { createPlanInvoice, startPlanCardPayment, subscriptionOf } =
      await import('@/modules/subscriptions/server/invoices')
 const { planAbaCallback } = await import('@/modules/subscriptions/server/callback')
 const { quotePlan } = await import('@/modules/subscriptions/logic/billing')
@@ -395,5 +395,39 @@ describe('auto-renew (ABA Credentials on File)', () => {
           const asked = calls.find((c) => c.path.endsWith('/get-token-details'))
           expect(asked?.body).toMatchObject({ request_id: pending.requestId })
           expect(await autopay()).toMatchObject({ status: 'active', cardType: 'ABA ACCOUNT' })
+     })
+
+     it('ABA PAY: paid in ABA’s window — with auto-renew it links the ABA account (abapay_deeplink)', async () => {
+          await setOrg({ plan: 'growth', planPeriod: 'month' })
+          const now = new Date()
+          const invoice = await createPlanInvoice(
+               payload,
+               org.id,
+               quotePlan(subscriptionOf(org), { plan: 'growth', period: 'month' }, now),
+               now,
+          )
+          const payer = { firstName: 'Test', lastName: 'Owner', email: 'o@test.local', phone: '' }
+          const once = await startPlanCardPayment(payload, invoice, org.name, {
+               autoRenew: false,
+               payer,
+               via: 'abaPay',
+          })
+          if (!once.ok) throw new Error('ABA PAY refused')
+          expect(once.web?.fields.payment_option).toBe('abapay_khqr')
+          expect(once.web?.fields.ctid).toBeUndefined()
+
+          const renewing = await startPlanCardPayment(payload, invoice, org.name, {
+               autoRenew: true,
+               payer,
+               via: 'abaPay',
+          })
+          if (!renewing.ok) throw new Error('ABA PAY refused')
+          expect(renewing.web?.fields).toMatchObject({
+               payment_option: 'abapay_deeplink',
+               ctid: abaCtid(org.id),
+               token_flag: 'CITR_FIX',
+               frequency: '1M',
+          })
+          expect(await autopay()).toMatchObject({ status: 'pending', method: 'subscription' })
      })
 })

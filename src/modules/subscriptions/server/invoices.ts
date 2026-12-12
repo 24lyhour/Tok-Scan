@@ -43,6 +43,9 @@ import { tokscanAbaAccount } from './tokscan-aba'
 /** ABA tells this address when a plan payment changes (tok-scan's own account) */
 export const PLAN_ABA_CALLBACK_PATH = '/payway/plan-callback'
 
+/** Paid in ABA's own window: its card form, or ABA PAY (ABA Mobile / ABA's QR) */
+export type PlanAbaWindow = 'card' | 'abaPay'
+
 /** Who pays by card, as ABA's purchase names them — the owner's own account */
 export type CardPayer = { firstName: string; lastName: string; email: string; phone: string }
 
@@ -415,7 +418,16 @@ export async function startPlanCardPayment(
      payload: Payload,
      invoice: PlanInvoice,
      organizationName: string,
-     { autoRenew, payer }: { autoRenew: boolean; payer: CardPayer },
+     {
+          autoRenew,
+          payer,
+          via = 'card',
+     }: {
+          autoRenew: boolean
+          payer: CardPayer
+          /** ABA's card window, or ABA PAY (ABA's QR on a computer, ABA Mobile on a phone) */
+          via?: PlanAbaWindow
+     },
      now = new Date(),
 ): Promise<
      | { ok: true; web: AbaWebCheckout | null; expiresAt: string }
@@ -430,7 +442,7 @@ export async function startPlanCardPayment(
           ...(await purchaseOf(invoice, organizationName)),
           // ABA's page sends the owner back to Plan & billing once paid
           returnUrl: new URL(APP_ROUTES.settingsBilling, await getPublicOrigin()).toString(),
-          paymentOption: 'cards' as const,
+          paymentOption: via === 'card' ? ('cards' as const) : ('abapay_khqr' as const),
           customer: payer,
      }
      const ctid = abaCtid(organizationId)
@@ -439,7 +451,16 @@ export async function startPlanCardPayment(
      else
           web = signAbaWebCheckout(
                account,
-               autoRenew ? { ...purchase, subscription: { ctid, option: 'cards' } } : purchase,
+               autoRenew
+                    ? {
+                           ...purchase,
+                           // Saves the card, or links the ABA account the owner pays with
+                           subscription: {
+                                ctid,
+                                option: via === 'card' ? 'cards' : 'abapay_deeplink',
+                           },
+                      }
+                    : purchase,
                now,
           )
      const expiresAt = new Date(now.getTime() + ONLINE_PAYMENT_MINUTES * 60_000).toISOString()

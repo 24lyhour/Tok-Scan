@@ -111,12 +111,15 @@ export const subscriptions = {
           card: 'Credit / debit card',
           cardHint: 'Visa, Mastercard, UnionPay, JCB',
           cardSaved: 'Saved for auto-renew',
+          abaPay: 'ABA PAY',
+          abaPayHint: 'Pay with ABA Mobile',
+          accountSaved: 'Links your ABA account for auto-renew',
           transferName: 'Bank transfer',
           transferHint: 'The tok-scan team marks it paid within one working day',
           secured: 'Secured by ABA PayWay · tok-scan never sees your card',
           autoRenew: 'Renew automatically each month',
           autoRenewHint:
-               'Pay by card and ABA saves it: we charge {amount} a few days before each month ends. Turn it off any time.',
+               'Pay by card or ABA PAY and ABA saves it: we charge {amount} a few days before each month ends. Turn it off any time.',
           transferTitle: 'Or pay by bank transfer',
           transfer:
                '{details} — write {number} in the transfer note. The tok-scan team marks it paid, usually within one working day.',
@@ -153,9 +156,13 @@ export const subscriptions = {
           reopen: 'Open ABA’s window again',
           success: 'Payment successful',
           successNote: 'Your plan is paid. Thank you!',
+          successAutoRenewAccount:
+               'Your plan is paid, and your ABA account is linked to renew it each month.',
+          abaPayTitle: 'Pay with ABA PAY',
           successAutoRenew: 'Your plan is paid, and your card is saved to renew it each month.',
           done: 'Continue',
           fake: {
+               abaPayBanner: 'Test mode — ABA Mobile’s approval is simulated. Nothing is charged.',
                banner: 'Test mode — a pretend ABA card page. Nothing is charged.',
                fields: {
                     number: 'Card number',

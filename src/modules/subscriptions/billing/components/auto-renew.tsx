@@ -13,6 +13,7 @@ import { interpolate } from '@/shared/i18n/format'
 import { cn } from '@/shared/lib/utils'
 
 import { checkAutoRenewLink, stopAutoRenew } from '../actions'
+import { showCardSuccess } from './card-success'
 import { BTN_GHOST } from './ui'
 
 /**
@@ -53,6 +54,12 @@ export function AutoRenew({
           async () => {
                const result = await checkAutoRenewLink()
                if (!result.ok || result.status === 'pending') return false
+               // Linked without paying (a payment shows its own "Payment successful")
+               if (result.status === 'active' && method !== 'subscription')
+                    showCardSuccess({
+                         title: m.link.success,
+                         note: interpolate(m.link.successNote, { plan, amount }),
+                    })
                router.refresh()
                return true
           },

@@ -147,8 +147,14 @@ function LinkDialog({
                     setError(m.errors[result.error])
                     return
                }
+               if (result.method === 'linkCard' && result.web) {
+                    // ABA's window is the only one over the page: ours closes, and the auto-renew
+                    // card ("waiting for ABA") asks until the card is saved
+                    await openCardPage(result.web)
+                    close()
+                    return
+               }
                setStarted(result)
-               if (result.method === 'linkCard' && result.web) await openCardPage(result.web)
           })
 
      /**

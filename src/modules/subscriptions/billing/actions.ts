@@ -161,6 +161,8 @@ export async function payPlanOnline(input: unknown): Promise<
 const cardSchema = z.object({
      invoiceId: invoiceIdSchema,
      autoRenew: z.boolean().default(false),
+     /** ABA's card window, or ABA PAY */
+     via: z.enum(['card', 'abaPay']).default('card'),
 })
 
 /**
@@ -180,6 +182,7 @@ export async function payPlanByCard(
      try {
           const started = await startPlanCardPayment(ctx.payload, invoice, ctx.organization.name, {
                autoRenew: parsed.data.autoRenew,
+               via: parsed.data.via,
                // ABA's payer: the owner's own account (ABA's flow asks nothing before the card)
                payer: payerOf(ctx.user),
           })
@@ -227,7 +230,7 @@ export async function checkPlanPayment(
 /** Local testing only (ABA_FAKE=1): "Simulate payment" / "Simulate decline" on the QR */
 const testCardSchema = z
      .object({
-          type: z.enum(['Visa', 'Mastercard', 'UnionPay', 'JCB']),
+          type: z.enum(['Visa', 'Mastercard', 'UnionPay', 'JCB', 'ABA ACCOUNT']),
           last4: z.string().regex(/^\d{4}$/),
      })
      .optional()

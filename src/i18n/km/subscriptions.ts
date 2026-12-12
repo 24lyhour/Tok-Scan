@@ -97,12 +97,15 @@ export const subscriptions: SubscriptionsContent = {
           card: 'កាតឥណទាន / ឥណពន្ធ',
           cardHint: 'Visa, Mastercard, UnionPay, JCB',
           cardSaved: 'រក្សាទុកសម្រាប់បន្តដោយស្វ័យប្រវត្តិ',
+          abaPay: 'ABA PAY',
+          abaPayHint: 'បង់ដោយ ABA Mobile',
+          accountSaved: 'ភ្ជាប់គណនី ABA សម្រាប់ការបន្តដោយស្វ័យប្រវត្តិ',
           transferName: 'ផ្ទេរប្រាក់តាមធនាគារ',
           transferHint: 'ក្រុម tok-scan កត់ថាបានបង់ ក្នុងរយៈពេលមួយថ្ងៃធ្វើការ',
           secured: 'សុវត្ថិភាពដោយ ABA PayWay · tok-scan មិនឃើញកាតរបស់អ្នកទេ',
           autoRenew: 'បន្តដោយស្វ័យប្រវត្តិរៀងរាល់ខែ',
           autoRenewHint:
-               'បង់ដោយកាត ហើយ ABA រក្សាទុកវា៖ យើងកាត់ {amount} ពីរបីថ្ងៃមុនចប់ខែនីមួយៗ។ បិទបានគ្រប់ពេល។',
+               'បង់ដោយកាត ឬ ABA PAY ហើយ ABA រក្សាទុកវា៖ យើងកាត់ {amount} ប៉ុន្មានថ្ងៃមុនចុងខែនីមួយៗ។ អាចបិទបានគ្រប់ពេល។',
           transferTitle: 'ឬបង់តាមការផ្ទេរប្រាក់តាមធនាគារ',
           transfer:
                '{details} — សរសេរ {number} ក្នុងកំណត់ចំណាំនៃការផ្ទេរ។ ក្រុម tok-scan នឹងកត់ថាបានបង់ ជាធម្មតាក្នុងមួយថ្ងៃធ្វើការ។',
@@ -138,9 +141,13 @@ export const subscriptions: SubscriptionsContent = {
           reopen: 'បើកផ្ទាំងរបស់ ABA ម្ដងទៀត',
           success: 'បង់ប្រាក់បានជោគជ័យ',
           successNote: 'គម្រោងរបស់អ្នកត្រូវបានបង់។ សូមអរគុណ!',
+          successAutoRenewAccount:
+               'គម្រោងរបស់អ្នកត្រូវបានបង់ ហើយគណនី ABA របស់អ្នកត្រូវបានភ្ជាប់ ដើម្បីបន្តវារៀងរាល់ខែ។',
+          abaPayTitle: 'បង់ដោយ ABA PAY',
           successAutoRenew: 'គម្រោងរបស់អ្នកត្រូវបានបង់ ហើយកាតរបស់អ្នកត្រូវបានរក្សាទុក ដើម្បីបន្តវារៀងរាល់ខែ។',
           done: 'បន្ត',
           fake: {
+               abaPayBanner: 'របៀបសាកល្បង — ការអនុម័តរបស់ ABA Mobile ត្រូវបានក្លែង។ មិនមានការកាត់ប្រាក់ទេ។',
                banner: 'របៀបសាកល្បង — ទំព័រកាត ABA ក្លែងក្លាយ។ មិនមានការកាត់ប្រាក់ទេ។',
                fields: {
                     number: 'លេខកាត',

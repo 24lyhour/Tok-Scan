@@ -1,6 +1,6 @@
 'use client'
 
-import { Clock, CreditCard, Landmark, QrCode } from 'lucide-react'
+import { Clock, CreditCard, Landmark, QrCode, Smartphone } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState, useTransition } from 'react'
 import { Button } from 'react-aria-components'
@@ -27,8 +27,11 @@ import { useSettling } from './use-settling'
 
 type Payment = { qrSvg: string; deeplink: string | null; expiresAt: string; fake: boolean }
 
-/** How the owner pays tok-scan: online with tok-scan's ABA (KHQR, card) or by bank transfer */
-type PlanPayMethod = 'khqr' | 'card' | 'transfer'
+/**
+ * How the owner pays tok-scan: online with tok-scan's ABA — KHQR (any bank), ABA PAY (ABA Mobile;
+ * can link the ABA account for auto-renew), card — or by bank transfer
+ */
+type PlanPayMethod = 'khqr' | 'abaPay' | 'card' | 'transfer'
 
 /**
  * The invoice waiting for payment: what it is for, and how to pay it (ABA's style, the shared
@@ -82,21 +85,23 @@ export function OpenInvoice({
                return
           }
           setPicking(method)
-          if (method === 'card') {
-               // ABA's order: Credit/Debit Card → ABA's card window at once
+          if (method === 'card' || method === 'abaPay') {
+               // ABA's order: the method → ABA's window at once (its card form, or ABA PAY)
                const renew = autoRenewOffered && autoRenew
+               const via = method
                startOpen(async () => {
                     try {
                          const result = await payPlanByCard({
                               invoiceId: invoice.id,
                               autoRenew: renew,
+                              via,
                          })
                          if (!result.ok) {
                               toast.error(m.errors[result.error])
                               router.refresh()
                               return
                          }
-                         setCard({ ...result, autoRenew: renew })
+                         setCard({ ...result, autoRenew: renew, via })
                          if (result.web) await openCardWindow(result.web, m.card.windowFailed)
                     } finally {
                          setPicking(null)
@@ -135,6 +140,14 @@ export function OpenInvoice({
                logo: PAYMENT_LOGOS.abaKhqr,
                icon: QrCode,
                badge: copy.fastest,
+               disabled: !abaReady,
+          },
+          {
+               id: 'abaPay',
+               label: copy.abaPay,
+               hint: copy.abaPayHint,
+               icon: Smartphone,
+               badge: autoRenewOffered && autoRenew ? copy.accountSaved : undefined,
                disabled: !abaReady,
           },
           {
