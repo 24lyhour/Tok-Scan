@@ -2,7 +2,8 @@
  * Plan & billing auto-renew (ABA Credentials on File, tok-scan's plan subscription) against real
  * Payload + Postgres, with a FAKE ABA PayWay (fetch is replaced for *.payway.com.kh only): the card
  * saved by the first payment (ABA's token callback, believed only as far as it can do no harm), the
- * daily job charging it before the month ends — once — and stopping after declines or a plan change.
+ * daily job charging it before the month ends — once — and stopping after declines or a plan change;
+ * and a card / ABA account LINKED without paying (on at once, charged as unscheduled MITU_FLEX).
  * Creates its own restaurant; tok-scan's own ABA account (one shared record) is put back afterwards.
  */
 import { getPayload, type Payload } from 'payload'
@@ -23,7 +24,9 @@ process.env.ABA_FAKE = '0'
 process.env.CANONICAL_HOST = 'it.tok-scan.local'
 
 const { chargeDueAutopays } = await import('@/modules/subscriptions/server/autopay')
-const { savingCard } = await import('@/modules/subscriptions/server/autopay-store')
+const { fetchLinkedToken, savingCard } =
+     await import('@/modules/subscriptions/server/autopay-store')
+const { startAutoRenewLink } = await import('@/modules/subscriptions/server/autopay-link')
 const { createPlanInvoice, subscriptionOf } =
      await import('@/modules/subscriptions/server/invoices')
 const { planAbaCallback } = await import('@/modules/subscriptions/server/callback')
@@ -48,6 +51,25 @@ vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
      const body =
           typeof init?.body === 'string' ? (JSON.parse(init.body) as Record<string, unknown>) : null
      calls.push({ path: new URL(url).pathname, body })
+     if (url.includes('aof/link-account')) {
+          return Response.json({
+               qr_string: 'ABA-LINK-QR',
+               abapay_deeplink: 'abamobilebank://link',
+               status: { code: '00', message: 'Success.' },
+          })
+     }
+     if (url.includes('get-token-details')) {
+          return Response.json({
+               payment_credential: {
+                    ctid: abaCtid(org.id),
+                    pwt: 'PWT-ACCOUNT',
+                    source_of_fund: '000 111 222',
+                    type: 'ABA ACCOUNT',
+                    status: 1,
+               },
+               status: { code: '00', message: 'Success.' },
+          })
+     }
      if (url.includes('check-transaction')) {
           return Response.json({
                data: {
@@ -309,5 +331,69 @@ describe('auto-renew (ABA Credentials on File)', () => {
           expect((await chargeDueAutopays(payload)).stopped).toBe(1)
           expect(await autopay()).toMatchObject({ status: 'off', stopped: 'planChanged' })
           expect(charges()).toHaveLength(0)
+     })
+
+     it('a card linked without paying: on as soon as ABA sends its token, charged as MITU_FLEX', async () => {
+          await setOrg({
+               plan: 'growth',
+               planPeriod: 'month',
+               paidUntil: new Date(Date.now() + 20 * DAY).toISOString(),
+          })
+          const started = await startAutoRenewLink(payload, org, 'linkCard')
+          if (!started.ok || started.method !== 'linkCard') throw new Error('link card refused')
+          // ABA's web integration: a signed multipart form the owner's browser posts
+          expect(started.web?.formUrl).toContain('/api/payment-credential/v3/cof/link-card')
+          expect(started.web?.fields).toMatchObject({
+               ctid: abaCtid(org.id),
+               token_flag: 'CITI_FLEX',
+               currency: 'USD',
+          })
+          expect(started.web?.fields.hash).toBeTruthy()
+          const pending = await autopay()
+          expect(pending).toMatchObject({ status: 'pending', method: 'linkCard', amount: 49 })
+          expect(pending.requestId).toBe(started.web?.fields.request_id)
+
+          await callback({
+               request_id: pending.requestId,
+               payment_credential: {
+                    ctid: abaCtid(org.id),
+                    pwt: 'PWT-LINKED',
+                    source_of_fund: '424242******4242',
+                    type: 'Visa',
+                    status: 1,
+               },
+          })
+          expect(await autopay()).toMatchObject({
+               status: 'active',
+               cardType: 'Visa',
+               last4: '4242',
+          })
+
+          await setOrg({ paidUntil: new Date(Date.now() + 2 * DAY).toISOString() })
+          await chargeDueAutopays(payload)
+          expect(charges()).toHaveLength(1)
+          expect(charges()[0]!.body).toMatchObject({
+               token_flag: 'MITU_FLEX',
+               ctid: abaCtid(org.id),
+          })
+     })
+
+     it('an ABA account linked by QR: the token found by Get token details when no callback came', async () => {
+          await setOrg({ paidUntil: new Date(Date.now() + 20 * DAY).toISOString() })
+          const started = await startAutoRenewLink(payload, org, 'linkAccount')
+          expect(started).toMatchObject({
+               ok: true,
+               qrString: 'ABA-LINK-QR',
+               deeplink: 'abamobilebank://link',
+          })
+          // The card linked before is removed at ABA and replaced
+          expect(calls.some((c) => c.path.endsWith('/remove-token'))).toBe(true)
+          const pending = await autopay()
+          expect(pending).toMatchObject({ status: 'pending', method: 'linkAccount' })
+
+          await fetchLinkedToken(payload, pending)
+          const asked = calls.find((c) => c.path.endsWith('/get-token-details'))
+          expect(asked?.body).toMatchObject({ request_id: pending.requestId })
+          expect(await autopay()).toMatchObject({ status: 'active', cardType: 'ABA ACCOUNT' })
      })
 })

@@ -2,11 +2,11 @@ import 'server-only'
 
 import type { Payload, Where } from 'payload'
 
-import { type AbaCredential, removeAbaCredential } from '@/modules/payment-methods'
+import { type AbaCredential, abaTokenDetails, removeAbaCredential } from '@/modules/payment-methods'
 import { decryptSecret, encryptSecret } from '@/modules/payment-methods/payload'
 import type { PlanAutopay } from '@/payload-types'
 
-import type { PlanAutopayStop } from '../collections/plan-autopay/constants'
+import type { PlanAutopayMethod, PlanAutopayStop } from '../collections/plan-autopay/constants'
 import type { SelfServePlan } from '../collections/plan-invoices/constants'
 import { tokscanAbaAccount } from './tokscan-aba'
 
@@ -35,18 +35,24 @@ export const autopayOf = (payload: Payload, organizationId: number) =>
 export const tokenOf = (row: PlanAutopay) => (row.pwt ? decryptSecret(row.pwt) : null)
 
 /**
- * The owner pays a monthly plan by card with "Renew automatically" ticked: auto-renew waits for
- * ABA's token. One record per restaurant — a card saved before is removed at ABA and replaced.
+ * Auto-renew waits for ABA's token — one record per restaurant (a card saved before is removed at
+ * ABA and replaced):
+ * - `subscription`: the owner pays a monthly plan by card with "Renew automatically" ticked
+ *   (`tranId`: that first payment);
+ * - `linkCard` / `linkAccount`: the owner links a card / ABA account without paying
+ *   (`requestId`: the link request).
  */
 export async function savingCard(
      payload: Payload,
      input: {
           organizationId: number
           ctid: string
-          tranId: string
           plan: SelfServePlan
           amount: number
-     },
+     } & (
+          | { method?: 'subscription'; tranId: string }
+          | { method: Exclude<PlanAutopayMethod, 'subscription'>; requestId: string }
+     ),
 ) {
      const existing = await find(payload, { customerId: { equals: input.ctid } }, true)
      if (existing) await removeAtAba(payload, existing)
@@ -56,9 +62,11 @@ export async function savingCard(
           pwt: null,
           status: 'pending' as const,
           stopped: null,
+          method: input.method ?? ('subscription' as const),
+          requestId: 'requestId' in input ? input.requestId : null,
           plan: input.plan,
           amount: input.amount,
-          tranId: input.tranId,
+          tranId: 'tranId' in input ? input.tranId : null,
           cardType: null,
           last4: null,
           expiresAt: null,
@@ -121,7 +129,8 @@ export async function stopAutopay(
 }
 
 /**
- * ABA's COF callback: the card saved by a first payment (`active`), or removed / frozen at ABA.
+ * ABA's COF callback: the card saved by a first payment or linked (`active`), or removed / frozen
+ * at ABA. A linked one is active at once; one saved with a payment once that payment is paid.
  * Public, so never trusted further than it can do harm: a token is taken only for a restaurant
  * waiting for one (pending) — it becomes active once that first payment is paid (asked of ABA, never
  * read from this body); removal is believed only with the token tok-scan already holds.
@@ -134,15 +143,19 @@ export async function saveCardToken(
      if (!row) return 'ignored'
      if (credential.status === 'active') {
           if (row.status !== 'pending') return 'ignored'
-          const firstPaid = row.tranId
-               ? (
-                      await payload.count({
-                           collection: 'plan-invoices',
-                           where: { tranId: { equals: row.tranId }, status: { equals: 'paid' } },
-                           overrideAccess: true,
-                      })
-                 ).totalDocs > 0
-               : false
+          // Linked without paying: nothing to wait for
+          const linked = row.method !== 'subscription'
+          const firstPaid = linked
+               ? true
+               : row.tranId
+                 ? (
+                        await payload.count({
+                             collection: 'plan-invoices',
+                             where: { tranId: { equals: row.tranId }, status: { equals: 'paid' } },
+                             overrideAccess: true,
+                        })
+                   ).totalDocs > 0
+                 : false
           await payload.update({
                collection: 'plan-autopay',
                id: row.id,
@@ -179,4 +192,17 @@ export async function saveCardToken(
           return 'removed'
      }
      return 'ignored'
+}
+
+/**
+ * A link waiting for ABA's token whose callback hasn't come (lost, or a local server ABA can't
+ * reach): ABA is asked for it (Get token details, by the link's request_id). Same rules as the
+ * callback — for this restaurant's ctid only.
+ */
+export async function fetchLinkedToken(payload: Payload, row: PlanAutopay) {
+     if (row.status !== 'pending' || row.method === 'subscription' || !row.requestId) return
+     const account = await tokscanAbaAccount(payload, { any: true })
+     if (!account) return
+     const credential = await abaTokenDetails(account, row.requestId)
+     if (credential && credential.ctid === row.customerId) await saveCardToken(payload, credential)
 }

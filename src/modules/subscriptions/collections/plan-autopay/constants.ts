@@ -10,3 +10,7 @@ export type PlanAutopayStatus = (typeof PLAN_AUTOPAY_STATUSES)[number]
 /** Why it stopped: the owner · the plan / period / price changed · declined · removed at ABA */
 export const PLAN_AUTOPAY_STOPS = ['owner', 'planChanged', 'declined', 'removedAtAba'] as const
 export type PlanAutopayStop = (typeof PLAN_AUTOPAY_STOPS)[number]
+
+/** How the card / ABA account came: saved with a first payment, or linked without paying */
+export const PLAN_AUTOPAY_METHODS = ['subscription', 'linkCard', 'linkAccount'] as const
+export type PlanAutopayMethod = (typeof PLAN_AUTOPAY_METHODS)[number]

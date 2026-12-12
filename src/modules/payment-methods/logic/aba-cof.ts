@@ -18,10 +18,31 @@ export const ABA_COF_PATHS = {
      charge: '/api/payment-gateway/v3/purchase/payment-credential',
      /** The owner turns auto-renew off: the token is removed at ABA */
      remove: '/api/payment-credential/v3/token-management/remove-token',
+     /** Save a card without paying: ABA answers with its card page (HTML) — the browser posts it */
+     linkCard: '/api/payment-credential/v3/cof/link-card',
+     /** Link an ABA account without paying: ABA answers with a QR / ABA Mobile link (JSON) */
+     linkAccount: '/api/payment-credential/v3/aof/link-account',
+     /** The callback never came (e.g. localhost): ask ABA for the token a link request made */
+     tokenDetails: '/api/payment-credential/v3/token-management/get-token-details',
 } as const
 
-/** Fixed amount, fixed schedule — the subscription's own flags (CIT first, MIT after) */
-export const ABA_COF_FLAGS = { first: 'CITR_FIX', later: 'MITR_FIX' } as const
+/**
+ * Fixed amount, fixed schedule — a card saved WITH its first payment (CIT first, MIT after) — and
+ * a card / ABA account LINKED without paying (flexible: charged later as an unscheduled MIT)
+ */
+export const ABA_COF_FLAGS = {
+     first: 'CITR_FIX',
+     later: 'MITR_FIX',
+     link: 'CITI_FLEX',
+     linkedLater: 'MITU_FLEX',
+} as const
+
+/** How a saved card / account came: with a first payment (fixed) or linked (flexible) */
+export type AbaCofMethod = 'subscription' | 'linkCard' | 'linkAccount'
+
+/** The flag a later charge is sent with */
+export const laterFlag = (method: AbaCofMethod) =>
+     method === 'subscription' ? ABA_COF_FLAGS.later : ABA_COF_FLAGS.linkedLater
 
 /** ABA's schedules: 1W · 1M · 2M — no yearly, so auto-renew is for monthly plans only */
 export const ABA_COF_MONTHLY = '1M'
@@ -145,6 +166,8 @@ export function chargeFields(input: {
      ctid: string
      pwt: string
      callbackUrl: string
+     /** MITR_FIX (saved with a payment) · MITU_FLEX (linked) */
+     tokenFlag?: string
 }): AbaChargeFields {
      return {
           request_time: input.requestTime,
@@ -164,7 +187,7 @@ export function chargeFields(input: {
           custom_fields: '',
           return_params: '',
           payout: '',
-          token_flag: ABA_COF_FLAGS.later,
+          token_flag: input.tokenFlag ?? ABA_COF_FLAGS.later,
           shipping_fee: '',
      }
 }
@@ -239,3 +262,134 @@ export function readCredential(body: unknown): AbaCredential | null {
           tranId: text(top.tran_id ?? c.tran_id).slice(0, 20) || null,
      }
 }
+
+/**
+ * Link card (multipart, posted by the owner's browser: ABA answers with its card page). Signed as
+ * ABA's sample does: merchant_id · request_time · ctid · callback_url · request_id · token_flag ·
+ * frequency · amount · currency · continue_success_url — frequency and amount are not sent for a
+ * link and sign as "" (ABA's page lists them in the hash only: confirm on ABA's sandbox).
+ */
+export type AbaLinkCardFields = {
+     request_id: string
+     request_time: string
+     merchant_id: string
+     ctid: string
+     token_flag: string
+     currency: string
+     callback_url: string
+     continue_success_url: string
+}
+
+export function linkCardFields(input: {
+     requestId: string
+     requestTime: string
+     merchantId: string
+     ctid: string
+     callbackUrl: string
+     continueUrl: string
+}): AbaLinkCardFields {
+     return {
+          request_id: input.requestId,
+          request_time: input.requestTime,
+          merchant_id: input.merchantId,
+          ctid: input.ctid,
+          token_flag: ABA_COF_FLAGS.link,
+          currency: 'USD',
+          callback_url: b64(input.callbackUrl),
+          continue_success_url: b64(input.continueUrl),
+     }
+}
+
+export const linkCardHashText = (f: AbaLinkCardFields) =>
+     f.merchant_id +
+     f.request_time +
+     f.ctid +
+     f.callback_url +
+     f.request_id +
+     f.token_flag +
+     '' + // frequency
+     '' + // amount
+     f.currency +
+     f.continue_success_url
+
+/** Link account (JSON): merchant_id · request_time · ctid · return_deeplink · callback_url · request_id · token_flag · currency */
+export type AbaLinkAccountFields = {
+     request_id: string
+     request_time: string
+     merchant_id: string
+     ctid: string
+     return_deeplink: string
+     token_flag: string
+     currency: string
+     callback_url: string
+}
+
+export function linkAccountFields(input: {
+     requestId: string
+     requestTime: string
+     merchantId: string
+     ctid: string
+     callbackUrl: string
+     /** Back to Plan & billing from ABA Mobile */
+     returnUrl: string
+}): AbaLinkAccountFields {
+     return {
+          request_id: input.requestId,
+          request_time: input.requestTime,
+          merchant_id: input.merchantId,
+          ctid: input.ctid,
+          return_deeplink: b64(
+               JSON.stringify({ ios_scheme: input.returnUrl, android_scheme: input.returnUrl }),
+          ),
+          token_flag: ABA_COF_FLAGS.link,
+          currency: 'USD',
+          callback_url: b64(input.callbackUrl),
+     }
+}
+
+export const linkAccountHashText = (f: AbaLinkAccountFields) =>
+     f.merchant_id +
+     f.request_time +
+     f.ctid +
+     f.return_deeplink +
+     f.callback_url +
+     f.request_id +
+     f.token_flag +
+     f.currency
+
+/** Link account's QR and ABA Mobile link last this long (ABA's guide) */
+export const ABA_LINK_ACCOUNT_MINUTES = 10
+
+/**
+ * Link account's answer (ABA's guide): `data.qr_string` (shown on a computer), `data.deeplink`
+ * (opens ABA Mobile on a phone), `data.expire_in` (a Unix time in seconds — both stop working
+ * then; 10 minutes when ABA doesn't say). Null when ABA sent neither.
+ */
+export function readLinkAccount(
+     body: unknown,
+     now = new Date(),
+): { qrString: string; deeplink: string; expiresAt: string } | null {
+     const top = obj(body)
+     if (!top) return null
+     const d = obj(top.data) ?? top
+     const qrString = text(d.qr_string ?? d.qrString)
+     const deeplink = text(d.deeplink ?? d.abapay_deeplink)
+     if (!qrString && !deeplink) return null
+     const expireIn = Number(d.expire_in)
+     const expiresAt =
+          Number.isFinite(expireIn) && expireIn * 1000 > now.getTime()
+               ? new Date(expireIn * 1000)
+               : new Date(now.getTime() + ABA_LINK_ACCOUNT_MINUTES * 60_000)
+     return { qrString, deeplink, expiresAt: expiresAt.toISOString() }
+}
+
+/** Get token details: merchant_id · request_time · request_id */
+export const tokenDetailsHashText = (f: {
+     merchant_id: string
+     request_time: string
+     request_id: string
+}) => f.merchant_id + f.request_time + f.request_id
+
+/** A link request's id: 5–24 letters / digits, unique on our side */
+export const linkRequestId = (organizationId: number, now: Date) =>
+     `tsl${organizationId}x${now.getTime().toString(36)}`.slice(0, 24)

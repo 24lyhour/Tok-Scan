@@ -22,6 +22,7 @@ import {
 import {
      PLAN_INVOICE_PREFIX,
      type PlanInvoiceKind,
+     SELF_SERVE_PLANS,
      type SelfServePlan,
 } from '../collections/plan-invoices/constants'
 
@@ -324,6 +325,34 @@ export const canAutoRenew = (invoice: {
      amount: number
 }) =>
      invoice.period === 'month' && Math.abs(invoice.amount - priceOf(invoice.plan, 'month')) < 0.005
+
+/**
+ * Can auto-renew be set up WITHOUT paying now (ABA Link card / Link account)? A self-serve plan,
+ * paid monthly and still running: the saved card is then charged its monthly price before the
+ * period ends. The plan the card is linked for, and that price — or null.
+ */
+export function linkableAutoRenew(
+     current: Subscription,
+     now: Date,
+): { plan: SelfServePlan; amount: number } | null {
+     const plan = (SELF_SERVE_PLANS as readonly string[]).includes(current.plan)
+          ? (current.plan as SelfServePlan)
+          : null
+     if (!plan || current.period !== 'month' || !isPaidActive(current, now)) return null
+     return { plan, amount: priceOf(plan, 'month') }
+}
+
+/** A link not finished in this time is given up (ABA's link QR lasts 10 minutes) */
+export const AUTO_RENEW_LINK_MINUTES = 15
+
+/** A card / ABA account link still waiting for ABA's token long after it began: abandoned */
+export const abandonedLink = (
+     row: { status: string; method: string; updatedAt: string },
+     now: Date,
+) =>
+     row.status === 'pending' &&
+     row.method !== 'subscription' &&
+     now.getTime() - new Date(row.updatedAt).getTime() > AUTO_RENEW_LINK_MINUTES * 60_000
 
 /**
  * What the daily job does with a restaurant's auto-renew: `charge` the saved card now, `wait`, or

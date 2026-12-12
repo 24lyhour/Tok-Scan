@@ -153,16 +153,15 @@ export function OnlineQrCard({
  */
 export function useAbaWindow() {
      const { m } = useTranslations('billing')
-     const router = useRouter()
      return useCallback(
           async (web: AbaWebCheckout) => {
                try {
-                    await openAbaCheckout(web, { onPaid: () => router.refresh() })
+                    await openAbaCheckout(web)
                } catch {
                     toast.error(m.guest.abaWindowFailed)
                }
           },
-          [m.guest.abaWindowFailed, router],
+          [m.guest.abaWindowFailed],
      )
 }
 

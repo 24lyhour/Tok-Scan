@@ -7,10 +7,18 @@ import {
      chargeFields,
      chargeHashText,
      isAbaCtid,
+     laterFlag,
+     linkAccountFields,
+     linkAccountHashText,
+     linkCardFields,
+     linkCardHashText,
+     linkRequestId,
      readCredential,
+     readLinkAccount,
      removeHashText,
      subscriptionFields,
      subscriptionHashText,
+     tokenDetailsHashText,
 } from './aba-cof'
 
 describe('abaCtid', () => {
@@ -104,5 +112,92 @@ describe('readCredential', () => {
           expect(readCredential({ tran_id: 'TSABC', status: 0 })).toBeNull()
           expect(readCredential({ payment_credential: { ctid: 'x', pwt: 'p' } })).toBeNull()
           expect(readCredential('nope')).toBeNull()
+     })
+})
+
+describe('Link card / Link account / Get token details', () => {
+     const base = {
+          requestId: 'tsl7xabc',
+          requestTime: '20261212120000',
+          merchantId: 'tokscan',
+          ctid: 'tsorg0007',
+          callbackUrl: 'https://tok-scan.store/payway/plan-callback',
+     }
+     it('link card: flexible flag, USD, base64 URLs, signed in ABA’s order', () => {
+          const f = linkCardFields({
+               ...base,
+               continueUrl: 'https://tok-scan.store/settings/billing?linked=1',
+          })
+          expect(f.token_flag).toBe('CITI_FLEX')
+          expect(f.currency).toBe('USD')
+          expect(Buffer.from(f.callback_url, 'base64').toString()).toBe(base.callbackUrl)
+          expect(linkCardHashText(f)).toBe(
+               'tokscan' +
+                    '20261212120000' +
+                    'tsorg0007' +
+                    f.callback_url +
+                    'tsl7xabc' +
+                    'CITI_FLEX' +
+                    'USD' +
+                    f.continue_success_url,
+          )
+     })
+     it('link account: return deeplink as base64 JSON, signed in ABA’s order', () => {
+          const f = linkAccountFields({
+               ...base,
+               returnUrl: 'https://tok-scan.store/settings/billing',
+          })
+          expect(JSON.parse(Buffer.from(f.return_deeplink, 'base64').toString())).toEqual({
+               ios_scheme: 'https://tok-scan.store/settings/billing',
+               android_scheme: 'https://tok-scan.store/settings/billing',
+          })
+          expect(linkAccountHashText(f)).toBe(
+               'tokscan' +
+                    '20261212120000' +
+                    'tsorg0007' +
+                    f.return_deeplink +
+                    f.callback_url +
+                    'tsl7xabc' +
+                    'CITI_FLEX' +
+                    'USD',
+          )
+     })
+     it('reads ABA’s answer: QR, ABA Mobile link and when they expire', () => {
+          const now = new Date('2026-12-12T12:00:00Z')
+          const expireIn = Math.floor(now.getTime() / 1000) + 600
+          expect(
+               readLinkAccount(
+                    {
+                         status: { code: '00', message: 'Success' },
+                         data: {
+                              deeplink: 'abamobilebank://x',
+                              qr_string: 'QR',
+                              expire_in: expireIn,
+                         },
+                    },
+                    now,
+               ),
+          ).toEqual({
+               qrString: 'QR',
+               deeplink: 'abamobilebank://x',
+               expiresAt: new Date(expireIn * 1000).toISOString(),
+          })
+          // No (or a past) expire_in: ABA's 10 minutes
+          expect(readLinkAccount({ data: { qr_string: 'QR' } }, now)?.expiresAt).toBe(
+               '2026-12-12T12:10:00.000Z',
+          )
+          expect(readLinkAccount({ status: { code: '1' } }, now)).toBeNull()
+     })
+     it('linked tokens are charged as unscheduled (MITU_FLEX), saved-with-payment as MITR_FIX', () => {
+          expect(laterFlag('subscription')).toBe('MITR_FIX')
+          expect(laterFlag('linkCard')).toBe('MITU_FLEX')
+          expect(laterFlag('linkAccount')).toBe('MITU_FLEX')
+     })
+     it('request ids: 5–24 letters / digits', () => {
+          const id = linkRequestId(123456, new Date('2026-12-12T12:00:00Z'))
+          expect(id).toMatch(/^[A-Za-z0-9]{5,24}$/)
+          expect(
+               tokenDetailsHashText({ merchant_id: 'm', request_time: 't', request_id: id }),
+          ).toBe(`mt${id}`)
      })
 })

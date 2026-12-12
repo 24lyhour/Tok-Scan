@@ -8,6 +8,7 @@ export const SUBSCRIPTIONS_ERROR_CODES = [
      'required',
      'tooLong',
      'generic',
+     /** Paying by card: the payer's email / phone */
      /** Only the owner / an admin, in their own browser */
      'forbidden',
      /** Console: only tok-scan staff (this browser is signed in as a restaurant owner, or out) */
@@ -26,6 +27,7 @@ export const SUBSCRIPTIONS_ERROR_CODES = [
      'notUnpaid',
      /** Auto-renew: a monthly plan at its full price only (ABA's fixed monthly amount) */
      'autoRenewMonthly',
+     'autoRenewOn',
      /** Console → Payment gateways: letters, digits, - and _ only */
      'merchantInvalid',
      /** Console → Payment gateways: the first save needs the API key */

@@ -1296,6 +1296,8 @@ export interface PlanAutopay {
   pwt?: string | null;
   status: 'pending' | 'active' | 'off' | 'failed';
   stopped?: ('owner' | 'planChanged' | 'declined' | 'removedAtAba') | null;
+  method: 'subscription' | 'linkCard' | 'linkAccount';
+  requestId?: string | null;
   plan: 'starter' | 'growth' | 'premium';
   amount: number;
   tranId?: string | null;
@@ -2497,6 +2499,8 @@ export interface PlanAutopaySelect<T extends boolean = true> {
   pwt?: T;
   status?: T;
   stopped?: T;
+  method?: T;
+  requestId?: T;
   plan?: T;
   amount?: T;
   tranId?: T;

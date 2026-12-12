@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest'
 import {
      activatesOnPayment,
      autoRenewStep,
+     abandonedLink,
      canAutoRenew,
+     linkableAutoRenew,
      addPeriod,
      afterPayment,
      daysUntil,
@@ -279,6 +281,41 @@ describe('canAutoRenew', () => {
           expect(canAutoRenew({ plan: 'growth', period: 'year', amount: 490 })).toBe(false)
           // An upgrade pays only the difference for the days left: not ABA's fixed amount
           expect(canAutoRenew({ plan: 'premium', period: 'month', amount: 31.5 })).toBe(false)
+     })
+})
+
+describe('linkableAutoRenew', () => {
+     const now = pp('2026-12-20T10:00:00')
+     it('a running monthly self-serve plan, at its monthly price', () => {
+          expect(linkableAutoRenew(growthMonthly, now)).toEqual({ plan: 'growth', amount: 49 })
+     })
+     it('never yearly, ended, trial or Chain', () => {
+          expect(linkableAutoRenew({ ...growthMonthly, period: 'year' }, now)).toBeNull()
+          expect(
+               linkableAutoRenew({ ...growthMonthly, paidUntil: pp('2026-12-01T10:00:00') }, now),
+          ).toBeNull()
+          expect(
+               linkableAutoRenew({ plan: 'trial', period: null, paidUntil: null }, now),
+          ).toBeNull()
+          expect(linkableAutoRenew({ ...growthMonthly, plan: 'chain' }, now)).toBeNull()
+     })
+})
+
+describe('abandonedLink', () => {
+     const now = new Date('2026-12-12T12:00:00Z')
+     const row = { status: 'pending', method: 'linkAccount', updatedAt: '2026-12-12T11:50:00Z' }
+     it('a link still waiting after 15 minutes is given up — never a card saved with a payment', () => {
+          expect(abandonedLink(row, now)).toBe(false)
+          expect(abandonedLink({ ...row, updatedAt: '2026-12-12T11:40:00Z' }, now)).toBe(true)
+          expect(
+               abandonedLink(
+                    { ...row, method: 'subscription', updatedAt: '2026-12-12T11:00:00Z' },
+                    now,
+               ),
+          ).toBe(false)
+          expect(
+               abandonedLink({ ...row, status: 'active', updatedAt: '2026-12-12T11:00:00Z' }, now),
+          ).toBe(false)
      })
 })
 

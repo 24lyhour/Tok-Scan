@@ -14,6 +14,8 @@ import {
      planState,
      quotePlan,
      type Usage,
+     linkableAutoRenew,
+     abandonedLink,
 } from '../logic/billing'
 import { autopayOf } from '../server/autopay-store'
 import { applyDueInvoices, subscriptionOf, voidStaleInvoices } from '../server/invoices'
@@ -87,7 +89,9 @@ export async function loadBilling(payload: Payload, organization: Organization, 
      const trialEndsAt = org.trialEndsAt ? new Date(org.trialEndsAt) : null
      const open = invoices.docs.find((i) => i.status === 'unpaid') ?? null
      const bookedInvoice = booked.docs[0] ?? null
-     const autopay = await autopayOf(payload, org.id)
+     const saved = await autopayOf(payload, org.id)
+     // A link nobody finished (ABA's QR ran out, the card page was left): as if none
+     const autopay = saved && !abandonedLink(saved, now) ? saved : null
 
      return {
           current,
@@ -122,11 +126,20 @@ export async function loadBilling(payload: Payload, organization: Organization, 
           bankTransfer: await tokscanBankTransfer(payload),
           /** Paying the open invoice by card can also turn auto-renew on (monthly, full price) */
           autoRenewOffered: open ? canAutoRenew(open) : false,
+          /**
+           * "Set up auto-renew" without paying now (Link card / Link ABA account): a running monthly
+           * plan with auto-renew neither on nor waiting — its plan and monthly price
+           */
+          linkOffer:
+               !autopay || autopay.status === 'off' || autopay.status === 'failed'
+                    ? linkableAutoRenew(current, now)
+                    : null,
           /** Auto-renew (ABA Credentials on File): the saved card and how it stands — never its token */
           autopay:
                autopay && autopay.status !== 'off'
                     ? {
                            status: autopay.status,
+                           method: autopay.method,
                            plan: autopay.plan,
                            amount: autopay.amount,
                            cardType: autopay.cardType ?? null,

@@ -27,13 +27,22 @@ import {
 } from '../logic/aba'
 import {
      ABA_COF_PATHS,
+     ABA_LINK_ACCOUNT_MINUTES,
      type AbaCofOption,
+     type AbaCredential,
      chargeBody,
      chargeFields,
      chargeHashText,
+     linkAccountFields,
+     linkAccountHashText,
+     linkCardFields,
+     linkCardHashText,
+     readCredential,
+     readLinkAccount,
      removeHashText,
      subscriptionFields,
      subscriptionHashText,
+     tokenDetailsHashText,
 } from '../logic/aba-cof'
 import { abaFakeMode, fakeCharge, fakeCheck, fakeClose, fakePurchase } from './aba-fake'
 import { decryptSecret } from './secret'
@@ -62,7 +71,16 @@ const TIMEOUT_MS = 15_000
  */
 function logAba(
      account: AbaAccount,
-     call: 'purchase' | 'qr' | 'check' | 'close' | 'charge' | 'remove',
+     call:
+          | 'purchase'
+          | 'qr'
+          | 'check'
+          | 'close'
+          | 'charge'
+          | 'remove'
+          | 'link-card'
+          | 'link-account'
+          | 'token-details',
      tranId: string,
      started: number,
      answer: { failed: boolean } & Record<string, unknown>,
@@ -294,6 +312,8 @@ export function signAbaWebCheckout(
           returnUrl?: string
           /** Default abapay_khqr (ABA's QR / ABA Mobile); `cards`: ABA's card form */
           paymentOption?: 'abapay_khqr' | 'cards'
+          /** Who pays — shown on ABA's card page and its receipt */
+          customer?: { firstName: string; lastName: string; email: string; phone: string }
           /**
            * Credentials on File (tok-scan's plan subscription only): this first payment also saves
            * the card / ABA account under `ctid` for monthly charges (CITR_FIX, 1M)
@@ -344,7 +364,15 @@ export function signAbaWebCheckout(
  */
 export async function chargeAbaCredential(
      account: AbaAccount,
-     input: { tranId: string; ctid: string; pwt: string; amountUsd: number; callbackUrl: string },
+     input: {
+          tranId: string
+          ctid: string
+          pwt: string
+          amountUsd: number
+          callbackUrl: string
+          /** MITR_FIX (saved with a first payment, the default) · MITU_FLEX (linked) */
+          tokenFlag?: string
+     },
      now = new Date(),
 ): Promise<{ sent: boolean; message: string }> {
      if (abaFakeMode()) return fakeCharge(input.tranId, input.amountUsd, input.pwt)
@@ -511,5 +539,135 @@ export async function closeAbaTransaction(
                message: errorText(error),
           })
           return false
+     }
+}
+
+/**
+ * Link card (Credentials on File, tok-scan's plan subscription only): the signed form the owner's
+ * browser posts to ABA (multipart, top-level — never in a frame). ABA answers with its own card
+ * page: card number, expiry, CVV, 3-D Secure — tok-scan never sees them. ABA then sends the token
+ * to `callbackUrl` and the owner back to `continueUrl`. Nothing is charged.
+ */
+export function signAbaLinkCard(
+     account: AbaAccount,
+     input: { ctid: string; requestId: string; callbackUrl: string; continueUrl: string },
+     now = new Date(),
+): AbaWebCheckout {
+     const fields = linkCardFields({
+          requestTime: abaReqTime(now),
+          merchantId: account.merchantId,
+          ...input,
+     })
+     account.logger.info({
+          msg: 'ABA PayWay: link card signed',
+          requestId: input.requestId,
+          merchantId: account.merchantId,
+          sandbox: account.sandbox,
+     })
+     return {
+          formUrl: baseOf(account) + ABA_COF_PATHS.linkCard,
+          fields: { ...fields, hash: abaHash(linkCardHashText(fields), account.apiKey) },
+     }
+}
+
+/**
+ * Link account: ABA answers with a QR (scanned in ABA Mobile on a computer) and an ABA Mobile link
+ * (on a phone). The owner approves in ABA Mobile; ABA then sends the token to `callbackUrl`.
+ */
+export async function linkAbaAccount(
+     account: AbaAccount,
+     input: { ctid: string; requestId: string; callbackUrl: string; returnUrl: string },
+     now = new Date(),
+): Promise<
+     | { ok: true; qrString: string; deeplink: string; expiresAt: string }
+     | { ok: false; message: string }
+> {
+     // Local fake bank: a pretend QR (the owner then simulates ABA Mobile's approval)
+     if (abaFakeMode())
+          return {
+               ok: true,
+               qrString: `FAKE-ABA-LINK-${input.requestId}`,
+               deeplink: '',
+               expiresAt: new Date(now.getTime() + ABA_LINK_ACCOUNT_MINUTES * 60_000).toISOString(),
+          }
+     const fields = linkAccountFields({
+          requestTime: abaReqTime(now),
+          merchantId: account.merchantId,
+          ...input,
+     })
+     const started = Date.now()
+     try {
+          const response = await fetch(baseOf(account) + ABA_COF_PATHS.linkAccount, {
+               method: 'POST',
+               headers: { 'Content-Type': 'application/json' },
+               body: JSON.stringify({
+                    ...fields,
+                    hash: abaHash(linkAccountHashText(fields), account.apiKey),
+               }),
+               signal: AbortSignal.timeout(TIMEOUT_MS),
+               cache: 'no-store',
+          })
+          const body = await readBody(response)
+          const link = response.ok ? readLinkAccount(body, now) : null
+          const message = abaMessage(body)
+          logAba(account, 'link-account', input.requestId, started, {
+               http: response.status,
+               failed: !link,
+               ...(link ? {} : { message }),
+          })
+          return link ? { ok: true, ...link } : { ok: false, message }
+     } catch (error) {
+          const message = errorText(error)
+          logAba(account, 'link-account', input.requestId, started, {
+               http: null,
+               failed: true,
+               message,
+          })
+          return { ok: false, message }
+     }
+}
+
+/**
+ * Get token details: the token a link request saved, asked of ABA when its callback hasn't come
+ * (a lost callback, or a local server ABA can't reach). Null: not saved (yet), or no answer.
+ */
+export async function abaTokenDetails(
+     account: AbaAccount,
+     requestId: string,
+     now = new Date(),
+): Promise<AbaCredential | null> {
+     if (abaFakeMode()) return null
+     const fields = {
+          request_time: abaReqTime(now),
+          request_id: requestId,
+          merchant_id: account.merchantId,
+     }
+     const started = Date.now()
+     try {
+          const response = await fetch(baseOf(account) + ABA_COF_PATHS.tokenDetails, {
+               method: 'POST',
+               headers: { 'Content-Type': 'application/json' },
+               body: JSON.stringify({
+                    ...fields,
+                    hash: abaHash(tokenDetailsHashText(fields), account.apiKey),
+               }),
+               signal: AbortSignal.timeout(TIMEOUT_MS),
+               cache: 'no-store',
+          })
+          const body = await readBody(response)
+          const credential = response.ok ? readCredential(body) : null
+          logAba(account, 'token-details', requestId, started, {
+               http: response.status,
+               failed: !response.ok,
+               found: Boolean(credential),
+          })
+          return credential
+     } catch (error) {
+          logAba(account, 'token-details', requestId, started, {
+               http: null,
+               failed: true,
+               message: errorText(error),
+          })
+          return null
      }
 }

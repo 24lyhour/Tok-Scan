@@ -13,7 +13,8 @@ and tok-scan marks it paid in the console.
 | `logic/billing.ts`           | prices, quotes (new / renewal / upgrade / booked), state, staleness — pure, unit-tested |
 | `server/invoices.ts`         | create, pay (ABA QR or card window), record payment (atomic), apply, void, mark paid    |
 | `server/autopay-store.ts`    | auto-renew's record: start saving a card, ABA's token callback, stop (removed at ABA)   |
-| `server/autopay.ts`          | auto-renew's monthly charge (MITR_FIX), checked with ABA before it counts               |
+| `server/autopay.ts`          | auto-renew's monthly charge (MITR_FIX / MITU_FLEX), checked with ABA before it counts   |
+| `server/autopay-link.ts`     | "Set up auto-renew" without paying: Link card (signed form) / Link account (ABA's QR)   |
 | `server/tokscan-aba.ts`      | tok-scan's ABA account (console → Payment gateways; fake with `ABA_FAKE=1` in dev)      |
 | `server/callback.ts`         | ABA's callback → `/payway/plan-callback` (payments, and saved cards)                    |
 | `server/cron.ts`             | daily job → `/cron/subscriptions`: booked plans switch, stale invoices void, auto-renew |
@@ -38,7 +39,11 @@ and tok-scan marks it paid in the console.
 - **No double payments.** A payment is claimed in one SQL statement (unpaid → paid). Marking an
   invoice paid by hand first asks ABA, then closes the QR.
 - **How to pay** (the shared payment picker, ABA's style): ABA KHQR (a QR in a window), a card
-  (ABA's own window, its card form) or bank transfer.
+  (ABA's own window, its card form) or bank transfer. In ABA's order: picking Credit/Debit card
+  opens ABA's card window at once (its JS plugin), with nothing asked before it. The payer
+  details ABA wants come from the owner's account. "Renew automatically" is chosen on the
+  invoice first, and ABA's window then shows "Save card for future payments". The local fake bank
+  shows a pretend window laid out like ABA's.
 - **Auto-renew** (ABA Credentials on File, decided 2026-12-12), tok-scan's plan subscription only.
   It is offered on a **monthly** invoice at the plan's **full** price: ABA charges a fixed amount
   and has no yearly schedule. The owner ticks "Renew automatically", pays by card, and the first
@@ -49,6 +54,13 @@ and tok-scan marks it paid in the console.
   check-transaction says approved. After 3 declines in a row it stops and the owner pays the open
   invoice. A change of plan, period or price stops it. The owner can turn it off, which removes
   the card at ABA.
+     - **Set up without paying** (ABA Link card / Link account): for a monthly plan still
+       running, "Set up auto-renew" on Plan & billing (`server/autopay-link.ts`). For a card, the
+       signed Link card form (`CITI_FLEX`) is posted top-level by the owner's browser, and ABA's
+       card page takes the card and its 3-D Secure code. For an ABA account, ABA's QR on a
+       computer, or ABA Mobile on a phone. The token is active as soon as ABA sends it. If the
+       callback never comes, the page asks ABA through Get token details (by the link's
+       `request_id`). Linked tokens are charged as `MITU_FLEX`.
      - **Before going live:** ABA must enable COF on tok-scan's merchant profile, with
        `https://<domain>/payway/plan-callback` as its COF callback. ABA's pages disagree on the hash
        orders and on how the callback is signed, so confirm them on ABA's sandbox

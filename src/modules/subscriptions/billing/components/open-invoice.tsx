@@ -6,11 +6,7 @@ import { useEffect, useState, useTransition } from 'react'
 import { Button } from 'react-aria-components'
 
 import { useTranslations } from '@/i18n/client'
-import {
-     type AbaWebCheckout,
-     openAbaCheckout,
-     preloadAbaCheckout,
-} from '@/modules/payment-methods/rules'
+import { preloadAbaCheckout } from '@/modules/payment-methods/rules'
 import { Toggle } from '@/shared/components/form'
 import {
      CARD_SCHEMES,
@@ -18,27 +14,18 @@ import {
      PAYMENT_LOGOS,
      PaymentMethodPicker,
      type PaymentMethodOption,
-     usePaymentStatus,
 } from '@/shared/components/payment'
 import { TokScanConfirmModal, TokScanModal } from '@/shared/components/tok-scan-modal'
 import { toast } from '@/shared/components/toast'
 import { SUPPORT } from '@/shared/config/contact'
 import { formatMoney, interpolate } from '@/shared/i18n/format'
 
-import {
-     cancelPlanChoice,
-     checkPlanPayment,
-     payPlanByCard,
-     payPlanOnline,
-     simulatePlanPayment,
-} from '../actions'
-import { BTN_GHOST, BTN_PAY } from './ui'
-
-/** How often the waiting screen asks ABA (its callback may answer first) */
-const POLL_MS = 4000
+import { cancelPlanChoice, payPlanByCard, payPlanOnline } from '../actions'
+import { CardPayment, type CardStarted, openCardWindow } from './card-payment'
+import { BTN_GHOST } from './ui'
+import { useSettling } from './use-settling'
 
 type Payment = { qrSvg: string; deeplink: string | null; expiresAt: string; fake: boolean }
-type CardPayment = { web: AbaWebCheckout | null; expiresAt: string; fake: boolean }
 
 /** How the owner pays tok-scan: online with tok-scan's ABA (KHQR, card) or by bank transfer */
 type PlanPayMethod = 'khqr' | 'card' | 'transfer'
@@ -46,8 +33,9 @@ type PlanPayMethod = 'khqr' | 'card' | 'transfer'
 /**
  * The invoice waiting for payment: what it is for, and how to pay it (ABA's style, the shared
  * picker) — ABA KHQR (tok-scan's own ABA account; the QR opens in a window that watches for the
- * payment), a card in ABA's own window, or bank transfer. A monthly plan paid by card can also
- * renew automatically: the card is saved at ABA (Credentials on File) and charged each month.
+ * payment), a card in ABA's own window (opened at once, ABA's order), or bank transfer. A monthly
+ * plan paid by card can also renew automatically (the switch, chosen before ABA's window): the card
+ * is saved at ABA (Credentials on File) and charged each month.
  * Paid → the page refreshes with the new plan.
  */
 export function OpenInvoice({
@@ -57,6 +45,7 @@ export function OpenInvoice({
      abaReady,
      bankTransfer,
      autoRenewOffered,
+     holder,
 }: {
      invoice: { id: number; number: string; amount: number }
      /** "Growth · Monthly · invoice TS-2612-0001" */
@@ -68,12 +57,15 @@ export function OpenInvoice({
      bankTransfer: string | null
      /** A monthly plan at its full price: paying by card can turn auto-renew on */
      autoRenewOffered: boolean
+     /** The owner's name (the fake bank's pretend card window only) */
+     holder: string
 }) {
      const { m } = useTranslations('subscriptions')
      const copy = m.open
      const router = useRouter()
      const [payment, setPayment] = useState<Payment | null>(null)
-     const [card, setCard] = useState<CardPayment | null>(null)
+     const [card, setCard] = useState<CardStarted | null>(null)
+     // Chosen here, before ABA's window: ABA then shows "Save card for future payments" ticked
      const [autoRenew, setAutoRenew] = useState(false)
      const [showTransfer, setShowTransfer] = useState(!abaReady)
      const [picking, setPicking] = useState<PlanPayMethod | null>(null)
@@ -84,43 +76,43 @@ export function OpenInvoice({
           if (abaReady) preloadAbaCheckout()
      }, [abaReady])
 
-     const openCardWindow = async (web: AbaWebCheckout) => {
-          try {
-               await openAbaCheckout(web, { onPaid: () => router.refresh() })
-          } catch {
-               toast.error(copy.cardWindowFailed)
-          }
-     }
-
      const pick = (method: PlanPayMethod) => {
           if (method === 'transfer') {
                setShowTransfer(true)
                return
           }
           setPicking(method)
-          startOpen(async () => {
-               try {
-                    if (method === 'khqr') {
-                         const result = await payPlanOnline(invoice.id)
+          if (method === 'card') {
+               // ABA's order: Credit/Debit Card → ABA's card window at once
+               const renew = autoRenewOffered && autoRenew
+               startOpen(async () => {
+                    try {
+                         const result = await payPlanByCard({
+                              invoiceId: invoice.id,
+                              autoRenew: renew,
+                         })
                          if (!result.ok) {
                               toast.error(m.errors[result.error])
                               router.refresh()
                               return
                          }
-                         setPayment(result)
-                         return
+                         setCard({ ...result, autoRenew: renew })
+                         if (result.web) await openCardWindow(result.web, m.card.windowFailed)
+                    } finally {
+                         setPicking(null)
                     }
-                    const result = await payPlanByCard({
-                         invoiceId: invoice.id,
-                         autoRenew: autoRenewOffered && autoRenew,
-                    })
+               })
+               return
+          }
+          startOpen(async () => {
+               try {
+                    const result = await payPlanOnline(invoice.id)
                     if (!result.ok) {
                          toast.error(m.errors[result.error])
                          router.refresh()
                          return
                     }
-                    setCard(result)
-                    if (result.web) await openCardWindow(result.web)
+                    setPayment(result)
                } finally {
                     setPicking(null)
                }
@@ -135,7 +127,6 @@ export function OpenInvoice({
                router.refresh()
           })
 
-     const savingCard = autoRenewOffered && autoRenew
      const options: PaymentMethodOption<PlanPayMethod>[] = [
           {
                id: 'khqr',
@@ -152,10 +143,8 @@ export function OpenInvoice({
                hint: copy.cardHint,
                logo: PAYMENT_LOGOS.cards,
                icon: CreditCard,
-               brands: savingCard
-                    ? undefined
-                    : { src: PAYMENT_LOGOS.cardSchemes, alt: CARD_SCHEMES },
-               badge: savingCard ? copy.cardSaved : undefined,
+               brands: { src: PAYMENT_LOGOS.cardSchemes, alt: CARD_SCHEMES },
+               badge: autoRenewOffered && autoRenew ? copy.cardSaved : undefined,
                disabled: !abaReady,
           },
           {
@@ -295,122 +284,16 @@ export function OpenInvoice({
                     />
                )}
                {card && (
-                    <CardWindow
+                    <CardPayment
                          invoiceId={invoice.id}
                          amount={amount}
-                         card={card}
-                         onReopen={openCardWindow}
-                         onClose={() => {
-                              setCard(null)
-                              router.refresh()
-                         }}
+                         amountUsd={invoice.amount}
+                         holder={holder}
+                         started={card}
+                         onClose={() => setCard(null)}
                     />
                )}
           </section>
-     )
-}
-
-/** Asks every few seconds whether ABA confirmed; local fake bank: Simulate payment / decline */
-function useSettling(invoiceId: number, key: string, onClose: () => void) {
-     const { m } = useTranslations('subscriptions')
-     const copy = m.pay
-     const [simulating, startSimulate] = useTransition()
-
-     const settled = (status: 'paid' | 'unpaid' | 'void') => {
-          if (status === 'unpaid') return false
-          if (status === 'paid') toast.success(copy.paid)
-          onClose()
-          return true
-     }
-
-     usePaymentStatus(
-          async () => {
-               const result = await checkPlanPayment(invoiceId)
-               return result.ok ? settled(result.status) : false
-          },
-          { key, everyMs: POLL_MS },
-     )
-
-     const simulate = (outcome: 'approved' | 'declined') =>
-          startSimulate(async () => {
-               const result = await simulatePlanPayment(invoiceId, outcome)
-               if (!result.ok) toast.error(m.errors[result.error])
-               else if (outcome === 'declined') toast.error(copy.declined)
-               else settled(result.status)
-          })
-
-     return (
-          <div className="grid grid-cols-2 gap-2">
-               <button
-                    type="button"
-                    disabled={simulating}
-                    onClick={() => simulate('approved')}
-                    className={BTN_GHOST}
-               >
-                    {copy.simulate}
-               </button>
-               <button
-                    type="button"
-                    disabled={simulating}
-                    onClick={() => simulate('declined')}
-                    className={BTN_GHOST}
-               >
-                    {copy.decline}
-               </button>
-          </div>
-     )
-}
-
-/** Paying by card in ABA's own window: this one only waits for ABA's answer */
-function CardWindow({
-     invoiceId,
-     amount,
-     card,
-     onReopen,
-     onClose,
-}: {
-     invoiceId: number
-     amount: string
-     card: CardPayment
-     onReopen: (web: AbaWebCheckout) => Promise<void>
-     onClose: () => void
-}) {
-     const { m } = useTranslations('subscriptions')
-     const copy = m.pay
-     const simulateButtons = useSettling(invoiceId, card.expiresAt, onClose)
-     const [reopening, startReopen] = useTransition()
-     const web = card.web
-     return (
-          <TokScanModal
-               isOpen
-               onOpenChange={(open) => !open && onClose()}
-               title={copy.cardTitle}
-               size="sm"
-               hideClose
-          >
-               <div className="space-y-4 p-5 text-center">
-                    <p className="tabular text-2xl font-bold text-ink">{amount}</p>
-                    <p className="text-sm text-ink-2">
-                         {card.fake ? copy.cardFake : copy.cardWaiting}
-                    </p>
-                    {card.fake && simulateButtons}
-                    {web && (
-                         <button
-                              type="button"
-                              disabled={reopening}
-                              onClick={() => startReopen(() => onReopen(web))}
-                              className={BTN_PAY}
-                         >
-                              <CreditCard aria-hidden className="size-4" />
-                              {copy.cardReopen}
-                         </button>
-                    )}
-                    <p className="text-xs text-ink-3">{copy.dontPayTwice}</p>
-                    <button type="button" onClick={onClose} className={BTN_GHOST}>
-                         {copy.close}
-                    </button>
-               </div>
-          </TokScanModal>
      )
 }
 
@@ -428,7 +311,7 @@ function PayWindow({
 }) {
      const { m } = useTranslations('subscriptions')
      const copy = m.pay
-     const simulateButtons = useSettling(invoiceId, payment.expiresAt, onClose)
+     const { buttons: simulateButtons } = useSettling(invoiceId, payment.expiresAt, onClose)
 
      return (
           <TokScanModal

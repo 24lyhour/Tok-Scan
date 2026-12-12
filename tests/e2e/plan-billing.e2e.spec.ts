@@ -257,14 +257,37 @@ test('the owner renews Growth by card with auto-renew on, then turns it off', as
 
      const invoice = page.getByTestId('open-invoice')
      await expect(invoice).toContainText('Renewal')
-     // A monthly plan at its full price: paying by card can save the card for auto-renew
+     // A monthly plan at its full price: chosen before ABA's window, the card is saved for auto-renew
      await invoice.getByRole('switch', { name: 'Renew automatically each month' }).click()
      await expect(invoice).toContainText('Saved for auto-renew')
+     // ABA's order: Credit/Debit Card → ABA's card window at once (nothing asked before it)
      await invoice.getByRole('button', { name: /^Credit \/ debit card/ }).click()
      const pay = page.getByRole('dialog', { name: 'Pay by card' })
-     await expect(pay).toContainText('$49.00')
-     await pay.getByRole('button', { name: 'Simulate payment (test)' }).click()
-     await expect(page.getByText('Paid — thank you! Your plan is updated.')).toBeVisible()
+
+     // The fake bank's pretend ABA card window (as ABA's guide), then the 3-D Secure code
+     const card = pay.getByTestId('test-card-page')
+     await expect(card).toContainText('Credit/Debit Card')
+     await expect(card).toContainText('49.00 USD')
+     await expect(
+          card.getByRole('checkbox', { name: 'Save card for future payments' }),
+     ).toBeChecked()
+     await card.getByLabel('Card number').fill('4242424242424242')
+     await expect(card.getByLabel('Card number')).toHaveValue('4242 4242 4242 4242')
+     await card.getByLabel('Expiry date').fill('1230')
+     await card.getByLabel('CVV').fill('123')
+     await card.getByRole('button', { name: 'Pay $49.00' }).click()
+     await card.getByLabel('Verification code').fill('000000')
+     await card.getByRole('button', { name: 'Verify', exact: true }).click()
+     await expect(card).toContainText('That code is wrong.')
+     await card.getByLabel('Verification code').fill('123456')
+     await card.getByRole('button', { name: 'Verify', exact: true }).click()
+
+     // 3 Success, then the page shows the plan renewing by itself
+     const paid = page.getByRole('dialog', { name: 'Payment successful' })
+     await expect(paid).toContainText('$49.00')
+     await expect(paid).toContainText('your card is saved to renew it each month')
+     await paid.getByRole('button', { name: 'Continue' }).click()
+     await expect(paid).toHaveCount(0)
 
      const auto = page.getByTestId('auto-renew')
      await expect(auto).toContainText('Auto-renew · on')
@@ -276,6 +299,68 @@ test('the owner renews Growth by card with auto-renew on, then turns it off', as
      const off = page.getByRole('alertdialog', { name: 'Turn off auto-renew?' })
      await off.getByRole('button', { name: 'Turn off' }).click()
      await expect(page.getByText('Auto-renew is off.')).toBeVisible()
+     await expect(page.getByTestId('auto-renew')).toHaveCount(0)
+})
+
+test('the owner sets up auto-renew without paying: links a card, then an ABA account', async ({
+     page,
+}) => {
+     test.skip(!fakeAba, 'needs the dev server’s fake bank (ABA_FAKE=1)')
+     await apiLogin(page, testOwner)
+     await page.goto('/settings/billing')
+     // Growth monthly is paid and auto-renew is off: offered without paying
+     const offer = page.getByTestId('set-up-auto-renew')
+     await expect(offer).toContainText('$49.00')
+
+     // Link a card: ABA's card page (here the fake bank's), its 3-D Secure code, nothing charged
+     await offer.getByRole('button', { name: 'Link a card' }).click()
+     const linkCard = page.getByRole('dialog', { name: 'Link a card for auto-renew' })
+     await expect(linkCard).toContainText('Nothing is charged now.')
+     await linkCard.getByRole('button', { name: 'Continue to ABA’s card page' }).click()
+     const card = linkCard.getByTestId('test-card-page')
+     await card.getByLabel('Card number').fill('4242424242424242')
+     await card.getByLabel('Expiry date').fill('1230')
+     await card.getByLabel('CVV').fill('123')
+     await card.getByRole('button', { name: 'Save card', exact: true }).click()
+     await card.getByLabel('Verification code').fill('123456')
+     await card.getByRole('button', { name: 'Verify', exact: true }).click()
+     const on = page.getByRole('dialog', { name: 'Auto-renew is on' })
+     await expect(on).toContainText('Growth now renews by itself')
+     await on.getByRole('button', { name: 'Continue' }).click()
+     const auto = page.getByTestId('auto-renew')
+     await expect(auto).toContainText('Auto-renew · on')
+     await expect(auto).toContainText('Visa •••• 4242')
+     await expect(page.getByTestId('set-up-auto-renew')).toHaveCount(0)
+
+     await auto.getByRole('button', { name: 'Turn off' }).click()
+     await page
+          .getByRole('alertdialog', { name: 'Turn off auto-renew?' })
+          .getByRole('button', { name: 'Turn off' })
+          .click()
+     await expect(page.getByTestId('auto-renew')).toHaveCount(0)
+
+     // Link an ABA account: ABA's QR (approved in ABA Mobile — here simulated)
+     await page
+          .getByTestId('set-up-auto-renew')
+          .getByRole('button', { name: 'Link ABA account' })
+          .click()
+     const linkAccount = page.getByRole('dialog', { name: 'Link your ABA account for auto-renew' })
+     await linkAccount.getByRole('button', { name: 'Show ABA’s QR' }).click()
+     await expect(
+          linkAccount.getByRole('img', { name: 'ABA’s QR to link your ABA account' }),
+     ).toBeVisible()
+     await linkAccount.getByRole('button', { name: 'Simulate approve (test)' }).click()
+     await page
+          .getByRole('dialog', { name: 'Auto-renew is on' })
+          .getByRole('button', { name: 'Continue' })
+          .click()
+     await expect(page.getByTestId('auto-renew')).toContainText('ABA ACCOUNT •••• 2222')
+
+     await page.getByTestId('auto-renew').getByRole('button', { name: 'Turn off' }).click()
+     await page
+          .getByRole('alertdialog', { name: 'Turn off auto-renew?' })
+          .getByRole('button', { name: 'Turn off' })
+          .click()
      await expect(page.getByTestId('auto-renew')).toHaveCount(0)
 })
 

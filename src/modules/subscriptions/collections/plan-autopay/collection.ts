@@ -3,7 +3,7 @@ import type { CollectionConfig } from 'payload'
 import { ADMIN_GROUPS, superAdminOnly, tenantManagers } from '@/modules/core/payload'
 
 import { SELF_SERVE_PLANS } from '../plan-invoices/constants'
-import { PLAN_AUTOPAY_STATUSES, PLAN_AUTOPAY_STOPS } from './constants'
+import { PLAN_AUTOPAY_METHODS, PLAN_AUTOPAY_STATUSES, PLAN_AUTOPAY_STOPS } from './constants'
 
 /**
  * A restaurant's auto-renew (ABA Credentials on File, decided 2026-12-12): the card / ABA account
@@ -41,10 +41,21 @@ export const PlanAutopay: CollectionConfig = {
                index: true,
           },
           { name: 'stopped', type: 'select', options: [...PLAN_AUTOPAY_STOPS] },
+          // Saved with a first payment (fixed monthly: MITR_FIX) or linked without paying
+          // (Link card / Link account: charged as MITU_FLEX)
+          {
+               name: 'method',
+               type: 'select',
+               required: true,
+               defaultValue: 'subscription',
+               options: [...PLAN_AUTOPAY_METHODS],
+          },
+          // A link's request_id: ABA's token callback / Get token details name it
+          { name: 'requestId', type: 'text', index: true, maxLength: 24 },
           // What is charged each month: fixed at ABA when the card was saved
           { name: 'plan', type: 'select', required: true, options: [...SELF_SERVE_PLANS] },
           { name: 'amount', type: 'number', required: true, min: 0 },
-          // The first payment, which saved the card
+          // The first payment, which saved the card (none when linked)
           { name: 'tranId', type: 'text', index: true },
           // As ABA describes it: Visa, MC, CUP, JCB, ABA ACCOUNT · last 4 digits · until when
           { name: 'cardType', type: 'text', maxLength: 30 },

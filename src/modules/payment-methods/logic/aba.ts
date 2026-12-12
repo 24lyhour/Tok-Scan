@@ -161,6 +161,8 @@ export function purchaseFields(input: {
      returnUrl?: string
      /** Default abapay_khqr_deeplink (tok-scan shows the QR) */
      paymentOption?: AbaPaymentOption
+     /** Who pays (a card payment: ABA's checkout guide asks the merchant's page for them) */
+     customer?: { firstName: string; lastName: string; email: string; phone: string }
 }): AbaPurchaseFields {
      const paymentOption = input.paymentOption ?? 'abapay_khqr_deeplink'
      return {
@@ -170,10 +172,11 @@ export function purchaseFields(input: {
           amount: abaAmount(input.amountUsd),
           items: itemsField(input.items),
           shipping: '',
-          firstname: '',
-          lastname: '',
-          email: '',
-          phone: '',
+          // ABA's limits: names 20, email 50, phone 20
+          firstname: input.customer?.firstName.slice(0, 20) ?? '',
+          lastname: input.customer?.lastName.slice(0, 20) ?? '',
+          email: input.customer?.email.slice(0, 50) ?? '',
+          phone: input.customer?.phone.replace(/\s/g, '').slice(0, 20) ?? '',
           type: 'purchase',
           payment_option: paymentOption,
           return_url: b64(input.callbackUrl),

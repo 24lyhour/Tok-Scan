@@ -6,21 +6,23 @@ import { useTransition } from 'react'
 import { Button } from 'react-aria-components'
 
 import { useTranslations } from '@/i18n/client'
+import { usePaymentStatus } from '@/shared/components/payment'
 import { TokScanConfirmModal } from '@/shared/components/tok-scan-modal'
 import { toast } from '@/shared/components/toast'
 import { interpolate } from '@/shared/i18n/format'
 import { cn } from '@/shared/lib/utils'
 
-import { stopAutoRenew } from '../actions'
+import { checkAutoRenewLink, stopAutoRenew } from '../actions'
 import { BTN_GHOST } from './ui'
 
 /**
  * Auto-renew (ABA Credentials on File): the card saved at ABA and how it stands — on (charged each
- * month a few days before the period ends), waiting for ABA to confirm the card, or stopped after
- * declines. Turn off removes the card at ABA; the plan runs to its end.
+ * month a few days before the period ends), waiting for ABA to confirm the card (asked every few
+ * seconds), or stopped after declines. Turn off removes the card at ABA; the plan runs to its end.
  */
 export function AutoRenew({
      status,
+     method,
      card,
      amount,
      plan,
@@ -28,6 +30,8 @@ export function AutoRenew({
      lastError,
 }: {
      status: 'pending' | 'active' | 'failed'
+     /** Saved with a first payment, or linked without paying */
+     method: 'subscription' | 'linkCard' | 'linkAccount'
      /** "Visa •••• 4242", or null before ABA says */
      card: string | null
      /** "$49.00" */
@@ -44,6 +48,17 @@ export function AutoRenew({
      const saved = card ?? copy.savedCard
      const failed = status === 'failed'
 
+     // Waiting for ABA's token (e.g. back from ABA's card page): asks until it is saved
+     usePaymentStatus(
+          async () => {
+               const result = await checkAutoRenewLink()
+               if (!result.ok || result.status === 'pending') return false
+               router.refresh()
+               return true
+          },
+          { key: `auto-renew-${method}`, everyMs: 4000, enabled: status === 'pending' },
+     )
+
      const stop = () =>
           startStop(async () => {
                const result = await stopAutoRenew()
@@ -56,7 +71,9 @@ export function AutoRenew({
           status === 'active'
                ? interpolate(copy.on, { card: saved, amount, plan, date: until ?? '' })
                : status === 'pending'
-                 ? copy.pending
+                 ? method === 'subscription'
+                      ? copy.pending
+                      : copy.pendingLink
                  : interpolate(copy.failed, { card: saved, error: lastError ?? '' })
 
      return (

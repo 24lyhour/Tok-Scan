@@ -7,6 +7,7 @@ import type { Payload } from 'payload'
 import {
      chargeAbaCredential,
      checkAbaTransaction,
+     laterFlag,
      closeAbaTransaction,
      newAbaTranId,
      paidInFull,
@@ -148,6 +149,8 @@ async function renewOne(
                pwt,
                amountUsd: invoice.amount,
                callbackUrl: new URL(PLAN_ABA_CALLBACK_PATH, await getPublicOrigin()).toString(),
+               // Fixed monthly (saved with a payment) or flexible (linked)
+               tokenFlag: laterFlag(row.method),
           },
           now,
      )

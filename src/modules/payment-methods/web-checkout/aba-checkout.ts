@@ -11,14 +11,12 @@ const ABA_CHECKOUT_SCRIPT = 'https://checkout.payway.com.kh/plugins/checkout2-0.
 /** How long to wait for ABA's script (it loads its parts in about a second) */
 const READY_MS = 12_000
 
-type AbaPayway = {
-     checkout: (
-          data: Record<string, unknown> & {
-               onSuccess?: (data: unknown) => void
-               onError?: (data: unknown) => void
-          },
-     ) => void
-}
+/** ABA's plugin: `checkout()` posts the form #aba_merchant_request into its own window */
+type AbaPayway = { checkout: () => void }
+
+/** The form and window names ABA's plugin reads (its web checkout guide) */
+const ABA_FORM_ID = 'aba_merchant_request'
+const ABA_WINDOW = 'aba_webservice'
 
 /**
  * ABA's script declares `const AbaPayway` at its top level: a global name, not a `window` property
@@ -66,19 +64,38 @@ export function preloadAbaCheckout(): void {
 }
 
 /**
- * Opens ABA's checkout window with the purchase tok-scan's server signed. Resolves once it is
- * opened; rejects when ABA's plugin can't be loaded (the caller says so and keeps the bill).
- * `onPaid`: ABA's window reports success (tok-scan still confirms with ABA itself).
+ * The signed purchase as ABA's guide wants it: a form #aba_merchant_request, target aba_webservice
+ * (ABA's own window — never a frame or popup of ours), every signed field (payment_option
+ * included) a hidden input. Replaced on each payment.
  */
-export async function openAbaCheckout(
-     web: AbaWebCheckout,
-     { onPaid, onError }: { onPaid?: () => void; onError?: () => void } = {},
-): Promise<void> {
+function merchantRequest(web: AbaWebCheckout) {
+     document.getElementById(ABA_FORM_ID)?.remove()
+     const form = document.createElement('form')
+     form.id = ABA_FORM_ID
+     form.method = 'POST'
+     form.action = web.formUrl
+     form.target = ABA_WINDOW
+     form.enctype = 'multipart/form-data'
+     form.hidden = true
+     for (const [name, value] of Object.entries(web.fields)) {
+          const input = document.createElement('input')
+          input.type = 'hidden'
+          input.name = name
+          input.value = value
+          form.appendChild(input)
+     }
+     document.body.appendChild(form)
+}
+
+/**
+ * Opens ABA's checkout window with the purchase tok-scan's server signed, the way ABA's guide does
+ * it: the form #aba_merchant_request, then `AbaPayway.checkout()` — a QR popup on a computer, ABA
+ * Mobile on a phone. Resolves once it is opened; rejects when ABA's plugin can't be loaded (the
+ * caller says so and offers ABA's page instead). The result is never read from the plugin: the
+ * page asks tok-scan's server, which asks ABA.
+ */
+export async function openAbaCheckout(web: AbaWebCheckout): Promise<void> {
      const plugin = await abaPayway()
-     plugin.checkout({
-          form_url: web.formUrl,
-          ...web.fields,
-          onSuccess: () => onPaid?.(),
-          onError: () => onError?.(),
-     })
+     merchantRequest(web)
+     plugin.checkout()
 }

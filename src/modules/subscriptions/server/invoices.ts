@@ -43,6 +43,15 @@ import { tokscanAbaAccount } from './tokscan-aba'
 /** ABA tells this address when a plan payment changes (tok-scan's own account) */
 export const PLAN_ABA_CALLBACK_PATH = '/payway/plan-callback'
 
+/** Who pays by card, as ABA's purchase names them — the owner's own account */
+export type CardPayer = { firstName: string; lastName: string; email: string; phone: string }
+
+/** The owner's account as ABA's payer (name split at the first space; phone may be empty) */
+export function payerOf(user: { name?: string | null; email: string; phone?: string | null }) {
+     const [firstName = '', ...rest] = (user.name ?? '').trim().split(/\s+/)
+     return { firstName, lastName: rest.join(' '), email: user.email, phone: user.phone ?? '' }
+}
+
 const db = (payload: Payload) => (payload.db as unknown as PostgresAdapter).drizzle
 
 /** What the restaurant is on now */
@@ -406,7 +415,7 @@ export async function startPlanCardPayment(
      payload: Payload,
      invoice: PlanInvoice,
      organizationName: string,
-     { autoRenew }: { autoRenew: boolean },
+     { autoRenew, payer }: { autoRenew: boolean; payer: CardPayer },
      now = new Date(),
 ): Promise<
      | { ok: true; web: AbaWebCheckout | null; expiresAt: string }
@@ -422,6 +431,7 @@ export async function startPlanCardPayment(
           // ABA's page sends the owner back to Plan & billing once paid
           returnUrl: new URL(APP_ROUTES.settingsBilling, await getPublicOrigin()).toString(),
           paymentOption: 'cards' as const,
+          customer: payer,
      }
      const ctid = abaCtid(organizationId)
      let web: AbaWebCheckout | null = null

@@ -20,14 +20,17 @@ export { RatesTaxesPage, ratesTaxesMetadata } from './rates-taxes/page'
 export {
      type AbaAccount,
      abaIsOn,
+     abaTokenDetails,
      chargeAbaCredential,
      checkAbaTransaction,
      closeAbaTransaction,
      createAbaPurchase,
      createAbaQr,
+     linkAbaAccount,
      loadAbaAccount,
      newAbaTranId,
      removeAbaCredential,
+     signAbaLinkCard,
      signAbaWebCheckout,
 } from './server/aba-payway'
 /** Local testing only (ABA_FAKE=1, never in production) */
@@ -35,9 +38,12 @@ export { abaFakeMode, fakePurchase, fakeSettle, fakeToken } from './server/aba-f
 /** Credentials on File (auto-payments) — tok-scan's own plan subscription only */
 export {
      abaCtid,
+     type AbaCofMethod,
      type AbaCofOption,
      type AbaCredential,
      isAbaCtid,
+     laterFlag,
+     linkRequestId,
      readCredential,
 } from './logic/aba-cof'
 export { type AbaCheck, type AbaStatus, type AbaWebCheckout, paidInFull } from './logic/aba'

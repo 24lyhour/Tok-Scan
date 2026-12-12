@@ -23,6 +23,8 @@ import { cn } from '@/shared/lib/utils'
 import { SELF_SERVE_PLANS, type SelfServePlan } from '../collections/plan-invoices/constants'
 import { isPaidActive, priceOf } from '../logic/billing'
 import { AutoRenew } from './components/auto-renew'
+import { CardSuccess } from './components/card-success'
+import { SetUpAutoRenew } from './components/set-up-auto-renew'
 import { OpenInvoice } from './components/open-invoice'
 import { type PlanDetails, PlanPicker, type PricingTexts } from './components/plan-picker'
 import { PlanBanner } from '../notice/plan-banner'
@@ -42,7 +44,7 @@ const PLAN_IDS: PlanId[] = ['starter', 'growth', 'premium', 'chain']
  * by transfer that tok-scan marks paid. Owner / admins in their own browser only.
  */
 export async function BillingPage() {
-     const { payload, organization, canSetUp, staffMode } = await getOrgContext()
+     const { payload, organization, user, canSetUp, staffMode } = await getOrgContext()
      if (staffMode || !canSetUp) redirect(APP_ROUTES.settingsProfile)
      const { m, locale } = await getTranslations('subscriptions')
      const landing = (await getTranslations('landing', locale)).m.pricing
@@ -199,12 +201,16 @@ export async function BillingPage() {
                               abaReady={data.abaReady}
                               bankTransfer={data.bankTransfer}
                               autoRenewOffered={data.autoRenewOffered}
+                              holder={user?.name ?? ''}
                          />
                     )}
+
+                    <CardSuccess />
 
                     {data.autopay && (
                          <AutoRenew
                               status={data.autopay.status}
+                              method={data.autopay.method}
                               card={
                                    data.autopay.last4
                                         ? `${data.autopay.cardType ?? ''} •••• ${data.autopay.last4}`.trim()
@@ -214,6 +220,14 @@ export async function BillingPage() {
                               plan={PLAN_NAMES[data.autopay.plan]}
                               until={current.paidUntil ? date(current.paidUntil) : null}
                               lastError={data.autopay.lastError}
+                         />
+                    )}
+
+                    {data.linkOffer && data.abaReady && (
+                         <SetUpAutoRenew
+                              plan={PLAN_NAMES[data.linkOffer.plan]}
+                              amount={formatMoney(data.linkOffer.amount, 'USD', { cents: true })}
+                              holder={user?.name ?? ''}
                          />
                     )}
 

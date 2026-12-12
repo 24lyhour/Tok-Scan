@@ -18,10 +18,12 @@ import { overLimits, quotePlan } from '../logic/billing'
 import type { SubscriptionsErrorCode } from '../validation/errors'
 import { planChoiceSchema } from '../validation/plan.schema'
 import { usageOf } from './data'
-import { autopayOf, saveCardToken, stopAutopay } from '../server/autopay-store'
+import { startAutoRenewLink } from '../server/autopay-link'
+import { autopayOf, fetchLinkedToken, saveCardToken, stopAutopay } from '../server/autopay-store'
 import {
      cancelPlanInvoice,
      createPlanInvoice,
+     payerOf,
      settlePlanPayment,
      startPlanCardPayment,
      startPlanPayment,
@@ -156,7 +158,10 @@ export async function payPlanOnline(input: unknown): Promise<
      }
 }
 
-const cardSchema = z.object({ invoiceId: invoiceIdSchema, autoRenew: z.boolean().default(false) })
+const cardSchema = z.object({
+     invoiceId: invoiceIdSchema,
+     autoRenew: z.boolean().default(false),
+})
 
 /**
  * Pay by card: ABA's own window (its card form), opened by the owner's browser with the fields
@@ -175,6 +180,8 @@ export async function payPlanByCard(
      try {
           const started = await startPlanCardPayment(ctx.payload, invoice, ctx.organization.name, {
                autoRenew: parsed.data.autoRenew,
+               // ABA's payer: the owner's own account (ABA's flow asks nothing before the card)
+               payer: payerOf(ctx.user),
           })
           if (!started.ok) return { ok: false, error: started.error }
           return { ok: true, web: started.web, expiresAt: started.expiresAt, fake: abaFakeMode() }
@@ -218,9 +225,18 @@ export async function checkPlanPayment(
 }
 
 /** Local testing only (ABA_FAKE=1): "Simulate payment" / "Simulate decline" on the QR */
+const testCardSchema = z
+     .object({
+          type: z.enum(['Visa', 'Mastercard', 'UnionPay', 'JCB']),
+          last4: z.string().regex(/^\d{4}$/),
+     })
+     .optional()
+
 export async function simulatePlanPayment(
      input: unknown,
      outcome: 'approved' | 'declined',
+     /** The fake card page's test card: its type and last 4 digits only (never the number) */
+     testCard?: unknown,
 ): Promise<{ ok: true; status: 'paid' | 'unpaid' | 'void' } | Fail> {
      if (!abaFakeMode()) return { ok: false, error: 'generic' }
      const ctx = await owner()
@@ -232,6 +248,106 @@ export async function simulatePlanPayment(
      const ctid = abaCtid(ctx.organization.id)
      const saving = await autopayOf(ctx.payload, ctx.organization.id)
      if (outcome === 'approved' && saving?.status === 'pending' && saving.tranId === invoice.tranId)
-          await saveCardToken(ctx.payload, fakeToken(ctid))
+          await saveCardToken(ctx.payload, {
+               ...fakeToken(ctid),
+               ...(testCardSchema.safeParse(testCard).data ?? {}),
+          })
      return checkPlanPayment(invoice.id)
+}
+
+/**
+ * "Set up auto-renew" without paying now: link a card (ABA's card page) or an ABA account (ABA's
+ * QR / ABA Mobile). Refused while auto-renew is on (turn it off first).
+ */
+const linkSchema = z.object({ method: z.enum(['linkCard', 'linkAccount']) })
+
+export async function linkAutoRenew(input: unknown): Promise<
+     | { ok: true; method: 'linkCard'; web: AbaWebCheckout | null; fake: boolean }
+     | {
+            ok: true
+            method: 'linkAccount'
+            qrSvg: string
+            deeplink: string
+            expiresAt: string
+            fake: boolean
+       }
+     | Fail
+> {
+     const ctx = await owner()
+     if (!ctx) return { ok: false, error: 'forbidden' }
+     const parsed = linkSchema.safeParse(input)
+     if (!parsed.success) return { ok: false, error: 'generic' }
+     const row = await autopayOf(ctx.payload, ctx.organization.id)
+     if (row?.status === 'active') return { ok: false, error: 'autoRenewOn' }
+     try {
+          const started = await startAutoRenewLink(
+               ctx.payload,
+               ctx.organization,
+               parsed.data.method,
+          )
+          if (!started.ok) return { ok: false, error: started.error }
+          const fake = abaFakeMode()
+          if (started.method === 'linkCard') return { ...started, fake }
+          return {
+               ok: true,
+               method: 'linkAccount',
+               qrSvg: started.qrString ? await khqrSvg(started.qrString) : '',
+               deeplink: started.deeplink,
+               expiresAt: started.expiresAt,
+               fake,
+          }
+     } catch (error) {
+          ctx.payload.logger.error({
+               err: error,
+               msg: 'Plan & billing: link for auto-renew failed',
+          })
+          return { ok: false, error: 'abaFailed' }
+     }
+}
+
+/**
+ * The page waiting for a link asks every few seconds: saved yet? ABA's callback usually answers
+ * first; else ABA is asked (Get token details).
+ */
+export async function checkAutoRenewLink(): Promise<
+     { ok: true; status: 'pending' | 'active' | 'none' } | Fail
+> {
+     const ctx = await owner()
+     if (!ctx) return { ok: false, error: 'forbidden' }
+     let row = await autopayOf(ctx.payload, ctx.organization.id)
+     if (row?.status === 'pending') {
+          await fetchLinkedToken(ctx.payload, row)
+          row = await autopayOf(ctx.payload, ctx.organization.id)
+     }
+     const status =
+          row?.status === 'active' ? 'active' : row?.status === 'pending' ? 'pending' : 'none'
+     if (status === 'active') refresh()
+     return { ok: true, status }
+}
+
+/**
+ * Local testing only (ABA_FAKE=1): the pretend card page / ABA Mobile answers for ABA — approved
+ * saves a test token (the card's type + last 4, or an ABA account), declined drops the link
+ */
+export async function simulateAutoRenewLink(
+     outcome: 'approved' | 'declined',
+     testCard?: unknown,
+): Promise<{ ok: true; status: 'pending' | 'active' | 'none' } | Fail> {
+     if (!abaFakeMode()) return { ok: false, error: 'generic' }
+     const ctx = await owner()
+     if (!ctx) return { ok: false, error: 'forbidden' }
+     const row = await autopayOf(ctx.payload, ctx.organization.id)
+     if (row?.status !== 'pending' || row.method === 'subscription')
+          return { ok: false, error: 'generic' }
+     if (outcome === 'declined') {
+          await stopAutopay(ctx.payload, row, 'off', 'declined')
+          return { ok: true, status: 'none' }
+     }
+     const account = row.method === 'linkAccount' ? { type: 'ABA ACCOUNT', last4: '2222' } : {}
+     await saveCardToken(ctx.payload, {
+          ...fakeToken(row.customerId),
+          ...account,
+          ...(testCardSchema.safeParse(testCard).data ?? {}),
+     })
+     return checkAutoRenewLink()
 }
