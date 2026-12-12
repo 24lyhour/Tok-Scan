@@ -1,0 +1,127 @@
+import type { Payload } from 'payload'
+
+import { getTranslations } from '@/i18n/server'
+import { PLAN_NAMES } from '@/modules/core'
+import type { Organization } from '@/payload-types'
+import { APP_ROUTES } from '@/shared/config/app-routes'
+import { formatDate, formatMoney, interpolate, plural } from '@/shared/i18n/format'
+
+import { daysUntil, isStale, planNotice, priceOf } from '../logic/billing'
+import { openInvoiceOf, subscriptionOf } from '../server/invoices'
+import { PlanBanner } from './plan-banner'
+
+/**
+ * The dashboard's plan notice (owner / admin only — the caller checks): shown ONLY when the plan
+ * needs them — an invoice waiting for payment, the trial's last week or its end, a paid plan
+ * ending within two weeks or ended — with the details (plan, period, date, days left, amount)
+ * and a button to Plan & billing. Otherwise nothing: the dashboard stays for the day's service.
+ */
+export async function PlanNotice({
+     payload,
+     organization,
+}: {
+     payload: Payload
+     organization: Organization
+}) {
+     const now = new Date()
+     const [open, booked] = await Promise.all([
+          payload.find({
+               collection: 'plan-invoices',
+               where: { tenant: { equals: organization.id }, status: { equals: 'unpaid' } },
+               sort: '-createdAt',
+               limit: 1,
+               depth: 0,
+               overrideAccess: true,
+          }),
+          payload.count({
+               collection: 'plan-invoices',
+               where: {
+                    tenant: { equals: organization.id },
+                    status: { equals: 'paid' },
+                    applied: { equals: false },
+               },
+               overrideAccess: true,
+          }),
+     ])
+     const current = subscriptionOf(organization)
+     // One that no longer fits the plan is voided by Plan & billing / the daily job: not shown
+     const invoice = open.docs.find((i) => !isStale(openInvoiceOf(i), current, now)) ?? null
+     const trialEndsAt = organization.trialEndsAt ? new Date(organization.trialEndsAt) : null
+     const kind = planNotice(
+          current,
+          trialEndsAt,
+          { open: invoice !== null, booked: booked.totalDocs > 0 },
+          now,
+     )
+     if (!kind) return null
+
+     const { m, locale } = await getTranslations('subscriptions')
+     const landing = (await getTranslations('landing', locale)).m.pricing
+     const copy = m.notice
+     const date = (value: Date | string) => formatDate(value, locale)
+     const money = (n: number) => formatMoney(n, 'USD', { cents: !Number.isInteger(n) })
+     const periodName = (period: 'month' | 'year' | null | undefined) =>
+          period === 'year' ? landing.yearly : landing.monthly
+     const planName = current.plan === 'trial' ? m.current.trial : PLAN_NAMES[current.plan]
+     const days = (until: Date) => plural(locale, daysUntil(until, now), m.days)
+     const billing = APP_ROUTES.settingsBilling
+     const plans = `${billing}#plans`
+
+     if (kind === 'invoice' && invoice) {
+          const amount = money(invoice.amount)
+          return (
+               <PlanBanner
+                    testId="plan-notice"
+                    warn={false}
+                    text={interpolate(copy.invoice, {
+                         number: invoice.number,
+                         plan: PLAN_NAMES[invoice.plan],
+                         period: periodName(invoice.period),
+                         amount,
+                    })}
+                    action={{ label: interpolate(copy.pay, { amount }), href: billing }}
+               />
+          )
+     }
+     if (kind === 'trialSoon' && trialEndsAt) {
+          return (
+               <PlanBanner
+                    testId="plan-notice"
+                    warn={false}
+                    text={interpolate(copy.trialSoon, {
+                         date: date(trialEndsAt),
+                         days: days(trialEndsAt),
+                    })}
+                    action={{ label: m.banner.choose, href: plans }}
+               />
+          )
+     }
+     if (kind === 'trialEnded') {
+          return (
+               <PlanBanner
+                    testId="plan-notice"
+                    warn
+                    text={interpolate(copy.trialEnded, {
+                         date: trialEndsAt ? date(trialEndsAt) : '',
+                    })}
+                    action={{ label: m.banner.choose, href: plans }}
+               />
+          )
+     }
+     if (current.plan === 'trial' || current.plan === 'chain' || !current.paidUntil) return null
+     const details = {
+          plan: planName,
+          period: periodName(current.period),
+          price: current.period ? money(priceOf(current.plan, current.period)) : '',
+          date: date(current.paidUntil),
+          days: days(current.paidUntil),
+     }
+     return (
+          <PlanBanner
+               testId="plan-notice"
+               warn={kind === 'overdue'}
+               text={interpolate(kind === 'overdue' ? copy.overdue : copy.renewSoon, details)}
+               action={{ label: interpolate(m.banner.renew, { plan: planName }), href: plans }}
+          />
+     )
+}

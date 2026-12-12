@@ -174,7 +174,7 @@ export const console = {
           trialHint: 'Extend it to give the restaurant more time. Leave empty for no end date.',
           plan: 'Plan',
           planHint:
-               'Sets the limits and unlocks menu designs (Growth and up: all 6). Until online billing exists, tok-scan sets it here.',
+               'Sets the limits and unlocks menu designs (Growth and up: all 6). Restaurants choose and pay Starter–Premium in Plan & billing; set it here for Chain or a special arrangement.',
           owner: 'Owner',
           ownerName: 'Full name',
           ownerEmail: 'Login email',

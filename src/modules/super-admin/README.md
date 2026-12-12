@@ -8,9 +8,9 @@ record; its home links to the console. Later: audit log, plans & subscriptions, 
 | What                      | Where                                                                                                                                                       |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Who can open them         | super-admins only — `/console` checks `getConsoleContext()`, `/admin` checks `Users.access.admin`                                                           |
-| Console home              | `console/overview/` — Overview (`/console`): KPI cards, GMV per day, needs attention (approvals, trials ending), top restaurants, plans, sign-ups            |
+| Console home              | `console/overview/` — Overview (`/console`): KPI cards, GMV per day, needs attention (approvals, trials ending), top restaurants, plans, sign-ups           |
 | Console pages             | `console/organizations/` — Organizations + Approvals (same view, Approvals = pending only), URL holds the filters                                           |
-| Platform numbers          | `console/server/platform.ts` — KPIs + GMV (paid on bills − refunds, summed in SQL per restaurant per day) · pure maths in `console/logic/overview.ts`     |
+| Platform numbers          | `console/server/platform.ts` — KPIs + GMV (paid on bills − refunds, summed in SQL per restaurant per day) · pure maths in `console/logic/overview.ts`       |
 | Approve / suspend         | `console/organizations/actions.ts` — allowed changes in `query.ts` (`STATUS_ACTIONS`); who/when recorded by hook                                            |
 | Menu                      | `console/shell/nav.ts` — items without `href` show "Soon"                                                                                                   |
 | Texts                     | `console/content/` (en · km · zh, `console` namespace) · `admin/translations.ts` (Payload admin, en · zh)                                                   |

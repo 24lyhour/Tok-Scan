@@ -51,6 +51,8 @@ export const workspace: WorkspaceContent = {
           outlets: 'សាខា {used}/{max}',
           ends: 'បញ្ចប់ {date}',
           choose: 'ជ្រើសរើសគម្រោង',
+          paidUntil: 'បានបង់រហូតដល់ {date}',
+          manage: 'គម្រោង និងការបង់ប្រាក់',
      },
      topbar: {
           today: 'ថ្ងៃនេះ {date}',

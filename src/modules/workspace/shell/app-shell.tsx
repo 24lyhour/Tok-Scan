@@ -1,10 +1,12 @@
 import { Repeat, Sparkles, Store } from 'lucide-react'
+import Link from 'next/link'
 import type { ReactNode } from 'react'
 
 import { TranslationsProvider } from '@/i18n/provider'
 import { getTranslations } from '@/i18n/server'
 import { AssistantWidget } from '@/modules/agents'
 import { PLAN_NAMES } from '@/modules/core'
+import { MANAGER_ROLES } from '@/modules/core/payload'
 import { usesKitchen } from '@/modules/ordering/rules'
 import { switchStaff } from '@/modules/staff'
 import { authRoutes, LogoutButton } from '@/modules/tenancy'
@@ -36,6 +38,8 @@ export async function AppShell({ children }: { children: ReactNode }) {
 
      // "Free trial" on the trial; the plan's product name once tok-scan sets a paid plan
      const planLabel = plan.tier === 'trial' ? m.plan.trial : PLAN_NAMES[plan.tier]
+     // Plan & billing is for the owner / admins in their own browser (never a staff device)
+     const canManagePlan = !ctx.staffMode && MANAGER_ROLES.includes(ctx.role)
      const access = { can: ctx.can, staffMode: ctx.staffMode }
      // A counter-service branch (Kitchen display off) has no kitchen screen to open
      const hidden = usesKitchen(ctx.outlet) ? [] : (['kitchen'] as const)
@@ -116,8 +120,11 @@ export async function AppShell({ children }: { children: ReactNode }) {
 
      const footer = (
           <>
-               {/* Plan card */}
-               <div className="rounded-xl border border-saffron-500/40 bg-saffron-500/10 px-3 py-2.5 text-xs">
+               {/* Plan card — owners / admins open Plan & billing from it */}
+               <PlanCardFrame
+                    href={canManagePlan ? APP_ROUTES.settingsBilling : null}
+                    label={m.plan.manage}
+               >
                     <p className="flex items-center justify-between gap-2">
                          <span className="flex items-center gap-1 font-semibold text-saffron-300">
                               <Sparkles aria-hidden className="size-3.5" />
@@ -137,16 +144,24 @@ export async function AppShell({ children }: { children: ReactNode }) {
                               {interpolate(m.plan.ends, {
                                    date: formatDate(organization.trialEndsAt, locale),
                               })}
-                              {' · '}
-                              <span
-                                   className="underline decoration-white/30"
-                                   title={common.states.soon}
-                              >
-                                   {m.plan.choose}
-                              </span>
+                              {canManagePlan && (
+                                   <>
+                                        {' · '}
+                                        <span className="font-semibold text-white underline decoration-white/30">
+                                             {m.plan.choose}
+                                        </span>
+                                   </>
+                              )}
                          </p>
                     )}
-               </div>
+                    {plan.tier !== 'trial' && organization.paidUntil && (
+                         <p className="mt-1 text-white/60">
+                              {interpolate(m.plan.paidUntil, {
+                                   date: formatDate(organization.paidUntil, locale),
+                              })}
+                         </p>
+                    )}
+               </PlanCardFrame>
                {/* User */}
                <div className="flex items-center gap-2.5 border-t border-white/10 px-1 pt-3">
                     <span
@@ -201,6 +216,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
                                    date: formatDate(new Date(), locale),
                               })}
                               planBadge={planLabel}
+                              planHref={canManagePlan ? APP_ROUTES.settingsBilling : undefined}
                          />
                     }
                >
@@ -215,5 +231,31 @@ export async function AppShell({ children }: { children: ReactNode }) {
                     />
                </HideOn>
           </TranslationsProvider>
+     )
+}
+
+const PLAN_CARD =
+     'block rounded-xl border border-saffron-500/40 bg-saffron-500/10 px-3 py-2.5 text-xs'
+
+/** The sidebar's plan card: a link to Plan & billing for owners / admins, plain for the others */
+function PlanCardFrame({
+     href,
+     label,
+     children,
+}: {
+     href: string | null
+     label: string
+     children: ReactNode
+}) {
+     if (!href) return <div className={PLAN_CARD}>{children}</div>
+     return (
+          <Link
+               href={href}
+               title={label}
+               data-testid="sidebar-plan"
+               className={`${PLAN_CARD} transition-colors duration-120 hover:bg-saffron-500/20`}
+          >
+               {children}
+          </Link>
      )
 }

@@ -1,6 +1,7 @@
 import { Clock, Eye, Pencil, X } from 'lucide-react'
 import Link from 'next/link'
 
+import { OrgBilling } from '@/modules/subscriptions'
 import { OrgAvatar } from '@/shared/components/ui/org-avatar'
 import { CONSOLE_ROUTES } from '@/shared/config/app-routes'
 import { formatDate, formatTime, interpolate, localizeDigits } from '@/shared/i18n/format'
@@ -116,7 +117,11 @@ export function OrgDetail({
                     ))}
                </dl>
 
-               <p className="mx-4 mb-4 flex gap-2 rounded-xl bg-paper p-3 text-xs text-ink-2">
+               <div className="border-t border-line">
+                    <OrgBilling organizationId={org.id} />
+               </div>
+
+               <p className="mx-4 my-4 flex gap-2 rounded-xl bg-paper p-3 text-xs text-ink-2">
                     <Eye aria-hidden className="mt-0.5 size-3.5 shrink-0" />
                     {copy.viewAsNote}
                </p>

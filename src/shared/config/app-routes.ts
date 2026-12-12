@@ -104,6 +104,8 @@ export const APP_ROUTES = {
      stockGroups: '/inventory/groups',
      /** Stock locations (inventory module) */
      stockLocations: '/inventory/locations',
+     /** Plan & billing (subscriptions module, guide p.26): the restaurant's tok-scan plan */
+     settingsBilling: '/settings/billing',
 } as const
 
 /** tok-scan super-admin console (guide p.27) — route `src/app/(frontend)/console`. */

@@ -1,0 +1,429 @@
+'use client'
+
+import { Check, Sparkles } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { useState, useTransition } from 'react'
+
+import { useTranslations } from '@/i18n/client'
+import type { SubscriptionsContent } from '@/i18n/messages'
+import type { LimitedResource, PlanPeriod, PlanTier } from '@/modules/core'
+import { ModalBody, ModalFooter, TokScanModal } from '@/shared/components/tok-scan-modal'
+import { toast } from '@/shared/components/toast'
+import { SUPPORT } from '@/shared/config/contact'
+import { formatDate, formatMoney, interpolate, plural } from '@/shared/i18n/format'
+import type { Locale } from '@/shared/i18n/locales'
+import { cn } from '@/shared/lib/utils'
+
+import type { PlanInvoiceKind, SelfServePlan } from '../../collections/plan-invoices/constants'
+import { priceOf } from '../../logic/billing'
+import { choosePlan } from '../actions'
+import { BTN_GHOST, BTN_PRIMARY } from './ui'
+
+/** One plan × period, as the server priced it (dates as ISO text) */
+export type PlanChoiceView = {
+     plan: SelfServePlan
+     period: PlanPeriod
+     quote: {
+          kind: PlanInvoiceKind
+          amount: number
+          listPrice: number
+          credit: number
+          periodStart: string
+          periodEnd: string
+     }
+     over: { resource: LimitedResource; used: number; limit: number }[]
+}
+
+/** The landing page's pricing texts this picker reuses (one copy of every plan text) */
+export type PricingTexts = {
+     billingPeriod: string
+     monthly: string
+     yearly: string
+     yearlyNote: string
+     perMonth: string
+     custom: string
+     /** Per plan: limits line (filled in) and features */
+     plans: Record<
+          'starter' | 'growth' | 'premium' | 'chain',
+          { limits: string; features: string[]; cta: string }
+     >
+     names: Record<'starter' | 'growth' | 'premium' | 'chain', string>
+}
+
+const DAY = 24 * 60 * 60 * 1000
+
+/**
+ * The plan cards (guide p.26) with Monthly / Yearly: each card's button says what choosing it does
+ * (Choose, Upgrade, Switch, Renew, or Current plan); a plan smaller than what the restaurant uses
+ * is greyed out. Choosing opens a confirmation with the price and when it starts, then creates
+ * the invoice (the page then shows it, ready to pay). Chain: talk to sales.
+ */
+export function PlanPicker({
+     choices,
+     current,
+     pricing,
+     locale,
+     locked,
+}: {
+     choices: PlanChoiceView[]
+     current: { plan: PlanTier; period: PlanPeriod | null; active: boolean; renewDue: boolean }
+     pricing: PricingTexts
+     locale: Locale
+     /** A paid change is booked: nothing can be chosen until it starts */
+     locked: boolean
+}) {
+     const { m } = useTranslations('subscriptions')
+     const [period, setPeriod] = useState<PlanPeriod>(current.period ?? 'month')
+     const [picked, setPicked] = useState<PlanChoiceView | null>(null)
+     const money = (n: number) => formatMoney(n, 'USD', { cents: !Number.isInteger(n) })
+
+     const isCurrent = (c: PlanChoiceView) =>
+          current.active && c.plan === current.plan && c.period === current.period
+
+     const buttonLabel = (c: PlanChoiceView) => {
+          if (isCurrent(c)) return current.renewDue ? m.plans.renew : m.plans.current
+          return {
+               new: m.plans.choose,
+               renewal: m.plans.renew,
+               upgrade: m.plans.upgrade,
+               scheduled: m.plans.switch,
+          }[c.quote.kind]
+     }
+
+     return (
+          <section aria-labelledby="plans-title" id="plans" className="scroll-mt-24 space-y-4">
+               <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h3 id="plans-title" className="text-base font-semibold text-ink">
+                         {m.plans.title}
+                    </h3>
+                    <div
+                         role="radiogroup"
+                         aria-label={pricing.billingPeriod}
+                         className="inline-flex rounded-xl border border-line bg-white p-1"
+                    >
+                         {(['month', 'year'] as const).map((p) => (
+                              <button
+                                   key={p}
+                                   type="button"
+                                   role="radio"
+                                   aria-checked={period === p}
+                                   onClick={() => setPeriod(p)}
+                                   className={cn(
+                                        'flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold',
+                                        period === p
+                                             ? 'bg-brand-700 text-white'
+                                             : 'text-ink-2 hover:bg-paper',
+                                   )}
+                              >
+                                   {p === 'month' ? pricing.monthly : pricing.yearly}
+                                   {p === 'year' && (
+                                        <span
+                                             className={cn(
+                                                  'rounded-full px-1.5 py-0.5 text-[11px]',
+                                                  period === p
+                                                       ? 'bg-white/15 text-white'
+                                                       : 'bg-saffron-100 text-ink',
+                                             )}
+                                        >
+                                             {pricing.yearlyNote}
+                                        </span>
+                                   )}
+                              </button>
+                         ))}
+                    </div>
+               </div>
+
+               <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    {choices
+                         .filter((c) => c.period === period)
+                         .map((c) => {
+                              const mine = isCurrent(c)
+                              const tooBig = c.over.length > 0
+                              const disabled = locked || tooBig || (mine && !current.renewDue)
+                              return (
+                                   <li
+                                        key={c.plan}
+                                        aria-current={mine || undefined}
+                                        className={cn(
+                                             'relative flex flex-col rounded-2xl border bg-white p-5',
+                                             mine
+                                                  ? 'border-saffron-500 ring-1 ring-saffron-500'
+                                                  : 'border-line',
+                                        )}
+                                   >
+                                        {mine && (
+                                             <span className="absolute -top-2.5 left-4 inline-flex items-center gap-1 rounded-md bg-saffron-500 px-2 py-0.5 text-[11px] font-bold text-ink uppercase">
+                                                  <Sparkles aria-hidden className="size-3" />
+                                                  {m.plans.current}
+                                             </span>
+                                        )}
+                                        <div className="flex items-baseline justify-between gap-2">
+                                             <h4 className="text-base font-bold text-ink">
+                                                  {pricing.names[c.plan]}
+                                             </h4>
+                                             <PlanPrice
+                                                  plan={c.plan}
+                                                  period={c.period}
+                                                  pricing={pricing}
+                                                  m={m}
+                                                  money={money}
+                                             />
+                                        </div>
+                                        <p className="mt-1 text-xs text-ink-3">
+                                             {pricing.plans[c.plan].limits}
+                                        </p>
+                                        <ul className="mt-4 flex-1 space-y-1.5 text-sm text-ink-2">
+                                             {pricing.plans[c.plan].features.map((f) => (
+                                                  <li key={f} className="flex gap-2">
+                                                       <Check
+                                                            aria-hidden
+                                                            className="mt-0.5 size-4 shrink-0 text-success"
+                                                       />
+                                                       {f}
+                                                  </li>
+                                             ))}
+                                        </ul>
+                                        {tooBig && (
+                                             <p className="mt-3 text-xs font-medium text-error">
+                                                  {m.plans.tooBig}
+                                             </p>
+                                        )}
+                                        <button
+                                             type="button"
+                                             disabled={disabled}
+                                             onClick={() => setPicked(c)}
+                                             aria-label={`${buttonLabel(c)} · ${pricing.names[c.plan]}`}
+                                             className={cn(
+                                                  'mt-4',
+                                                  mine || c.quote.kind === 'scheduled'
+                                                       ? BTN_GHOST
+                                                       : BTN_PRIMARY,
+                                                  'w-full',
+                                             )}
+                                        >
+                                             {buttonLabel(c)}
+                                        </button>
+                                   </li>
+                              )
+                         })}
+                    {/* Chain: a contract with the tok-scan team */}
+                    <li className="flex flex-col rounded-2xl border border-line bg-white p-5">
+                         <div className="flex items-baseline justify-between gap-2">
+                              <h4 className="text-base font-bold text-ink">
+                                   {pricing.names.chain}
+                              </h4>
+                              <span className="text-xl font-bold text-ink">{pricing.custom}</span>
+                         </div>
+                         <p className="mt-1 text-xs text-ink-3">{pricing.plans.chain.limits}</p>
+                         <ul className="mt-4 flex-1 space-y-1.5 text-sm text-ink-2">
+                              {pricing.plans.chain.features.map((f) => (
+                                   <li key={f} className="flex gap-2">
+                                        <Check
+                                             aria-hidden
+                                             className="mt-0.5 size-4 shrink-0 text-success"
+                                        />
+                                        {f}
+                                   </li>
+                              ))}
+                         </ul>
+                         <a
+                              href={SUPPORT.telegram}
+                              target="_blank"
+                              rel="noreferrer"
+                              className={cn('mt-4 w-full', BTN_PRIMARY)}
+                         >
+                              {pricing.plans.chain.cta}
+                         </a>
+                    </li>
+               </ul>
+               <p className="text-xs text-ink-3">{m.plans.note}</p>
+
+               {picked && (
+                    <ConfirmPlan
+                         choice={picked}
+                         name={pricing.names[picked.plan]}
+                         periodName={picked.period === 'year' ? pricing.yearly : pricing.monthly}
+                         currentName={
+                              current.plan === 'trial'
+                                   ? m.current.trial
+                                   : pricing.names[current.plan as keyof PricingTexts['names']]
+                         }
+                         locale={locale}
+                         money={money}
+                         onClose={() => setPicked(null)}
+                    />
+               )}
+          </section>
+     )
+}
+
+/** The plan's list price for the period (yearly: also per month); an upgrade's part-price is in the confirmation */
+function PlanPrice({
+     plan,
+     period,
+     pricing,
+     m,
+     money,
+}: {
+     plan: SelfServePlan
+     period: PlanPeriod
+     pricing: PricingTexts
+     m: SubscriptionsContent
+     money: (n: number) => string
+}) {
+     const price = priceOf(plan, period)
+     return (
+          <span className="text-right">
+               <span className="text-xl font-bold text-ink">{money(price)}</span>
+               <span className="text-xs text-ink-3">
+                    {' '}
+                    {period === 'year' ? m.plans.perYear : pricing.perMonth}
+               </span>
+               {period === 'year' && (
+                    <span className="block text-[11px] text-ink-3">
+                         {interpolate(m.plans.monthlyEquivalent, {
+                              amount: money(Math.round((price / 12) * 100) / 100),
+                         })}
+                    </span>
+               )}
+          </span>
+     )
+}
+
+function ConfirmPlan({
+     choice,
+     name,
+     periodName,
+     currentName,
+     locale,
+     money,
+     onClose,
+}: {
+     choice: PlanChoiceView
+     name: string
+     /** "Monthly" / "Yearly" */
+     periodName: string
+     currentName: string
+     locale: Locale
+     money: (n: number) => string
+     onClose: () => void
+}) {
+     const { m } = useTranslations('subscriptions')
+     const copy = m.confirm
+     const router = useRouter()
+     const [pending, start] = useTransition()
+     const [over, setOver] = useState(choice.over)
+     const q = choice.quote
+     const per = m.periods.per[choice.period]
+     const date = (iso: string) => formatDate(iso, locale)
+     // An upgrade starts when the quote was made (the server's now): the days left until it renews
+     const days = Math.max(
+          1,
+          Math.ceil((new Date(q.periodEnd).getTime() - new Date(q.periodStart).getTime()) / DAY),
+     )
+     const explain = interpolate(copy[q.kind], {
+          plan: name,
+          per,
+          start: date(q.periodStart),
+          end: date(q.periodEnd),
+          days: plural(locale, days, m.days),
+     })
+
+     const create = () =>
+          start(async () => {
+               const result = await choosePlan({ plan: choice.plan, period: choice.period })
+               if (result.ok) {
+                    onClose()
+                    router.refresh()
+                    // The invoice appears on top, ready to pay
+                    window.scrollTo({ top: 0, behavior: 'smooth' })
+                    return
+               }
+               if (result.error === 'overLimit' && result.over) setOver(result.over)
+               else toast.error(m.errors[result.error])
+          })
+
+     return (
+          <TokScanModal
+               isOpen
+               onOpenChange={(open) => !open && onClose()}
+               title={interpolate(copy.title, { plan: name, period: periodName })}
+               size="md"
+          >
+               {(close) => (
+                    <>
+                         <ModalBody className="space-y-4">
+                              {over.length > 0 ? (
+                                   <div className="space-y-2 rounded-xl bg-error/5 px-4 py-3 text-sm text-ink">
+                                        <p className="font-semibold text-error">{copy.overTitle}</p>
+                                        <ul className="list-disc space-y-1 pl-5">
+                                             {over.map((o) => (
+                                                  <li key={o.resource}>
+                                                       {interpolate(copy.over[o.resource], {
+                                                            used: o.used,
+                                                            limit: o.limit,
+                                                       })}
+                                                  </li>
+                                             ))}
+                                        </ul>
+                                        <p className="text-ink-2">{copy.overHint}</p>
+                                   </div>
+                              ) : (
+                                   <>
+                                        <p className="text-sm text-ink-2">{explain}</p>
+                                        <dl className="space-y-2 rounded-xl bg-paper px-4 py-3 text-sm">
+                                             <div className="flex justify-between gap-3">
+                                                  <dt className="text-ink-2">
+                                                       {q.kind === 'upgrade'
+                                                            ? interpolate(copy.upgradePrice, {
+                                                                   plan: name,
+                                                              })
+                                                            : copy.price}
+                                                  </dt>
+                                                  <dd className="tabular text-ink">
+                                                       {money(q.listPrice)}
+                                                  </dd>
+                                             </div>
+                                             {q.credit > 0 && (
+                                                  <div className="flex justify-between gap-3">
+                                                       <dt className="text-ink-2">
+                                                            {copy.credit} ({currentName})
+                                                       </dt>
+                                                       <dd className="tabular text-success">
+                                                            −{money(q.credit)}
+                                                       </dd>
+                                                  </div>
+                                             )}
+                                             <div className="flex justify-between gap-3 border-t border-line pt-2 font-semibold">
+                                                  <dt className="text-ink">{copy.total}</dt>
+                                                  <dd
+                                                       className="tabular text-ink"
+                                                       data-testid="plan-total"
+                                                  >
+                                                       {money(q.amount)}
+                                                  </dd>
+                                             </div>
+                                        </dl>
+                                   </>
+                              )}
+                         </ModalBody>
+                         <ModalFooter>
+                              <button type="button" onClick={close} className={BTN_GHOST}>
+                                   {copy.cancel}
+                              </button>
+                              {over.length === 0 && (
+                                   <button
+                                        type="button"
+                                        onClick={create}
+                                        disabled={pending}
+                                        className={BTN_PRIMARY}
+                                   >
+                                        {pending ? copy.creating : copy.create}
+                                   </button>
+                              )}
+                         </ModalFooter>
+                    </>
+               )}
+          </TokScanModal>
+     )
+}

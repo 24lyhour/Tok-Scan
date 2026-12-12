@@ -50,6 +50,8 @@ export const workspace: WorkspaceContent = {
           outlets: '{used}/{max} 家门店',
           ends: '{date} 结束',
           choose: '选择套餐',
+          paidUntil: '已付至 {date}',
+          manage: '套餐与账单',
      },
      topbar: {
           today: '今天，{date}',

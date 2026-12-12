@@ -13,8 +13,10 @@ import Link from 'next/link'
 import type { ReactNode } from 'react'
 
 import { getTranslations } from '@/i18n/server'
+import { MANAGER_ROLES } from '@/modules/core/payload'
 import { LATE_AFTER_MINUTES } from '@/modules/ordering/rules'
 import { loadDashboard, type BestSeller } from '@/modules/reports'
+import { PlanNotice } from '@/modules/subscriptions'
 import { TableStatusGrid } from '@/modules/tables/rules'
 import { ChecklistCard } from '@/modules/tenancy'
 import { LiveRefresh } from '@/shared/components/live-refresh'
@@ -33,7 +35,7 @@ type KpiId = 'revenue' | 'orders' | 'pending' | 'completed' | 'customers' | 'avg
 
 /**
  * Dashboard → Overview (guide p.8): the "Get <restaurant> live" checklist until setup is finished
- * (p.22), today's numbers (from the reports module), best sellers, and the outlet's tables live.
+ * (p.22), the plan notice when the plan needs the owner (subscriptions), today's numbers (from the reports module), best sellers, and the outlet's tables live.
  * Re-read every 30 s. The app layout (AppShell) adds the sidebar and top bar. Built from shared
  * pieces: ChecklistCard · StatCard · Card · TableStatusGrid · Note.
  */
@@ -139,6 +141,10 @@ export async function DashboardPage() {
                {/* Numbers, not tasks: every 30 s is fresh enough and spares the database */}
                <LiveRefresh seconds={30} />
                <DashboardTabs active="overview" />
+               {/* Only when the plan needs the owner: trial ending, plan ending, invoice to pay */}
+               {!ctx.staffMode && MANAGER_ROLES.includes(ctx.role) && (
+                    <PlanNotice payload={ctx.payload} organization={ctx.organization} />
+               )}
                {!setupDone && (
                     <section className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
                          <ChecklistCard

@@ -16,6 +16,7 @@ export const settings = {
           shifts: 'Shifts',
           payments: 'Payments',
           rates: 'Rates & taxes',
+          billing: 'Plan & billing',
      },
      preview: 'See it on your menu',
      save: 'Save changes',

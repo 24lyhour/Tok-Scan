@@ -28,6 +28,7 @@ import { staffCollections, staffTenantScoped } from './staff/payload'
 import { billingCollections, billingTenantScoped } from './billing/payload'
 import { paymentMethodsCollections, paymentMethodsTenantScoped } from './payment-methods/payload'
 import { inventoryCollections, inventoryTenantScoped } from './inventory/payload'
+import { subscriptionsCollections, subscriptionsTenantScoped } from './subscriptions/payload'
 
 export const collections: CollectionConfig[] = [
      ...superAdminCollections,
@@ -39,6 +40,7 @@ export const collections: CollectionConfig[] = [
      ...billingCollections,
      ...paymentMethodsCollections,
      ...inventoryCollections,
+     ...subscriptionsCollections,
      ...coreCollections,
 ]
 
@@ -52,6 +54,7 @@ const tenantScoped = {
      ...billingTenantScoped,
      ...paymentMethodsTenantScoped,
      ...inventoryTenantScoped,
+     ...subscriptionsTenantScoped,
      ...coreTenantScoped,
 }
 

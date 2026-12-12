@@ -61,4 +61,5 @@ export type {
      InventoryContent,
      InventoryStockItemsContent,
      InventoryStockLocationsContent,
+     SubscriptionsContent,
 } from './en'

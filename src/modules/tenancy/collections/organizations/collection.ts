@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
-import { PLAN_TIERS } from '@/modules/core'
+import { PLAN_PERIODS, PLAN_TIERS } from '@/modules/core'
 import { defaultLocale, localeCodes } from '@/shared/i18n/locales'
 import { guestPaymentsField, posPaymentsField } from '@/modules/payment-methods/payload'
 import { FREE_MENU_TEMPLATE, MENU_TEMPLATE_IDS } from '@/modules/templates/rules'
@@ -185,6 +185,23 @@ export const Organizations: CollectionConfig = {
                name: 'trialEndsAt',
                type: 'date',
                // Set by onboarding; only tok-scan staff may change it (owners can't extend their trial)
+               access: { update: superAdminOnly },
+               admin: { position: 'sidebar' },
+          },
+          {
+               // Settings → Plan & billing (subscriptions module): monthly or yearly, and the day the
+               // paid plan runs out. Written when a plan invoice is paid (server, full access) —
+               // never by the owner through the API.
+               name: 'planPeriod',
+               type: 'select',
+               options: [...PLAN_PERIODS],
+               access: { update: superAdminOnly },
+               admin: { position: 'sidebar' },
+          },
+          {
+               name: 'paidUntil',
+               type: 'date',
+               index: true,
                access: { update: superAdminOnly },
                admin: { position: 'sidebar' },
           },

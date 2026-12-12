@@ -53,6 +53,8 @@ export const workspace = {
           outlets: '{used}/{max} outlets',
           ends: 'Ends {date}',
           choose: 'Choose plan',
+          paidUntil: 'Paid until {date}',
+          manage: 'Plan & billing',
      },
      topbar: {
           today: 'Today, {date}',

@@ -25,6 +25,25 @@ export const PLAN_LIMITS: Record<PlanId, PlanLimits | null> = {
 }
 
 /**
+ * Monthly price in US dollars (design guide p.26 sample prices — confirm before launch). The ONE
+ * place prices live: the landing page and Settings → Plan & billing read them. null = Chain, a
+ * custom contract (talk to sales).
+ */
+export const PLAN_PRICES: Record<PlanId, number | null> = {
+     starter: 19,
+     growth: 49,
+     premium: 89,
+     chain: null,
+}
+
+/** Yearly = 10 months charged (2 months free) */
+export const YEARLY_MONTHS_CHARGED = 10
+
+/** How a paid plan is billed */
+export const PLAN_PERIODS = ['month', 'year'] as const
+export type PlanPeriod = (typeof PLAN_PERIODS)[number]
+
+/**
  * The 14-day free trial: enough to try QR ordering in one outlet (decided 2026-11-26 — replaces
  * "trial = Growth"). Upgrading lifts these limits.
  */

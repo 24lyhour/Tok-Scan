@@ -10,6 +10,7 @@ export const settings: SettingsContent = {
           shifts: '班次',
           payments: '支付',
           rates: '汇率与税费',
+          billing: '套餐与账单',
      },
      preview: '在菜单上查看',
      save: '保存更改',

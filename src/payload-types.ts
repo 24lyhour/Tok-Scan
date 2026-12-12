@@ -102,6 +102,7 @@ export interface Config {
     'stock-levels': StockLevel;
     'stock-receipts': StockReceipt;
     'stock-transfers': StockTransfer;
+    'plan-invoices': PlanInvoice;
     media: Media;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
@@ -144,6 +145,7 @@ export interface Config {
     'stock-levels': StockLevelsSelect<false> | StockLevelsSelect<true>;
     'stock-receipts': StockReceiptsSelect<false> | StockReceiptsSelect<true>;
     'stock-transfers': StockTransfersSelect<false> | StockTransfersSelect<true>;
+    'plan-invoices': PlanInvoicesSelect<false> | PlanInvoicesSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -353,6 +355,8 @@ export interface Organization {
   };
   plan?: ('trial' | 'starter' | 'growth' | 'premium' | 'chain') | null;
   trialEndsAt?: string | null;
+  planPeriod?: ('month' | 'year') | null;
+  paidUntil?: string | null;
   onboarding?: {
     step?: ('organization' | 'outlet' | 'tables' | 'done') | null;
     completedAt?: string | null;
@@ -1248,6 +1252,35 @@ export interface StockTransfer {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "plan-invoices".
+ */
+export interface PlanInvoice {
+  id: number;
+  tenant?: (number | null) | Organization;
+  number: string;
+  plan: 'starter' | 'growth' | 'premium';
+  period: 'month' | 'year';
+  kind: 'new' | 'renewal' | 'upgrade' | 'scheduled';
+  amount: number;
+  listPrice: number;
+  credit?: number | null;
+  periodStart: string;
+  periodEnd: string;
+  status: 'unpaid' | 'paid' | 'void';
+  paidAt?: string | null;
+  paidVia?: ('aba' | 'manual') | null;
+  reference?: string | null;
+  markedBy?: string | null;
+  applied?: boolean | null;
+  tranId?: string | null;
+  qrString?: string | null;
+  deeplink?: string | null;
+  payExpiresAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -1405,6 +1438,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'stock-transfers';
         value: number | StockTransfer;
+      } | null)
+    | ({
+        relationTo: 'plan-invoices';
+        value: number | PlanInvoice;
       } | null)
     | ({
         relationTo: 'media';
@@ -1592,6 +1629,8 @@ export interface OrganizationsSelect<T extends boolean = true> {
       };
   plan?: T;
   trialEndsAt?: T;
+  planPeriod?: T;
+  paidUntil?: T;
   onboarding?:
     | T
     | {
@@ -2383,6 +2422,34 @@ export interface StockTransfersSelect<T extends boolean = true> {
   receivedAt?: T;
   receivedBy?: T;
   receivedStaff?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "plan-invoices_select".
+ */
+export interface PlanInvoicesSelect<T extends boolean = true> {
+  tenant?: T;
+  number?: T;
+  plan?: T;
+  period?: T;
+  kind?: T;
+  amount?: T;
+  listPrice?: T;
+  credit?: T;
+  periodStart?: T;
+  periodEnd?: T;
+  status?: T;
+  paidAt?: T;
+  paidVia?: T;
+  reference?: T;
+  markedBy?: T;
+  applied?: T;
+  tranId?: T;
+  qrString?: T;
+  deeplink?: T;
+  payExpiresAt?: T;
   updatedAt?: T;
   createdAt?: T;
 }

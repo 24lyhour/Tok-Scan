@@ -15,6 +15,7 @@ export const settings: SettingsContent = {
           shifts: 'វេន',
           payments: 'ការទូទាត់',
           rates: 'អត្រា និងពន្ធ',
+          billing: 'គម្រោង និងការបង់ប្រាក់',
      },
      preview: 'មើលនៅលើម៉ឺនុយ',
      save: 'រក្សាទុកការផ្លាស់ប្ដូរ',

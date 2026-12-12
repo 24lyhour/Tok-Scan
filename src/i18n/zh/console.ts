@@ -157,7 +157,7 @@ export const console: ConsoleContent = {
           trialHint: '延长试用可给餐厅更多时间。留空表示没有结束日期。',
           plan: '套餐',
           planHint:
-               '决定各项限制并解锁菜单设计（Growth 及以上：全部 6 款）。在线计费上线前由 tok-scan 在此设置。',
+               '决定各项限制并解锁菜单设计（Growth 及以上：全部 6 款）。餐厅在「套餐与账单」中自行选择并支付 Starter–Premium；Chain 或特殊安排在此设置。',
           owner: '所有者',
           ownerName: '全名',
           ownerEmail: '登录邮箱',

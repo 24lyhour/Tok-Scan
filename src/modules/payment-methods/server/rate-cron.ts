@@ -1,19 +1,10 @@
-import { timingSafeEqual } from 'node:crypto'
-
 import config from '@payload-config'
 import { getPayload } from 'payload'
 
+import { fromCron } from '@/shared/lib/cron-auth'
+
 import { refreshAutoRates } from './market-rate'
 import { syncAllRates } from './rates'
-
-/** Is this the request Vercel Cron sends? (`Authorization: Bearer $CRON_SECRET`) */
-function fromCron(request: Request): boolean {
-     const secret = process.env.CRON_SECRET
-     if (!secret) return false
-     const given = Buffer.from(request.headers.get('authorization') ?? '')
-     const wanted = Buffer.from(`Bearer ${secret}`)
-     return given.length === wanted.length && timingSafeEqual(given, wanted)
-}
 
 /**
  * GET /cron/exchange-rate — once a day, just after midnight in Phnom Penh (vercel.json → crons):
