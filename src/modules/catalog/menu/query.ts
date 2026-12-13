@@ -1,8 +1,17 @@
-/** The Menu page's filters live in the URL (?menu, ?category, ?tab, ?q) — parsed here, plain and testable. */
+/**
+ * The Menu page's filters live in the URL (?menu, ?category, ?tab, ?q, ?outlets=all) — parsed here,
+ * plain and testable. `everywhere`: every outlet's categories and dishes, not only this outlet's.
+ */
 export const MENU_TABS = ['all', 'active', 'soldOut', 'draft'] as const
 export type MenuTab = (typeof MENU_TABS)[number]
 
-export type MenuQuery = { menu: number | null; category: number | null; tab: MenuTab; q: string }
+export type MenuQuery = {
+     menu: number | null
+     category: number | null
+     tab: MenuTab
+     q: string
+     everywhere: boolean
+}
 
 const isMenuTab = (value: unknown): value is MenuTab => MENU_TABS.some((t) => t === value)
 
@@ -21,6 +30,7 @@ export function parseMenuQuery(params: Params): MenuQuery {
           category: positiveId(params.category),
           tab: isMenuTab(tab) ? tab : 'all',
           q: (first(params.q) ?? '').trim().slice(0, 80),
+          everywhere: first(params.outlets) === 'all',
      }
 }
 
@@ -32,6 +42,7 @@ export function menuHref(base: string, query: MenuQuery, change: Partial<MenuQue
      if (next.category) params.set('category', String(next.category))
      if (next.tab !== 'all') params.set('tab', next.tab)
      if (next.q) params.set('q', next.q)
+     if (next.everywhere) params.set('outlets', 'all')
      const search = params.toString()
      return search ? `${base}?${search}` : base
 }

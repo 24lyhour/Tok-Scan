@@ -19,9 +19,15 @@ export async function categoriesMetadata(): Promise<Metadata> {
 type SearchParams = Promise<Record<string, string | string[] | undefined>>
 
 export async function CategoriesPage({ searchParams }: { searchParams: SearchParams }) {
-     const { payload, organization, canEdit } = await getMenuContext()
+     const { payload, organization, outlet, canEdit } = await getMenuContext()
      const query = parseCategoriesQuery(await searchParams)
-     const { categories, menus } = await loadMenu(payload, organization, parseMenuQuery({}))
+     // Every outlet's categories, each with the outlets that have it (Available in)
+     const { categories, menus, branches } = await loadMenu(
+          payload,
+          organization,
+          parseMenuQuery({ outlets: 'all' }),
+          outlet.id,
+     )
      const { rows, counts } = filterCategories(categories, query)
      return (
           <TranslationsProvider namespaces={['catalog']}>
@@ -31,6 +37,8 @@ export async function CategoriesPage({ searchParams }: { searchParams: SearchPar
                     query={query}
                     base={APP_ROUTES.menuCategories}
                     menus={menus}
+                    outlets={branches}
+                    currentOutlet={outlet.id}
                     canEdit={canEdit}
                     productsBase={APP_ROUTES.menuProducts}
                />

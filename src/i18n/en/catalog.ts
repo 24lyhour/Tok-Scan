@@ -171,6 +171,9 @@ export const catalog = {
           menus: 'Show in menus',
           menusHint: 'Shown only in the ticked menus.',
           menusPick: 'Pick at least one menu — guests only see categories that are in a menu.',
+          outlets: 'Available in',
+          outletsHint:
+               'The outlets whose menu has this category. Its dishes show only where both are ticked.',
           save: 'Save',
           saving: 'Saving…',
      },
@@ -208,11 +211,12 @@ export const catalog = {
           draft: 'Hide from guests (draft)',
           draftHint: 'Finish it later; guests don’t see drafts.',
           branches: {
-               title: 'Prices per branch',
-               hint: 'Leave a price empty to use the menu price. “Sold out here” is for that branch only; Available above switches it off at every branch.',
+               title: 'Outlets & prices',
+               hint: 'Tick the outlets that sell this dish. Leave a price empty to use the menu price. “Sold out here” is for that outlet only; Available above switches it off everywhere.',
                priceFor: 'Price at {branch} (USD)',
                soldOut: 'Sold out here',
                menuPrice: 'Menu price {price}',
+               sellAt: 'Sell at {branch}',
           },
           options: {
                title: 'Options',
@@ -349,7 +353,18 @@ export const catalog = {
                descriptionEn: 'Steamed fish in coconut curry, in a banana leaf.',
           },
      },
+     /** Available in (decided 2026-12-13): this outlet's items, or every outlet's */
+     outletScope: {
+          label: 'Show',
+          here: 'This outlet · {outlet}',
+          all: 'All outlets',
+          notAt: 'Not at {outlet}',
+          column: 'Outlets',
+          none: 'No outlet',
+          every: 'Every outlet',
+     },
      errors: {
+          outletInvalid: 'Choose outlets of this restaurant.',
           required: 'This field is required.',
           tooLong: 'This is too long.',
           priceInvalid: 'Enter a price between $0 and $10,000.',

@@ -86,6 +86,8 @@ export async function MenuPreviewPage({ searchParams }: { searchParams: SearchPa
           payload,
           organization.id,
           menus.length > 0 ? shown.map((x) => x.id) : null,
+          // The outlet the owner works in: its dishes and prices
+          outlet.id,
      )
      const next = !chosen && now.next ? now.next : null
 

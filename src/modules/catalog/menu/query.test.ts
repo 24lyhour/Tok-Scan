@@ -9,12 +9,14 @@ describe('menu query', () => {
                category: 4,
                tab: 'soldOut',
                q: 'amok',
+               everywhere: false,
           })
           expect(parseMenuQuery({ category: 'x', tab: 'nope' })).toEqual({
                menu: null,
                category: null,
                tab: 'all',
                q: '',
+               everywhere: false,
           })
      })
 
@@ -31,5 +33,15 @@ describe('menu query', () => {
           expect(query.menu).toBe(2)
           expect(menuHref('/menu', query, { category: null })).toBe('/menu?menu=2')
           expect(menuHref('/menu', query, { menu: null, category: null })).toBe('/menu')
+     })
+
+     it('every outlet’s dishes (?outlets=all) — kept by the other links', () => {
+          const query = parseMenuQuery({ outlets: 'all', category: '4' })
+          expect(query.everywhere).toBe(true)
+          expect(menuHref('/menu', query, { tab: 'draft' })).toBe(
+               '/menu?category=4&tab=draft&outlets=all',
+          )
+          expect(menuHref('/menu', query, { everywhere: false })).toBe('/menu?category=4')
+          expect(parseMenuQuery({ outlets: 'x' }).everywhere).toBe(false)
      })
 })

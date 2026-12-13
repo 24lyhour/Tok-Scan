@@ -118,9 +118,17 @@ describe('dishSchema: prices per branch (decided 2026-12-07)', () => {
                { outlet: 2, price: '7.255', soldOut: true },
           ])
           expect(result.ok && result.data.branchPrices).toEqual([
-               { outlet: 1, price: null, soldOut: false },
-               { outlet: 2, price: 7.26, soldOut: true },
+               { outlet: 1, price: null, soldOut: false, sell: true },
+               { outlet: 2, price: 7.26, soldOut: true, sell: true },
           ])
+     })
+
+     it('Available in: an outlet left unticked does not sell the dish (decided 2026-12-13)', () => {
+          const result = parse([
+               { outlet: 1, price: '', soldOut: false, sell: true },
+               { outlet: 2, price: '', soldOut: false, sell: false },
+          ])
+          expect(result.ok && result.data.branchPrices.map((r) => r.sell)).toEqual([true, false])
      })
 
      it('refuses a price that is not one', () => {

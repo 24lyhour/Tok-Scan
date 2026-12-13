@@ -5,8 +5,9 @@ import Link from 'next/link'
 import { useState } from 'react'
 
 import { useTranslations } from '@/i18n/client'
+import { OutletScope } from '@/shared/components/outlet-scope'
 import { TableCard, TableSearch, TableTabs } from '@/shared/components/tok-scan-table'
-import { localizeDigits } from '@/shared/i18n/format'
+import { interpolate, localizeDigits } from '@/shared/i18n/format'
 
 import type { MenuCategory, MenuDish, MenuQuery, MenuSummary, MenuTable } from '../../types'
 import { CategoryFormModal } from '../category/form'
@@ -110,6 +111,18 @@ export function MenuWorkspace({
                          {addDishButton}
                     </div>
                </div>
+               {/* Available in (decided 2026-12-13): this outlet's dishes, or every outlet's */}
+               <OutletScope
+                    outlets={data.branches.length}
+                    everywhere={query.everywhere}
+                    hereHref={menuHref(base, query, { everywhere: false, category: null })}
+                    allHref={menuHref(base, query, { everywhere: true })}
+                    labels={{
+                         label: m.outletScope.label,
+                         here: interpolate(m.outletScope.here, { outlet: outletName }),
+                         all: m.outletScope.all,
+                    }}
+               />
                <MenusBar
                     menus={data.menus}
                     limit={data.menuLimit}
@@ -188,6 +201,7 @@ export function MenuWorkspace({
                                                   ? String(query.category)
                                                   : undefined,
                                              tab: query.tab === 'all' ? undefined : query.tab,
+                                             outlets: query.everywhere ? 'all' : undefined,
                                         }}
                                    />
                                    <DishesTable
@@ -195,6 +209,12 @@ export function MenuWorkspace({
                                         categories={data.categories}
                                         canEdit={canEdit}
                                         onEdit={(item) => setDish({ open: true, item })}
+                                        // Every outlet's dishes: "Not at <outlet>" on the others
+                                        notHere={
+                                             query.everywhere && data.branches.length > 1
+                                                  ? { outlet: data.outletId, name: outletName }
+                                                  : null
+                                        }
                                    />
                               </TableCard>
                          )}
@@ -210,6 +230,8 @@ export function MenuWorkspace({
                               category={category.item}
                               menus={data.menus}
                               defaultMenu={query.menu}
+                              outlets={data.branches}
+                              currentOutlet={data.outletId}
                          />
                          <MenuFormModal
                               key={`menu-${menu.item?.id ?? 'new'}`}
@@ -232,6 +254,7 @@ export function MenuWorkspace({
                               defaultCategory={query.category ?? data.categories[0]?.id}
                               exchangeRate={exchangeRate}
                               branches={data.branches}
+                              currentOutlet={data.outletId}
                          />
                     </>
                )}

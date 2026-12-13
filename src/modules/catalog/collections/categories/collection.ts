@@ -4,6 +4,8 @@ import {
      ADMIN_GROUPS,
      adminTitleField,
      appendSortOrder,
+     availableInField,
+     requireOwnOutlets,
      requireTenantManager,
      tenantManagers,
      tenantManagersCreate,
@@ -37,6 +39,7 @@ export const Categories: CollectionConfig = {
           beforeChange: [
                requireTenantManager,
                requireSameTenantMenus,
+               requireOwnOutlets,
                appendSortOrder('categories'),
           ],
           beforeDelete: [blockDeleteWithProducts],
@@ -44,6 +47,7 @@ export const Categories: CollectionConfig = {
      fields: [
           translatedTextField({ name: 'name', required: true, maxLength: CATEGORY_LIMITS.name }),
           adminTitleField(),
+          availableInField(),
           {
                // hidden = not on the guest menu (nor its products); kept for later
                name: 'status',

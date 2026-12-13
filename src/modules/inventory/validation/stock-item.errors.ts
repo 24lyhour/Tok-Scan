@@ -5,7 +5,13 @@
  */
 import { createValidator, type FormState } from '@/shared/lib/validation'
 
-export const STOCK_ITEM_ERROR_CODES = ['required', 'tooLong', 'numberInvalid', 'generic'] as const
+export const STOCK_ITEM_ERROR_CODES = [
+     'required',
+     'tooLong',
+     'numberInvalid',
+     'outletInvalid',
+     'generic',
+] as const
 export type StockItemErrorCode = (typeof STOCK_ITEM_ERROR_CODES)[number]
 
 /** Is this text one of our codes? (errors thrown by collection hooks carry a code) */

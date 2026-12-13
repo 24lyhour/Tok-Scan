@@ -27,6 +27,7 @@ export function DishFormModal({
      defaultCategory,
      exchangeRate,
      branches = [],
+     currentOutlet,
 }: {
      isOpen: boolean
      onOpenChange: (open: boolean) => void
@@ -38,6 +39,8 @@ export function DishFormModal({
      exchangeRate: number
      /** Every branch: Prices per branch shows with 2 or more (decided 2026-12-07) */
      branches?: MenuBranch[]
+     /** The outlet the owner works in: a new dish is sold there only */
+     currentOutlet?: number
 }) {
      const { m, locale } = useTranslations('catalog')
      const copy = m.dishForm
@@ -265,6 +268,7 @@ export function DishFormModal({
                                    name="branchPrices"
                                    branches={branches}
                                    initial={dish?.branches ?? []}
+                                   sold={dish?.outlets ?? (currentOutlet ? [currentOutlet] : [])}
                                    menuPrice={dish?.price ?? null}
                                    error={form.error('branchPrices')}
                                    onChange={() => form.clearError('branchPrices')}

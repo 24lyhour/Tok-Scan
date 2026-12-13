@@ -3,7 +3,7 @@
 import { useState } from 'react'
 
 import { useTranslations } from '@/i18n/client'
-import { Field, inputClass, Select } from '@/shared/components/form'
+import { Field, inputClass, OutletChecks, Select } from '@/shared/components/form'
 import { TokScanFormModal } from '@/shared/components/tok-scan-modal'
 import { formValues } from '@/shared/lib/validation'
 
@@ -38,6 +38,8 @@ export function StockItemFormModal({
      item,
      groups,
      defaultGroup,
+     outlets = [],
+     currentOutlet,
 }: {
      isOpen: boolean
      onOpenChange: (open: boolean) => void
@@ -46,6 +48,10 @@ export function StockItemFormModal({
      groups: StockGroupOption[]
      /** A new item starts in this group (the tab it was added from) */
      defaultGroup?: number | null
+     /** Every outlet of the restaurant (Available in shows with 2 or more) */
+     outlets?: { id: number; name: string }[]
+     /** The outlet the owner works in: a new item is kept there only */
+     currentOutlet?: number
 }) {
      const { m, locale } = useTranslations('inventoryStockItems')
      const copy = m.form
@@ -242,6 +248,15 @@ export function StockItemFormModal({
                               </Field>
                          </div>
                          <p className="text-xs text-ink-3">{copy.costHint}</p>
+                         <OutletChecks
+                              name="outlets"
+                              outlets={outlets}
+                              initial={item?.outlets ?? (currentOutlet ? [currentOutlet] : [])}
+                              legend={copy.outlets}
+                              hint={copy.outletsHint}
+                              error={form.error('outlets')}
+                              onChange={() => form.clearError('outlets')}
+                         />
                     </div>
                )}
           </TokScanFormModal>

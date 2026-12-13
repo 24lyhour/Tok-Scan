@@ -22,7 +22,7 @@ export async function productsMetadata(): Promise<Metadata> {
 export async function ProductsPage({ searchParams }: { searchParams: SearchParams }) {
      const { payload, organization, outlet, canEdit } = await getMenuContext()
      const query = parseMenuQuery(await searchParams)
-     const data = await loadMenu(payload, organization, query)
+     const data = await loadMenu(payload, organization, query, outlet.id)
      return (
           <TranslationsProvider namespaces={['catalog']}>
                <MediaLibrary>
@@ -32,6 +32,7 @@ export async function ProductsPage({ searchParams }: { searchParams: SearchParam
                          base={APP_ROUTES.menuProducts}
                          canEdit={canEdit}
                          exchangeRate={await exchangeRateNow(payload, outlet)}
+                         outletName={outlet.name}
                     />
                </MediaLibrary>
           </TranslationsProvider>

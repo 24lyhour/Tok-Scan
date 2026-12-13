@@ -152,6 +152,8 @@ export const catalog: CatalogContent = {
           menus: 'បង្ហាញក្នុងម៉ឺនុយ',
           menusHint: 'បង្ហាញតែក្នុងម៉ឺនុយដែលបានគូសធីក។',
           menusPick: 'សូមជ្រើសម៉ឺនុយយ៉ាងហោចណាស់មួយ — ភ្ញៀវឃើញតែប្រភេទដែលនៅក្នុងម៉ឺនុយ។',
+          outlets: 'មាននៅ',
+          outletsHint: 'សាខាដែលម៉ឺនុយមានប្រភេទនេះ។ មុខម្ហូបរបស់វាបង្ហាញតែកន្លែងដែលបានធីកទាំងពីរ។',
           save: 'រក្សាទុក',
           saving: 'កំពុងរក្សាទុក…',
      },
@@ -185,11 +187,12 @@ export const catalog: CatalogContent = {
           draft: 'លាក់ពីភ្ញៀវ (ព្រាង)',
           draftHint: 'បញ្ចប់នៅពេលក្រោយ។ ភ្ញៀវមិនឃើញសេចក្ដីព្រាងទេ។',
           branches: {
-               title: 'តម្លៃតាមសាខា',
-               hint: 'ទុកតម្លៃទទេ ដើម្បីប្រើតម្លៃម៉ឺនុយ។ “អស់នៅទីនេះ” សម្រាប់តែសាខានោះ ប៉ុណ្ណោះ ឯ មាន ខាងលើបិទវានៅគ្រប់សាខា។',
+               title: 'សាខា និងតម្លៃ',
+               hint: 'ធីកសាខាដែលលក់មុខម្ហូបនេះ។ ទុកតម្លៃទទេ ដើម្បីប្រើតម្លៃម៉ឺនុយ។ “អស់នៅទីនេះ” សម្រាប់តែសាខានោះ; “មាន” ខាងលើបិទវានៅគ្រប់កន្លែង។',
                priceFor: 'តម្លៃនៅ {branch} (USD)',
                soldOut: 'អស់នៅទីនេះ',
                menuPrice: 'តម្លៃម៉ឺនុយ {price}',
+               sellAt: 'លក់នៅ {branch}',
           },
           options: {
                title: 'ជម្រើស',
@@ -314,7 +317,18 @@ export const catalog: CatalogContent = {
                descriptionEn: 'Steamed fish in coconut curry, in a banana leaf.',
           },
      },
+     /** Available in (decided 2026-12-13): this outlet's items, or every outlet's */
+     outletScope: {
+          label: 'បង្ហាញ',
+          here: 'សាខានេះ · {outlet}',
+          all: 'គ្រប់សាខា',
+          notAt: 'មិនមាននៅ {outlet}',
+          column: 'សាខា',
+          none: 'គ្មានសាខា',
+          every: 'គ្រប់សាខា',
+     },
      errors: {
+          outletInvalid: 'សូមជ្រើសសាខារបស់ភោជនីយដ្ឋាននេះ។',
           required: 'ត្រូវបំពេញព័ត៌មាននេះ។',
           tooLong: 'វែងពេក។',
           priceInvalid: 'បញ្ចូលតម្លៃចន្លោះ $0 ដល់ $10,000។',

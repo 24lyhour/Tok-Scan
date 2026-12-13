@@ -152,6 +152,8 @@ export const catalog: CatalogContent = {
           menus: '显示在哪些菜单',
           menusHint: '仅在勾选的菜单中显示。',
           menusPick: '请至少选择一个菜单——顾客只能看到属于某个菜单的分类。',
+          outlets: '供应门店',
+          outletsHint: '菜单中包含此分类的门店。只有两者都勾选的门店才会显示其菜品。',
           save: '保存',
           saving: '保存中…',
      },
@@ -185,11 +187,12 @@ export const catalog: CatalogContent = {
           draft: '对顾客隐藏（草稿）',
           draftHint: '稍后完成；顾客看不到草稿。',
           branches: {
-               title: '各门店价格',
-               hint: '价格留空即使用菜单价格。“本店售罄”只对该门店有效；上方的“可售”会在所有门店关闭。',
+               title: '门店与价格',
+               hint: '勾选销售此菜品的门店。价格留空则使用菜单价格。“此店售罄”只针对该门店；上方的“可售”会在所有门店关闭。',
                priceFor: '{branch} 的价格（USD）',
                soldOut: '本店售罄',
                menuPrice: '菜单价格 {price}',
+               sellAt: '在 {branch} 销售',
           },
           options: {
                title: '选项',
@@ -313,7 +316,18 @@ export const catalog: CatalogContent = {
                descriptionEn: 'Steamed fish in coconut curry, in a banana leaf.',
           },
      },
+     /** Available in (decided 2026-12-13): this outlet's items, or every outlet's */
+     outletScope: {
+          label: '显示',
+          here: '本门店 · {outlet}',
+          all: '所有门店',
+          notAt: '{outlet} 未供应',
+          column: '门店',
+          none: '无门店',
+          every: '所有门店',
+     },
      errors: {
+          outletInvalid: '请选择本餐厅的门店。',
           required: '此项为必填项。',
           tooLong: '内容太长。',
           priceInvalid: '请输入 $0 到 $10,000 之间的价格。',

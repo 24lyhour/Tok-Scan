@@ -3,6 +3,8 @@ import type { CollectionConfig } from 'payload'
 import {
      ADMIN_GROUPS,
      adminTitleField,
+     availableInField,
+     requireOwnOutlets,
      requireTenantManager,
      tenantManagers,
      tenantManagersCreate,
@@ -18,7 +20,7 @@ import { STOCK_ITEM_LIMITS, STOCK_ITEM_STATUSES, STOCK_UNITS } from './constants
  * Stock items (Module 17 spec §3.1): what the restaurant buys and keeps — raw materials (rice,
  * chicken, coffee beans) and ready goods (cans, bottles). Counted in a base unit (g, ml, piece);
  * bought in a buying unit that converts to it. Organization-scoped (one list for every branch):
- * the multi-tenant plugin adds `tenant`. Never deleted once used — archived (the ledger names it).
+ * the multi-tenant plugin adds `tenant`; `outlets` = the branches that keep it (Available in). Never deleted once used — archived (the ledger names it).
  */
 export const StockItems: CollectionConfig = {
      slug: 'stock-items',
@@ -34,10 +36,11 @@ export const StockItems: CollectionConfig = {
           update: tenantManagers,
           delete: tenantManagers,
      },
-     hooks: { beforeChange: [requireTenantManager] },
+     hooks: { beforeChange: [requireTenantManager, requireOwnOutlets] },
      fields: [
           translatedTextField({ name: 'name', required: true, maxLength: STOCK_ITEM_LIMITS.name }),
           adminTitleField(),
+          availableInField(),
           { name: 'sku', type: 'text', maxLength: STOCK_ITEM_LIMITS.sku, index: true },
           /** The restaurant's own group (empty = no group) */
           {

@@ -74,7 +74,11 @@ export async function loadReceipts(
                buyUnit: i.buyUnit ?? null,
                buyFactor: i.buyFactor,
                averageCost: i.averageCost,
-               archived: i.status === 'archived',
+               // Not offered to receive: archived, or not kept at this outlet (Available in) — still
+               // named on past receipts
+               archived:
+                    i.status === 'archived' ||
+                    !(i.outlets ?? []).some((o) => relationId(o) === scope.outletId),
           })),
      }
 }

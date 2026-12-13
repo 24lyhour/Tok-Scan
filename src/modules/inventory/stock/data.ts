@@ -67,9 +67,18 @@ export async function loadStock(
           if (!item || !location) continue
           onHand[item] = { ...onHand[item], [location]: l.quantity }
      }
+     // This outlet's items (Available in) — and any other still holding stock here or in its recent
+     // movements, so nothing on hand disappears from the count
+     const moved = new Set(movements.docs.map((mv) => relationId(mv.item)))
+     const shown = items.docs.filter(
+          (i) =>
+               (i.outlets ?? []).some((o) => relationId(o) === scope.outletId) ||
+               onHand[i.id] !== undefined ||
+               moved.has(i.id),
+     )
      return {
           locations: locations.docs.map((l) => ({ id: l.id, name: l.name })),
-          items: items.docs.map((i) => ({
+          items: shown.map((i) => ({
                id: i.id,
                name: i.name,
                baseUnit: i.baseUnit,

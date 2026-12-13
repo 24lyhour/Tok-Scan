@@ -52,6 +52,7 @@ import * as migration_20261212_092510_subscriptions from './20261212_092510_subs
 import * as migration_20261212_101302_tokscan_billing from './20261212_101302_tokscan_billing';
 import * as migration_20261212_103401_plan_autopay from './20261212_103401_plan_autopay';
 import * as migration_20261212_120217_plan_autopay_link from './20261212_120217_plan_autopay_link';
+import * as migration_20261213_114049_available_in from './20261213_114049_available_in';
 
 export const migrations = [
   {
@@ -322,6 +323,11 @@ export const migrations = [
   {
     up: migration_20261212_120217_plan_autopay_link.up,
     down: migration_20261212_120217_plan_autopay_link.down,
-    name: '20261212_120217_plan_autopay_link'
+    name: '20261212_120217_plan_autopay_link',
+  },
+  {
+    up: migration_20261213_114049_available_in.up,
+    down: migration_20261213_114049_available_in.down,
+    name: '20261213_114049_available_in'
   },
 ];

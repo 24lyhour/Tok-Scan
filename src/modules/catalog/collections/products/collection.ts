@@ -4,6 +4,8 @@ import {
      ADMIN_GROUPS,
      adminTitleField,
      appendSortOrder,
+     availableInField,
+     requireOwnOutlets,
      requireTenantManager,
      tenantManagers,
      tenantManagersCreate,
@@ -48,6 +50,7 @@ export const Products: CollectionConfig = {
           beforeChange: [
                requireTenantManager,
                requireSameTenantCategory,
+               requireOwnOutlets,
                appendSortOrder('products', 'category'),
           ],
           beforeDelete: [deleteBranchPrices],
@@ -55,6 +58,7 @@ export const Products: CollectionConfig = {
      fields: [
           translatedTextField({ name: 'name', required: true, maxLength: PRODUCT_LIMITS.name }),
           adminTitleField(),
+          availableInField(),
           translatedTextField({
                name: 'description',
                maxLength: PRODUCT_LIMITS.description,

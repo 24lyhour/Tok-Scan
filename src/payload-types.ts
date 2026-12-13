@@ -576,6 +576,10 @@ export interface Category {
    * English name (filled automatically)
    */
   title?: string | null;
+  /**
+   * Outlets that have it (empty = none)
+   */
+  outlets?: (number | Outlet)[] | null;
   status?: ('active' | 'hidden') | null;
   menus?: (number | Menu)[] | null;
   sortOrder?: number | null;
@@ -598,6 +602,10 @@ export interface Product {
    * English name (filled automatically)
    */
   title?: string | null;
+  /**
+   * Outlets that have it (empty = none)
+   */
+  outlets?: (number | Outlet)[] | null;
   description?: {
     en?: string | null;
     km?: string | null;
@@ -1120,6 +1128,10 @@ export interface StockItem {
    * English name (filled automatically)
    */
   title?: string | null;
+  /**
+   * Outlets that have it (empty = none)
+   */
+  outlets?: (number | Outlet)[] | null;
   sku?: string | null;
   group?: (number | null) | StockGroup;
   baseUnit: 'g' | 'ml' | 'piece';
@@ -1831,6 +1843,7 @@ export interface CategoriesSelect<T extends boolean = true> {
         zh?: T;
       };
   title?: T;
+  outlets?: T;
   status?: T;
   menus?: T;
   sortOrder?: T;
@@ -1851,6 +1864,7 @@ export interface ProductsSelect<T extends boolean = true> {
         zh?: T;
       };
   title?: T;
+  outlets?: T;
   description?:
     | T
     | {
@@ -2327,6 +2341,7 @@ export interface StockItemsSelect<T extends boolean = true> {
         zh?: T;
       };
   title?: T;
+  outlets?: T;
   sku?: T;
   group?: T;
   baseUnit?: T;

@@ -176,14 +176,6 @@ export const subscriptions: SubscriptionsContent = {
           account: '绑定 ABA 账户',
           cardTitle: '绑定银行卡用于自动续费',
           accountTitle: '绑定 ABA 账户用于自动续费',
-          cardNote:
-               '由 ABA 自己的页面接收您的卡（卡号、有效期、CVV 和银行验证码）— tok-scan 看不到卡信息。之后 {plan} 会在每月结束前几天扣 {amount}。',
-          accountNote:
-               '在 ABA Mobile 中确认：在电脑上扫描 ABA 的二维码，或在本手机上打开 ABA Mobile。之后 {plan} 会在每月结束前几天扣 {amount}。',
-          nothingNow: '现在不扣款。',
-          toCard: '前往 ABA 的刷卡页面',
-          toAccount: '显示 ABA 二维码',
-          inAbaWindow: '请在 ABA 窗口中输入您的卡。ABA 保存后，本页会自动更新。',
           qrExpired: 'ABA 二维码已在 10 分钟后过期。',
           newQr: '显示新的二维码',
           scan: '用 ABA Mobile 扫码并确认。本窗口会自动更新。',

@@ -313,7 +313,8 @@ Status chip colors reuse the guide's semantic palette:
 
 1. **Outlet roles:** `tenants[].outletRoles` (`manager · cashier · kitchen · waiter`) and membership `status` (Module 12 needs them).
 2. **Invitations** (§3.4, §7.2): collection, invite drawer, `/invite/[token]`.
-3. **Switcher:** the sidebar shows it, but switching organization/outlet and the `tok-outlet` cookie (§6.1) are not built; "Create outlet" is not built.
+3. **Switcher:** switching **outlet** (`tok-outlet` cookie, §6.1 — `collections/outlets/active.ts`, read in `getOnboardingContext`) and **"Create outlet"** (name + address; currency, taxes and hours copied from the current outlet; plan limit → "Upgrade for more outlets") are built in `workspace/shell/` (2026-12-13). Still missing: switching **organization** (an owner has one today) and the "All outlets" reports view.
+     - **Available in** (decided 2026-12-13): one menu and one stock list per organization; each category, dish and stock item ticks its outlets (`outlets`, `core/fields/available-in.ts`). A dish shows at an outlet only when it and its category are ticked there. New items start in the outlet the owner works in; created without the field (admin, API, scripts) = every outlet. Menu / Products / Stock items pages show "This outlet · All outlets". "Create outlet" copies nothing unless ticked: settings, menu categories (each), their dishes, the outlet's own prices, stock items, stock locations (empty), tables (new QR codes). Staff are never copied (PINs are per outlet).
 4. **Public customer routes** (§6.2, §13.2): `/r/{orgSlug}`, `/r/{orgSlug}/t/{table}?k={key}` and the tenant states (expired QR, suspended, closed, 404). Comes with Module 1.
 5. **Slug redirects** (§8 rule 4): `previousSlugs` when a slug changes after QR codes are printed.
 6. **Archive outlet** (§7.4). Today owners/admins can still delete an outlet (`delete: tenantManagers`); §8 rule 6 says archive instead.

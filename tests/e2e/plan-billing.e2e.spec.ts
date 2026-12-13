@@ -312,11 +312,9 @@ test('the owner sets up auto-renew without paying: links a card, then an ABA acc
      const offer = page.getByTestId('set-up-auto-renew')
      await expect(offer).toContainText('$49.00')
 
-     // Link a card: ABA's card page (here the fake bank's), its 3-D Secure code, nothing charged
+     // Link a card: straight to ABA's card page (here the fake bank's), its 3-D Secure code, nothing charged
      await offer.getByRole('button', { name: 'Link a card' }).click()
      const linkCard = page.getByRole('dialog', { name: 'Link a card for auto-renew' })
-     await expect(linkCard).toContainText('Nothing is charged now.')
-     await linkCard.getByRole('button', { name: 'Continue to ABA’s card page' }).click()
      const card = linkCard.getByTestId('test-card-page')
      await card.getByLabel('Card number').fill('4242424242424242')
      await card.getByLabel('Expiry date').fill('1230')
@@ -345,7 +343,6 @@ test('the owner sets up auto-renew without paying: links a card, then an ABA acc
           .getByRole('button', { name: 'Link ABA account' })
           .click()
      const linkAccount = page.getByRole('dialog', { name: 'Link your ABA account for auto-renew' })
-     await linkAccount.getByRole('button', { name: 'Show ABA’s QR' }).click()
      await expect(
           linkAccount.getByRole('img', { name: 'ABA’s QR to link your ABA account' }),
      ).toBeVisible()

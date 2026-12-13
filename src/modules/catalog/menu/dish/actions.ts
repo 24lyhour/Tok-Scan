@@ -70,7 +70,19 @@ export async function saveDish(
                       user,
                  })
                : (libraryPhoto ?? (dish.removePhoto ? null : undefined))
-          const data = { ...toProductData(dish), ...(photo !== undefined ? { photo } : {}) }
+          // Available in: the outlets ticked "Sells here" (sent with 2 or more outlets); else a new
+          // dish is sold where the owner works, an edited one keeps its outlets
+          const rows = dish.branchPrices
+          const outlets = rows.length
+               ? rows.filter((r) => r.sell).map((r) => r.outlet)
+               : id.data
+                 ? undefined
+                 : [ctx.outlet.id]
+          const data = {
+               ...toProductData(dish),
+               ...(photo !== undefined ? { photo } : {}),
+               ...(outlets !== undefined ? { outlets } : {}),
+          }
           // The dish and its prices per branch: ONE transaction — saved together or not at all, so
           // a failure never leaves a saved dish behind an error (and a second Save a duplicate)
           const transactionID = await payload.db.beginTransaction()
@@ -92,6 +104,14 @@ export async function saveDish(
                            overrideAccess: false,
                            req,
                       })
+               if (outlets?.length) {
+                    await addCategoryOutlets(payload, {
+                         user,
+                         categoryId: dish.category,
+                         outlets,
+                         req,
+                    })
+               }
                await saveBranchPrices(payload, {
                     user,
                     organizationId: organization.id,
@@ -111,6 +131,37 @@ export async function saveDish(
 
      revalidatePath(APP_ROUTES.menu, 'layout')
      return { status: 'idle' }
+}
+
+/**
+ * A dish sold at an outlet shows there only if its category is there too: the category gets the
+ * dish's outlets it doesn't have yet (Available in). Inside the dish's transaction.
+ */
+async function addCategoryOutlets(
+     payload: Payload,
+     {
+          user,
+          categoryId,
+          outlets,
+          req,
+     }: {
+          user: MenuContext['user']
+          categoryId: number
+          outlets: number[]
+          req: { transactionID: string | number } | undefined
+     },
+) {
+     const write = { user, overrideAccess: false, depth: 0, req } as const
+     const category = await payload.findByID({ collection: 'categories', id: categoryId, ...write })
+     const has = (category.outlets ?? []).map((o) => relationId(o)).filter((id) => id !== undefined)
+     const missing = outlets.filter((id) => !has.includes(id))
+     if (missing.length === 0) return
+     await payload.update({
+          collection: 'categories',
+          id: categoryId,
+          data: { outlets: [...has, ...missing] },
+          ...write,
+     })
 }
 
 /**

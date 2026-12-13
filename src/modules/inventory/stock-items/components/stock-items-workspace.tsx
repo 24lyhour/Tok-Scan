@@ -5,6 +5,7 @@ import { useState, useTransition } from 'react'
 import { Button } from 'react-aria-components'
 
 import { useTranslations } from '@/i18n/client'
+import { OutletScope } from '@/shared/components/outlet-scope'
 import { TokScanList, TokScanTable, type TableColumn } from '@/shared/components/tok-scan-table'
 import { TokScanConfirmModal } from '@/shared/components/tok-scan-modal'
 import { toast } from '@/shared/components/toast'
@@ -31,12 +32,21 @@ export function StockItemsWorkspace({
      groups,
      query,
      canEdit,
+     outlets,
+     outlet,
+     everywhere,
 }: {
      rows: StockItemRow[]
      /** The restaurant's own groups, in their order */
      groups: StockGroupOption[]
      query: StockItemsQuery
      canEdit: boolean
+     /** Every outlet of the restaurant (Available in shows with 2 or more) */
+     outlets: { id: number; name: string }[]
+     /** The outlet the owner works in */
+     outlet: { id: number; name: string }
+     /** Every outlet's items (?outlets=all), not only this outlet's */
+     everywhere: boolean
 }) {
      const { m, locale } = useTranslations('inventoryStockItems')
      const common = useTranslations('common').m
@@ -46,6 +56,9 @@ export function StockItemsWorkspace({
      const money = (v: number) => formatMoney(v, 'USD', { cents: true })
      const search = query.q.toLowerCase()
      const groupName = new Map(groups.map((g) => [g.id, pickText(g.name, locale)]))
+     /** Links keep "All outlets" */
+     const scoped = (href: string) =>
+          everywhere ? `${href}${href.includes('?') ? '&' : '?'}outlets=all` : href
      /** Is this row in this tab? */
      const inTab = (r: StockItemRow, tab: string) =>
           tab === 'all' || (tab === NO_GROUP_TAB ? r.group === null : String(r.group) === tab)
@@ -64,8 +77,17 @@ export function StockItemsWorkspace({
                header: m.columns.name,
                cell: (r) => (
                     <span className="min-w-0">
-                         <span className="block font-semibold text-ink">
-                              {pickText(r.name, locale)}
+                         <span className="flex items-center gap-1.5 font-semibold text-ink">
+                              <span className="truncate">{pickText(r.name, locale)}</span>
+                              {everywhere &&
+                                   outlets.length > 1 &&
+                                   !r.outlets.includes(outlet.id) && (
+                                        <span className="shrink-0 rounded-full bg-paper px-1.5 py-0.5 text-[0.6875rem] font-semibold text-ink-3">
+                                             {interpolate(m.outletScope.notAt, {
+                                                  outlet: outlet.name,
+                                             })}
+                                        </span>
+                                   )}
                          </span>
                          <span className="block truncate text-xs text-ink-3">
                               {[r.name.km, r.name.zh, r.sku].filter(Boolean).join(' · ')}
@@ -217,6 +239,17 @@ export function StockItemsWorkspace({
                     )}
                </div>
 
+               <OutletScope
+                    outlets={outlets.length}
+                    everywhere={everywhere}
+                    hereHref={APP_ROUTES.stockItems}
+                    allHref={`${APP_ROUTES.stockItems}?outlets=all`}
+                    labels={{
+                         label: m.outletScope.label,
+                         here: interpolate(m.outletScope.here, { outlet: outlet.name }),
+                         all: m.outletScope.all,
+                    }}
+               />
                <TokScanList
                     tabs={{
                          label: m.list.tabsLabel,
@@ -243,7 +276,9 @@ export function StockItemsWorkspace({
                                         rows.filter((r) => inTab(r, t)).length,
                                         locale,
                                    ),
-                                   href: listHref(APP_ROUTES.stockItems, { tab: t, q: query.q }),
+                                   href: scoped(
+                                        listHref(APP_ROUTES.stockItems, { tab: t, q: query.q }),
+                                   ),
                               })),
                     }}
                     search={{
@@ -251,7 +286,10 @@ export function StockItemsWorkspace({
                          placeholder: m.list.searchPlaceholder,
                          defaultValue: query.q,
                          name: 'q',
-                         keep: { tab: query.tab === 'all' ? undefined : query.tab },
+                         keep: {
+                              tab: query.tab === 'all' ? undefined : query.tab,
+                              outlets: everywhere ? 'all' : undefined,
+                         },
                     }}
                >
                     <TokScanTable
@@ -267,6 +305,8 @@ export function StockItemsWorkspace({
                     isOpen={adding}
                     onOpenChange={setAdding}
                     groups={groups}
+                    outlets={outlets}
+                    currentOutlet={outlet.id}
                     defaultGroup={
                          query.tab === 'all' || query.tab === NO_GROUP_TAB
                               ? null
@@ -278,6 +318,8 @@ export function StockItemsWorkspace({
                          key={editing.id}
                          item={editing}
                          groups={groups}
+                         outlets={outlets}
+                         currentOutlet={outlet.id}
                          isOpen
                          onOpenChange={(open) => !open && setEditing(null)}
                     />

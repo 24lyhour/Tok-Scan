@@ -4,7 +4,7 @@ import type { Payload, Where } from 'payload'
 
 import { relationId } from '@/shared/lib/payload'
 
-import { menuLimitFor } from '@/modules/core/payload'
+import { availableIn, menuLimitFor } from '@/modules/core/payload'
 import { WEEKDAYS } from '@/modules/tenancy/rules'
 
 import type {
@@ -36,8 +36,10 @@ export type MenuData = {
      tabCounts: Record<MenuTab, number>
      /** All dishes of the restaurant (empty state) */
      totalDishes: number
-     /** Every branch, in order (Prices per branch shows with 2 or more) */
+     /** Every branch, in order (Outlets & prices shows with 2 or more) */
      branches: MenuBranch[]
+     /** The outlet the owner works in: shown alone unless ?outlets=all; new items start there */
+     outletId: number
 }
 
 const TAB_WHERE: Record<MenuTab, Where> = {
@@ -47,12 +49,16 @@ const TAB_WHERE: Record<MenuTab, Where> = {
      draft: { status: { equals: 'draft' } },
 }
 
+const ids = (list: (number | { id: number })[] | null | undefined) =>
+     (list ?? []).map(relationId).filter((id): id is number => id !== undefined)
+
 const toCategory = (c: Category, dishes: number): MenuCategory => ({
      id: c.id,
      name: c.name,
      dishes,
-     menus: (c.menus ?? []).map(relationId).filter((id): id is number => id !== undefined),
+     menus: ids(c.menus),
      status: c.status ?? 'active',
+     outlets: ids(c.outlets),
 })
 
 /** A database menu → what pages and the guest menu use */
@@ -135,12 +141,14 @@ export function toDish(p: Product): MenuDish {
 
 /**
  * Everything the Menu page shows for one restaurant. Call after getMenuContext() has checked the
- * owner: reads with overrideAccess, always filtered by `tenant`.
+ * owner: reads with overrideAccess, always filtered by `tenant`. Only the outlet the owner works
+ * in — its categories and the dishes it sells (Available in) — unless `query.everywhere`.
  */
 export async function loadMenu(
      payload: Payload,
      organization: { id: number; plan?: string | null },
      query: MenuQuery,
+     outletId: number,
 ): Promise<MenuData> {
      const organizationId = organization.id
      const tenant: Where = { tenant: { equals: organizationId } }
@@ -168,12 +176,17 @@ export async function loadMenu(
      ])
      // An unknown / deleted menu id = all menus
      const menuId = menus.some((m) => m.id === query.menu) ? query.menu : null
+     const here = (c: MenuCategory) => query.everywhere || (c.outlets ?? []).includes(outletId)
      const shown = allCategories.docs
           .map((c) => toCategory(c, 0))
-          .filter((c) => inMenu(c, menuId))
+          .filter((c) => inMenu(c, menuId) && here(c))
           .map((c) => c.id)
-     const inShownCategories: Where | undefined =
-          menuId === null ? undefined : { category: { in: shown.length ? shown : [0] } }
+     const filtered = menuId !== null || !query.everywhere
+     const inShownCategories: Where | undefined = filtered
+          ? { category: { in: shown.length ? shown : [0] } }
+          : undefined
+     // This outlet: only the dishes it sells (in its categories)
+     const sold: Where | undefined = query.everywhere ? undefined : availableIn(outletId)
      const search: Where | undefined = query.q
           ? {
                  or: [
@@ -186,15 +199,16 @@ export async function loadMenu(
      const inCategory: Where | undefined = query.category
           ? { category: { equals: query.category } }
           : undefined
-     const base = [tenant, inShownCategories, inCategory, search].filter((w): w is Where =>
+     const base = [tenant, sold, inShownCategories, inCategory, search].filter((w): w is Where =>
           Boolean(w),
      )
+     const inScope: Where = { and: [tenant, sold].filter((w): w is Where => Boolean(w)) }
 
      const [allDishes, dishDocs, counts] = await Promise.all([
           // Only the category of every dish, to count dishes per category
           payload.find({
                collection: 'products',
-               where: tenant,
+               where: inScope,
                select: { category: true },
                pagination: false,
                depth: 0,
@@ -264,6 +278,7 @@ export async function loadMenu(
           dishes: dishDocs.docs.map((d) => ({
                ...toDish(d),
                branches: branchesOf.get(d.id) ?? [],
+               outlets: ids(d.outlets),
           })),
           tabCounts: {
                all: counts[0] ?? 0,
@@ -273,5 +288,6 @@ export async function loadMenu(
           },
           totalDishes: allDishes.totalDocs,
           branches: outlets.docs.map((o) => ({ id: o.id, name: o.name })),
+          outletId,
      }
 }

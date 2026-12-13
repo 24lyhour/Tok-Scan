@@ -8,6 +8,7 @@ export const MENU_ERROR_CODES = [
      'required',
      'tooLong',
      'priceInvalid',
+     'outletInvalid',
      'prepInvalid',
      'optionsInvalid',
      'photoType',

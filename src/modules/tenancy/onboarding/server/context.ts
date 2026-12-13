@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { headers } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { cache } from 'react'
 
@@ -14,14 +14,16 @@ import { getServerURL } from '@/shared/config/server-url'
 import { getCurrentUser } from '../../auth/server/current-user'
 import { readSignedInStaffId, readStaffDevice, type StaffDevice } from '../../auth/server/device'
 import { ONBOARDING_STEPS, type OnboardingStep } from '../../collections/organizations/constants'
+import { ACTIVE_OUTLET_COOKIE, pickActiveOutlet } from '../../collections/outlets/active'
 import { relationId } from '@/shared/lib/payload'
 import { onboardingRoutes, STEP_PATHS } from '../routes'
 
 const stepIndex = (step: OnboardingStep) => ONBOARDING_STEPS.indexOf(step)
 
 /**
- * Everything an onboarding page or action needs: the signed-in owner, their organization,
- * first outlet and its tables, and how far they got. Redirects to sign-up when signed out, and
+ * Everything an onboarding page or action needs: the signed-in owner, their organization, the
+ * outlet they work in (the switcher's choice, else the first — onboarding has only that one) and
+ * its tables, and how far they got. Redirects to sign-up when signed out, and
  * tok-scan staff (`admins`) to the console — they never onboard. Cached per request.
  */
 export const getOnboardingContext = cache(async () => {
@@ -36,9 +38,9 @@ export const getOnboardingContext = cache(async () => {
 
      // The owner's organization = their first membership with orgRole "owner"
      const orgId = relationId(user.tenants?.find((t) => t.orgRole === 'owner')?.tenant)
-     // Every app page waits on this: the organization, its first outlet and "has a menu" need
-     // only the id, so they are asked together (one database round trip, not three)
-     const [found, firstOutlet, activeDishes] = orgId
+     // Every app page waits on this: the organization, its outlets and "has a menu" need only the
+     // id, so they are asked together (one database round trip, not three)
+     const [found, activeOutlet, activeDishes] = orgId
           ? await Promise.all([
                  payload
                       .findByID({
@@ -48,17 +50,20 @@ export const getOnboardingContext = cache(async () => {
                            overrideAccess: true,
                       })
                       .catch(() => null),
-                 payload
-                      .find({
+                 // The outlet chosen in the switcher (`tok-outlet`), else the first (a plan has 1–5)
+                 Promise.all([
+                      payload.find({
                            collection: 'outlets',
                            where: { tenant: { equals: orgId } },
                            sort: 'createdAt',
-                           limit: 1,
                            pagination: false,
                            depth: 0,
                            overrideAccess: true,
-                      })
-                      .then((r) => r.docs[0] ?? null),
+                      }),
+                      cookies(),
+                 ]).then(([r, jar]) =>
+                      pickActiveOutlet(r.docs, jar.get(ACTIVE_OUTLET_COOKIE)?.value),
+                 ),
                  // The checklist's "Add menu items": at least one dish on the guest menu (Module 8)
                  payload
                       .count({
@@ -70,7 +75,7 @@ export const getOnboardingContext = cache(async () => {
             ])
           : [null, null, 0]
      const organization: Organization | null = found
-     const outlet: Outlet | null = organization ? firstOutlet : null
+     const outlet: Outlet | null = organization ? activeOutlet : null
      const hasMenu = organization ? activeDishes > 0 : false
 
      let tables: Table[] = []

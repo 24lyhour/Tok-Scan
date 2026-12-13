@@ -23,20 +23,40 @@ export async function stockItemsMetadata(): Promise<Metadata> {
  * archive. Everyone with access sees them; the owner changes them (spec §5).
  */
 export async function StockItemsPage({ searchParams }: { searchParams: SearchParams }) {
-     const { payload, user, organization, canSetUp, can } = await getOrgContext()
+     const { payload, user, organization, outlet, canSetUp, can } = await getOrgContext()
      if (!can.viewStock) return <InventoryDenied />
-     const [rows, groups] = await Promise.all([
-          loadStockItems(payload, user, organization.id),
+     const params = await searchParams
+     // This outlet's items (Available in), or every outlet's with ?outlets=all
+     const everywhere = params.outlets === 'all'
+     const [rows, groups, outlets] = await Promise.all([
+          loadStockItems(payload, user, organization.id, everywhere ? null : outlet.id),
           loadStockGroupOptions(payload, user, organization.id),
+          payload.find({
+               collection: 'outlets',
+               where: { tenant: { equals: organization.id } },
+               sort: 'createdAt',
+               select: { name: true },
+               pagination: false,
+               depth: 0,
+               overrideAccess: true,
+          }),
      ])
      const query = parseStockItemsQuery(
-          await searchParams,
+          params,
           groups.map((g) => g.id),
      )
      return (
           <TranslationsProvider namespaces={['inventoryStockItems']}>
                <InventoryTabs active="items" />
-               <StockItemsWorkspace rows={rows} groups={groups} query={query} canEdit={canSetUp} />
+               <StockItemsWorkspace
+                    rows={rows}
+                    groups={groups}
+                    query={query}
+                    canEdit={canSetUp}
+                    outlets={outlets.docs.map((o) => ({ id: o.id, name: o.name }))}
+                    outlet={{ id: outlet.id, name: outlet.name }}
+                    everywhere={everywhere}
+               />
           </TranslationsProvider>
      )
 }

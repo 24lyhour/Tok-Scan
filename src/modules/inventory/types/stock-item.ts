@@ -32,4 +32,6 @@ export type StockItemRow = Pick<
 > & {
      /** Its group's id; null = no group */
      group: number | null
+     /** The outlets that keep it (Available in) */
+     outlets: number[]
 }

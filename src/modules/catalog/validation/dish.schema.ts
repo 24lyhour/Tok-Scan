@@ -78,6 +78,8 @@ const branchPriceSchema = z.object({
           numberField('priceInvalid', 0, PRODUCT_LIMITS.priceMax).transform(toCents).nullable(),
      ),
      soldOut: z.boolean().default(false),
+     /** Available in: the outlet sells this dish */
+     sell: z.boolean().default(true),
 })
 const branchPricesField = z
      .string()

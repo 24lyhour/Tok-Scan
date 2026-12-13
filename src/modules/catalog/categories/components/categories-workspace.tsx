@@ -27,6 +27,8 @@ export function CategoriesWorkspace({
      menus,
      canEdit,
      productsBase,
+     outlets,
+     currentOutlet,
 }: {
      /** The categories of the current tab + search */
      categories: MenuCategory[]
@@ -40,6 +42,10 @@ export function CategoriesWorkspace({
      canEdit: boolean
      /** Products page URL (each category links to it, filtered) */
      productsBase: string
+     /** Every outlet (the Outlets column and Available in show with 2 or more) */
+     outlets: { id: number; name: string }[]
+     /** The outlet the owner works in: a new category starts there only */
+     currentOutlet: number
 }) {
      const { m, locale } = useTranslations('catalog')
      const copy = m.categoriesPage
@@ -80,6 +86,30 @@ export function CategoriesWorkspace({
                                                .join(' · ')}
                                      </span>
                                 ),
+                      },
+                 ]
+               : []),
+          ...(outlets.length > 1
+               ? [
+                      {
+                           id: 'outlets',
+                           header: m.outletScope.column,
+                           cell: (c: MenuCategory) => {
+                                const names = outlets
+                                     .filter((o) => (c.outlets ?? []).includes(o.id))
+                                     .map((o) => o.name)
+                                return names.length === 0 ? (
+                                     <span className="text-sm font-semibold text-saffron-600">
+                                          {m.outletScope.none}
+                                     </span>
+                                ) : (
+                                     <span className="text-sm text-ink-2">
+                                          {names.length === outlets.length
+                                               ? m.outletScope.every
+                                               : names.join(' · ')}
+                                     </span>
+                                )
+                           },
                       },
                  ]
                : []),
@@ -177,8 +207,9 @@ export function CategoriesWorkspace({
                          isOpen={editing.open}
                          onOpenChange={(open) => setEditing((e) => ({ ...e, open }))}
                          category={editing.item}
-
                          menus={menus}
+                         outlets={outlets}
+                         currentOutlet={currentOutlet}
                     />
                )}
           </div>

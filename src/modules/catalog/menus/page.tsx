@@ -27,7 +27,7 @@ export async function MenusPage({ searchParams }: { searchParams: SearchParams }
      const { payload, organization, outlet, canEdit } = await getMenuContext()
      const query = parseMenusQuery(await searchParams)
      const [{ menus, categories, menuLimit }, tables] = await Promise.all([
-          loadMenu(payload, organization, parseMenuQuery({})),
+          loadMenu(payload, organization, parseMenuQuery({}), outlet.id),
           loadMenuTables(payload, organization.id, outlet.id),
      ])
      const { rows, counts } = filterMenus(

@@ -9,16 +9,18 @@ import { cn } from '@/shared/lib/utils'
 
 import type { DishBranchPrice, MenuBranch } from '../../types'
 
-type Row = { outlet: number; price: string; soldOut: boolean }
+type Row = { outlet: number; price: string; soldOut: boolean; sell: boolean }
 
 /**
- * Edit dish → Prices per branch (decided 2026-12-07): each branch's price (empty = the menu price)
- * and "Sold out here". Shown with 2 or more branches; posts every branch as ONE hidden JSON field.
+ * Edit dish → Outlets & prices: each outlet sells the dish or not (Available in, decided
+ * 2026-12-13), its price there (empty = the menu price — decided 2026-12-07) and "Sold out here".
+ * Shown with 2 or more outlets; posts every outlet as ONE hidden JSON field.
  */
 export function BranchPricesEditor({
      name,
      branches,
      initial,
+     sold,
      menuPrice,
      error,
      onChange,
@@ -26,6 +28,8 @@ export function BranchPricesEditor({
      name: string
      branches: MenuBranch[]
      initial: DishBranchPrice[]
+     /** The outlets that sell it (a new dish: the one the owner works in) */
+     sold: number[]
      /** The price typed above, shown as each empty branch price's hint */
      menuPrice: number | null
      error?: string
@@ -39,6 +43,7 @@ export function BranchPricesEditor({
                     outlet: b.id,
                     price: saved?.price != null ? saved.price.toFixed(2) : '',
                     soldOut: saved?.soldOut ?? false,
+                    sell: sold.includes(b.id),
                }
           }),
      )
@@ -60,9 +65,25 @@ export function BranchPricesEditor({
                          const priceId = `branch-price-${b.id}`
                          return (
                               <li key={b.id} className="flex flex-wrap items-center gap-3 py-2.5">
-                                   <span className="min-w-0 flex-1 text-sm font-medium text-ink">
-                                        {b.name}
-                                   </span>
+                                   <label
+                                        className={cn(
+                                             'flex min-w-0 flex-1 items-center gap-2 text-sm font-medium',
+                                             row.sell ? 'text-ink' : 'text-ink-3',
+                                        )}
+                                   >
+                                        <input
+                                             type="checkbox"
+                                             checked={row.sell}
+                                             onChange={(e) =>
+                                                  change(b.id, { sell: e.target.checked })
+                                             }
+                                             aria-label={interpolate(copy.sellAt, {
+                                                  branch: b.name,
+                                             })}
+                                             className="size-4 accent-brand-700"
+                                        />
+                                        <span className="truncate">{b.name}</span>
+                                   </label>
                                    <label htmlFor={priceId} className="sr-only">
                                         {interpolate(copy.priceFor, { branch: b.name })}
                                    </label>
@@ -72,6 +93,7 @@ export function BranchPricesEditor({
                                         autoComplete="off"
                                         placeholder={placeholder}
                                         value={row.price}
+                                        disabled={!row.sell}
                                         onChange={(e) => change(b.id, { price: e.target.value })}
                                         className={cn(inputClass, 'tabular h-10 w-36')}
                                    />
@@ -79,6 +101,7 @@ export function BranchPricesEditor({
                                         <input
                                              type="checkbox"
                                              checked={row.soldOut}
+                                             disabled={!row.sell}
                                              onChange={(e) =>
                                                   change(b.id, { soldOut: e.target.checked })
                                              }

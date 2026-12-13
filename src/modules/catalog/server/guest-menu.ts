@@ -2,6 +2,7 @@ import 'server-only'
 
 import type { Payload } from 'payload'
 
+import { availableIn } from '@/modules/core/payload'
 import { relationId } from '@/shared/lib/payload'
 
 import { atBranch, type BranchOverride } from '../menu/branch-prices'
@@ -13,7 +14,8 @@ import type { GuestMenuCategory } from '../types'
  * never shown; sold-out dishes are shown, flagged). Used by the guest QR page and the owner's
  * template preview. Only the active categories of the menus on now (null = no menus: all). With a
  * branch: its prices and its sold-out dishes (decided 2026-12-07) — the guest menu, the POS and the
- * orders all read this, so a bill charges the branch's price. Reads with overrideAccess, always
+ * orders all read this, so a bill charges the branch's price. Only what the branch has: categories
+ * and dishes ticked for it (Available in, decided 2026-12-13). Reads with overrideAccess, always
  * filtered by `tenant` (Module 14 §5.2).
  */
 export async function loadGuestMenu(
@@ -25,10 +27,11 @@ export async function loadGuestMenu(
      outletId: number | null = null,
 ): Promise<GuestMenuCategory[]> {
      const tenant = { tenant: { equals: organizationId } }
+     const here = outletId === null ? {} : availableIn(outletId)
      const [categories, dishes, overrides] = await Promise.all([
           payload.find({
                collection: 'categories',
-               where: tenant,
+               where: { ...tenant, ...here },
                sort: 'sortOrder',
                pagination: false,
                depth: 0,
@@ -36,7 +39,7 @@ export async function loadGuestMenu(
           }),
           payload.find({
                collection: 'products',
-               where: { ...tenant, status: { equals: 'active' } },
+               where: { ...tenant, ...here, status: { equals: 'active' } },
                sort: 'sortOrder',
                pagination: false,
                depth: 1,

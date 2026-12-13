@@ -198,15 +198,6 @@ export const subscriptions = {
           account: 'Link ABA account',
           cardTitle: 'Link a card for auto-renew',
           accountTitle: 'Link your ABA account for auto-renew',
-          cardNote:
-               'ABA’s own page takes your card (number, expiry, CVV and your bank’s code) — tok-scan never sees it. Then {plan} is charged {amount} a few days before each month ends.',
-          accountNote:
-               'Approve in ABA Mobile: scan ABA’s QR on a computer, or open ABA Mobile on this phone. Then {plan} is charged {amount} a few days before each month ends.',
-          nothingNow: 'Nothing is charged now.',
-          toCard: 'Continue to ABA’s card page',
-          toAccount: 'Show ABA’s QR',
-          inAbaWindow:
-               'Enter your card in ABA’s window. This page updates by itself once ABA saves it.',
           qrExpired: 'ABA’s QR ran out after 10 minutes.',
           newQr: 'Show a new QR',
           scan: 'Scan with ABA Mobile and approve. This window updates by itself.',

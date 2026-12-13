@@ -60,10 +60,19 @@ export const inventoryStockItems = {
           minLevel: 'Low stock at ({unit})',
           costHint:
                'The cost is a starting point: goods received keep it up to date. Leave it empty to keep the current cost.',
+          outlets: 'Available in',
+          outletsHint: 'The outlets that keep and count this item.',
           save: 'Save',
           saving: 'Saving…',
      },
+     outletScope: {
+          label: 'Show',
+          here: 'This outlet · {outlet}',
+          all: 'All outlets',
+          notAt: 'Not at {outlet}',
+     },
      errors: {
+          outletInvalid: 'Choose outlets of this restaurant.',
           required: 'Please fill this in.',
           tooLong: 'This is too long.',
           numberInvalid: 'Please enter a valid number.',

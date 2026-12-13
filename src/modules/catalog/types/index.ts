@@ -43,6 +43,8 @@ export type MenuCategory = Pick<Category, 'id' | 'name'> & {
      dishes: number
      menus: number[]
      status: CategoryStatus
+     /** The Menu page only: the outlets that have it (Available in) */
+     outlets?: number[]
 }
 
 /** One choice / option group as the page and forms use them (no database ids) */
@@ -63,10 +65,15 @@ export type MenuDish = Pick<Product, 'id' | 'name' | 'price' | 'status'> & {
      optionGroups: MenuOptionGroup[]
      /** The Menu page only: each branch's own price (null = menu price) or sold out there */
      branches?: DishBranchPrice[]
+     /** The Menu page only: the outlets that sell it (Available in) */
+     outlets?: number[]
 }
 
 /** A dish at one branch (Prices per branch, decided 2026-12-07) */
 export type DishBranchPrice = { outlet: number; price: number | null; soldOut: boolean }
+
+/** Edit dish → Outlets & prices: one outlet's row (sells it there? its price, sold out there) */
+export type DishOutletRow = DishBranchPrice & { sell: boolean }
 
 /** A branch of the restaurant (Edit dish → Prices per branch) */
 export type MenuBranch = { id: number; name: string }

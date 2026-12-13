@@ -100,6 +100,25 @@ export const switchField = () =>
           .transform((b) => b ?? false)
 
 /**
+ * Ticked ids posted as ONE hidden JSON field ("[3,7]"), e.g. the outlets that have an item. Not
+ * posted → undefined (leave as it is); anything but a list of ids → `code`.
+ */
+export const idListField = (code: string) =>
+     z
+          .string()
+          .optional()
+          .transform((raw, ctx) => {
+               if (raw === undefined || raw === '') return undefined
+               try {
+                    return JSON.parse(raw) as unknown
+               } catch {
+                    ctx.issues.push({ code: 'custom', message: code, input: raw })
+                    return z.NEVER
+               }
+          })
+          .pipe(z.array(z.number().int().positive(), code).max(200, code).optional())
+
+/**
  * Optional image upload. An empty file input posts an empty File → "no new file" (undefined).
  * Too big → `sizeCode`, wrong type → `typeCode`.
  */

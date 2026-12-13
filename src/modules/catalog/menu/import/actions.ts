@@ -147,7 +147,11 @@ export async function importMenu(
      const req = transactionID != null ? { transactionID } : undefined
      let photos: { product: number; path: string }[]
      try {
-          photos = await saveAll(payload, { user, organizationId: organization.id, req }, plan)
+          photos = await saveAll(
+               payload,
+               { user, organizationId: organization.id, outletId: ctx.outlet.id, req },
+               plan,
+          )
           if (transactionID != null) await payload.db.commitTransaction(transactionID)
      } catch (error) {
           if (transactionID != null) await payload.db.rollbackTransaction(transactionID)
@@ -163,10 +167,13 @@ async function saveAll(
      {
           user,
           organizationId,
+          outletId,
           req,
      }: {
           user: MenuContext['user']
           organizationId: number
+          /** Imported here: new dishes and categories are in this outlet (Available in) */
+          outletId: number
           req: { transactionID: string | number } | undefined
      },
      plan: ImportPlan,
@@ -184,11 +191,24 @@ async function saveAll(
      const { docs: categories } = await payload.find({
           collection: 'categories',
           where: { tenant: { equals: organizationId } },
-          select: { name: true },
+          select: { name: true, outlets: true },
           pagination: false,
           ...write,
      })
      const idOf = new Map(categories.map((c) => [sameText(c.name.en), c.id]))
+
+     // An existing category of another outlet that gets dishes here: now in this outlet too
+     const used = new Set(plan.dishes.map((d) => sameText(d.category)))
+     for (const c of categories) {
+          const outlets = (c.outlets ?? []).map((o) => (typeof o === 'number' ? o : o.id))
+          if (!used.has(sameText(c.name.en)) || outlets.includes(outletId)) continue
+          await payload.update({
+               collection: 'categories',
+               id: c.id,
+               data: { outlets: [...outlets, outletId] },
+               ...write,
+          })
+     }
 
      for (const name of plan.newCategories) {
           const created = await payload.create({
@@ -197,6 +217,7 @@ async function saveAll(
                     tenant: organizationId,
                     name: toTranslatedText(name),
                     status: 'active',
+                    outlets: [outletId],
                     ...(defaultMenu ? { menus: [defaultMenu] } : {}),
                },
                ...write,
@@ -208,7 +229,10 @@ async function saveAll(
      for (const dish of plan.dishes) {
           const created = await payload.create({
                collection: 'products',
-               data: productData(dish, organizationId, idOf.get(sameText(dish.category))!),
+               data: {
+                    ...productData(dish, organizationId, idOf.get(sameText(dish.category))!),
+                    outlets: [outletId],
+               },
                ...write,
           })
           if (dish.photo) photos.push({ product: created.id, path: dish.photo })

@@ -27,6 +27,7 @@ export function DishesTable({
      canEdit,
      onEdit,
      selection,
+     notHere = null,
 }: {
      dishes: MenuDish[]
      categories: MenuCategory[]
@@ -34,6 +35,8 @@ export function DishesTable({
      onEdit: (dish: MenuDish) => void
      /** Tick boxes for bulk actions (Products page) */
      selection?: TableSelection<MenuDish>
+     /** Showing every outlet's dishes: flag the ones this outlet doesn't sell */
+     notHere?: { outlet: number; name: string } | null
 }) {
      const { m, locale } = useTranslations('catalog')
      const copy = m.dishes
@@ -64,6 +67,13 @@ export function DishesTable({
                                         <span className="inline-flex items-center gap-0.5 rounded-full bg-saffron-50 px-1.5 py-0.5 text-[0.6875rem] font-semibold text-saffron-600">
                                              <Star aria-hidden className="size-3" />
                                              {m.dishForm.badges[d.badge]}
+                                        </span>
+                                   )}
+                                   {notHere && !(d.outlets ?? []).includes(notHere.outlet) && (
+                                        <span className="shrink-0 rounded-full bg-paper px-1.5 py-0.5 text-[0.6875rem] font-semibold text-ink-3">
+                                             {interpolate(m.outletScope.notAt, {
+                                                  outlet: notHere.name,
+                                             })}
                                         </span>
                                    )}
                               </span>

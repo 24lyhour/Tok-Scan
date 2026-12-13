@@ -21,7 +21,7 @@ export async function saveCategory(
      _prev: MenuFormState<CategoryField>,
      formData: FormData,
 ): Promise<MenuFormState<CategoryField>> {
-     const { payload, user, organization, canEdit } = await getMenuContext()
+     const { payload, user, organization, outlet, canEdit } = await getMenuContext()
      if (!canEdit) return { status: 'error', formError: 'generic' }
 
      const result = validate(categorySchema, formValues(formData, CATEGORY_LIST_FIELDS))
@@ -38,19 +38,21 @@ export async function saveCategory(
           if (totalDocs > 0) return { status: 'error', fieldErrors: { menus: 'menusRequired' } }
      }
 
+     // Available in: as ticked; not posted (one outlet) → unchanged, a new one → this outlet only
+     const { outlets, ...fields } = result.data
      try {
           if (id.data) {
                await payload.update({
                     collection: 'categories',
                     id: id.data,
-                    data: result.data,
+                    data: outlets === undefined ? fields : { ...fields, outlets },
                     user,
                     overrideAccess: false,
                })
           } else {
                await payload.create({
                     collection: 'categories',
-                    data: { ...result.data, tenant: organization.id },
+                    data: { ...fields, outlets: outlets ?? [outlet.id], tenant: organization.id },
                     user,
                     overrideAccess: false,
                })

@@ -24,7 +24,7 @@ export async function saveStockItem(
      _prev: StockItemFormState<StockItemField>,
      formData: FormData,
 ): Promise<StockItemFormState<StockItemField>> {
-     const { payload, user, organization, canSetUp } = await getOrgContext()
+     const { payload, user, organization, outlet, canSetUp } = await getOrgContext()
      if (!canSetUp) return { status: 'error', formError: 'generic' }
 
      const result = validate(stockItemSchema, formValues(formData))
@@ -32,8 +32,10 @@ export async function saveStockItem(
      const rawId = formData.get('id')
      const id = rawId ? idSchema.safeParse(rawId) : null
      if (id && !id.success) return { status: 'error', formError: 'generic' }
-     const { averageCost, ...rest } = result.data
-     const data = averageCost === undefined ? rest : { ...rest, averageCost }
+     // Available in: as ticked; not posted (one outlet) → unchanged, a new one → this outlet only
+     const { averageCost, outlets, ...rest } = result.data
+     const fields = outlets === undefined ? rest : { ...rest, outlets }
+     const data = averageCost === undefined ? fields : { ...fields, averageCost }
      // The group must be one of this restaurant's own
      if (rest.group !== null) {
           const { totalDocs } = await payload.count({
@@ -57,7 +59,12 @@ export async function saveStockItem(
                await payload.create({
                     collection: 'stock-items',
                     // No starting cost: 0 until goods are received
-                    data: { ...rest, averageCost: averageCost ?? 0, tenant: organization.id },
+                    data: {
+                         ...rest,
+                         outlets: outlets ?? [outlet.id],
+                         averageCost: averageCost ?? 0,
+                         tenant: organization.id,
+                    },
                     user,
                     overrideAccess: false,
                })

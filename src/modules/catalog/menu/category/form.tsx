@@ -3,7 +3,7 @@
 import { useState } from 'react'
 
 import { useTranslations } from '@/i18n/client'
-import { ChoiceChips, Field, inputClass, SwitchRow } from '@/shared/components/form'
+import { ChoiceChips, Field, inputClass, OutletChecks, SwitchRow } from '@/shared/components/form'
 import { TokScanFormModal } from '@/shared/components/tok-scan-modal'
 import { pickText } from '@/shared/i18n/translated-text'
 import { formValues } from '@/shared/lib/validation'
@@ -25,6 +25,8 @@ export function CategoryFormModal({
      category,
      menus = [],
      defaultMenu = null,
+     outlets = [],
+     currentOutlet,
 }: {
      isOpen: boolean
      onOpenChange: (open: boolean) => void
@@ -33,6 +35,10 @@ export function CategoryFormModal({
      menus?: MenuSummary[]
      /** A new category starts in the menu being viewed */
      defaultMenu?: number | null
+     /** Every outlet of the restaurant (Available in shows with 2 or more) */
+     outlets?: { id: number; name: string }[]
+     /** The outlet the owner works in: a new category starts there only */
+     currentOutlet?: number
 }) {
      const { m, locale } = useTranslations('catalog')
      const copy = m.categoryForm
@@ -135,6 +141,15 @@ export function CategoryFormModal({
                                    </p>
                               </Field>
                          )}
+                         <OutletChecks
+                              name="outlets"
+                              outlets={outlets}
+                              initial={category?.outlets ?? (currentOutlet ? [currentOutlet] : [])}
+                              legend={copy.outlets}
+                              hint={copy.outletsHint}
+                              error={form.error('outlets')}
+                              onChange={() => form.clearError('outlets')}
+                         />
                          <div className="rounded-xl border border-line p-4">
                               <SwitchRow
                                    name="hidden"

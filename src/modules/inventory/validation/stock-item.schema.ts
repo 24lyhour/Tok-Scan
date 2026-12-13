@@ -2,7 +2,13 @@
 import { z } from 'zod'
 
 import { toTranslatedText } from '@/shared/i18n/translated-text'
-import { numberField, optionalText, requiredText, type SchemaField } from '@/shared/lib/validation'
+import {
+     idListField,
+     numberField,
+     optionalText,
+     requiredText,
+     type SchemaField,
+} from '@/shared/lib/validation'
 
 import { STOCK_ITEM_LIMITS, STOCK_UNITS } from '../collections/stock-items/constants'
 
@@ -34,6 +40,8 @@ export const stockItemSchema = z
           /** USD for one buying unit — the starting cost, until goods received set it */
           cost: optionalNumber(STOCK_ITEM_LIMITS.costMax),
           minLevel: optionalNumber(STOCK_ITEM_LIMITS.minLevelMax),
+          /** Available in: the outlets that keep it (not posted = leave as it is) */
+          outlets: idListField('outletInvalid'),
      })
      .transform((v) => {
           const buyFactor = v.buyUnit ? (v.buyFactor ?? 1) : 1
@@ -47,6 +55,7 @@ export const stockItemSchema = z
                /** USD per base unit; undefined = keep what the item has */
                averageCost: v.cost === undefined ? undefined : roundCost(v.cost / buyFactor),
                minLevel: v.minLevel ?? null,
+               outlets: v.outlets,
           }
      })
 
@@ -68,4 +77,5 @@ export const STOCK_ITEM_FIELDS: readonly StockItemField[] = [
      'buyFactor',
      'cost',
      'minLevel',
+     'outlets',
 ]

@@ -9,6 +9,7 @@ import { TokScanList } from '@/shared/components/tok-scan-table'
 import { interpolate, localizeDigits } from '@/shared/i18n/format'
 import { pickText } from '@/shared/i18n/translated-text'
 import { Select } from '@/shared/components/form'
+import { OutletScope } from '@/shared/components/outlet-scope'
 
 import type { MenuDish, MenuQuery } from '../../types'
 import { DishesTable } from '../../menu/components/dishes-table'
@@ -29,12 +30,15 @@ export function ProductsWorkspace({
      base,
      canEdit,
      exchangeRate,
+     outletName,
 }: {
      data: MenuData
      query: MenuQuery
      base: string
      canEdit: boolean
      exchangeRate: number
+     /** The outlet the owner works in (This outlet · All outlets) */
+     outletName: string
 }) {
      const { m, locale } = useTranslations('catalog')
      const copy = m.dishes
@@ -71,6 +75,17 @@ export function ProductsWorkspace({
                     )}
                </div>
 
+               <OutletScope
+                    outlets={data.branches.length}
+                    everywhere={query.everywhere}
+                    hereHref={menuHref(base, query, { everywhere: false, category: null })}
+                    allHref={menuHref(base, query, { everywhere: true })}
+                    labels={{
+                         label: m.outletScope.label,
+                         here: interpolate(m.outletScope.here, { outlet: outletName }),
+                         all: m.outletScope.all,
+                    }}
+               />
                <TokScanList
                     tabs={{
                          label: copy.columns.status,
@@ -89,6 +104,7 @@ export function ProductsWorkspace({
                          keep: {
                               tab: query.tab === 'all' ? undefined : query.tab,
                               category: query.category ? String(query.category) : undefined,
+                              outlets: query.everywhere ? 'all' : undefined,
                          },
                     }}
                     filters={
@@ -129,6 +145,11 @@ export function ProductsWorkspace({
                          categories={data.categories}
                          canEdit={canEdit}
                          onEdit={(item) => setEditing({ open: true, item })}
+                         notHere={
+                              query.everywhere && data.branches.length > 1
+                                   ? { outlet: data.outletId, name: outletName }
+                                   : null
+                         }
                          selection={
                               canEdit
                                    ? {
@@ -155,6 +176,7 @@ export function ProductsWorkspace({
                          defaultCategory={query.category ?? data.categories[0]?.id}
                          exchangeRate={exchangeRate}
                          branches={data.branches}
+                         currentOutlet={data.outletId}
                     />
                )}
           </div>
