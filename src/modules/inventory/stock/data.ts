@@ -5,6 +5,7 @@ import type { Payload } from 'payload'
 import type { OrgContext } from '@/modules/tenancy'
 import { relationId } from '@/shared/lib/payload'
 
+import { roundQty } from '../logic/stock'
 import type {
      StockItemOption,
      StockLocationOption,
@@ -104,5 +105,62 @@ export async function loadStock(
                       ]
                     : []
           }),
+     }
+}
+
+/**
+ * The Stock tab's "All outlets" view: every outlet of the organization as a column, each item's
+ * stock there (all its locations added up). Stock levels are readable by every member of the
+ * organization; tenant filtered explicitly (Module 14 §5.2). Items: every one in use, with the
+ * outlets it is kept at (Available in) so an outlet that never stocks it shows "—", not 0.
+ */
+export async function loadStockEverywhere(
+     payload: Payload,
+     user: OrgContext['user'],
+     organizationId: number,
+): Promise<{
+     outlets: StockLocationOption[]
+     items: (StockItemOption & { outlets: number[] })[]
+     onHand: StockOnHand
+}> {
+     const tenant = { tenant: { equals: organizationId } }
+     const read = { pagination: false as const, depth: 0, user, overrideAccess: false }
+     const [outlets, items, levels] = await Promise.all([
+          payload.find({
+               collection: 'outlets',
+               where: tenant,
+               sort: 'createdAt',
+               select: { name: true },
+               pagination: false,
+               depth: 0,
+               overrideAccess: true,
+          }),
+          payload.find({
+               collection: 'stock-items',
+               where: { ...tenant, status: { not_equals: 'archived' } },
+               sort: 'title',
+               ...read,
+          }),
+          payload.find({ collection: 'stock-levels', where: tenant, ...read }),
+     ])
+     const onHand: StockOnHand = {}
+     for (const l of levels.docs) {
+          const item = relationId(l.item)
+          const outlet = relationId(l.outlet)
+          if (!item || !outlet) continue
+          const at = (onHand[item] ??= {})
+          at[outlet] = roundQty((at[outlet] ?? 0) + l.quantity)
+     }
+     return {
+          outlets: outlets.docs.map((o) => ({ id: o.id, name: o.name })),
+          items: items.docs.map((i) => ({
+               id: i.id,
+               name: i.name,
+               baseUnit: i.baseUnit,
+               averageCost: i.averageCost,
+               minLevel: i.minLevel ?? null,
+               outlets: (i.outlets ?? []).flatMap((o) => relationId(o) ?? []),
+          })),
+          onHand,
      }
 }

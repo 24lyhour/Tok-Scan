@@ -11,6 +11,7 @@ export const inventoryReceipts: InventoryReceiptsContent = {
      empty: 'មិនទាន់បានទទួលទំនិញទេ។',
      searchPlaceholder: 'ស្វែងរកលេខ អ្នកផ្គត់ផ្គង់ ឬវិក្កយបត្រ',
      noMatch: 'គ្មានការដឹកជញ្ជូនត្រូវគ្នា។',
+     totalReceipts: 'សរុប · ការដឹកជញ្ជូន {count}',
      columns: {
           number: 'លេខ',
           at: 'បានទទួល',

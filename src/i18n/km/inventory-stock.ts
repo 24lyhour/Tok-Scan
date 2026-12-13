@@ -15,6 +15,16 @@ export const inventoryStock: InventoryStockContent = {
      noMatch: 'គ្មានទំនិញត្រូវគ្នា។',
      noItems: 'មិនទាន់មានទំនិញក្នុងស្តុកទេ។',
      tableCaption: 'ស្តុកក្នុងដៃតាមទីតាំង',
+     introAll: 'ស្តុកនៅគ្រប់សាខា៖ បូកបញ្ចូលទីតាំងទាំងអស់របស់សាខានីមួយៗ។',
+     tableCaptionAll: 'ស្តុកក្នុងដៃតាមសាខា',
+     valueAll: 'គ្រប់សាខា {amount}',
+     totalValue: 'តម្លៃ · ទំនិញ {count}',
+     outletScope: {
+          label: 'បង្ហាញ',
+          here: 'សាខានេះ · {outlet}',
+          all: 'គ្រប់សាខា',
+          notKept: 'មិនមាននៅ {outlet}',
+     },
      columns: { item: 'ទំនិញ', total: 'សរុប', value: 'តម្លៃ' },
      low: 'ទាប',
      ledger: {
@@ -26,6 +36,7 @@ export const inventoryStock: InventoryStockContent = {
           reason: 'មូលហេតុ',
           quantity: 'បរិមាណ',
           by: 'ដោយ',
+          value: 'តម្លៃ',
      },
      movements: {
           title: 'ចលនាចុងក្រោយ',

@@ -10,4 +10,5 @@ export const inventoryMovements: InventoryMovementsContent = {
      item: '物品',
      allLocations: '全部位置',
      allItems: '全部物品',
+     totalLines: '合计 · {count} 条',
 }

@@ -10,4 +10,5 @@ export const inventoryMovements: InventoryMovementsContent = {
      item: 'ទំនិញ',
      allLocations: 'គ្រប់ទីតាំង',
      allItems: 'គ្រប់ទំនិញ',
+     totalLines: 'សរុប · {count} ជួរ',
 }

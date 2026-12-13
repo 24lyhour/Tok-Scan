@@ -11,6 +11,8 @@ export const inventoryReceipts = {
      empty: 'No goods received yet.',
      searchPlaceholder: 'Search number, supplier or invoice',
      noMatch: 'No deliveries match.',
+     /** `{count}` deliveries shown */
+     totalReceipts: 'Total · {count} deliveries',
      columns: {
           number: 'Number',
           at: 'Received',

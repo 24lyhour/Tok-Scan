@@ -173,15 +173,33 @@ ledger (`APPLY=1` repairs any difference).
 
 One sidebar item **Inventory**, tabs like the POS:
 
-| Tab          | Route                   | What                                                      |
-| ------------ | ----------------------- | --------------------------------------------------------- |
-| Stock levels | `/inventory`            | per location: item, on hand, min, value; Low stock filter |
-| Items        | `/inventory/items`      | stock items (add / edit / archive), unit + buying unit    |
-| Receive      | `/inventory/receipts`   | goods received: list, new receipt (drawer), Received      |
-| Transfers    | `/inventory/transfers`  | Outgoing / Incoming, send, receive                        |
-| Stocktakes   | `/inventory/stocktakes` | open counts, count screen, differences, Complete          |
-| Movements    | `/inventory/movements`  | the ledger: filters (item, location, kind, days), Excel   |
-| Locations    | `/inventory/locations`  | a branch's locations (owner)                              |
+| Tab          | Route                   | What                                                                               |
+| ------------ | ----------------------- | ---------------------------------------------------------------------------------- |
+| Products     | `/inventory/products`   | **first tab; `/inventory` opens it** — portions left per dish, Sold today / 7 days |
+| Stock levels | `/inventory/stock`      | per location: item, on hand, min, value; Low stock filter; **All outlets** view    |
+| Receive      | `/inventory/receipts`   | goods received: list, new receipt (drawer), Received                               |
+| Transfers    | `/inventory/transfers`  | Outgoing / Incoming, send, receive                                                 |
+| Movements    | `/inventory/movements`  | the ledger: filters (item, location, kind), Value per line                         |
+| Items        | `/inventory/items`      | stock items (add / edit / archive), unit + buying unit                             |
+| Stocktakes   | `/inventory/stocktakes` | open counts, count screen, differences, Complete                                   |
+| Locations    | `/inventory/locations`  | a branch's locations (owner)                                                       |
+
+**Totals and the All outlets view (decided 2026-12-13).** Lists add up automatically in a totals
+row under the table (shared `TokScanTable` `totals` prop), following the tab, search and filters:
+
+- **Products**: the number of dishes and the portions **Sold** (stock out): served / completed
+  orders from the POS and the QR menu, by business day (the branch's shifts), Today or Last 7 days.
+  No separate "total stock" column for dishes: portions left already is that.
+- **Stock**: the value of the rows shown, per location and in all. **All outlets** (`?outlets=all`,
+  with 2+ outlets): one column per outlet (its locations added up), Total, Value; "—" where the
+  outlet doesn't keep the item (Available in) and holds none. Read only: adjusting is done in the
+  outlet. So "how much Angkor Beer does each branch have" is one tap.
+- **Receive**: the number of deliveries and their total cost.
+- **Movements**: a **Value** column (± quantity × the unit cost it moved at) and its total over
+  every matching line, all pages (one SQL `SUM`); a quantity total only when one item is chosen
+  (one unit). E.g. the Waste tab totals what waste cost.
+- No totals on Transfers, Items, Groups, Locations (nothing meaningful to add up). Recipes already
+  compute cost and margin per dish.
 
 Every dialog and form follows the house rule: persistent, typed values kept until Save / Cancel.
 Texts in en / km / zh.

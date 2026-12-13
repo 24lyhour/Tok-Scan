@@ -15,6 +15,16 @@ export const inventoryStock: InventoryStockContent = {
      noMatch: '没有符合的物品。',
      noItems: '还没有库存物品。',
      tableCaption: '各位置的现有库存',
+     introAll: '所有门店的库存：每个门店各位置合计。',
+     tableCaptionAll: '各门店的现有库存',
+     valueAll: '所有门店 {amount}',
+     totalValue: '金额 · {count} 项物品',
+     outletScope: {
+          label: '显示',
+          here: '本门店 · {outlet}',
+          all: '所有门店',
+          notKept: '{outlet}不备此物品',
+     },
      columns: { item: '物品', total: '合计', value: '价值' },
      low: '偏低',
      ledger: {
@@ -26,6 +36,7 @@ export const inventoryStock: InventoryStockContent = {
           reason: '原因',
           quantity: '数量',
           by: '操作人',
+          value: '金额',
      },
      movements: {
           title: '最近变动',

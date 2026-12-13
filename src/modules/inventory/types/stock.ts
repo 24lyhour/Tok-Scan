@@ -37,6 +37,16 @@ export type StockMovementRow = {
      item: number
      location: number
      quantity: number
+     /** The cost per base unit it moved at (Movements tab: the Value column) */
+     unitCost?: number
      reason: string | null
      by: string
+}
+
+/** Σ over every line the tab, search and filters match (not just this page) */
+export type MovementSums = {
+     /** Σ quantity × unit cost: what went in (+) or out (−) in money */
+     value: number
+     /** Σ quantity: only meaningful when one item is chosen (one unit) */
+     quantity: number
 }

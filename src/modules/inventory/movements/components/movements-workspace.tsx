@@ -6,12 +6,17 @@ import { useTranslations } from '@/i18n/client'
 import { Select } from '@/shared/components/form'
 import { TokScanList } from '@/shared/components/tok-scan-table'
 import { APP_ROUTES } from '@/shared/config/app-routes'
-import { localizeDigits } from '@/shared/i18n/format'
+import { formatMoney, interpolate, localizeDigits } from '@/shared/i18n/format'
 import { pickText } from '@/shared/i18n/translated-text'
 import { listHref } from '@/shared/lib/list-query'
 
-import { MovementsTable } from '../../components/movements-table'
-import type { StockItemOption, StockLocationOption, StockMovementRow } from '../../types/stock'
+import { MovementsTable, signed } from '../../components/movements-table'
+import type {
+     MovementSums,
+     StockItemOption,
+     StockLocationOption,
+     StockMovementRow,
+} from '../../types/stock'
 import { MOVEMENT_TABS, MOVEMENTS_PER_PAGE, type MovementsFilter, type MovementTab } from '../query'
 
 /**
@@ -25,6 +30,7 @@ export function MovementsWorkspace({
      counts,
      total,
      pages,
+     sums,
      filter,
 }: {
      movements: StockMovementRow[]
@@ -33,11 +39,14 @@ export function MovementsWorkspace({
      counts: Record<MovementTab, number>
      total: number
      pages: number
+     sums: MovementSums
      filter: MovementsFilter
 }) {
      const { m, locale } = useTranslations('inventoryMovements')
      const kinds = useTranslations('inventoryStock').m.kinds
      const common = useTranslations('common').m
+     const units = useTranslations('inventoryStockItems').m.units
+     const oneItem = filter.item ? items.find((i) => i.id === filter.item) : undefined
      const router = useRouter()
      const href = (patch: Partial<MovementsFilter>) => {
           const next = { ...filter, page: 1, ...patch }
@@ -127,6 +136,21 @@ export function MovementsWorkspace({
                     items={new Map(items.map((i) => [i.id, i]))}
                     locations={new Map(locations.map((l) => [l.id, l.name]))}
                     paged={false}
+                    withValue
+                    totals={{
+                         at: interpolate(m.totalLines, { count: localizeDigits(total, locale) }),
+                         // One item = one unit: only then does adding quantities make sense
+                         quantity: oneItem ? (
+                              <span className="font-semibold whitespace-nowrap text-ink">
+                                   {signed(sums.quantity)} {units[oneItem.baseUnit]}
+                              </span>
+                         ) : undefined,
+                         value: (
+                              <span className="font-semibold whitespace-nowrap text-ink">
+                                   {formatMoney(sums.value, 'USD', { cents: true })}
+                              </span>
+                         ),
+                    }}
                />
           </TokScanList>
      )

@@ -13,4 +13,6 @@ export type ProductStockRow = {
      limit: { name: TranslatedText; baseUnit: StockUnit; onHand: number } | null
      /** One of its items is low in the branch (at or below its low level, like the Stock tab) */
      low: boolean
+     /** Portions sold at the branch in the chosen days (served / completed, POS and QR menu) */
+     sold: number
 }

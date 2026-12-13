@@ -108,6 +108,7 @@ function withSelection<Row>(
  *        rowKey={(o) => o.id}
  *        columns={[{ id: 'no', header: 'Order', cell: (o) => o.number }, …]}
  *        empty="No orders yet."
+ *        totals={{ no: 'Total', amount: '$1,240.00' }}   // optional: a totals row under each page
  *   />
  */
 export function TokScanTable<Row>({
@@ -120,6 +121,7 @@ export function TokScanTable<Row>({
      caption,
      paged = true,
      selection,
+     totals,
 }: {
      columns: TableColumn<Row>[]
      rows: Row[]
@@ -136,6 +138,11 @@ export function TokScanTable<Row>({
      paged?: boolean
      /** Tick boxes for bulk actions */
      selection?: TableSelection<Row>
+     /**
+      * A totals row under the table (under every page), by column id — e.g. the sum of the rows
+      * shown after tabs, search and filters. Columns without a value stay empty.
+      */
+     totals?: Partial<Record<string, ReactNode>>
 }) {
      const columns = selection ? withSelection(baseColumns, rows, rowKey, selection) : baseColumns
      const head = (
@@ -199,11 +206,33 @@ export function TokScanTable<Row>({
           )
      })
 
+     const foot = totals && rows.length > 0 && (
+          <tfoot data-testid="table-totals">
+               <tr className="border-t-2 border-line bg-paper/60 font-semibold text-ink">
+                    {columns.map((col, i) => (
+                         <td
+                              key={col.id}
+                              className={cn(
+                                   'py-2.5',
+                                   i === 0 ? 'px-4' : 'px-3',
+                                   ALIGN[col.align ?? 'left'],
+                                   col.align === 'right' && 'tabular',
+                                   col.className,
+                              )}
+                         >
+                              {totals[col.id]}
+                         </td>
+                    ))}
+               </tr>
+          </tfoot>
+     )
+
      if (paged) {
           return (
                <PagedTable
                     head={head}
                     rows={body}
+                    foot={foot || undefined}
                     empty={emptyRow}
                     caption={caption}
                     minWidth={minWidth}
@@ -217,6 +246,7 @@ export function TokScanTable<Row>({
                     {caption && <caption className="sr-only">{caption}</caption>}
                     {head}
                     <tbody>{rows.length === 0 ? emptyRow : body}</tbody>
+                    {foot}
                </table>
           </div>
      )

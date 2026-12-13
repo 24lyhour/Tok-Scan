@@ -2,30 +2,41 @@ import 'server-only'
 
 import type { Payload } from 'payload'
 
+import { availableIn } from '@/modules/core/payload'
 import type { OrgContext } from '@/modules/tenancy'
+import { addDays, placeInShift, type shiftsFor } from '@/modules/tenancy/rules'
 import { relationId } from '@/shared/lib/payload'
 
-import { portionsLeft, roundQty } from '../logic/stock'
+import { isSoldStatus, portionsLeft, roundQty } from '../logic/stock'
 import type { ProductStockRow } from '../types/product-stock'
+import type { SoldPeriod } from './query'
 
 /**
  * Inventory → Products: every dish of the organization and how many portions this branch can still
  * make — its recipe against what the branch's sales location has (where a served order takes its
  * stock, spec §4.4). Low = one of its items is at or below its low level in the branch (as on the
- * Stock tab). Read as the signed-in user, tenant and outlet filtered explicitly (Module 14 §5.2).
+ * Stock tab). Only the dishes this branch sells (Available in). Sold = portions served at the
+ * branch in the chosen business days — POS and QR-menu orders alike (stock out). Read as the
+ * signed-in user, tenant and outlet filtered explicitly (Module 14 §5.2); the orders' lines are
+ * server-only fields, read with overrideAccess and the same filters.
  */
 export async function loadProductStock(
      payload: Payload,
      user: OrgContext['user'],
      scope: { organizationId: number; outletId: number },
+     /** The Sold column: today or the last 7 business days, in the branch's shifts */
+     sold: { period: SoldPeriod; shifts: ReturnType<typeof shiftsFor> },
 ): Promise<{ rows: ProductStockRow[]; salesLocation: string | null }> {
+     // The branch's business day now (its first shift starts the day — a 02:00 sale counts in it)
+     const today = placeInShift(Date.now(), sold.shifts).businessDay
+     const soldDays = { from: sold.period === 'week' ? addDays(today, -6) : today, to: today }
      const tenant = { tenant: { equals: scope.organizationId } }
      const branch = { ...tenant, outlet: { equals: scope.outletId } }
      const read = { pagination: false as const, depth: 0, user, overrideAccess: false }
-     const [products, categories, recipes, items, locations, levels] = await Promise.all([
+     const [products, categories, recipes, items, locations, levels, orders] = await Promise.all([
           payload.find({
                collection: 'products',
-               where: tenant,
+               where: { ...tenant, ...availableIn(scope.outletId) },
                sort: 'title',
                select: { name: true, category: true, status: true, photo: true },
                ...read,
@@ -57,7 +68,30 @@ export async function loadProductStock(
                ...read,
           }),
           payload.find({ collection: 'stock-levels', where: branch, ...read }),
+          payload.find({
+               collection: 'orders',
+               where: {
+                    ...branch,
+                    businessDay: {
+                         greater_than_equal: soldDays.from,
+                         less_than_equal: soldDays.to,
+                    },
+                    status: { in: ['served', 'completed'] },
+               },
+               select: { status: true, items: true },
+               pagination: false,
+               depth: 0,
+               overrideAccess: true,
+          }),
      ])
+     const soldOf = new Map<number, number>()
+     for (const o of orders.docs) {
+          if (!isSoldStatus(o.status)) continue
+          for (const line of o.items ?? []) {
+               const product = relationId(line.product)
+               if (product) soldOf.set(product, (soldOf.get(product) ?? 0) + line.quantity)
+          }
+     }
      const sales = locations.docs[0] ?? null
      const atSales = new Map<number, number>()
      const inBranch = new Map<number, number>()
@@ -106,6 +140,7 @@ export async function loadProductStock(
                            }
                          : null,
                low: lines.some((l) => isLow(l.item)),
+               sold: soldOf.get(p.id) ?? 0,
           }
      })
      return { rows, salesLocation: sales?.name ?? null }

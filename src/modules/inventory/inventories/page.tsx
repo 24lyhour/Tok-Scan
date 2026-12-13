@@ -10,10 +10,11 @@ export async function inventoriesMetadata(): Promise<Metadata> {
 }
 
 /**
- * /inventory — the Inventory entry in the sidebar: opens its first tab, Stock (Module 17 spec §6).
+ * /inventory — the Inventory entry in the sidebar: opens its first tab, Products (decided
+ * 2026-12-13 — portions left and sold, what staff check every day).
  * The generator's placeholder list
  * (`inventories`) is no longer shown (spec §2: to be replaced).
  */
 export async function InventoriesPage(): Promise<never> {
-     redirect(APP_ROUTES.inventoryStock)
+     redirect(APP_ROUTES.inventoryProducts)
 }

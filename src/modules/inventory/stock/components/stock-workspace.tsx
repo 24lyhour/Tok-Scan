@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 
 import { useTranslations } from '@/i18n/client'
+import { OutletScope } from '@/shared/components/outlet-scope'
 import { TokScanList, TokScanTable, type TableColumn } from '@/shared/components/tok-scan-table'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formatMoney, interpolate, localizeDigits } from '@/shared/i18n/format'
@@ -25,27 +26,46 @@ import { STOCK_TABS, type StockQuery, type StockTab } from '../query'
 
 const qty = (v: number) => v.toLocaleString('en-US', { maximumFractionDigits: 3 })
 
-/** An item's row: its stock per location and in all */
-type Row = StockItemOption & { at: Record<number, number>; total: number; low: boolean }
+/** An item's row: its stock per column (location, or outlet in All outlets) and in all */
+type Row = StockItemOption & {
+     at: Record<number, number>
+     total: number
+     low: boolean
+     /** All outlets: the outlets it is kept at (Available in) */
+     outlets?: number[]
+}
+
+/** The All outlets view: one column per outlet, each item's stock there (locations added up) */
+type Everywhere = {
+     outlets: StockLocationOption[]
+     items: (StockItemOption & { outlets: number[] })[]
+     onHand: StockOnHand
+}
 
 /**
  * The Stock tab (Module 17 spec §6) in the shared tok-scan list: tabs All / Low / Below zero with
  * counts, search, one column per location, total, value, Adjust stock per row; the latest ledger
- * lines below.
+ * lines below. With 2+ outlets, "All outlets" swaps the location columns for one per outlet (read
+ * only: adjusting is done in the outlet itself). A totals row adds up the value of the rows shown.
  */
 export function StockWorkspace({
      items,
      locations,
      onHand,
      movements,
+     everywhere,
+     outletCount,
      query,
-     canAdjust,
+     canAdjust: canAdjustHere,
      branch,
 }: {
      items: StockItemOption[]
      locations: StockLocationOption[]
      onHand: StockOnHand
      movements: StockMovementRow[]
+     /** Set in the All outlets view (`?outlets=all`) */
+     everywhere: Everywhere | null
+     outletCount: number
      query: StockQuery
      canAdjust: boolean
      branch: string
@@ -53,11 +73,17 @@ export function StockWorkspace({
      const { m, locale } = useTranslations('inventoryStock')
      const units = useTranslations('inventoryStockItems').m.units
      const [adjusting, setAdjusting] = useState<{ item?: number; location?: number } | null>(null)
-     const ready = items.length > 0 && locations.length > 0
+     const canAdjust = canAdjustHere && !everywhere
+     const ready = everywhere
+          ? everywhere.items.length > 0
+          : items.length > 0 && locations.length > 0
      const money = (v: number) => formatMoney(v, 'USD', { cents: true })
+     const scope = everywhere ? { outlets: 'all' } : {}
+     const columnsFor: StockLocationOption[] = everywhere ? everywhere.outlets : locations
+     const stock = everywhere ? everywhere.onHand : onHand
 
-     const all: Row[] = items.map((item) => {
-          const at = onHand[item.id] ?? {}
+     const all: Row[] = (everywhere ? everywhere.items : items).map((item) => {
+          const at = stock[item.id] ?? {}
           const total = roundQty(Object.values(at).reduce((a, b) => a + b, 0))
           return { ...item, at, total, low: item.minLevel != null && total <= item.minLevel }
      })
@@ -75,7 +101,10 @@ export function StockWorkspace({
                          n?.toLowerCase().includes(search),
                     )),
      )
-     const totalValue = all.reduce((sum, r) => sum + Math.max(0, r.total) * r.averageCost, 0)
+     const valueOf = (r: Row, v = r.total) => Math.max(0, v) * r.averageCost
+     const sumValue = (list: Row[], at?: number) =>
+          list.reduce((sum, r) => sum + valueOf(r, at === undefined ? r.total : (r.at[at] ?? 0)), 0)
+     const totalValue = sumValue(all)
 
      const columns: TableColumn<Row>[] = [
           {
@@ -92,12 +121,21 @@ export function StockWorkspace({
                     </span>
                ),
           },
-          ...locations.map((l): TableColumn<Row> => ({
+          ...columnsFor.map((l): TableColumn<Row> => ({
                id: `location-${l.id}`,
                header: l.name,
                align: 'right',
                cell: (r) => {
                     const v = r.at[l.id] ?? 0
+                    // All outlets: an outlet that doesn't keep it (and holds none) shows "—", not 0
+                    if (r.outlets && !r.outlets.includes(l.id) && r.at[l.id] === undefined) {
+                         const notKept = interpolate(m.outletScope.notKept, { outlet: l.name })
+                         return (
+                              <span title={notKept} className="text-ink-3">
+                                   —<span className="sr-only">{notKept}</span>
+                              </span>
+                         )
+                    }
                     return (
                          <span
                               className={cn(
@@ -130,7 +168,7 @@ export function StockWorkspace({
                header: m.columns.value,
                align: 'right',
                className: 'text-ink-2',
-               cell: (r) => money(Math.max(0, r.total) * r.averageCost),
+               cell: (r) => money(valueOf(r)),
           },
           ...(canAdjust
                ? [
@@ -161,11 +199,31 @@ export function StockWorkspace({
           <div className="space-y-6">
                <div className="flex flex-wrap items-center gap-3">
                     <p className="min-w-0 flex-1 text-sm text-ink-2">
-                         {interpolate(m.intro, { branch })}
+                         {everywhere ? m.introAll : interpolate(m.intro, { branch })}
                     </p>
+                    <OutletScope
+                         outlets={outletCount}
+                         everywhere={!!everywhere}
+                         hereHref={listHref(APP_ROUTES.inventoryStock, {
+                              tab: query.tab,
+                              q: query.q,
+                         })}
+                         allHref={listHref(APP_ROUTES.inventoryStock, {
+                              tab: query.tab,
+                              q: query.q,
+                              outlets: 'all',
+                         })}
+                         labels={{
+                              label: m.outletScope.label,
+                              here: interpolate(m.outletScope.here, { outlet: branch }),
+                              all: m.outletScope.all,
+                         }}
+                    />
                     {ready && (
                          <p className="tabular text-sm font-semibold text-ink">
-                              {interpolate(m.value, { amount: money(totalValue) })}
+                              {interpolate(everywhere ? m.valueAll : m.value, {
+                                   amount: money(totalValue),
+                              })}
                          </p>
                     )}
                     {canAdjust && ready && (
@@ -184,7 +242,7 @@ export function StockWorkspace({
                     <div className="space-y-2 rounded-2xl border border-dashed border-line bg-white p-8 text-center text-sm text-ink-2">
                          <p>{m.notReady}</p>
                          <p className="flex flex-wrap justify-center gap-3 font-semibold">
-                              {items.length === 0 && (
+                              {(everywhere ? everywhere.items : items).length === 0 && (
                                    <Link
                                         href={APP_ROUTES.stockItems}
                                         className="text-brand-700 underline"
@@ -192,7 +250,7 @@ export function StockWorkspace({
                                         {m.addItems}
                                    </Link>
                               )}
-                              {locations.length === 0 && (
+                              {!everywhere && locations.length === 0 && (
                                    <Link
                                         href={APP_ROUTES.stockLocations}
                                         className="text-brand-700 underline"
@@ -211,7 +269,11 @@ export function StockWorkspace({
                                    id: tab,
                                    label: m.tabs[tab],
                                    count: localizeDigits(all.filter(inTab[tab]).length, locale),
-                                   href: listHref(APP_ROUTES.inventoryStock, { tab, q: query.q }),
+                                   href: listHref(APP_ROUTES.inventoryStock, {
+                                        tab,
+                                        q: query.q,
+                                        ...scope,
+                                   }),
                               })),
                          }}
                          search={{
@@ -219,7 +281,10 @@ export function StockWorkspace({
                               placeholder: m.searchPlaceholder,
                               defaultValue: query.q,
                               name: 'q',
-                              keep: { tab: query.tab === 'all' ? undefined : query.tab },
+                              keep: {
+                                   tab: query.tab === 'all' ? undefined : query.tab,
+                                   ...scope,
+                              },
                          }}
                     >
                          <TokScanTable
@@ -227,33 +292,51 @@ export function StockWorkspace({
                               rows={rows}
                               rowKey={(r) => r.id}
                               empty={query.q || query.tab !== 'all' ? m.noMatch : m.noItems}
-                              caption={m.tableCaption}
+                              caption={everywhere ? m.tableCaptionAll : m.tableCaption}
+                              totals={{
+                                   item: interpolate(m.totalValue, {
+                                        count: localizeDigits(rows.length, locale),
+                                   }),
+                                   ...Object.fromEntries(
+                                        columnsFor.map((l) => [
+                                             `location-${l.id}`,
+                                             money(sumValue(rows, l.id)),
+                                        ]),
+                                   ),
+                                   value: (
+                                        <span className="font-semibold text-ink">
+                                             {money(sumValue(rows))}
+                                        </span>
+                                   ),
+                              }}
                          />
                     </TokScanList>
                )}
 
-               <section aria-labelledby="stock-movements" className="space-y-2">
-                    <div className="flex items-center justify-between gap-3">
-                         <h2 id="stock-movements" className="text-base font-bold text-ink">
-                              {m.movements.title}
-                         </h2>
-                         {movements.length > 0 && (
-                              <Link
-                                   href={APP_ROUTES.inventoryMovements}
-                                   className="text-sm font-semibold text-brand-700 underline"
-                              >
-                                   {m.movements.all}
-                              </Link>
-                         )}
-                    </div>
-                    <div className="overflow-hidden rounded-2xl border border-line bg-white">
-                         <MovementsTable
-                              movements={movements}
-                              items={new Map(items.map((i) => [i.id, i]))}
-                              locations={new Map(locations.map((l) => [l.id, l.name]))}
-                         />
-                    </div>
-               </section>
+               {!everywhere && (
+                    <section aria-labelledby="stock-movements" className="space-y-2">
+                         <div className="flex items-center justify-between gap-3">
+                              <h2 id="stock-movements" className="text-base font-bold text-ink">
+                                   {m.movements.title}
+                              </h2>
+                              {movements.length > 0 && (
+                                   <Link
+                                        href={APP_ROUTES.inventoryMovements}
+                                        className="text-sm font-semibold text-brand-700 underline"
+                                   >
+                                        {m.movements.all}
+                                   </Link>
+                              )}
+                         </div>
+                         <div className="overflow-hidden rounded-2xl border border-line bg-white">
+                              <MovementsTable
+                                   movements={movements}
+                                   items={new Map(items.map((i) => [i.id, i]))}
+                                   locations={new Map(locations.map((l) => [l.id, l.name]))}
+                              />
+                         </div>
+                    </section>
+               )}
 
                {adjusting && (
                     <StockAdjustFormModal

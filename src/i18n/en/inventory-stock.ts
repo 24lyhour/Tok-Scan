@@ -17,6 +17,20 @@ export const inventoryStock = {
      noMatch: 'No items match.',
      noItems: 'No stock items yet.',
      tableCaption: 'Stock on hand per location',
+     /** All outlets view: every outlet's stock side by side */
+     introAll: 'Stock at every outlet: each outlet’s locations added up.',
+     tableCaptionAll: 'Stock on hand per outlet',
+     /** `{amount}` */
+     valueAll: 'All outlets {amount}',
+     /** Totals row: `{count}` items shown; every cell in it is money */
+     totalValue: 'Value · {count} items',
+     outletScope: {
+          label: 'Show',
+          here: 'This outlet · {outlet}',
+          all: 'All outlets',
+          /** `{outlet}` — the item isn't kept there (Available in) and has no stock there */
+          notKept: 'Not kept at {outlet}',
+     },
      columns: { item: 'Item', total: 'Total', value: 'Value' },
      low: 'Low',
      ledger: {
@@ -28,6 +42,8 @@ export const inventoryStock = {
           reason: 'Reason',
           quantity: 'Quantity',
           by: 'By',
+          /** ± quantity × the unit cost it moved at */
+          value: 'Value',
      },
      movements: {
           title: 'Latest movements',

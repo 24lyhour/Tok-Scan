@@ -11,6 +11,7 @@ export const inventoryReceipts: InventoryReceiptsContent = {
      empty: '还没有收货记录。',
      searchPlaceholder: '搜索单号、供应商或发票',
      noMatch: '没有符合的收货记录。',
+     totalReceipts: '合计 · {count} 次收货',
      columns: {
           number: '单号',
           at: '收货时间',

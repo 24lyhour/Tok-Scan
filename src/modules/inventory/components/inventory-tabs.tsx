@@ -15,15 +15,18 @@ import { getTranslations } from '@/i18n/server'
 import { PageTabs } from '@/shared/components/ui/page-tabs'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 
-/** The Inventory pages (Module 17 spec §6) — more tabs come with each phase (§8) */
+/**
+ * The Inventory pages (Module 17 spec §6) — more tabs come with each phase (§8). Products first
+ * (decided 2026-12-13): "how many portions can we still sell" is what staff check every day.
+ */
 export const INVENTORY_SECTIONS = [
+     'products',
      'stock',
      'receipts',
      'transfers',
      'movements',
      'items',
      'groups',
-     'products',
      'recipes',
      'locations',
 ] as const
@@ -52,8 +55,8 @@ const ICON: Record<InventorySection, LucideIcon> = {
      locations: Warehouse,
 }
 
-/** Top of every Inventory page: Stock · Receive · Transfers · Movements · Items · Groups · Products · Recipes ·
- * Locations */
+/** Top of every Inventory page: Products · Stock · Receive · Transfers · Movements · Items · Groups ·
+ * Recipes · Locations */
 export async function InventoryTabs({ active }: { active: InventorySection }) {
      const { m } = await getTranslations('inventory')
      return (

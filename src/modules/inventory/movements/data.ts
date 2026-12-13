@@ -1,5 +1,7 @@
 import 'server-only'
 
+import type { PostgresAdapter } from '@payloadcms/db-postgres'
+import { sql } from '@payloadcms/db-postgres/drizzle'
 import type { Payload, Where } from 'payload'
 
 import type { OrgContext } from '@/modules/tenancy'
@@ -9,7 +11,12 @@ import {
      STOCK_MOVEMENT_KINDS,
      type StockMovementKind,
 } from '../collections/stock-movements/constants'
-import type { StockItemOption, StockLocationOption, StockMovementRow } from '../types/stock'
+import type {
+     MovementSums,
+     StockItemOption,
+     StockLocationOption,
+     StockMovementRow,
+} from '../types/stock'
 import { MOVEMENT_TABS, MOVEMENTS_PER_PAGE, type MovementTab, type MovementsFilter } from './query'
 
 /**
@@ -30,6 +37,7 @@ export async function loadMovements(
      counts: Record<MovementTab, number>
      total: number
      pages: number
+     sums: MovementSums
 }> {
      const branch = { tenant: { equals: scope.organizationId }, outlet: { equals: scope.outletId } }
      const narrowed: Where = {
@@ -48,7 +56,7 @@ export async function loadMovements(
                     overrideAccess: false,
                })
                .then((r) => r.totalDocs)
-     const [movements, items, locations, ...counts] = await Promise.all([
+     const [movements, items, locations, sums, ...counts] = await Promise.all([
           payload.find({
                collection: 'stock-movements',
                where:
@@ -72,6 +80,7 @@ export async function loadMovements(
                pagination: false,
                ...read,
           }),
+          sumMovements(payload, scope, filter),
           countOf(null),
           ...STOCK_MOVEMENT_KINDS.map(countOf),
      ])
@@ -88,6 +97,7 @@ export async function loadMovements(
                                 item,
                                 location,
                                 quantity: mv.quantity,
+                                unitCost: mv.unitCost,
                                 reason: mv.reason ?? null,
                                 by: mv.by,
                            },
@@ -108,5 +118,37 @@ export async function loadMovements(
           >,
           total: movements.totalDocs,
           pages: movements.totalPages,
+          sums,
      }
+}
+
+/**
+ * The Movements totals in ONE aggregate statement: Payload has no SUM, and reading every line of a
+ * busy ledger to add it up would be slow. The same filters as the list: tenant and outlet always,
+ * then kind, location, item and each word of the search in the reason (like Payload's `like`).
+ */
+async function sumMovements(
+     payload: Payload,
+     scope: { organizationId: number; outletId: number },
+     filter: MovementsFilter,
+): Promise<MovementSums> {
+     const db = (payload.db as unknown as PostgresAdapter).drizzle
+     const words = filter.q.split(/\s+/).filter(Boolean)
+     const where = [
+          sql`"tenant_id" = ${scope.organizationId}`,
+          sql`"outlet_id" = ${scope.outletId}`,
+          ...(filter.tab === 'all' ? [] : [sql`"kind" = ${filter.tab}`]),
+          ...(filter.location ? [sql`"location_id" = ${filter.location}`] : []),
+          ...(filter.item ? [sql`"item_id" = ${filter.item}`] : []),
+          ...words.map((w) => sql`"reason" ILIKE ${`%${w}%`}`),
+     ]
+     const result = await db.execute(sql`
+          SELECT
+               COALESCE(SUM("quantity" * "unit_cost"), 0) AS "value",
+               COALESCE(SUM("quantity"), 0) AS "quantity"
+          FROM "stock_movements"
+          WHERE ${sql.join(where, sql` AND `)}
+     `)
+     const row = (result as unknown as { rows: { value: unknown; quantity: unknown }[] }).rows[0]
+     return { value: Number(row?.value ?? 0), quantity: Number(row?.quantity ?? 0) }
 }

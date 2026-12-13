@@ -7,7 +7,7 @@ import { useState } from 'react'
 import { useTranslations } from '@/i18n/client'
 import { TokScanList, TokScanTable, type TableColumn } from '@/shared/components/tok-scan-table'
 import { APP_ROUTES } from '@/shared/config/app-routes'
-import { formatDateTime, formatMoney } from '@/shared/i18n/format'
+import { formatDateTime, formatMoney, interpolate, localizeDigits } from '@/shared/i18n/format'
 import { pickText } from '@/shared/i18n/translated-text'
 
 import type { ReceiptRow, ReceiveItemOption } from '../../types/receipt'
@@ -159,6 +159,16 @@ export function ReceiptsWorkspace({
                          rowKey={(r) => r.id}
                          empty={q ? m.noMatch : m.empty}
                          caption={m.meta.title}
+                         totals={{
+                              number: interpolate(m.totalReceipts, {
+                                   count: localizeDigits(shown.length, locale),
+                              }),
+                              total: (
+                                   <span className="font-semibold text-ink">
+                                        {money(shown.reduce((sum, r) => sum + r.total, 0))}
+                                   </span>
+                              ),
+                         }}
                     />
                </TokScanList>
 

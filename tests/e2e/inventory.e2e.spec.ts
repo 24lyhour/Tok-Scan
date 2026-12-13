@@ -54,9 +54,9 @@ test('Groups: the usual ones in one tap, then your own — add, rename, delete',
 
 test('Stock items: add with a buying unit and cost, edit, archive', async ({ page }) => {
      await apiLogin(page, testOwner)
-     // The sidebar's Inventory opens its first tab, Stock
+     // The sidebar's Inventory opens its first tab, Products (portions left and sold)
      await page.goto('/inventory')
-     await expect(page).toHaveURL(/\/inventory\/stock$/)
+     await expect(page).toHaveURL(/\/inventory\/products$/)
      await page
           .getByRole('navigation', { name: 'Inventory' })
           .getByRole('link', { name: 'Items' })
@@ -263,6 +263,10 @@ test('Receive goods: stock goes up, the average cost follows, a GRN number', asy
      await expect(receipt).toContainText(/GRN-[A-Z0-9]+-\d{4}-00001/)
      await expect(receipt).toContainText('Lucky Market')
      await expect(receipt).toContainText('$5.00')
+     // The totals row follows what is shown: one delivery, $5.00
+     const receiptTotals = page.getByTestId('table-totals')
+     await expect(receiptTotals).toContainText('Total · 1 deliveries')
+     await expect(receiptTotals).toContainText('$5.00')
 
      // Stock: 1,500 ml in the kitchen + 1,000 in the store room; average cost
      // (1,500 × $0.003 + 1,000 × $0.005) ÷ 2,500 = $0.0038 → value $9.50
@@ -273,24 +277,45 @@ test('Receive goods: stock goes up, the average cost follows, a GRN number', asy
      await expect(row).toContainText('2,500 ml')
      await expect(row).toContainText('$9.50')
      await expect(row).not.toContainText('Low')
+     // The totals row: the value of the rows shown
+     const stockTotals = page.getByTestId('table-totals')
+     await expect(stockTotals).toContainText('Value · 1 items')
+     await expect(stockTotals).toContainText('$9.50')
+     // One outlet: no "All outlets" switch
+     await expect(page.getByTestId('outlet-scope')).toHaveCount(0)
 })
 
 test('Movements: the whole ledger, tabs by kind with counts', async ({ page }) => {
      await apiLogin(page, testOwner)
      await page.goto('/inventory/movements')
      const ledger = page.getByRole('table', { name: 'Stock movements' })
-     // Opening, waste, the count and the delivery (+ the header row)
-     await expect(ledger.getByRole('row')).toHaveCount(5)
+     const lines = ledger.locator('tbody tr')
+     const totals = page.getByTestId('table-totals')
+     // Opening, waste, the count and the delivery
+     await expect(lines).toHaveCount(4)
      await expect(page.getByRole('link', { name: /^All/ })).toContainText('4')
+     // Value per line (± quantity × cost) and in all: 15.00 − 0.60 − 9.90 + 5.00 = the stock's $9.50
+     await expect(ledger.getByRole('columnheader', { name: 'Value' })).toBeVisible()
+     await expect(totals).toContainText('Total · 4 lines')
+     await expect(totals).toContainText('$9.50')
+     // Quantities only add up for one item (one unit)
+     await expect(totals).not.toContainText('ml')
+     await page.getByLabel('Item', { exact: true }).selectOption({ label: 'Coconut milk' })
+     await expect(page).toHaveURL(/item=\d+/)
+     await expect(totals).toContainText('+2,500 ml')
+     await page.goto('/inventory/movements')
 
      await page.getByRole('link', { name: /^Received/ }).click()
      await expect(page).toHaveURL(/tab=receive/)
-     await expect(ledger.getByRole('row')).toHaveCount(2)
+     await expect(lines).toHaveCount(1)
+     await expect(totals).toContainText('$5.00')
      await expect(ledger.getByRole('row', { name: /Coconut milk/ })).toContainText('+1,000 ml')
 
      await page.getByRole('link', { name: /^Waste/ }).click()
      await expect(page).toHaveURL(/tab=waste/)
      await expect(ledger.getByRole('row', { name: /Coconut milk/ })).toContainText('-200 ml')
+     // What waste cost: 200 ml × $0.003
+     await expect(totals).toContainText('-$0.60')
 })
 
 test('Products: portions left per dish from the sales location, and what runs out first', async ({
@@ -310,6 +335,12 @@ test('Products: portions left per dish from the sales location, and what runs ou
      await expect(dish).toContainText('Out')
      await expect(dish).toContainText('Coconut milk (0 ml left)')
      await expect(page.getByRole('link', { name: /^Out/ })).toContainText('1')
+     // Sold (stock out from the POS and the QR menu): nothing served yet; today or 7 days
+     await expect(table.getByRole('columnheader', { name: 'Sold today' })).toBeVisible()
+     await expect(page.getByTestId('table-totals')).toContainText('Total · 1 dishes')
+     await page.getByTestId('sold-period').getByRole('link', { name: 'Last 7 days' }).click()
+     await expect(page).toHaveURL(/sold=week/)
+     await expect(table.getByRole('columnheader', { name: 'Sold · 7 days' })).toBeVisible()
 
      // 550 ml into the bar → 5 whole portions
      await page.goto('/inventory/stock')
@@ -377,6 +408,66 @@ test('Transfers: move stock from the kitchen to the bar — at once inside one b
                .getByRole('table', { name: 'Stock movements' })
                .getByRole('row', { name: /Coconut milk/ }),
      ).toContainText('+300 ml')
+})
+
+test('Stock at every outlet: one column per outlet, its total and value', async ({ page }) => {
+     // A second outlet that doesn't keep coconut milk (Available in: it came after the item)
+     const payload = await getPayload({ config })
+     const {
+          docs: [main],
+     } = await payload.find({
+          collection: 'outlets',
+          where: { tenant: { equals: orgId } },
+          sort: 'createdAt',
+          limit: 1,
+          depth: 0,
+          overrideAccess: true,
+     })
+     const org = await payload.findByID({
+          collection: 'organizations',
+          id: orgId,
+          depth: 0,
+          overrideAccess: true,
+     })
+     const setPlan = (plan: typeof org.plan, status: typeof org.status) =>
+          payload.update({
+               collection: 'organizations',
+               id: orgId,
+               data: { plan, status },
+               overrideAccess: true,
+          })
+     await setPlan('growth', 'active')
+     const riverside = await payload.create({
+          collection: 'outlets',
+          data: { tenant: orgId, name: 'Riverside' },
+          overrideAccess: true,
+     })
+     try {
+          await apiLogin(page, testOwner)
+          await page.goto('/inventory/stock')
+          const scope = page.getByTestId('outlet-scope')
+          await scope.getByRole('link', { name: 'All outlets' }).click()
+          await expect(page).toHaveURL(/outlets=all/)
+          const table = page.getByRole('table', { name: 'Stock on hand per outlet' })
+          await expect(table.getByRole('columnheader', { name: main!.name })).toBeVisible()
+          await expect(table.getByRole('columnheader', { name: 'Riverside' })).toBeVisible()
+          // Kitchen 1,200 + store room 1,000 + bar 850 = 3,050 ml at the first outlet; none kept
+          // at Riverside; value 3,050 × $0.0038
+          const row = table.getByRole('row', { name: /Coconut milk/ })
+          await expect(row).toContainText('3,050 ml')
+          await expect(row.getByTitle('Not kept at Riverside')).toBeVisible()
+          await expect(row).toContainText('$11.59')
+          await expect(page.getByTestId('table-totals')).toContainText('$11.59')
+          // Read only (adjusting is done in the outlet), and the tabs keep the view
+          await expect(row.getByRole('button', { name: /Adjust stock/ })).toHaveCount(0)
+          await page.getByRole('link', { name: /^Low/ }).click()
+          await expect(page).toHaveURL(/\?tab=low&outlets=all$/)
+          await scope.getByRole('link', { name: /^This outlet/ }).click()
+          await expect(page).toHaveURL(/\/inventory\/stock\?tab=low$/)
+     } finally {
+          await payload.delete({ collection: 'outlets', id: riverside.id, overrideAccess: true })
+          await setPlan(org.plan, org.status)
+     }
 })
 
 test('Roles: a cook counts and receives stock but can’t move it; a cashier can’t open Inventory', async ({

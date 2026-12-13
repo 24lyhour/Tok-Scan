@@ -8,6 +8,8 @@ export const inventoryMovements = {
      item: 'Item',
      allLocations: 'All locations',
      allItems: 'All items',
+     /** `{count}` lines matching the tab, search and filters (every page) */
+     totalLines: 'Total · {count} lines',
 }
 
 export type InventoryMovementsContent = typeof inventoryMovements

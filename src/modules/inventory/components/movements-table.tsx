@@ -1,8 +1,10 @@
 'use client'
 
+import type { ReactNode } from 'react'
+
 import { useTranslations } from '@/i18n/client'
 import { TokScanTable, type TableColumn } from '@/shared/components/tok-scan-table'
-import { formatDateTime } from '@/shared/i18n/format'
+import { formatDateTime, formatMoney } from '@/shared/i18n/format'
 import { pickText, type TranslatedText } from '@/shared/i18n/translated-text'
 import { cn } from '@/shared/lib/utils'
 
@@ -10,7 +12,7 @@ import type { StockUnit } from '../collections/stock-items/constants'
 import type { StockMovementRow } from '../types/stock'
 
 const qty = (v: number) => v.toLocaleString('en-US', { maximumFractionDigits: 3 })
-const signed = (v: number) => (v > 0 ? `+${qty(v)}` : qty(v))
+export const signed = (v: number) => (v > 0 ? `+${qty(v)}` : qty(v))
 
 /**
  * Stock ledger lines (Module 17 spec §3.3) in the shared tok-scan table: when, kind, item, location,
@@ -22,11 +24,17 @@ export function MovementsTable({
      items,
      locations,
      paged = true,
+     withValue = false,
+     totals,
 }: {
      movements: StockMovementRow[]
      items: ReadonlyMap<number, { name: TranslatedText; baseUnit: StockUnit }>
      locations: ReadonlyMap<number, string>
      paged?: boolean
+     /** Add the Value column: ± quantity × unit cost (Movements tab) */
+     withValue?: boolean
+     /** A totals row under the table, by column id */
+     totals?: Partial<Record<string, ReactNode>>
 }) {
      const { m, locale } = useTranslations('inventoryStock')
      const units = useTranslations('inventoryStockItems').m.units
@@ -88,6 +96,22 @@ export function MovementsTable({
                     )
                },
           },
+          ...(withValue
+               ? [
+                      {
+                           id: 'value',
+                           header: m.ledger.value,
+                           align: 'right',
+                           className: 'whitespace-nowrap text-ink-2',
+                           cell: (mv) =>
+                                mv.unitCost == null
+                                     ? ''
+                                     : formatMoney(mv.quantity * mv.unitCost, 'USD', {
+                                            cents: true,
+                                       }),
+                      } satisfies TableColumn<StockMovementRow>,
+                 ]
+               : []),
           {
                id: 'by',
                header: m.ledger.by,
@@ -103,6 +127,7 @@ export function MovementsTable({
                empty={m.movements.empty}
                caption={m.ledger.caption}
                paged={paged}
+               totals={totals}
           />
      )
 }

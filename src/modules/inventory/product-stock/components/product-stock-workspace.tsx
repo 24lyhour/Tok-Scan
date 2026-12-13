@@ -4,6 +4,7 @@ import { ImageIcon } from 'lucide-react'
 import Link from 'next/link'
 
 import { useTranslations } from '@/i18n/client'
+import { SegmentedLinks } from '@/shared/components/segmented-links'
 import { TokScanList, TokScanTable, type TableColumn } from '@/shared/components/tok-scan-table'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { interpolate, localizeDigits } from '@/shared/i18n/format'
@@ -12,7 +13,13 @@ import { listHref } from '@/shared/lib/list-query'
 import { cn } from '@/shared/lib/utils'
 
 import type { ProductStockRow } from '../../types/product-stock'
-import { PRODUCT_STOCK_TABS, type ProductStockQuery, type ProductStockTab } from '../query'
+import {
+     PRODUCT_STOCK_TABS,
+     type ProductStockQuery,
+     type ProductStockTab,
+     SOLD_PERIODS,
+     type SoldPeriod,
+} from '../query'
 
 const qty = (v: number) => v.toLocaleString('en-US', { maximumFractionDigits: 3 })
 
@@ -35,23 +42,36 @@ const rank = (r: ProductStockRow) =>
 
 /**
  * Inventory → Products in the shared tok-scan list: each dish, the portions left (from the sales
- * location), the item that limits it, Low / Out marks; tabs with counts, search, pages.
+ * location), the portions sold today / in 7 days (POS + QR menu — stock out), the item that limits
+ * it, Low / Out marks; tabs with counts, search, pages, a total of what was sold.
  */
 export function ProductStockWorkspace({
      rows: all,
      salesLocation,
      query,
      branch,
+     period,
 }: {
      rows: ProductStockRow[]
      salesLocation: string | null
      query: ProductStockQuery
      branch: string
+     /** The Sold column's days */
+     period: SoldPeriod
 }) {
      const { m, locale } = useTranslations('inventoryProducts')
      const units = useTranslations('inventoryStockItems').m.units
      const n = (v: number) => localizeDigits(v, locale)
      const search = query.q.toLowerCase()
+     /** A link of this page keeping the other filters (the Sold days too) */
+     const href = (change: { tab?: ProductStockTab; sold?: SoldPeriod }) => {
+          const base = listHref(APP_ROUTES.inventoryProducts, {
+               tab: change.tab ?? query.tab,
+               q: query.q,
+          })
+          const sold = change.sold ?? period
+          return sold === 'today' ? base : `${base}${base.includes('?') ? '&' : '?'}sold=${sold}`
+     }
      const rows = all
           .filter(
                (r) =>
@@ -130,6 +150,21 @@ export function ProductStockWorkspace({
                     ),
           },
           {
+               id: 'sold',
+               header: m.columns.sold[period],
+               align: 'right',
+               cell: (r) => (
+                    <span
+                         className={cn(
+                              'tabular',
+                              r.sold > 0 ? 'font-semibold text-ink' : 'text-ink-3',
+                         )}
+                    >
+                         {n(r.sold)}
+                    </span>
+               ),
+          },
+          {
                id: 'limit',
                header: m.columns.limit,
                cell: (r) =>
@@ -176,6 +211,15 @@ export function ProductStockWorkspace({
                          </Link>
                     )}
                </p>
+               <SegmentedLinks
+                    label={m.soldLabel}
+                    testId="sold-period"
+                    items={SOLD_PERIODS.map((p) => ({
+                         href: href({ sold: p }),
+                         label: m.soldPeriods[p],
+                         active: p === period,
+                    }))}
+               />
                <TokScanList
                     tabs={{
                          label: m.tabsLabel,
@@ -184,7 +228,7 @@ export function ProductStockWorkspace({
                               id: tab,
                               label: m.tabs[tab],
                               count: n(all.filter(IN_TAB[tab]).length),
-                              href: listHref(APP_ROUTES.inventoryProducts, { tab, q: query.q }),
+                              href: href({ tab }),
                          })),
                     }}
                     search={{
@@ -192,7 +236,10 @@ export function ProductStockWorkspace({
                          placeholder: m.searchPlaceholder,
                          defaultValue: query.q,
                          name: 'q',
-                         keep: { tab: query.tab === 'all' ? undefined : query.tab },
+                         keep: {
+                              tab: query.tab === 'all' ? undefined : query.tab,
+                              sold: period === 'today' ? undefined : period,
+                         },
                     }}
                >
                     <TokScanTable
@@ -201,6 +248,11 @@ export function ProductStockWorkspace({
                          rowKey={(r) => r.product.id}
                          empty={query.q || query.tab !== 'all' ? m.noMatch : m.noProducts}
                          caption={m.tableCaption}
+                         // Sold adds up: portions of the dishes shown (tab + search)
+                         totals={{
+                              product: interpolate(m.totalDishes, { count: n(rows.length) }),
+                              sold: n(rows.reduce((sum, r) => sum + r.sold, 0)),
+                         }}
                     />
                </TokScanList>
           </div>
