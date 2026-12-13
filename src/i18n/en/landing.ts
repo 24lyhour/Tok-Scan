@@ -22,7 +22,7 @@ type PlanCopy = { limits: string; features: string[]; cta: string; badge: string
 
 /** Shape every language must provide. */
 export type LandingContent = {
-     meta: { title: string; description: string }
+     meta: { title: string; description: string; imageTagline: string }
      header: {
           nav: Record<NavId, string>
           login: string
@@ -140,9 +140,11 @@ export type LandingContent = {
 
 export const landing: LandingContent = {
      meta: {
-          title: 'tok-scan: QR Menu & POS for Restaurants and Cafés in Cambodia',
+          title: 'tok-scan: QR Menu, POS, Live Stock & ABA Pay for Restaurants & Cafés in Cambodia',
           description:
-               'QR menu, ordering, POS and billing for restaurants, cafés and coffee shops in Cambodia: kitchen & bar display, split bills, USD & riel cash drawer, staff shifts, Excel reports. Free trial.',
+               'QR menu, POS, live stock and ABA PAY for restaurants & cafés in Cambodia. Guests pay with ABA Mobile or KHQR; kitchen & bar display, stock per branch, split bills, USD & riel cash drawer, Excel reports. 14-day free trial.',
+          /** The feature line on the link-preview picture (opengraph-image) */
+          imageTagline: 'QR menu · POS · Live stock · ABA PAY',
      },
      header: {
           nav: {

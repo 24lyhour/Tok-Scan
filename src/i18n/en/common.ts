@@ -4,11 +4,11 @@
  */
 export const common = {
      meta: {
-          title: 'tok-scan: QR Menu & Ordering for Cambodian Restaurants',
+          title: 'tok-scan: QR Menu, POS, Live Stock & ABA Pay for Restaurants & Cafés in Cambodia',
           /** `%s` = page title */
           titleTemplate: '%s · tok-scan',
           description:
-               'Turn your menu into a QR menu: guests scan, order from their phone and pay by KHQR. Manage tables, orders and the kitchen in real time. Free 14-day trial.',
+               'QR menu, POS, live stock and ABA PAY for restaurants & cafés in Cambodia. Guests pay with ABA Mobile or KHQR; kitchen & bar display, stock per branch, split bills, USD & riel cash drawer, Excel reports. 14-day free trial.',
      },
      language: 'Language',
      home: 'tok-scan home',

@@ -11,20 +11,27 @@ import { getServerURL } from '@/shared/config/server-url'
 export const SHARE_IMAGE_SIZE = { width: 1200, height: 630 }
 
 // Link previews are fetched by crawlers without a language cookie → English
-const copy = getNamespace('en', 'landing').hero
+const landing = getNamespace('en', 'landing')
+const copy = landing.hero
+/** QR menu · POS · Live stock · ABA PAY → one chip each */
+const features = landing.meta.imageTagline.split(' · ')
 
 /** The picture's description for screen readers (og:image:alt) */
-export const SHARE_IMAGE_ALT = `${copy.titleLine1} ${copy.titleLine2} ${copy.eyebrow}`
+export const SHARE_IMAGE_ALT = `${copy.titleLine1} ${copy.titleLine2} ${landing.meta.imageTagline}. ${copy.eyebrow}`
 
 /**
  * The picture shown when someone shares a tok-scan link (Facebook, Telegram, LinkedIn, X,
- * WhatsApp…): brand green, logo, the landing headline and the free-trial call to action.
+ * WhatsApp…): brand green, logo, the landing headline, the main features as chips and the
+ * free-trial call to action.
  */
 export async function renderShareImage() {
      const logo = await readFile(path.join(process.cwd(), 'public', 'favicon.svg'))
      const logoSrc = `data:image/svg+xml;base64,${logo.toString('base64')}`
      const host = getServerURL().replace(/^https?:\/\//, '') || 'tok-scan.store'
+     // Paper at lower opacity (ImageResponse has no color-mix)
      const muted = 'rgba(250, 248, 244, 0.72)'
+     const chipLine = 'rgba(250, 248, 244, 0.28)'
+     const chipFill = 'rgba(250, 248, 244, 0.08)'
 
      return new ImageResponse(
           <div
@@ -65,7 +72,7 @@ export async function renderShareImage() {
                     </div>
                     <div
                          style={{
-                              fontSize: 96,
+                              fontSize: 84,
                               fontWeight: 800,
                               letterSpacing: -3,
                               lineHeight: 1.05,
@@ -76,7 +83,7 @@ export async function renderShareImage() {
                     </div>
                     <div
                          style={{
-                              fontSize: 96,
+                              fontSize: 84,
                               fontWeight: 800,
                               letterSpacing: -3,
                               lineHeight: 1.05,
@@ -84,6 +91,24 @@ export async function renderShareImage() {
                          }}
                     >
                          {copy.titleLine2}
+                    </div>
+                    <div style={{ display: 'flex', gap: 14, marginTop: 26 }}>
+                         {features.map((feature) => (
+                              <div
+                                   key={feature}
+                                   style={{
+                                        display: 'flex',
+                                        padding: '10px 22px',
+                                        borderRadius: 999,
+                                        border: `2px solid ${chipLine}`,
+                                        background: chipFill,
+                                        fontSize: 26,
+                                        fontWeight: 600,
+                                   }}
+                              >
+                                   {feature}
+                              </div>
+                         ))}
                     </div>
                </div>
 

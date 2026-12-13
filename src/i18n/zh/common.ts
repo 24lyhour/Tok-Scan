@@ -3,10 +3,10 @@ import type { CommonMessages } from '../en/common'
 
 export const common: CommonMessages = {
      meta: {
-          title: 'tok-scan：柬埔寨餐厅二维码菜单与点餐系统',
+          title: 'tok-scan：柬埔寨餐厅与咖啡店的二维码菜单、POS、实时库存与 ABA Pay',
           titleTemplate: '%s · tok-scan',
           description:
-               '把菜单变成二维码菜单：顾客扫码，用手机点餐并通过 KHQR 付款。实时管理餐桌、订单和厨房。免费试用 14 天。',
+               '为柬埔寨餐厅和咖啡店提供二维码菜单、POS、实时库存与 ABA PAY：顾客用 ABA Mobile 或 KHQR 付款，厨房与吧台显示屏、分店库存、分单付款、美元和瑞尔钱箱、Excel 报表。14 天免费试用。',
      },
      language: '语言',
      home: 'tok-scan 首页',

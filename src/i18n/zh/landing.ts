@@ -3,9 +3,10 @@ import type { LandingContent } from '../en/landing'
 
 export const landing: LandingContent = {
      meta: {
-          title: 'tok-scan：柬埔寨餐厅与咖啡店的二维码菜单和 POS 系统',
+          title: 'tok-scan：柬埔寨餐厅与咖啡店的二维码菜单、POS、实时库存与 ABA Pay',
           description:
-               '为柬埔寨餐厅、咖啡店和饮品店提供二维码菜单、点餐、POS 与 KHQR 结账：厨房与吧台显示屏、分单付款、美元和瑞尔钱箱、员工班次与 Excel 报表。免费试用。',
+               '为柬埔寨餐厅和咖啡店提供二维码菜单、POS、实时库存与 ABA PAY：顾客用 ABA Mobile 或 KHQR 付款，厨房与吧台显示屏、分店库存、分单付款、美元和瑞尔钱箱、Excel 报表。14 天免费试用。',
+          imageTagline: '二维码菜单 · POS · 实时库存 · ABA PAY',
      },
      header: {
           nav: {
