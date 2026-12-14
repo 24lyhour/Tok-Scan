@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
-import { getOrgContext } from '@/modules/tenancy'
+import { getWritableOrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formValues } from '@/shared/lib/validation'
 
@@ -22,7 +22,7 @@ const idSchema = z.coerce.number().int().positive()
 
 /** Who did it, for the ledger: the staff member, or the owner */
 async function context() {
-     const ctx = await getOrgContext()
+     const ctx = await getWritableOrgContext()
      const who = {
           by: ctx.member?.name ?? (ctx.user.name?.trim() || ctx.user.email),
           staff: ctx.member?.id ?? null,

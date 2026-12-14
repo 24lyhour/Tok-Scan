@@ -5,8 +5,14 @@ import { redirect } from 'next/navigation'
 import type { Where } from 'payload'
 import { cache } from 'react'
 
-import { limitsFor, permissionsOf, type Permissions, type StaffRole } from '@/modules/core'
-import { availableIn, MANAGER_ROLES, orgIdsWithRole } from '@/modules/core/payload'
+import { permissionsOf, type Permissions, type StaffRole } from '@/modules/core'
+import {
+     availableIn,
+     limitsNow,
+     MANAGER_ROLES,
+     orgIdsWithRole,
+     planLockNow,
+} from '@/modules/core/payload'
 import { TABLE_LIMITS } from '@/modules/tables/rules'
 import type { Organization, Outlet, Table, User } from '@/payload-types'
 import { APP_ROUTES, CONSOLE_ROUTES } from '@/shared/config/app-routes'
@@ -229,6 +235,21 @@ async function deviceContext(device: StaffDevice) {
 
 export type OrgContext = Awaited<ReturnType<typeof getOrgContext>>
 
+/**
+ * getOrgContext for server ACTIONS (anything that changes data): refused once the restaurant's
+ * plan is locked (ended past its grace, or the free trial ended — core/plans.ts). The screens are
+ * locked too (workspace PlanLockGate); this stops a tab opened before the lock, or a direct call.
+ * Refused = sent to what stays open: the owner to Plan & billing, a staff device to My shift.
+ * Only Plan & billing, My shift and staff sign-in actions use getOrgContext instead
+ * (writable-actions.test.ts checks every action file).
+ */
+export const getWritableOrgContext = cache(async (): Promise<OrgContext> => {
+     const ctx = await getOrgContext()
+     if ((await planLockNow(ctx.payload, ctx.organization))?.kind === 'locked')
+          redirect(ctx.staffMode ? APP_ROUTES.myShift : APP_ROUTES.settingsBilling)
+     return ctx
+})
+
 /** Page guard: earlier steps can be re-opened to edit them, later steps can't be skipped to. */
 export async function requireStep(page: Exclude<OnboardingStep, 'done'>) {
      const ctx = await getOnboardingContext()
@@ -257,8 +278,9 @@ export async function getPublicOrigin(): Promise<string> {
  * tables in the organization's other outlets, never more than the 200-per-outlet maximum.
  */
 export async function maxTablesFor(ctx: OnboardingContext): Promise<number> {
-     const limits = limitsFor(ctx.organization ?? undefined)
-     if (!limits || !ctx.organization) return TABLE_LIMITS.perOutlet
+     if (!ctx.organization) return TABLE_LIMITS.perOutlet
+     const { limits } = await limitsNow(ctx.payload, ctx.organization)
+     if (!limits) return TABLE_LIMITS.perOutlet
      const { totalDocs: elsewhere } = ctx.outlet
           ? await ctx.payload.count({
                  collection: 'tables',

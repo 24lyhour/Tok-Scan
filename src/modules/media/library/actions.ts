@@ -3,7 +3,7 @@
 import type { Where } from 'payload'
 
 import { uploadMedia } from '@/modules/core/payload'
-import { getOrgContext } from '@/modules/tenancy'
+import { getWritableOrgContext } from '@/modules/tenancy'
 import type { MediaItem, MediaPage, MediaUploadResult } from '@/shared/components/media-library'
 
 import { validate } from '../validation/errors'
@@ -19,7 +19,7 @@ const toItem = (doc: { id: number; url?: string | null; alt: string; filename?: 
 
 /** The restaurant's photos, newest first (search by name), 24 per page. Any member may look. */
 export async function listMediaLibrary(input: { q: string; page: number }): Promise<MediaPage> {
-     const { payload, organization } = await getOrgContext()
+     const { payload, organization } = await getWritableOrgContext()
      const query = mediaQuerySchema.safeParse(input)
      if (!query.success) return { items: [], hasMore: false }
      const { q, page } = query.data
@@ -43,7 +43,7 @@ export async function listMediaLibrary(input: { q: string; page: number }): Prom
 
 /** Upload one photo to the library. Owner / admin only, written with the access rules on. */
 export async function uploadToMediaLibrary(data: FormData): Promise<MediaUploadResult> {
-     const { payload, user, organization, canEdit } = await getOrgContext()
+     const { payload, user, organization, canEdit } = await getWritableOrgContext()
      if (!canEdit) return { ok: false, error: 'generic' }
      const result = validate(mediaUploadSchema, { file: data.get('file') })
      if (!result.ok) return { ok: false, error: result.fieldErrors.file ?? 'generic' }

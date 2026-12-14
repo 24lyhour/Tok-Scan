@@ -220,6 +220,9 @@ export async function AppShell({ children }: { children: ReactNode }) {
                                         organizations={ctx.organizations}
                                         outlets={ctx.outlets}
                                         maxOutlets={plan.limits?.outlets ?? null}
+                                        bookedPlan={
+                                             plan.booked ? PLAN_NAMES[plan.booked.plan] : null
+                                        }
                                         canManage={canManagePlan}
                                         upgradeHref={APP_ROUTES.settingsBilling}
                                    />

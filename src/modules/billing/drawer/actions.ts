@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
 import { getTranslations } from '@/i18n/server'
-import { getOrgContext } from '@/modules/tenancy'
+import { getWritableOrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formValues } from '@/shared/lib/validation'
 
@@ -23,7 +23,7 @@ import { type BillingFormState, validate } from '../validation/errors'
 
 /** The owner, or staff who may take payments (guide p.17: Manager, Cashier) */
 async function cashierContext() {
-     const ctx = await getOrgContext()
+     const ctx = await getWritableOrgContext()
      return ctx.can.processPayments ? ctx : null
 }
 

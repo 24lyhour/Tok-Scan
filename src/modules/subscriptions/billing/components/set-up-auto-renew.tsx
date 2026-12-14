@@ -39,10 +39,13 @@ const POLL_MS = 4000
  * page / QR answered here.
  */
 export function SetUpAutoRenew({
+     link,
      plan,
      amount,
      holder,
 }: {
+     /** Which links tok-scan switched on (console → Payment methods): card, ABA account */
+     link: { linkCard: boolean; linkAccount: boolean }
      plan: string
      /** "$49.00" */
      amount: string
@@ -108,24 +111,28 @@ export function SetUpAutoRenew({
                     </div>
                </div>
                <div className="flex flex-wrap gap-2">
-                    <button
-                         type="button"
-                         disabled={starting}
-                         onClick={() => start('linkCard')}
-                         className={BTN_GHOST}
-                    >
-                         <ButtonLogo src={PAYMENT_LOGOS.cards} />
-                         {copy.card}
-                    </button>
-                    <button
-                         type="button"
-                         disabled={starting}
-                         onClick={() => start('linkAccount')}
-                         className={BTN_GHOST}
-                    >
-                         <ButtonLogo src={PAYMENT_LOGOS.abaPay} />
-                         {copy.account}
-                    </button>
+                    {link.linkCard && (
+                         <button
+                              type="button"
+                              disabled={starting}
+                              onClick={() => start('linkCard')}
+                              className={BTN_GHOST}
+                         >
+                              <ButtonLogo src={PAYMENT_LOGOS.cards} />
+                              {copy.card}
+                         </button>
+                    )}
+                    {link.linkAccount && (
+                         <button
+                              type="button"
+                              disabled={starting}
+                              onClick={() => start('linkAccount')}
+                              className={BTN_GHOST}
+                         >
+                              <ButtonLogo src={PAYMENT_LOGOS.abaPay} />
+                              {copy.account}
+                         </button>
+                    )}
                </div>
                {started && (
                     <LinkDialog

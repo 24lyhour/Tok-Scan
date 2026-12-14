@@ -25,4 +25,8 @@ Who: invoices and payments are written only by tok-scan's server (`overrideAcces
 device need an approver's PIN (`server/approve.ts`, through staff's `findApprover`); voids call
 ordering's `voidOrder`. The paid receipt shows only on the phone
 that asked for the bill (signed `v` link, `server/visit-link.ts`).
+Telegram (decided 2026-12-14): once `saveInvoice` has committed a paid bill (counter or ABA
+online), `server/telegram-alert.ts` posts it to the restaurant's Telegram group in the background
+(Settings → Notifications; message built by `logic/telegram-message.ts`). A failed send is only
+logged, never the payment's problem.
 Entry points: `index.ts` (pages) · `rules.ts` (browser-safe) · `payload.ts` (collections).

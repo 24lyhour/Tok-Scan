@@ -2,7 +2,8 @@
  * Plan & billing auto-renew (ABA Credentials on File, tok-scan's plan subscription) against real
  * Payload + Postgres, with a FAKE ABA PayWay (fetch is replaced for *.payway.com.kh only): the card
  * saved by the first payment (ABA's token callback, believed only as far as it can do no harm), the
- * daily job charging it before the month ends — once — and stopping after declines or a plan change;
+ * daily job charging it before the month ends — once — retrying a declined card (the owner emailed)
+ * and stopping after 4 declines or a plan change;
  * and a card / ABA account LINKED without paying (on at once, charged as unscheduled MITU_FLEX).
  * Creates its own restaurant; tok-scan's own ABA account (one shared record) is put back afterwards.
  */
@@ -312,36 +313,66 @@ describe('auto-renew (ABA Credentials on File)', () => {
           expect(charges()).toHaveLength(0)
      })
 
-     it('declined three days in a row → stopped, the card removed at ABA, the invoice left to pay', async () => {
-          // From the day after the last charge (one try a day), within the last 3 days
-          const end = new Date(Date.now() + 4 * DAY)
-          await setOrg({ paidUntil: end.toISOString() })
-          aba = { code: 3 }
-          let last: Awaited<ReturnType<typeof chargeDueAutopays>> | null = null
-          for (const daysBefore of [3, 2, 1]) {
-               const at = new Date(end.getTime() - daysBefore * DAY + DAY / 2)
-               last = await chargeDueAutopays(payload, at)
-               expect(last.declined).toBe(1)
+     it('declined: tried again 1, 2 and 2 days later, the owner emailed each time; stopped after 4', async () => {
+          const sendEmail = vi.spyOn(payload, 'sendEmail').mockResolvedValue(undefined as never)
+          const toOwner = () => sendEmail.mock.calls.filter(([e]) => e.to === owner.email)
+          try {
+               // From the day after the last charge (one try a day), within the last 3 days
+               const end = new Date(Date.now() + 4 * DAY)
+               await setOrg({ paidUntil: end.toISOString() })
+               aba = { code: 3 }
+               const first = new Date(end.getTime() - 3 * DAY + DAY / 2)
+               const at = (days: number) => new Date(first.getTime() + days * DAY)
+               let last: Awaited<ReturnType<typeof chargeDueAutopays>> | null = null
+               // Tries on days 0, 1, 3 and 5; nothing in between
+               for (const [day, tries] of [
+                    [0, 1],
+                    [1, 1],
+                    [2, 0],
+                    [3, 1],
+                    [4, 0],
+                    [5, 1],
+               ] as const) {
+                    last = await chargeDueAutopays(payload, at(day))
+                    expect(last.declined).toBe(tries)
+               }
+               expect(charges()).toHaveLength(4)
+
+               // An email after each decline: the first three name the next try, the last says stopped
+               const subjects = toOwner().map(([e]) => e.subject)
+               expect(subjects).toHaveLength(4)
+               expect(subjects.slice(0, 3)).toEqual(
+                    Array(3).fill(`Auto-renew couldn’t charge your card for ${org.name}`),
+               )
+               expect(subjects[3]).toBe(
+                    `Auto-renew stopped for ${org.name}: pay $49.00 to keep it open`,
+               )
+               const firstEmail = String(toOwner()[0]![0].html)
+               expect(firstEmail).toContain('We’ll try again on')
+               expect(firstEmail).toContain('/settings/billing')
+               expect(String(toOwner()[3]![0].html)).toContain('declined each time')
+
+               // Staff are told it stopped (the daily job emails them)
+               expect(last!.problems).toContainEqual({ kind: 'stopped', organizationId: org.id })
+               const row = await autopay(true)
+               expect(row).toMatchObject({
+                    status: 'failed',
+                    stopped: 'declined',
+                    pwt: null,
+                    failures: 4,
+               })
+               expect(calls.some((c) => c.path.endsWith('/remove-token'))).toBe(true)
+               // One renewal invoice, tried four times, still waiting for the owner
+               const { docs } = await payload.find({
+                    collection: 'plan-invoices',
+                    where: { tenant: { equals: org.id }, status: { equals: 'unpaid' } },
+                    depth: 0,
+                    overrideAccess: true,
+               })
+               expect(docs).toHaveLength(1)
+          } finally {
+               sendEmail.mockRestore()
           }
-          // Staff are told it stopped (the daily job emails them)
-          expect(last!.problems).toContainEqual({ kind: 'stopped', organizationId: org.id })
-          expect(charges()).toHaveLength(3)
-          const row = await autopay(true)
-          expect(row).toMatchObject({
-               status: 'failed',
-               stopped: 'declined',
-               pwt: null,
-               failures: 3,
-          })
-          expect(calls.some((c) => c.path.endsWith('/remove-token'))).toBe(true)
-          // One renewal invoice, tried three times, still waiting for the owner
-          const { docs } = await payload.find({
-               collection: 'plan-invoices',
-               where: { tenant: { equals: org.id }, status: { equals: 'unpaid' } },
-               depth: 0,
-               overrideAccess: true,
-          })
-          expect(docs).toHaveLength(1)
      })
 
      it('a change of plan stops it', async () => {
@@ -746,6 +777,131 @@ describe('booked changes: nothing paid when booked, paid when they start (decide
                // Once
                await sendAutoRenewReminders(payload)
                expect(toOwner()).toHaveLength(1)
+          } finally {
+               sendEmail.mockRestore()
+          }
+     })
+
+     it('"card expires" a last time 3 days before, when the same card is still saved — once', async () => {
+          const sendEmail = vi.spyOn(payload, 'sendEmail').mockResolvedValue(undefined as never)
+          const toOwner = () => sendEmail.mock.calls.filter(([e]) => e.to === owner.email)
+          // Warned 30 days before already; it expires in 2 days; the period runs another 20
+          const expiresAt = new Date(Date.now() + 2 * DAY).toISOString()
+          try {
+               await start(20, {
+                    method: 'linkCard',
+                    cardType: 'Visa',
+                    last4: '4242',
+                    expiresAt,
+                    remindedFor: null,
+                    expiryWarnedFor: expiresAt,
+                    expiryFinalWarnedFor: null,
+               })
+               await setOrg({ menuLanguage: 'en' })
+               await sendAutoRenewReminders(payload)
+               expect(toOwner()).toHaveLength(1)
+               const [email] = toOwner()[0]!
+               expect(email.subject).toMatch(/^Last reminder: your card for tok-scan expires on /)
+               expect(email.html).toContain('Visa •••• 4242')
+               expect(email.html).toContain('still the card on file')
+               expect(email.html).toContain('/settings/billing')
+               expect(new Date((await autopay()).expiryFinalWarnedFor!).toISOString()).toBe(
+                    expiresAt,
+               )
+               // The next day: nothing again
+               await sendAutoRenewReminders(payload)
+               expect(toOwner()).toHaveLength(1)
+
+               // A new card linked (another expiry, years away): no reminder
+               sendEmail.mockClear()
+               await start(20, {
+                    method: 'linkCard',
+                    expiresAt: new Date(Date.now() + 700 * DAY).toISOString(),
+               })
+               await sendAutoRenewReminders(payload)
+               expect(toOwner()).toHaveLength(0)
+          } finally {
+               sendEmail.mockRestore()
+          }
+     })
+
+     it('"card expired": once, alone (no "renews on"), with the date to pay by', async () => {
+          const sendEmail = vi.spyOn(payload, 'sendEmail').mockResolvedValue(undefined as never)
+          const toOwner = () => sendEmail.mock.calls.filter(([e]) => e.to === owner.email)
+          // Expired yesterday, both "expires" emails sent; the period ends in 5 days
+          const expiresAt = new Date(Date.now() - DAY).toISOString()
+          try {
+               await start(5, {
+                    method: 'linkCard',
+                    cardType: 'Visa',
+                    last4: '4242',
+                    expiresAt,
+                    remindedFor: null,
+                    expiryWarnedFor: expiresAt,
+                    expiryFinalWarnedFor: expiresAt,
+                    expiredWarnedFor: null,
+               })
+               await setOrg({ menuLanguage: 'en' })
+               await sendAutoRenewReminders(payload)
+               expect(toOwner()).toHaveLength(1)
+               const [email] = toOwner()[0]!
+               expect(email.subject).toBe('Your card for tok-scan has expired')
+               expect(email.html).toContain('Visa •••• 4242')
+               expect(email.html).toContain('so it can’t renew Growth')
+               expect(email.html).toMatch(/pay yourself before .+ so nothing stops/)
+               expect(email.html).not.toContain('will be charged')
+               const row = await autopay()
+               expect(new Date(row.expiredWarnedFor!).toISOString()).toBe(expiresAt)
+               // "Renews on" is never sent for it
+               expect(row.remindedFor).toBeNull()
+
+               // The next day: nothing again
+               await sendAutoRenewReminders(payload)
+               expect(toOwner()).toHaveLength(1)
+          } finally {
+               sendEmail.mockRestore()
+          }
+     })
+
+     it('renewal due with an expired card: never charged — auto-renew stops, one “pay it yourself” email', async () => {
+          const sendEmail = vi.spyOn(payload, 'sendEmail').mockResolvedValue(undefined as never)
+          const toOwner = () => sendEmail.mock.calls.filter(([e]) => e.to === owner.email)
+          try {
+               // The period ends in 2 days (renewal due); the card expired yesterday
+               await start(2, {
+                    method: 'linkCard',
+                    cardType: 'Visa',
+                    last4: '4242',
+                    expiresAt: new Date(Date.now() - DAY).toISOString(),
+               })
+               await setOrg({ menuLanguage: 'en' })
+               const result = await chargeDueAutopays(payload)
+               expect(result.stopped).toBe(1)
+               expect(charges()).toHaveLength(0)
+               const row = await autopay()
+               expect(row.status).toBe('failed')
+               expect(row.stopped).toBe('expired')
+               // The renewal invoice stays, for the owner to pay
+               const { docs } = await payload.find({
+                    collection: 'plan-invoices',
+                    where: { tenant: { equals: org.id }, status: { equals: 'unpaid' } },
+                    depth: 0,
+                    overrideAccess: true,
+               })
+               expect(docs).toHaveLength(1)
+               expect(docs[0]!.amount).toBe(49)
+               expect(toOwner()).toHaveLength(1)
+               const [email] = toOwner()[0]!
+               expect(email.subject).toBe('Your card expired: pay $49.00 for tok-scan yourself')
+               expect(email.html).toContain('we didn’t charge it and auto-renew is now off')
+               expect(email.html).toMatch(/before .+ to keep IT Autopay/)
+
+               // The next run: nothing more (auto-renew is off)
+               sendEmail.mockClear()
+               await chargeDueAutopays(payload)
+               await sendAutoRenewReminders(payload)
+               expect(charges()).toHaveLength(0)
+               expect(toOwner()).toHaveLength(0)
           } finally {
                sendEmail.mockRestore()
           }

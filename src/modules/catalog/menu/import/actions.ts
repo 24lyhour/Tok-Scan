@@ -11,7 +11,7 @@ import { imageFileField } from '@/shared/lib/validation'
 
 import { PHOTO_TYPES, PRODUCT_LIMITS } from '../../collections/products/constants'
 import { idSchema } from '../../validation/id.schema'
-import { getMenuContext, type MenuContext } from '../../server/context'
+import { getWritableMenuContext, type MenuContext } from '../../server/context'
 import { importFileKind, importHeadings, readTable } from './file'
 import {
      IMPORT_LIMITS,
@@ -96,7 +96,7 @@ async function check(ctx: MenuContext, formData: FormData): Promise<Checked> {
 export async function previewMenuImport(
      formData: FormData,
 ): Promise<{ ok: true; preview: ImportPreview } | { ok: false; error: ImportFileError }> {
-     const ctx = await getMenuContext()
+     const ctx = await getWritableMenuContext()
      if (!ctx.canEdit) return { ok: false, error: 'generic' }
      const checked = await check(ctx, formData)
      if (!checked.ok) return checked
@@ -132,7 +132,7 @@ export async function importMenu(
      | { ok: true; count: number; photos: { product: number; path: string }[] }
      | { ok: false; error: ImportFileError }
 > {
-     const ctx = await getMenuContext()
+     const ctx = await getWritableMenuContext()
      if (!ctx.canEdit) return { ok: false, error: 'generic' }
      const checked = await check(ctx, formData)
      if (!checked.ok) return checked
@@ -253,7 +253,7 @@ const photoField = imageFileField({
  * into the media library, then onto the dish. A photo that fails leaves its dish without one.
  */
 export async function attachImportedPhoto(formData: FormData): Promise<{ ok: boolean }> {
-     const { payload, user, organization, canEdit } = await getMenuContext()
+     const { payload, user, organization, canEdit } = await getWritableMenuContext()
      const id = idSchema.safeParse(formData.get('product'))
      const file = photoField.safeParse(formData.get('file'))
      if (!canEdit || !id.success || !file.success || !file.data) return { ok: false }

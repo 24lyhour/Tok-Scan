@@ -5,7 +5,7 @@ import { z } from 'zod'
 
 import { APP_ROUTES } from '@/shared/config/app-routes'
 
-import { getMenuContext } from '../../server/context'
+import { getWritableMenuContext } from '../../server/context'
 import { menuErrorFrom } from '../../server/errors'
 import { isMenuErrorCode, type MenuErrorCode } from '../../validation/errors'
 import { idSchema } from '../../validation/id.schema'
@@ -31,7 +31,7 @@ export type BulkDishResult = { ok: true; count: number } | { ok: false; error: M
  * The category is checked by the products hook (`categoryInvalid` for another restaurant's).
  */
 export async function bulkDishes(raw: BulkDishAction): Promise<BulkDishResult> {
-     const { payload, user, canEdit } = await getMenuContext()
+     const { payload, user, canEdit } = await getWritableMenuContext()
      const input = bulkSchema.safeParse(raw)
      if (!canEdit || !input.success) return { ok: false, error: 'generic' }
      const cmd = input.data

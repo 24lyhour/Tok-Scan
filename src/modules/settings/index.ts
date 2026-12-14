@@ -8,6 +8,7 @@
  *   restaurant-profile/   /settings/profile: logo, cover, description, social links (organization)
  *   guest-menu/           /settings/menu: default design, first language, Riel prices
  *   shifts/               /settings/shifts: work shifts (restaurant + branch), journal account codes
+ *   notifications/        /settings/notifications: Telegram alerts (group chat ID, topic, guest payments)
  */
 export {
      isSettingsErrorCode,
@@ -19,3 +20,4 @@ export { GuestMenuSettingsPage, guestMenuSettingsMetadata } from './guest-menu/p
 export { RestaurantProfilePage, restaurantProfileMetadata } from './restaurant-profile/page'
 export { ServiceSettingsPage, serviceSettingsMetadata } from './service/page'
 export { ShiftsSettingsPage, shiftsSettingsMetadata } from './shifts/page'
+export { NotificationSettingsPage, notificationSettingsMetadata } from './notifications/page'

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 
-import { getOrgContext } from '@/modules/tenancy'
+import { getWritableOrgContext } from '@/modules/tenancy'
 
 import { serviceSwitchSchema } from '../validation/service.schema'
 
@@ -14,7 +14,7 @@ export type ServiceSwitchResult = { ok: true } | { ok: false }
  * Owner / admin only, with the access rules on.
  */
 export async function saveServiceSwitch(input: unknown): Promise<ServiceSwitchResult> {
-     const { payload, user, outlet, canSetUp: canEdit } = await getOrgContext()
+     const { payload, user, outlet, canSetUp: canEdit } = await getWritableOrgContext()
      const parsed = serviceSwitchSchema.safeParse(input)
      if (!canEdit || !parsed.success) return { ok: false }
      const { field, on } = parsed.data

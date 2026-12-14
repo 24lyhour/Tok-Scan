@@ -63,6 +63,10 @@ export const subscriptions = {
           bookedDue:
                'Next plan: {plan} · {period} from {date} · {amount}, paid when it starts. You can change or cancel it until then.',
           cancelChange: 'Cancel change',
+          /** A smaller plan booked: its limits apply already */
+          bookedLimits: 'Until then, you can’t go over {plan}’s limits: {limits}.',
+          bookedLimitsCancel: 'Cancel the change to add more.',
+          bookedOver: 'You use more than {plan} allows. Remove the extra ones before {date}:',
           cancelled: 'Change cancelled. You stay on {plan}.',
      },
      usage: {
@@ -71,6 +75,7 @@ export const subscriptions = {
           tables: 'Tables',
           staff: 'Staff seats',
           noLimit: 'no limit',
+          over: 'You use more than your plan allows, so nothing new can be added. Remove the extra ones, or upgrade.',
      },
      plans: {
           title: 'Plans',
@@ -251,10 +256,16 @@ export const subscriptions = {
           pendingLink:
                'Waiting for ABA to save your card or ABA account. This page updates by itself.',
           failed: 'Stopped: {card} was declined ({error}). Pay the open invoice to keep your plan, then turn auto-renew on again.',
+          /** Stopped because the card had expired when the renewal was due */
+          failedExpired:
+               'Stopped: {card} had expired, so it wasn’t charged. Pay the open invoice to keep your plan, then link your new card.',
           /** ABA never answered the link in time (refused on its page, or the page was left) */
           notSaved:
                'ABA didn’t save your card or ABA account, so auto-renew isn’t on. Try again below, or pay each month by KHQR. If it keeps happening, contact tok-scan.',
           savedCard: 'Your saved card',
+          noReason: 'no reason given',
+          retrying:
+               'Declined on {date} ({error}). We’ll try {card} again on {next} — or pay the invoice now.',
           turnOff: 'Turn off',
           offTitle: 'Turn off auto-renew?',
           offBody: 'Your card is removed from ABA. Your plan stays until its end; then you pay each month yourself.',
@@ -273,6 +284,8 @@ export const subscriptions = {
           stopped: 'Auto-renew is off.',
           expiring:
                '{card} expires on {date}. To keep auto-renew, turn it off and link your new card before then.',
+          /** The saved card's date has passed (auto-renew still on) */
+          expired: '{card} expired on {date}, so auto-renew can’t charge it. Turn auto-renew off and link your new card, or pay yourself.',
           cantFollow:
                '{card} is saved for {plan} at {amount} a month, so it can’t pay {next}. Turn auto-renew off and link the card again, or pay {next} yourself when it starts.',
           yearlyNext:
@@ -334,6 +347,21 @@ export const subscriptions = {
      /** Emails to the owner while auto-renew is on (the daily job, each once) */
      emails: {
           button: 'Open Plan & billing',
+          payButton: 'Pay now',
+          /** Auto-renew declined: tried again on {date} */
+          declined: {
+               subject: 'Auto-renew couldn’t charge your card for {restaurant}',
+               preheader: 'We’ll try {card} again on {date}.',
+               title: 'Your card was declined',
+               body: 'We couldn’t charge {card} {amount} for your {plan} plan ({error}). We’ll try again on {date}. To keep {restaurant} running without a break, pay now in Plan & billing, or check the card with your bank.',
+          },
+          /** Auto-renew declined the last time: stopped */
+          stopped: {
+               subject: 'Auto-renew stopped for {restaurant}: pay {amount} to keep it open',
+               preheader: '{card} was declined {count} times.',
+               title: 'Auto-renew stopped',
+               body: 'We tried {card} {count} times and it was declined each time ({error}), so auto-renew is now off. Pay {amount} for your {plan} plan in Plan & billing to keep {restaurant} open: a restaurant is locked 2 days after its plan ends.',
+          },
           footer: 'You get this email because auto-renew is on for {restaurant}. You can turn it off any time in Plan & billing.',
           upcoming: {
                subject: 'Your tok-scan plan renews on {date}',
@@ -346,6 +374,29 @@ export const subscriptions = {
                preheader: 'Link your new card to keep auto-renew.',
                title: 'Your saved card expires soon',
                body: '{card}, saved for auto-renew, expires on {date}. To keep renewing automatically, turn auto-renew off in Plan & billing and link your new card.',
+          },
+          /** The last "card expires" email, 3 days before (the same card still saved) */
+          expiringFinal: {
+               subject: 'Last reminder: your card for tok-scan expires on {date}',
+               preheader: 'Link your new card now, or the next renewal can’t be charged.',
+               title: 'Your saved card expires in a few days',
+               body: '{card}, saved for auto-renew, expires on {date} and is still the card on file. Turn auto-renew off in Plan & billing and link your new card before then, or the next renewal will be declined.',
+          },
+          /** "Card expired" (auto-renew still on): sent once, alone */
+          expired: {
+               subject: 'Your card for tok-scan has expired',
+               preheader: 'Auto-renew can’t charge it. Link your new card or pay yourself.',
+               title: 'Your saved card has expired',
+               body: '{card}, saved for auto-renew, expired on {date}, so it can’t renew {plan}. Turn auto-renew off in Plan & billing and link your new card, or pay yourself before {until} so nothing stops.',
+               bodyNow: '{card}, saved for auto-renew, expired on {date}, so it can’t renew {plan}. Turn auto-renew off in Plan & billing and link your new card, or pay yourself so nothing stops.',
+          },
+          /** The renewal was due but the card had expired: not charged, pay it yourself (once) */
+          expiredStop: {
+               subject: 'Your card expired: pay {amount} for tok-scan yourself',
+               preheader: 'Auto-renew didn’t charge {card} and is now off.',
+               title: 'Pay your plan yourself this time',
+               body: '{card}, saved for auto-renew, expired on {date}, so we didn’t charge it and auto-renew is now off. Pay {amount} for your {plan} plan in Plan & billing before {until} to keep {restaurant} open: a restaurant is locked 2 days after its plan ends. You can link your new card there too.',
+               bodyNow: '{card}, saved for auto-renew, expired on {date}, so we didn’t charge it and auto-renew is now off. Pay {amount} for your {plan} plan in Plan & billing to keep {restaurant} open: a restaurant is locked 2 days after its plan ends. You can link your new card there too.',
           },
           /** A booked change auto-renew can't pay (a card saved for another price, or yearly) */
           cantPay: {
@@ -366,7 +417,7 @@ export const subscriptions = {
           unknown: 'Restaurant #{id}',
           problems: {
                held: '{restaurant}: a renewal is held. The earlier ABA payment isn’t closed yet, so it wasn’t charged again. Check it in ABA’s portal.',
-               stopped: '{restaurant}: auto-renew stopped after 3 declined charges. The owner pays the open invoice.',
+               stopped: '{restaurant}: auto-renew stopped after 4 declined charges. The owner pays the open invoice.',
                error: '{restaurant}: the auto-renew charge failed with an error ({message}).',
                abaOff: 'ABA is switched off in the console: {count} auto-renew charges waited.',
                emailFailed: '{restaurant}: the reminder email couldn’t be sent ({message}).',
@@ -398,6 +449,8 @@ export const subscriptions = {
      },
      /** The dashboard's notice: shown only when the plan needs the owner (with the details) */
      notice: {
+          declined:
+               'Auto-renew couldn’t charge {card} ({error}). We’ll try again on {date} — or pay {amount} now.',
           invoice: 'Invoice {number} for {plan} · {period} is waiting for payment: {amount}.',
           trialSoon:
                'Your free trial ends on {date}: {days} left. Choose a plan to keep using tok-scan.',
@@ -406,11 +459,14 @@ export const subscriptions = {
                'Your {plan} plan ({period}, {price}) ends on {date}: {days} left. Renew so nothing stops.',
           overdue: 'Your {plan} plan ({period}) ended on {date}. Pay to continue.',
           pay: 'Pay {amount}',
+          overLimits:
+               'You use more than your {plan} plan allows. {detail} Nothing new can be added until you remove the extra ones or upgrade.',
+          upgrade: 'See plans',
      },
      /** Console → Payment gateways: tok-scan's OWN account, where restaurants pay their plan */
      gateway: {
           title: 'tok-scan’s ABA PayWay account',
-          note: 'Restaurants pay their tok-scan plan into this account online — ABA KHQR, or a card (which can renew the plan automatically each month). It is tok-scan’s own account — not a restaurant’s (theirs take their guests’ bills).',
+          note: 'Restaurants pay their tok-scan plan into this account online — ABA KHQR, ABA PAY or a card (a card or ABA account can renew the plan automatically each month). It is tok-scan’s own account — not a restaurant’s (theirs take their guests’ bills).',
           fake: 'Fake bank on (ABA_FAKE=1): Test connection and payments are answered by a fake ABA — no real money. Never on in production.',
           merchantId: 'Merchant ID',
           merchantIdHint: 'From ABA PayWay (letters, digits, - and _).',
@@ -435,7 +491,7 @@ export const subscriptions = {
           testFailed: 'ABA refused the keys',
           active: 'Restaurants can pay their plan online',
           activeOnHint:
-               'On: owners can pay with ABA KHQR or a card (Visa, Mastercard, UnionPay, JCB) on Plan & billing, and save the card to renew monthly plans automatically. Bank transfer is always offered too.',
+               'On: owners can pay on Plan & billing with the ways switched on in Payment methods (ABA KHQR, ABA PAY, card), and save a card or ABA account to renew monthly plans automatically. Bank transfer is always offered too.',
           activeOffHint:
                'Off: owners can only pay by bank transfer, and saved cards are not charged. Needs a successful test to switch on.',
           activeOn: 'Online payment is on.',
@@ -461,6 +517,37 @@ export const subscriptions = {
           changeWarning:
                'Check every character. A wrong merchant ID or key stops restaurants from paying online. Saving new keys turns online payment off until you test the connection again.',
           cancel: 'Cancel and lock',
+          methodsTitle: 'Payment methods',
+          methodsNote:
+               'Choose how restaurants can pay their plan. Switch off any way ABA hasn’t enabled on tok-scan’s merchant account yet — owners then never see it.',
+          methodsInactive:
+               'Online payment is off, so owners only see bank transfer. These choices apply once it’s on.',
+          methods: {
+               khqr: {
+                    label: 'ABA KHQR',
+                    hint: 'Scan with ABA Mobile or any Bakong bank app.',
+               },
+               abaPay: {
+                    label: 'ABA PAY',
+                    hint: 'Pay in the ABA Mobile app (it opens on a phone).',
+               },
+               cards: {
+                    label: 'Credit / debit card',
+                    hint: 'Visa, Mastercard, UnionPay, JCB — on ABA’s own card page.',
+               },
+               autoRenew: {
+                    label: 'Auto-renew (saved card / ABA account)',
+                    hint: '“Renew automatically” when paying, and Link a card / Link ABA account. Needs Credentials on File enabled by ABA. Off: cards already saved keep renewing.',
+               },
+               transfer: {
+                    label: 'Bank transfer',
+                    hint: 'Always offered, with the bank transfer details above.',
+               },
+          },
+          autoRenewNeeds: 'Needs Credit / debit card or ABA PAY switched on.',
+          always: 'Always on',
+          methodOn: '{method}: on for restaurants.',
+          methodOff: '{method}: off for restaurants.',
      },
      errors: {
           required: 'This is required.',
@@ -475,6 +562,8 @@ export const subscriptions = {
           prepaidMore:
                'You’ve already paid more than this plan costs for your next period. Choose a plan of at least that price, or contact tok-scan.',
           abaOff: 'Paying online isn’t available yet: pay by bank transfer.',
+          methodOff:
+               'This way to pay isn’t available right now. Choose another one, or pay by bank transfer.',
           abaFailed: 'ABA didn’t answer. Please try again in a moment.',
           notUnpaid: 'This invoice is no longer waiting for payment.',
           autoRenewMonthly: 'Auto-renew works with a monthly plan at its full price only.',

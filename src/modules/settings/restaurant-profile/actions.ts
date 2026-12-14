@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 
 import { ownMediaId, uploadMedia } from '@/modules/core/payload'
-import { getOrgContext } from '@/modules/tenancy'
+import { getWritableOrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formValues } from '@/shared/lib/validation'
 
@@ -21,7 +21,7 @@ export async function saveRestaurantProfile(
      _prev: SettingsFormState<RestaurantProfileField>,
      formData: FormData,
 ): Promise<SettingsFormState<RestaurantProfileField>> {
-     const { payload, user, organization, canSetUp: canEdit } = await getOrgContext()
+     const { payload, user, organization, canSetUp: canEdit } = await getWritableOrgContext()
      if (!canEdit) return { status: 'error', formError: 'generic' }
 
      const result = validate(restaurantProfileSchema, formValues(formData))

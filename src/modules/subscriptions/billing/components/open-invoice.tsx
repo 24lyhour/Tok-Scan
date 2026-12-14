@@ -20,6 +20,7 @@ import { toast } from '@/shared/components/toast'
 import { SUPPORT } from '@/shared/config/contact'
 import { formatMoney, interpolate } from '@/shared/i18n/format'
 
+import type { PlanMethods } from '../../logic/pay-methods'
 import { cancelPlanChoice, payPlanByCard, payPlanOnline } from '../actions'
 import { CardPayment, type CardStarted, openCardWindow } from './card-payment'
 import { BTN_GHOST } from './ui'
@@ -46,6 +47,7 @@ export function OpenInvoice({
      what,
      covers,
      abaReady,
+     methods,
      bankTransfer,
      autoRenewOffered,
      holder,
@@ -56,6 +58,8 @@ export function OpenInvoice({
      /** "Covers 12 Dec 2026 – 12 Jan 2027" */
      covers: string
      abaReady: boolean
+     /** The ways to pay tok-scan switched on (console → Payment methods): the others are hidden */
+     methods: PlanMethods
      /** tok-scan's bank details (console → Payment gateways), or none: contact the team */
      bankTransfer: string | null
      /** A monthly plan at its full price: paying by card can turn auto-renew on */
@@ -132,7 +136,7 @@ export function OpenInvoice({
                router.refresh()
           })
 
-     const options: PaymentMethodOption<PlanPayMethod>[] = [
+     const all: PaymentMethodOption<PlanPayMethod>[] = [
           {
                id: 'khqr',
                label: copy.khqr,
@@ -168,6 +172,15 @@ export function OpenInvoice({
                icon: Landmark,
           },
      ]
+     // Online payment off altogether: ABA's ways stay, greyed (with "pay by bank transfer"); one
+     // switched off on its own is hidden
+     const offered: Record<PlanPayMethod, boolean> = {
+          khqr: methods.khqr,
+          abaPay: methods.abaPay,
+          card: methods.cards,
+          transfer: true,
+     }
+     const options = abaReady ? all.filter((o) => offered[o.id]) : all
 
      return (
           <section

@@ -44,6 +44,7 @@ export const workspace: WorkspaceContent = {
           createOutlet: '创建门店',
           used: '已用 {used} / {max}',
           upgrade: '升级以获得更多门店',
+          bookedFull: '已预订下一个套餐 {plan} · 取消变更以添加更多门店',
           switched: '现在正在 {outlet} 工作',
           create: {
                title: '创建门店',

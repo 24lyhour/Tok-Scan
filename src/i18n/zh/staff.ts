@@ -51,6 +51,10 @@ export const staff: StaffContent = {
           noMatch: '没有匹配的员工。',
           seats: '员工席位 {used} / {max}',
           seatsUnlimited: '{used} 名员工',
+          /** A smaller plan is booked: its seats count already */
+          seatsBooked:
+               '{plan} 将于 {date} 开始，含 {max} 个员工席位，因此现在不能超过此数量。如需添加更多，请在“套餐与账单”中取消变更。',
+          seatsBookedLink: '套餐与账单',
           switchOffTitle: '停用 {name}？',
           switchOffBody:
                '对方将无法再登录，并释放一个员工席位。其姓名仍保留在以往的订单和班次报告中。您可以随时重新启用。',
@@ -296,6 +300,8 @@ export const staff: StaffContent = {
           pinFormat: 'PIN 码必须是 4 位数字。',
           pinTaken: '本分店已有人使用此 PIN 码，请另选一个。',
           seatLimit: '您套餐的员工席位已满。请停用某位员工或升级套餐。',
+          seatLimitBooked:
+               '您预订的下一个套餐员工席位较少，且已全部占用。请停用某位员工，或在“套餐与账单”中取消变更。',
           branchInvalid: '该分店不属于您的餐厅。',
           pinNewBranch: '调到其他分店：请设置新的 PIN 码。',
           pinWrong: 'PIN 码错误，请重试。',

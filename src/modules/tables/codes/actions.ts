@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 
 import { APP_ROUTES } from '@/shared/config/app-routes'
 
-import { getTablesContext } from '../server/context'
+import { getWritableTablesContext } from '../server/context'
 import { isOwnMenu } from '../server/menus'
 import type { TablesErrorCode } from '../validation/errors'
 import { assignMenuSchema } from '../validation/menu.schema'
@@ -17,7 +17,7 @@ export type AssignResult = { ok: true; count: number } | { ok: false; error: Tab
  * (the `where`), only this restaurant's menus.
  */
 export async function assignMenu(input: unknown): Promise<AssignResult> {
-     const { payload, user, organization, outlet, canEdit } = await getTablesContext()
+     const { payload, user, organization, outlet, canEdit } = await getWritableTablesContext()
      const parsed = assignMenuSchema.safeParse(input)
      if (!canEdit || !parsed.success) return { ok: false, error: 'generic' }
      const { tableIds, menu } = parsed.data

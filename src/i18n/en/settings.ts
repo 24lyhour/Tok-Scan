@@ -7,6 +7,7 @@ export const settings = {
           menu: 'Guest menu',
           service: 'Kitchen & service',
           shifts: 'Shifts & accounting',
+          notifications: 'Notifications',
      },
      nav: 'Settings sections',
      tabs: {
@@ -17,6 +18,7 @@ export const settings = {
           payments: 'Payments',
           rates: 'Rates & taxes',
           billing: 'Plan & billing',
+          notifications: 'Notifications',
      },
      preview: 'See it on your menu',
      save: 'Save changes',
@@ -118,6 +120,44 @@ export const settings = {
                vat: 'VAT payable',
           },
      },
+     /** Settings → Notifications: Telegram alerts */
+     notifications: {
+          title: 'Notifications',
+          subtitle: 'Get an alert in your Telegram group when something happens at the restaurant.',
+          telegram: 'Telegram',
+          telegramNote: 'Alerts go to one Telegram group of yours, for every outlet.',
+          steps: {
+               add: 'Create a Telegram group (or use one you have) and add {bot} to it.',
+               addNoName:
+                    'Create a Telegram group (or use one you have) and add tok-scan’s bot to it.',
+               chatId: 'Find the group’s chat ID: add @RawDataBot to the group for a moment, copy the number after "chat": "id", then remove it. Paste it below.',
+               test: 'Tap Send a test message, then Save changes.',
+          },
+          chatId: 'Group chat ID',
+          chatIdHint: 'Most groups start with -100, e.g. -1001234567890. Empty: no alerts.',
+          topicId: 'Topic ID (optional)',
+          topicIdHint: 'Only for a group with topics. Empty: the General topic.',
+          alerts: 'Alerts',
+          payments: 'Guest payments',
+          paymentsHint:
+               'Each bill paid, at the counter or online: amount, how it was paid, table and who took it.',
+          test: 'Send a test message',
+          testing: 'Sending…',
+          testSent: 'Sent. Check your Telegram group.',
+          testFailed: 'Not sent. Telegram said: {message}',
+          testNeedsChat: 'Enter the group chat ID first.',
+          notReady:
+               'Telegram alerts aren’t switched on for tok-scan yet. Contact the tok-scan team.',
+          /** The messages the bot sends (in the restaurant's language) */
+          message: {
+               paid: '{amount} paid',
+               table: 'Table {label}',
+               counter: 'Counter sale',
+               by: 'By {name}',
+               testTitle: 'tok-scan is connected',
+               test: '{restaurant} will send its alerts to this chat.',
+          },
+     },
      errors: {
           templateLocked: 'This design is available from the Growth plan.',
           tooLong: 'This is too long.',
@@ -130,6 +170,8 @@ export const settings = {
           shiftOverlap: 'Shifts overlap: each one must start after the one before it ends.',
           shiftTooLong: 'Together the shifts run longer than one day (24 hours).',
           accountCode: 'Use up to 20 letters, digits, dots or dashes.',
+          telegramChatId: 'Enter the group’s chat ID, e.g. -1001234567890 (or a channel’s @name).',
+          telegramTopicId: 'Enter the topic’s number, or leave it empty.',
           generic: 'Something went wrong. Please try again.',
      } satisfies Record<SettingsErrorCode, string>,
 }

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 
-import { getOrgContext } from '@/modules/tenancy'
+import { getWritableOrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 
 import { tapSteps } from '../logic/lifecycle'
@@ -22,7 +22,7 @@ export type CloseTableResult = SetStatusResult
  * the order's activity log with who (name + staff id — their shift report counts it) and when.
  */
 export async function setOrderStatus(input: unknown): Promise<SetStatusResult> {
-     const ctx = await getOrgContext()
+     const ctx = await getWritableOrgContext()
      const parsed = setStatusSchema.safeParse(input)
      if (!ctx.can.workOrders || !parsed.success) return { ok: false, error: 'generic' }
      const { id, status } = parsed.data
@@ -40,7 +40,7 @@ export async function setOrderStatus(input: unknown): Promise<SetStatusResult> {
  * Owner, or a staff member who may work orders; only this branch's visits.
  */
 export async function closeTable(input: unknown): Promise<CloseTableResult> {
-     const { payload, user, outlet, can, member } = await getOrgContext()
+     const { payload, user, outlet, can, member } = await getWritableOrgContext()
      const parsed = closeTableSchema.safeParse(input)
      if (!can.workOrders || !parsed.success) return { ok: false, error: 'generic' }
 

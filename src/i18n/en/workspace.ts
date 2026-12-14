@@ -47,6 +47,7 @@ export const workspace = {
           createOutlet: 'Create outlet',
           used: '{used} / {max} used',
           upgrade: 'Upgrade for more outlets',
+          bookedFull: '{plan} is booked next · cancel the change for more outlets',
           switched: 'Now working in {outlet}',
           create: {
                title: 'Create outlet',

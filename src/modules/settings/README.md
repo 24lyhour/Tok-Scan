@@ -15,6 +15,17 @@ Design reference: guide p.18–19 (the Settings sections; only _Tax & charges_ i
 | `shifts/`                        | `/settings/shifts` page, inline form and the `saveShifts` action                  |
 | `validation/service.schema.ts`   | Zod schema: the branch's Kitchen display switch                                   |
 | `service/`                       | `/settings/service` page (Kitchen & service), inline form and `saveService`       |
+| `validation/notifications…`      | Zod schema: Telegram group chat ID, topic, the guest payments alert               |
+| `notifications/`                 | `/settings/notifications` page, form, `saveNotifications` · `sendTelegramTest`    |
+
+**Notifications** (decided 2026-12-14, like Thalias) = Telegram alerts. tok-scan has ONE bot
+(`TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`; `src/shared/lib/telegram.ts`); each restaurant adds
+it to its own group and saves the group's chat ID (+ a topic, optional) on `organizations.telegram`,
+for every outlet. "Send a test message" posts to what is typed, saved or not, and shows Telegram's
+own error. The only alert so far: **guest payments** — each bill paid (counter or ABA online), sent
+by `billing/server/telegram-alert.ts` after the payment is committed, in the background, in the
+restaurant's language. No bot on the server: the page says so and nothing is sent. Alerts for
+tok-scan staff (super-admin) come later.
 
 **Restaurant profile** = what is the same for the whole organization (every branch): logo, cover
 photo, description and social links. It lives on the `organizations` collection; guests see it on

@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formValues } from '@/shared/lib/validation'
 
-import { getMenuContext } from '../../server/context'
+import { getWritableMenuContext } from '../../server/context'
 import { menuErrorFrom } from '../../server/errors'
 import {
      CATEGORY_FIELDS,
@@ -21,7 +21,7 @@ export async function saveCategory(
      _prev: MenuFormState<CategoryField>,
      formData: FormData,
 ): Promise<MenuFormState<CategoryField>> {
-     const { payload, user, organization, outlet, canEdit } = await getMenuContext()
+     const { payload, user, organization, outlet, canEdit } = await getWritableMenuContext()
      if (!canEdit) return { status: 'error', formError: 'generic' }
 
      const result = validate(categorySchema, formValues(formData, CATEGORY_LIST_FIELDS))
@@ -70,7 +70,7 @@ export type DeleteResult = { ok: true } | { ok: false; error: MenuErrorCode }
 
 /** Delete a category — refused while it still has dishes (collection hook). */
 export async function deleteCategory(rawId: number): Promise<DeleteResult> {
-     const { payload, user, canEdit } = await getMenuContext()
+     const { payload, user, canEdit } = await getWritableMenuContext()
      const id = idSchema.safeParse(rawId)
      if (!canEdit || !id.success) return { ok: false, error: 'generic' }
      try {

@@ -8,7 +8,7 @@ import { formValues } from '@/shared/lib/validation'
 import { placeOnFloor } from '@/shared/components/seat-layers/geometry'
 
 import { TABLE_DEFAULTS } from '../collections/tables/constants'
-import { getTablesContext } from '../server/context'
+import { getWritableTablesContext } from '../server/context'
 import { isOwnMenu } from '../server/menus'
 import { type TablesErrorCode, type TablesFormState, validate } from '../validation/errors'
 import { idSchema, positionSchema } from '../validation/position.schema'
@@ -16,7 +16,7 @@ import { type TableField, tableSchema } from '../validation/table.schema'
 
 /** One table of this outlet, as the signed-in user may see it (null = not theirs / not here) */
 async function findOutletTable(id: number, outletId: number) {
-     const { payload, user } = await getTablesContext()
+     const { payload, user } = await getWritableTablesContext()
      const { docs } = await payload.find({
           collection: 'tables',
           where: { id: { equals: id }, outlet: { equals: outletId } },
@@ -35,7 +35,7 @@ export type MoveResult = { ok: true } | { ok: false; error: TablesErrorCode }
  * a table of the outlet being viewed (the `where` below) — access rules check the organization.
  */
 export async function moveTable(input: unknown): Promise<MoveResult> {
-     const { payload, user, outlet, canEdit } = await getTablesContext()
+     const { payload, user, outlet, canEdit } = await getWritableTablesContext()
      const parsed = positionSchema.safeParse(input)
      if (!canEdit || !parsed.success) return { ok: false, error: 'generic' }
      const { id, x, y, rotation } = parsed.data
@@ -69,7 +69,7 @@ export async function saveTable(
      _prev: TablesFormState<TableField>,
      formData: FormData,
 ): Promise<TablesFormState<TableField>> {
-     const { payload, user, organization, outlet, canEdit } = await getTablesContext()
+     const { payload, user, organization, outlet, canEdit } = await getWritableTablesContext()
      const id = idSchema.safeParse(formData.get('id'))
      if (!canEdit || !id.success) return { status: 'error', formError: 'generic' }
 

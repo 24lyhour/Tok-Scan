@@ -14,15 +14,18 @@ import {
      paidInFull,
 } from '@/modules/payment-methods'
 import { getPublicOrigin } from '@/modules/tenancy'
-import type { PlanAutopay, PlanInvoice } from '@/payload-types'
+import type { Organization, PlanAutopay, PlanInvoice } from '@/payload-types'
 import { relationId } from '@/shared/lib/payload'
 
+import type { SelfServePlan } from '../collections/plan-invoices/constants'
 import {
      AUTO_RENEW_MAX_FAILURES,
      autoRenewStep,
      type ChargeTarget,
+     nextAutoRenewTry,
      quotePlan,
      renewalTarget,
+     tokenExpired,
 } from '../logic/billing'
 import { problemText, type StaffProblem } from '../logic/staff-alert'
 import { stopAutopay, tokenOf } from './autopay-store'
@@ -34,6 +37,7 @@ import {
      subscriptionOf,
      unpaidInvoices,
 } from './invoices'
+import { declinedEmail, expiredCardEmail, ownerLocale } from './reminders'
 import { tokscanAbaAccount } from './tokscan-aba'
 
 const db = (payload: Payload) => (payload.db as unknown as PostgresAdapter).drizzle
@@ -43,7 +47,9 @@ type Outcome = 'charged' | 'pending' | 'declined' | 'held' | 'stopped' | 'waitin
 /**
  * Auto-renew (ABA Credentials on File — ABA never charges by itself): the daily job charges each
  * saved card whose month is about to end (logic/billing.ts → autoRenewStep), once a day, and
- * counts the payment only when ABA's check-transaction says approved — like every payment.
+ * counts the payment only when ABA's check-transaction says approved — like every payment. A
+ * declined card is tried again after AUTO_RENEW_RETRY_DAYS, the owner emailed each time. A card
+ * whose date has passed is never charged: auto-renew stops and the owner pays it themselves.
  */
 export async function chargeDueAutopays(payload: Payload, now = new Date()) {
      const tally: Record<Outcome, number> = {
@@ -103,10 +109,11 @@ async function renewOne(
 ): Promise<Outcome> {
      const organizationId = relationId(row.tenant)
      if (!organizationId) return 'skipped'
+     // depth 1: the owner, emailed after a decline
      const org = await payload.findByID({
           collection: 'organizations',
           id: organizationId,
-          depth: 0,
+          depth: 1,
           overrideAccess: true,
      })
      const current = subscriptionOf(org)
@@ -123,6 +130,7 @@ async function renewOne(
                plan: row.plan,
                amount: row.amount,
                lastTriedAt: row.lastTriedAt ? new Date(row.lastTriedAt) : null,
+               failures: row.failures,
           },
           now,
      )
@@ -153,8 +161,17 @@ async function renewOne(
      // decline so the owner hears of it after 3)
      if (invoice === 'unsure') {
           problems.push({ kind: 'held', organizationId })
-          await declined(payload, row, 'Previous ABA payment not closed', problems)
+          // tok-scan's side, not the card: staff are told, the owner isn't emailed
+          await declined(payload, row, 'Previous ABA payment not closed', problems, now, null)
           return 'held'
+     }
+     // The card's date has passed (decided 2026-12-14): never charged — auto-renew stops, and the
+     // owner is emailed once to pay the invoice themselves (or link a new card)
+     const expiredOn = tokenExpired(row, now)
+     if (expiredOn) {
+          await stopAutopay(payload, row, 'failed', 'expired')
+          await tellExpired(payload, org, row, invoice, expiredOn, problems)
+          return 'stopped'
      }
      const pwt = tokenOf(row)
      if (!pwt) {
@@ -208,27 +225,62 @@ async function renewOne(
      }
      // Taken by ABA but not confirmed yet: its callback (or tomorrow's run) settles it
      if (charge.sent && (check.status === 'pending' || check.status === 'unknown')) return 'pending'
-     return declined(payload, row, check.message || charge.message, problems)
+     return declined(payload, row, check.message || charge.message, problems, now, {
+          org,
+          amount: invoice.amount,
+          plan: target.plan,
+     })
 }
 
-/** A try that didn't pay: counted; stopped after AUTO_RENEW_MAX_FAILURES (the owner pays the invoice) */
+/**
+ * A try that didn't pay: counted, and the owner emailed (`tell`) — tried again after
+ * AUTO_RENEW_RETRY_DAYS, stopped after AUTO_RENEW_MAX_FAILURES (the owner pays the invoice)
+ */
 async function declined(
      payload: Payload,
      row: PlanAutopay,
      message: string,
      problems: StaffProblem[],
+     now: Date,
+     tell: { org: Organization; amount: number; plan: SelfServePlan } | null,
 ): Promise<Outcome> {
      const failures = (row.failures ?? 0) + 1
+     const error = message.slice(0, 200)
      await payload.update({
           collection: 'plan-autopay',
           id: row.id,
-          data: { failures, lastError: message.slice(0, 200) },
+          data: { failures, lastError: error },
           depth: 0,
           overrideAccess: true,
      })
-     if (failures >= AUTO_RENEW_MAX_FAILURES) {
+     const stopped = failures >= AUTO_RENEW_MAX_FAILURES
+     if (stopped) {
           await stopAutopay(payload, row, 'failed', 'declined')
           problems.push({ kind: 'stopped', organizationId: relationId(row.tenant) ?? undefined })
+     }
+     if (tell) {
+          const organizationId = tell.org.id
+          try {
+               const to =
+                    typeof tell.org.owner === 'object' && tell.org.owner
+                         ? tell.org.owner.email
+                         : null
+               if (to) {
+                    const email = declinedEmail({
+                         locale: ownerLocale(tell.org),
+                         origin: await getPublicOrigin(),
+                         restaurant: tell.org.name,
+                         row: { ...row, plan: tell.plan, amount: tell.amount },
+                         error,
+                         failures,
+                         nextTry: stopped ? null : nextAutoRenewTry({ failures, lastTriedAt: now }),
+                    })
+                    await payload.sendEmail({ to, subject: email.subject, html: email.html })
+               }
+          } catch (err) {
+               payload.logger.error({ err, msg: 'Plan & billing: decline email failed' })
+               problems.push({ kind: 'emailFailed', organizationId, message: problemText(err) })
+          }
      }
      payload.logger.warn({
           msg: 'Plan & billing: auto-renew declined',
@@ -237,6 +289,33 @@ async function declined(
           message,
      })
      return 'declined'
+}
+
+/** The card had expired when the renewal was due: the owner pays this invoice themselves */
+async function tellExpired(
+     payload: Payload,
+     org: Organization,
+     row: PlanAutopay,
+     invoice: PlanInvoice,
+     expiredOn: Date,
+     problems: StaffProblem[],
+) {
+     try {
+          const to = typeof org.owner === 'object' && org.owner ? org.owner.email : null
+          if (!to) return
+          const email = expiredCardEmail({
+               locale: ownerLocale(org),
+               origin: await getPublicOrigin(),
+               restaurant: org.name,
+               row: { ...row, plan: invoice.plan, amount: invoice.amount },
+               expiredOn,
+               until: subscriptionOf(org).paidUntil,
+          })
+          await payload.sendEmail({ to, subject: email.subject, html: email.html })
+     } catch (err) {
+          payload.logger.error({ err, msg: 'Plan & billing: card-expired email failed' })
+          problems.push({ kind: 'emailFailed', organizationId: org.id, message: problemText(err) })
+     }
 }
 
 /**

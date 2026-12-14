@@ -190,6 +190,12 @@ export async function BillingPage() {
           used: data.usage[resource],
           limit: data.limits?.[resource] ?? null,
      }))
+     const overNow = usageRows.some((u) => u.limit !== null && u.used > u.limit)
+     // "Outlets 1 · Tables 15 · Staff seats 5"
+     const limitsText = (limits: { outlets: number; tables: number; staff: number }) =>
+          (['outlets', 'tables', 'staff'] as const)
+               .map((r) => `${m.usage[r]} ${n(limits[r])}`)
+               .join(' · ')
      // Chain (a contract) has no list price
      const monthly = current.plan !== 'trial' ? PLAN_PRICES[current.plan] : null
 
@@ -223,6 +229,7 @@ export async function BillingPage() {
                                    end: date(data.open.periodEnd),
                               })}
                               abaReady={data.abaReady}
+                              methods={data.methods}
                               bankTransfer={data.bankTransfer}
                               autoRenewOffered={data.autoRenewOffered}
                               holder={user?.name ?? ''}
@@ -243,9 +250,28 @@ export async function BillingPage() {
                               plan={PLAN_NAMES[data.autopay.charges.plan]}
                               until={data.autopay.renewsOn ? date(data.autopay.renewsOn) : null}
                               lastError={data.autopay.lastError}
+                              stoppedExpired={data.autopay.stopped === 'expired'}
+                              retry={
+                                   data.autopay.retry
+                                        ? interpolate(m.autoRenew.retrying, {
+                                               date: data.autopay.retry.triedOn
+                                                    ? date(data.autopay.retry.triedOn)
+                                                    : '',
+                                               error:
+                                                    data.autopay.lastError ?? m.autoRenew.noReason,
+                                               card:
+                                                    cardLabel(data.autopay) ??
+                                                    m.autoRenew.savedCard,
+                                               next: data.autopay.retry.nextTry
+                                                    ? date(data.autopay.retry.nextTry)
+                                                    : '',
+                                          })
+                                        : null
+                              }
                               expiresOn={
                                    data.autopay.expiresOn ? date(data.autopay.expiresOn) : null
                               }
+                              expired={data.autopay.expired}
                               warning={
                                    next && data.autopay.cantPay === 'fixed'
                                         ? interpolate(m.autoRenew.cantFollow, {
@@ -269,6 +295,7 @@ export async function BillingPage() {
 
                     {data.linkOffer && data.abaReady && (
                          <SetUpAutoRenew
+                              link={data.link}
                               plan={PLAN_NAMES[data.linkOffer.plan]}
                               amount={formatMoney(data.linkOffer.amount, 'USD', { cents: true })}
                               holder={user?.name ?? ''}
@@ -343,6 +370,45 @@ export async function BillingPage() {
                                                        },
                                                   )}
                                              </p>
+                                             {/* A smaller plan: its limits apply already (core limitsNow) */}
+                                             {next.limits && (
+                                                  <p data-testid="booked-limits">
+                                                       {interpolate(m.current.bookedLimits, {
+                                                            plan: PLAN_NAMES[next.plan],
+                                                            limits: limitsText(next.limits),
+                                                       })}
+                                                       {!next.paid &&
+                                                            ` ${m.current.bookedLimitsCancel}`}
+                                                  </p>
+                                             )}
+                                             {next.over.length > 0 && (
+                                                  <div
+                                                       data-testid="booked-over"
+                                                       className="space-y-0.5 font-medium text-error"
+                                                  >
+                                                       <p>
+                                                            {interpolate(m.current.bookedOver, {
+                                                                 plan: PLAN_NAMES[next.plan],
+                                                                 date: date(next.periodStart),
+                                                            })}
+                                                       </p>
+                                                       <ul className="list-disc ps-4">
+                                                            {next.over.map((o) => (
+                                                                 <li key={o.resource}>
+                                                                      {interpolate(
+                                                                           m.confirm.over[
+                                                                                o.resource
+                                                                           ],
+                                                                           {
+                                                                                used: n(o.used),
+                                                                                limit: n(o.limit),
+                                                                           },
+                                                                      )}
+                                                                 </li>
+                                                            ))}
+                                                       </ul>
+                                                  </div>
+                                             )}
                                              {/* Nothing charged yet: cancel any time before it starts */}
                                              {!next.paid && (
                                                   <CancelChange
@@ -381,9 +447,12 @@ export async function BillingPage() {
                                                   <div
                                                        className={cn(
                                                             'h-full rounded-full',
-                                                            u.limit !== null && u.used >= u.limit
-                                                                 ? 'bg-saffron-500'
-                                                                 : 'bg-brand-600',
+                                                            u.limit !== null && u.used > u.limit
+                                                                 ? 'bg-error'
+                                                                 : u.limit !== null &&
+                                                                     u.used >= u.limit
+                                                                   ? 'bg-saffron-500'
+                                                                   : 'bg-brand-600',
                                                        )}
                                                        style={{
                                                             width: `${u.limit ? Math.min(100, (u.used / u.limit) * 100) : 8}%`,
@@ -393,6 +462,15 @@ export async function BillingPage() {
                                         </li>
                                    ))}
                               </ul>
+                              {/* More than the plan allows (data from before a change, or set by tok-scan) */}
+                              {overNow && (
+                                   <p
+                                        data-testid="plan-usage-over"
+                                        className="mt-3 text-sm font-medium text-error"
+                                   >
+                                        {m.usage.over}
+                                   </p>
+                              )}
                          </ReportCard>
 
                          {/* Billing history */}

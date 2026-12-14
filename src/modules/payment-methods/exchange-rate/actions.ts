@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
-import { getOrgContext } from '@/modules/tenancy'
+import { getWritableOrgContext } from '@/modules/tenancy'
 import { startOfRestaurantDay } from '@/shared/lib/time'
 import { formValues } from '@/shared/lib/validation'
 
@@ -30,7 +30,7 @@ export type RateResult =
 
 /** Owner / admin of this branch, in their own browser (not a staff device) */
 async function context() {
-     const ctx = await getOrgContext()
+     const ctx = await getWritableOrgContext()
      return ctx.staffMode || !ctx.canSetUp ? null : ctx
 }
 

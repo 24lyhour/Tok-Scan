@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 
-import { getOrgContext } from '@/modules/tenancy'
+import { getWritableOrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formValues } from '@/shared/lib/validation'
 
@@ -23,7 +23,7 @@ export async function saveReceipt(
      _prev: ReceiptFormState<ReceiptField>,
      formData: FormData,
 ): Promise<ReceiptFormState<ReceiptField>> {
-     const { payload, user, organization, outlet, member, can } = await getOrgContext()
+     const { payload, user, organization, outlet, member, can } = await getWritableOrgContext()
      if (!can.receiveStock) return { status: 'error', formError: 'generic' }
      const result = validate(receiptSchema, formValues(formData, RECEIPT_LIST_FIELDS))
      if (!result.ok) return { status: 'error', fieldErrors: result.fieldErrors }

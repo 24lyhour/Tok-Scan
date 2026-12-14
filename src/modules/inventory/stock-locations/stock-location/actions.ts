@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import type { Payload } from 'payload'
 import { z } from 'zod'
 
-import { getOrgContext } from '@/modules/tenancy'
+import { getWritableOrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formValues } from '@/shared/lib/validation'
 
@@ -33,7 +33,7 @@ const activeWhere = (scope: Scope) => ({
 /** Only one sales location per branch: the others lose it */
 async function clearOtherSalesDefault(
      payload: Payload,
-     user: Awaited<ReturnType<typeof getOrgContext>>['user'],
+     user: Awaited<ReturnType<typeof getWritableOrgContext>>['user'],
      scope: Scope,
      keepId: number,
 ) {
@@ -58,7 +58,7 @@ export async function saveStockLocation(
      _prev: StockLocationFormState<StockLocationField>,
      formData: FormData,
 ): Promise<StockLocationFormState<StockLocationField>> {
-     const { payload, user, organization, outlet, canSetUp } = await getOrgContext()
+     const { payload, user, organization, outlet, canSetUp } = await getWritableOrgContext()
      if (!canSetUp) return { status: 'error', formError: 'generic' }
      const scope = { organizationId: organization.id, outletId: outlet.id }
 
@@ -115,7 +115,7 @@ export async function addUsualStockLocations(names: {
      store: string
      kitchen: string
 }): Promise<StockLocationResult> {
-     const { payload, user, organization, outlet, canSetUp } = await getOrgContext()
+     const { payload, user, organization, outlet, canSetUp } = await getWritableOrgContext()
      const parsed = z
           .object({
                store: z.string().trim().min(1).max(STOCK_LOCATION_LIMITS.name),
@@ -153,7 +153,7 @@ export async function addUsualStockLocations(names: {
 
 /** Archive a location of this branch: hidden, kept for its history (never deleted). Owner only. */
 export async function archiveStockLocation(rawId: unknown): Promise<StockLocationResult> {
-     const { payload, user, organization, outlet, canSetUp } = await getOrgContext()
+     const { payload, user, organization, outlet, canSetUp } = await getWritableOrgContext()
      const id = idSchema.safeParse(rawId)
      if (!canSetUp || !id.success) return { ok: false, error: 'generic' }
      try {

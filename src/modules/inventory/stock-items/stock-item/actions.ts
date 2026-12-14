@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
-import { getOrgContext } from '@/modules/tenancy'
+import { getWritableOrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formValues } from '@/shared/lib/validation'
 
@@ -24,7 +24,7 @@ export async function saveStockItem(
      _prev: StockItemFormState<StockItemField>,
      formData: FormData,
 ): Promise<StockItemFormState<StockItemField>> {
-     const { payload, user, organization, outlet, canSetUp } = await getOrgContext()
+     const { payload, user, organization, outlet, canSetUp } = await getWritableOrgContext()
      if (!canSetUp) return { status: 'error', formError: 'generic' }
 
      const result = validate(stockItemSchema, formValues(formData))
@@ -85,7 +85,7 @@ export type ArchiveStockItemResult = { ok: true } | { ok: false; error: StockIte
  * ledger names it, spec §3.1 — never deleted). Owner only.
  */
 export async function archiveStockItem(rawId: unknown): Promise<ArchiveStockItemResult> {
-     const { payload, user, organization, canSetUp } = await getOrgContext()
+     const { payload, user, organization, canSetUp } = await getWritableOrgContext()
      const id = idSchema.safeParse(rawId)
      if (!canSetUp || !id.success) return { ok: false, error: 'generic' }
      try {

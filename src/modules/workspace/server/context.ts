@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation'
 import { cache } from 'react'
 
 import { limitsFor, permissionsOf, planOf } from '@/modules/core'
-import { orgIdsWithRole, type OrgRole } from '@/modules/core/payload'
+import { limitsNow, type LimitsNow, orgIdsWithRole, type OrgRole } from '@/modules/core/payload'
 import {
      canPrintQr,
      DEFAULT_BRAND_COLOR,
@@ -96,7 +96,8 @@ export const getWorkspaceContext = cache(async () => {
           role: roleIn(organization.id),
           organizations,
           outlets,
-          plan: { tier: planOf(organization), limits: limitsFor(organization) },
+          // The limits that apply now: a smaller plan booked next makes them smaller already
+          plan: { tier: planOf(organization), ...(await limitsNow(payload, organization)) },
           rows,
           qrUnlocked: canPrintQr(rows),
           staffMode: false,
@@ -143,7 +144,11 @@ async function staffDeviceContext() {
                },
           ],
           outlets: [{ id: outlet.id, name: outlet.name, tables: tables.length, current: true }],
-          plan: { tier: planOf(organization), limits: limitsFor(organization) },
+          plan: {
+               tier: planOf(organization),
+               limits: limitsFor(organization),
+               booked: null as LimitsNow['booked'],
+          },
           rows,
           qrUnlocked: false,
           staffMode: true,

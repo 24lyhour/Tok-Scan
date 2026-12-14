@@ -72,6 +72,8 @@ export const APP_ROUTES = {
      settingsShifts: '/settings/shifts',
      /** This branch's Kitchen display on / off (off = counter service: POS orders served at once) */
      settingsService: '/settings/service',
+     /** Telegram alerts: the restaurant's group (chat ID, topic), which alerts, Send a test */
+     settingsNotifications: '/settings/notifications',
      /** Online payment (Module 4): the restaurant's ABA PayWay keys, Test connection, on / off */
      settingsPayments: '/settings/payments',
      /** Taxes & charges, exchange rate (decided 2026-12-11) */

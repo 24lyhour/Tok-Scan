@@ -10,6 +10,8 @@ export const STAFF_ERROR_CODES = [
      'pinFormat',
      'pinTaken',
      'seatLimit',
+     /** Every seat of a smaller plan booked for the next period is taken */
+     'seatLimitBooked',
      'branchInvalid',
      /** Moved to another branch: a PIN works in one branch only — a new one is needed */
      'pinNewBranch',

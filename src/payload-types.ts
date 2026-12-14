@@ -305,6 +305,11 @@ export interface Organization {
     tiktok?: string | null;
     telegram?: string | null;
   };
+  telegram?: {
+    chatId?: string | null;
+    topicId?: number | null;
+    payments?: boolean | null;
+  };
   brand?: {
     primaryColor?: string | null;
   };
@@ -1307,7 +1312,7 @@ export interface PlanAutopay {
   customerId: string;
   pwt?: string | null;
   status: 'pending' | 'active' | 'off' | 'failed';
-  stopped?: ('owner' | 'planChanged' | 'declined' | 'removedAtAba') | null;
+  stopped?: ('owner' | 'planChanged' | 'declined' | 'removedAtAba' | 'expired') | null;
   method: 'subscription' | 'linkCard' | 'linkAccount';
   requestId?: string | null;
   plan: 'starter' | 'growth' | 'premium';
@@ -1322,6 +1327,8 @@ export interface PlanAutopay {
   lastError?: string | null;
   remindedFor?: string | null;
   expiryWarnedFor?: string | null;
+  expiryFinalWarnedFor?: string | null;
+  expiredWarnedFor?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1631,6 +1638,13 @@ export interface OrganizationsSelect<T extends boolean = true> {
         instagram?: T;
         tiktok?: T;
         telegram?: T;
+      };
+  telegram?:
+    | T
+    | {
+        chatId?: T;
+        topicId?: T;
+        payments?: T;
       };
   brand?:
     | T
@@ -2530,6 +2544,8 @@ export interface PlanAutopaySelect<T extends boolean = true> {
   lastError?: T;
   remindedFor?: T;
   expiryWarnedFor?: T;
+  expiryFinalWarnedFor?: T;
+  expiredWarnedFor?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -2604,6 +2620,10 @@ export interface TokscanBilling {
   abaApiKey?: string | null;
   abaSandbox?: boolean | null;
   abaActive?: boolean | null;
+  offerKhqr?: boolean | null;
+  offerAbaPay?: boolean | null;
+  offerCards?: boolean | null;
+  offerAutoRenew?: boolean | null;
   checkedAt?: string | null;
   checkOk?: boolean | null;
   checkMessage?: string | null;
@@ -2620,6 +2640,10 @@ export interface TokscanBillingSelect<T extends boolean = true> {
   abaApiKey?: T;
   abaSandbox?: T;
   abaActive?: T;
+  offerKhqr?: T;
+  offerAbaPay?: T;
+  offerCards?: T;
+  offerAutoRenew?: T;
   checkedAt?: T;
   checkOk?: T;
   checkMessage?: T;

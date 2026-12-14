@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
-import { getOrgContext } from '@/modules/tenancy'
+import { getWritableOrgContext } from '@/modules/tenancy'
 import { ALL_DAY, shiftsFor } from '@/modules/tenancy/rules'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { relationId } from '@/shared/lib/payload'
@@ -24,7 +24,7 @@ import { type StaffMemberField, staffMemberSchema } from '../../validation/staff
  * collection's hooks: same restaurant, plan seats).
  */
 async function owner() {
-     const ctx = await getOrgContext()
+     const ctx = await getWritableOrgContext()
      return !ctx.staffMode && ctx.can.manageStaff ? ctx : null
 }
 

@@ -1,12 +1,13 @@
 import { APIError, type CollectionBeforeChangeHook } from 'payload'
 
-import { limitsFor } from '@/modules/core'
+import { limitsNow } from '@/modules/core/payload'
 import { relationId } from '@/shared/lib/payload'
 
 /**
  * The branch must be one of the staff member's own restaurant (Module 14 §5.2 rule 2), and an
  * ACTIVE staff member takes a plan seat (free trial 3 · Starter 5 · Growth 25 · Premium 50):
- * adding one, or switching one back on, is refused when every seat is taken. Throws error codes.
+ * adding one, or switching one back on, is refused when every seat is taken — of the plan, or of a
+ * smaller plan booked for the next period (`seatLimitBooked`). Throws error codes.
  */
 export const staffRules: CollectionBeforeChangeHook = async ({
      data,
@@ -38,7 +39,8 @@ export const staffRules: CollectionBeforeChangeHook = async ({
                req,
           })
           .catch(() => null)
-     const limits = limitsFor(organization ?? undefined)
+     if (!organization) return data
+     const { limits, booked } = await limitsNow(req.payload, organization, req)
      if (!limits) return data
      const { totalDocs } = await req.payload.count({
           collection: 'staff-members',
@@ -47,7 +49,12 @@ export const staffRules: CollectionBeforeChangeHook = async ({
           req,
      })
      if (totalDocs >= limits.staff) {
-          throw new APIError('seatLimit', 403, { limit: limits.staff }, true)
+          throw new APIError(
+               booked ? 'seatLimitBooked' : 'seatLimit',
+               403,
+               { limit: limits.staff },
+               true,
+          )
      }
      return data
 }

@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
-import { getOrgContext } from '@/modules/tenancy'
+import { getWritableOrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formValues } from '@/shared/lib/validation'
 
@@ -15,7 +15,7 @@ export async function saveInventory(
      _prev: InventoryFormState<InventoryField>,
      formData: FormData,
 ): Promise<InventoryFormState<InventoryField>> {
-     const { payload, user, organization, canEdit } = await getOrgContext()
+     const { payload, user, organization, canEdit } = await getWritableOrgContext()
      if (!canEdit) return { status: 'error', formError: 'generic' }
 
      const result = validate(inventorySchema, formValues(formData))
@@ -39,7 +39,7 @@ export type DeleteInventoryResult = { ok: true } | { ok: false; error: Inventory
 
 /** Delete a inventory of this organization. Owner / admin only. */
 export async function deleteInventory(rawId: unknown): Promise<DeleteInventoryResult> {
-     const { payload, user, organization, canEdit } = await getOrgContext()
+     const { payload, user, organization, canEdit } = await getWritableOrgContext()
      const id = z.number().int().positive().safeParse(rawId)
      if (!canEdit || !id.success) return { ok: false, error: 'generic' }
      try {

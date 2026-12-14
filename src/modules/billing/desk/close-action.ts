@@ -5,7 +5,7 @@ import { z } from 'zod'
 
 import { closeVisit } from '@/modules/ordering'
 import { isSettled } from '@/modules/ordering/rules'
-import { getOrgContext } from '@/modules/tenancy'
+import { getWritableOrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 
 import type { BillingErrorCode } from '../validation/errors'
@@ -21,7 +21,7 @@ export type CloseVisitResult = { ok: true } | { ok: false; error: BillingErrorCo
  * staff who may take payments; only this branch's visits.
  */
 export async function closeSettledVisit(input: unknown): Promise<CloseVisitResult> {
-     const { payload, user, outlet, can, member } = await getOrgContext()
+     const { payload, user, outlet, can, member } = await getWritableOrgContext()
      const parsed = inputSchema.safeParse(input)
      if (!can.processPayments || !parsed.success) return { ok: false, error: 'generic' }
      try {

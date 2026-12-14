@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
 import { getTranslations } from '@/i18n/server'
-import { getOrgContext } from '@/modules/tenancy'
+import { getWritableOrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { toTranslatedText } from '@/shared/i18n/translated-text'
 import { formValues } from '@/shared/lib/validation'
@@ -32,7 +32,7 @@ export async function saveStockGroup(
      _prev: StockGroupFormState<StockGroupField>,
      formData: FormData,
 ): Promise<StockGroupFormState<StockGroupField>> {
-     const { payload, user, organization, canSetUp } = await getOrgContext()
+     const { payload, user, organization, canSetUp } = await getWritableOrgContext()
      if (!canSetUp) return { status: 'error', formError: 'generic' }
 
      const result = validate(stockGroupSchema, formValues(formData))
@@ -82,7 +82,7 @@ export type StockGroupResult = { ok: true } | { ok: false; error: StockGroupErro
  * first). Archived items in it lose the group (the database sets their link to null).
  */
 export async function deleteStockGroup(rawId: unknown): Promise<StockGroupResult> {
-     const { payload, user, organization, canSetUp } = await getOrgContext()
+     const { payload, user, organization, canSetUp } = await getWritableOrgContext()
      const id = idSchema.safeParse(rawId)
      if (!canSetUp || !id.success) return { ok: false, error: 'generic' }
      const mine = { tenant: { equals: organization.id } }
@@ -114,7 +114,7 @@ export async function deleteStockGroup(rawId: unknown): Promise<StockGroupResult
  * from the i18n files (never typed in code). Owner only; nothing when it has groups already.
  */
 export async function addUsualStockGroups(): Promise<StockGroupResult> {
-     const { payload, user, organization, canSetUp } = await getOrgContext()
+     const { payload, user, organization, canSetUp } = await getWritableOrgContext()
      if (!canSetUp) return { ok: false, error: 'generic' }
      const [en, km, zh] = await Promise.all(
           (['en', 'km', 'zh'] as const).map((locale) =>

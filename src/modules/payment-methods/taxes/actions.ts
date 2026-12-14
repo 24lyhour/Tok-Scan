@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 
-import { getOrgContext } from '@/modules/tenancy'
+import { getWritableOrgContext } from '@/modules/tenancy'
 import { formValues } from '@/shared/lib/validation'
 
 import {
@@ -20,7 +20,7 @@ import {
 
 /** Owner / admin of this branch, in their own browser (not a staff device) */
 async function context() {
-     const ctx = await getOrgContext()
+     const ctx = await getWritableOrgContext()
      return ctx.staffMode || !ctx.canSetUp ? null : ctx
 }
 

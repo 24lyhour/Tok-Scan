@@ -23,6 +23,8 @@ export const SUBSCRIPTIONS_ERROR_CODES = [
      'prepaidMore',
      /** Paying online isn't set up (tok-scan's ABA keys) */
      'abaOff',
+     /** That way to pay is switched off by tok-scan (console → Payment methods) */
+     'methodOff',
      /** ABA didn't answer with a QR */
      'abaFailed',
      /** The invoice is no longer waiting for payment */

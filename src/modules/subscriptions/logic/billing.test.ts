@@ -1,33 +1,36 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-     activatesOnPayment,
-     autoRenewCovers,
-     autoRenewStep,
      abandonedLink,
-     dueToPay,
-     isBookedChange,
-     type NextPlan,
-     prepaidTooMuch,
-     renewalTarget,
-     canAutoRenew,
-     cardLabel,
-     expiresSoon,
-     remindersDue,
-     tokenExpiry,
-     linkableAutoRenew,
+     activatesOnPayment,
      addPeriod,
      afterPayment,
+     AUTO_RENEW_MAX_FAILURES,
+     autoRenewCovers,
+     autoRenewStep,
+     canAutoRenew,
+     cardLabel,
      daysUntil,
+     dueToPay,
+     expiresSoon,
+     isBookedChange,
      isStale,
+     linkableAutoRenew,
+     nextAutoRenewTry,
      nextInvoiceSequence,
+     type NextPlan,
      overLimits,
      planInvoiceNumber,
      planNotice,
      planState,
+     prepaidTooMuch,
      priceOf,
      quotePlan,
+     remindersDue,
+     renewalTarget,
      type Subscription,
+     tokenExpired,
+     tokenExpiry,
 } from './billing'
 
 /** A moment in Phnom Penh */
@@ -339,6 +342,7 @@ describe('autoRenewStep', () => {
           plan: 'growth'
           amount: number
           lastTriedAt: Date | null
+          failures?: number
      } = { method: 'subscription', plan: 'growth', amount: 49, lastTriedAt: null }
      const linked = { ...saved, method: 'linkCard' }
      const until = (text: string): Subscription => ({ ...growthMonthly, paidUntil: pp(text) })
@@ -364,6 +368,43 @@ describe('autoRenewStep', () => {
           expect(step(until('2026-12-31T10:00:00'), tried, pp('2026-12-29T00:10:00'))).toBe(
                'charge',
           )
+     })
+     it('declined: tried again 1, then 2, then 2 days later — 4 tries, into the grace period', () => {
+          // Growth ends 31 Dec 10:00; the daily job runs at 00:10
+          const plan = until('2026-12-31T10:00:00')
+          const declined = (failures: number, at: string) => ({
+               ...saved,
+               failures,
+               lastTriedAt: pp(at),
+          })
+          // 1st try 28 Dec declined → again on the 29th
+          expect(step(plan, declined(1, '2026-12-28T00:10:00'), pp('2026-12-29T00:10:00'))).toBe(
+               'charge',
+          )
+          // 2nd (29th) declined → not on the 30th, on the 31st (the last day)
+          const twice = declined(2, '2026-12-29T00:10:00')
+          expect(step(plan, twice, pp('2026-12-30T00:10:00'))).toBe('wait')
+          expect(step(plan, twice, pp('2026-12-31T00:10:00'))).toBe('charge')
+          // 3rd (31st) declined → the grace period's last day, 2 Jan
+          const thrice = declined(3, '2026-12-31T00:10:00')
+          expect(step(plan, thrice, pp('2027-01-01T00:10:00'))).toBe('wait')
+          expect(step(plan, thrice, pp('2027-01-02T00:10:00'))).toBe('charge')
+          expect(AUTO_RENEW_MAX_FAILURES).toBe(4)
+     })
+     it('the next try shown to the owner; none before a decline or once stopped', () => {
+          const at = pp('2026-12-29T00:10:00')
+          expect(nextAutoRenewTry({ failures: 0, lastTriedAt: at })).toBeNull()
+          expect(nextAutoRenewTry({ failures: 1, lastTriedAt: at })).toEqual(
+               pp('2026-12-30T00:10:00'),
+          )
+          expect(nextAutoRenewTry({ failures: 2, lastTriedAt: at })).toEqual(
+               pp('2026-12-31T00:10:00'),
+          )
+          expect(nextAutoRenewTry({ failures: 3, lastTriedAt: at })).toEqual(
+               pp('2026-12-31T00:10:00'),
+          )
+          expect(nextAutoRenewTry({ failures: 4, lastTriedAt: at })).toBeNull()
+          expect(nextAutoRenewTry({ failures: 1, lastTriedAt: null })).toBeNull()
      })
      it('a card saved with a payment stops when the plan, the period or the price changed', () => {
           const now = pp('2026-12-30T10:00:00')
@@ -483,6 +524,7 @@ describe('auto-renew reminders', () => {
           ).toEqual({
                upcoming: null,
                expiring: null,
+               expired: null,
           })
      })
 
@@ -490,11 +532,67 @@ describe('auto-renew reminders', () => {
           const card = { ...on, expiresAt: pp('2027-01-31T00:00:00').toISOString() }
           expect(remindersDue(card, until, pp('2026-12-20T00:00:00')).expiring).toBeNull()
           const due = remindersDue(card, until, pp('2027-01-02T00:00:00')).expiring
-          expect(due).toEqual(pp('2027-01-31T00:00:00'))
-          const warned = { ...card, expiryWarnedFor: due!.toISOString() }
+          expect(due).toEqual({ at: pp('2027-01-31T00:00:00'), final: false })
+          const warned = { ...card, expiryWarnedFor: due!.at.toISOString() }
           expect(remindersDue(warned, until, pp('2027-01-03T00:00:00')).expiring).toBeNull()
           // A new card (another expiry): warned again when its time comes
           expect(expiresSoon({ ...card, expiresAt: null }, pp('2027-01-02T00:00:00'))).toBeNull()
+     })
+
+     it('"card expires", the last time: 3 days before, once — still the same card', () => {
+          const at = pp('2027-01-31T00:00:00')
+          const warned = { ...on, expiresAt: at.toISOString(), expiryWarnedFor: at.toISOString() }
+          expect(remindersDue(warned, until, pp('2027-01-27T23:00:00')).expiring).toBeNull()
+          expect(remindersDue(warned, until, pp('2027-01-28T00:00:00')).expiring).toEqual({
+               at,
+               final: true,
+          })
+          const sent = { ...warned, expiryFinalWarnedFor: at.toISOString() }
+          expect(remindersDue(sent, until, pp('2027-01-29T00:00:00')).expiring).toBeNull()
+          // Expired already: no "expires on" any more (the declined charge says it)
+          expect(remindersDue(warned, until, pp('2027-02-01T00:00:00')).expiring).toBeNull()
+          // A new card with a later date: the first reminder again, in its own time
+          const renewed = { ...sent, expiresAt: pp('2029-01-31T00:00:00').toISOString() }
+          expect(remindersDue(renewed, until, pp('2027-01-29T00:00:00')).expiring).toBeNull()
+     })
+
+     it('"card expired": once its date has passed, once — and never "charged soon" with it', () => {
+          const at = pp('2026-12-28T00:00:00')
+          const card = {
+               ...on,
+               expiresAt: at.toISOString(),
+               expiryWarnedFor: at.toISOString(),
+               expiryFinalWarnedFor: at.toISOString(),
+          }
+          // Not yet: the last reminder was sent, nothing more
+          expect(remindersDue(card, until, pp('2026-12-27T23:00:00')).expired).toBeNull()
+          // Passed: "expired", and no "renews on" though the period ends within a week
+          expect(remindersDue(card, until, pp('2026-12-28T00:00:00'))).toEqual({
+               upcoming: null,
+               expiring: null,
+               expired: at,
+          })
+          const told = { ...card, expiredWarnedFor: at.toISOString() }
+          expect(remindersDue(told, until, pp('2026-12-29T00:00:00'))).toEqual({
+               upcoming: null,
+               expiring: null,
+               expired: null,
+          })
+          // Never warned before (the job was down): "expired", not "expires on" a past date
+          const late = { ...on, expiresAt: at.toISOString() }
+          expect(remindersDue(late, until, pp('2026-12-30T00:00:00'))).toMatchObject({
+               expiring: null,
+               expired: at,
+          })
+          expect(tokenExpired(late, pp('2026-12-27T00:00:00'))).toBeNull()
+     })
+
+     it('"card expires" first seen in the last 3 days: one email, counted as the last', () => {
+          const card = { ...on, expiresAt: pp('2027-01-31T00:00:00').toISOString() }
+          expect(remindersDue(card, until, pp('2027-01-29T00:00:00')).expiring).toEqual({
+               at: pp('2027-01-31T00:00:00'),
+               final: true,
+          })
      })
 
      it('an ABA account: 90 days after its last charge, not the date saved when it was linked', () => {

@@ -45,6 +45,7 @@ export const workspace: WorkspaceContent = {
           createOutlet: 'បង្កើតសាខា',
           used: 'បានប្រើ {used} / {max}',
           upgrade: 'ដំឡើងគម្រោង ដើម្បីបានសាខាច្រើនទៀត',
+          bookedFull: 'បានកក់គម្រោង {plan} បន្ទាប់ · បោះបង់ការប្តូរ ដើម្បីបានសាខាច្រើនទៀត',
           switched: 'ឥឡូវកំពុងធ្វើការនៅ {outlet}',
           create: {
                title: 'បង្កើតសាខា',

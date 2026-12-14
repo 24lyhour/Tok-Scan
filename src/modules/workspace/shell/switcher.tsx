@@ -36,6 +36,7 @@ export function Switcher({
      organizations,
      outlets,
      maxOutlets,
+     bookedPlan = null,
      canManage,
      upgradeHref,
 }: {
@@ -43,6 +44,8 @@ export function Switcher({
      outlets: SwitcherOutlet[]
      /** Plan limit (null = no fixed limit) */
      maxOutlets: number | null
+     /** A smaller plan booked next sets `maxOutlets` (its name): cancel the change for more */
+     bookedPlan?: string | null
      /** The owner / an admin in their own browser: switch and create outlets */
      canManage: boolean
      /** Plan & billing, when the plan's outlets are all used */
@@ -203,7 +206,13 @@ export function Switcher({
                                                   className="flex items-center gap-2 rounded-lg px-2.5 py-2 font-semibold text-brand-700 hover:bg-paper"
                                              >
                                                   <ArrowUpRight aria-hidden className="size-4" />
-                                                  <span className="flex-1">{copy.upgrade}</span>
+                                                  <span className="flex-1">
+                                                       {bookedPlan
+                                                            ? interpolate(copy.bookedFull, {
+                                                                   plan: bookedPlan,
+                                                              })
+                                                            : copy.upgrade}
+                                                  </span>
                                                   {used}
                                              </Link>
                                         ) : (

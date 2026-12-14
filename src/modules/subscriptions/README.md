@@ -11,6 +11,7 @@ and tok-scan marks it paid in the console.
 | `collections/plan-invoices/` | tok-scan's invoices to restaurants (read: owner / admin; written only by the server)    |
 | `collections/plan-autopay/`  | auto-renew: the card a restaurant saved at ABA (token encrypted + hidden), one per org  |
 | `logic/billing.ts`           | prices, quotes (new / renewal / upgrade / booked), state, staleness — pure, unit-tested |
+| `logic/pay-methods.ts`       | which ways to pay owners are offered (console → Payment methods) — pure, unit-tested    |
 | `server/invoices.ts`         | create, pay (ABA QR or card window), record payment (atomic), apply, void, mark paid    |
 | `server/autopay-store.ts`    | auto-renew's record: start saving a card, ABA's token callback, stop (removed at ABA)   |
 | `server/autopay.ts`          | auto-renew's monthly charge (MITR_FIX / MITU_FLEX), checked with ABA before it counts   |
@@ -18,7 +19,7 @@ and tok-scan marks it paid in the console.
 | `server/tokscan-aba.ts`      | tok-scan's ABA account (console → Payment gateways; fake with `ABA_FAKE=1` in dev)      |
 | `server/callback.ts`         | ABA's callback → `/payway/plan-callback` (payments, and saved cards)                    |
 | `server/cron.ts`             | daily job → `/cron/subscriptions`: booked plans switch, stale invoices void, auto-renew |
-| `server/reminders.ts`        | owner emails while auto-renew is on: "renews on …" (7 days before) · "card expires"     |
+| `server/reminders.ts`        | owner emails (auto-renew on): "renews on …" · card expires (30 / 3 days) · card expired |
 | `server/staff-alert.ts`      | the daily job's email to tok-scan staff: held, stopped, errors, ABA off, job failed     |
 | `receipt/`                   | `/plan-receipt/{number}`: a paid invoice's receipt, A4, Print / Save as PDF             |
 | `billing/`                   | the `/settings/billing` page (owner / admin in their own browser), actions, components  |
@@ -26,6 +27,11 @@ and tok-scan marks it paid in the console.
 
 ## Rules
 
+- **Ways to pay** (console → Payment gateways → **Payment methods**): ABA KHQR, ABA PAY, card and
+  auto-renew, each on / off for every restaurant (ABA enables each on the merchant account
+  separately — switch off one it hasn't). Only while online payment is on. Off: hidden on Plan &
+  billing and refused by the server (`methodOff`); auto-renew needs card or ABA PAY; cards already
+  saved keep renewing. Bank transfer is always offered.
 - **Prices** come from `core/plans.ts` (`PLAN_PRICES`); a year costs 10 months.
 - **New** (trial, or the paid plan has run out): starts when paid, for one period.
 - **Renewal** (same plan and period): continues from `paidUntil`.
@@ -43,6 +49,13 @@ and tok-scan marks it paid in the console.
   amount, MITU_FLEX), and renews the new plan afterwards. A card saved with a payment (ABA's fixed
   amount, MITR_FIX) pays only its own plan. If a change is booked, the page warns, and at charge time
   auto-renew stops (`planChanged`) and the owner pays it.
+- **A declined card is tried again** (decided 2026-12-14, `AUTO_RENEW_RETRY_DAYS`): 1, then 2, then
+  2 days later — 3 days before the end, 2 days before, the last day, the grace period's last day.
+  The owner is emailed after each decline (the next try's date, or "stopped") and sees it on Plan &
+  billing and the dashboard. After 4 declines auto-renew stops; the invoice stays to pay.
+- **An expired card is never charged** (decided 2026-12-14): when the renewal comes due and the
+  saved card's date has passed, auto-renew stops (`failed`, `expired`) without asking ABA, the
+  renewal invoice stays to pay, and the owner gets one email: pay it yourself, or link a new card.
 - **Grace, then locked** (decided 2026-12-14, `core → planLockOf` / `planLockNow`). When a paid
   period ends, every app page shows a red bar for `PLAN_GRACE_DAYS` (2 days). The free trial has no
   grace: it locks the moment it ends, after a week of warnings on the dashboard. A next period
@@ -53,6 +66,13 @@ and tok-scan marks it paid in the console.
 - **Paid = active.** Paying activates a restaurant on the trial or waiting for approval, with no
   approval by tok-scan. A suspended or closed restaurant stays that way.
 - **Limits:** a plan too small for the outlets / tables / active staff in use is refused.
+- **A smaller plan booked keeps its limits from now** (decided 2026-12-14, `core → limitsNow`):
+  while a smaller plan is booked for the next period (paid or not), nothing is added past its
+  limits — no outlet, table or active staff member it couldn't hold on the day it starts.
+  Cancelling the change lifts it. Plan & billing, the switcher and Staff say so.
+- **More used than the plan allows** (data from before a change, or a plan set by tok-scan): the
+  dashboard and Plan & billing warn; nothing new can be added until the extra ones go or the
+  plan grows. Nothing is deleted or locked.
 - **One open invoice at a time.** Choosing again replaces it. An unpaid invoice that no longer
   fits is voided, but only after ABA has been asked whether it was paid.
 - **No double payments.** A payment is claimed in one SQL statement (unpaid → paid). Marking an
@@ -99,7 +119,11 @@ and tok-scan marks it paid in the console.
      - **Reminders (decided 2026-12-14):** while auto-renew is on, the daily job emails the owner
        once per period **7 days before it ends** ("your plan renews on …", before the first try 3
        days before), and once per expiry date when the saved card or ABA account **expires within
-       30 days**. Both due on the same day: one email. Owners have no saved language, so emails use
+       30 days**, then a **last time 3 days before** (`CARD_EXPIRY_FINAL_DAYS`) while the same card
+       is still saved and hasn't expired (a card first seen that late: one email, counted as the
+       last). Once its date has passed, **"card expired"** once (link a new card, or pay yourself
+       before the period ends) — and no "renews on" for a card that can't pay. A new card has its
+       own expiry date and starts again. Both due on the same day: one email. Owners have no saved language, so emails use
        the restaurant's main language (its guest-menu language), else English. An ABA account's
        expiry counts from its last charge (ABA: 90 days), so a monthly charge never warns. Plan &
        billing shows the same "expires on …" note on the auto-renew card.

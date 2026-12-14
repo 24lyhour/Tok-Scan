@@ -2,7 +2,7 @@ import 'server-only'
 
 import { redirect } from 'next/navigation'
 
-import { limitsFor } from '@/modules/core'
+import { limitsNow } from '@/modules/core/payload'
 import { getOrgContext } from '@/modules/tenancy'
 import { ALL_DAY, shiftsFor, timeOf } from '@/modules/tenancy/rules'
 import { APP_ROUTES } from '@/shared/config/app-routes'
@@ -44,7 +44,8 @@ export async function loadStaffPage() {
      })
      for (const o of outlets.docs) await settleBranch(payload, o.id, now)
 
-     const [members, open, seatsUsed, deviceDocs, signIns] = await Promise.all([
+     const [plan, members, open, seatsUsed, deviceDocs, signIns] = await Promise.all([
+          limitsNow(payload, organization),
           payload.find({
                collection: 'staff-members',
                where: { tenant: { equals: organization.id } },
@@ -145,7 +146,12 @@ export async function loadStaffPage() {
           branches,
           /** The branch the owner is working in: a new staff member's branch by default */
           currentBranch: outlet.id,
-          seats: { used: seatsUsed.totalDocs, max: limitsFor(organization)?.staff ?? null },
+          /** Plan seats; `booked`: a smaller plan booked for the next period sets the max already */
+          seats: {
+               used: seatsUsed.totalDocs,
+               max: plan.limits?.staff ?? null,
+               booked: plan.booked ? { plan: plan.booked.plan, from: plan.booked.from } : null,
+          },
           branch: outlet.name,
      }
 }

@@ -7,6 +7,11 @@ import { checkAbaTransaction } from '@/modules/payment-methods'
 import { getCurrentUser } from '@/modules/tenancy'
 import { formValues } from '@/shared/lib/validation'
 
+import {
+     PLAN_ONLINE_METHODS,
+     type PlanOnlineMethod,
+     type SavedPlanMethods,
+} from '../../logic/pay-methods'
 import { loadTokscanBilling, tokscanAbaAccount } from '../../server/tokscan-aba'
 import {
      type SubscriptionsErrorCode,
@@ -122,6 +127,36 @@ export async function setGatewayActive(
      await auth.payload.updateGlobal({
           slug: 'tokscan-billing',
           data: { abaActive: on.data },
+          user: auth.staff,
+          overrideAccess: false,
+     })
+     refresh()
+     return { ok: true }
+}
+
+const FIELD_OF: Record<PlanOnlineMethod, keyof SavedPlanMethods> = {
+     khqr: 'offerKhqr',
+     abaPay: 'offerAbaPay',
+     cards: 'offerCards',
+     autoRenew: 'offerAutoRenew',
+}
+const methodSchema = z.object({ method: z.enum(PLAN_ONLINE_METHODS), on: z.boolean() })
+
+/**
+ * Console → Payment methods: one way to pay on / off for every restaurant (e.g. off while ABA
+ * hasn't enabled it on tok-scan's merchant account). Off: hidden on Plan & billing and refused by
+ * the server; cards already saved for auto-renew keep renewing.
+ */
+export async function setGatewayMethod(
+     raw: unknown,
+): Promise<{ ok: true } | { ok: false; error: SubscriptionsErrorCode }> {
+     const auth = await staffOnly()
+     if (!auth) return { ok: false, error: 'staffOnly' }
+     const parsed = methodSchema.safeParse(raw)
+     if (!parsed.success) return { ok: false, error: 'generic' }
+     await auth.payload.updateGlobal({
+          slug: 'tokscan-billing',
+          data: { [FIELD_OF[parsed.data.method]]: parsed.data.on },
           user: auth.staff,
           overrideAccess: false,
      })

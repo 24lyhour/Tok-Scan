@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
-import { getOrgContext } from '@/modules/tenancy'
+import { getWritableOrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 
 import { GUEST_PAY_METHODS } from '../collections/payment-methods/constants'
@@ -32,7 +32,7 @@ const switchSchema = z.object({
  */
 export async function setPaymentSwitch(raw: unknown): Promise<PaymentSwitchResult> {
      const parsed = switchSchema.safeParse(raw)
-     const ctx = await getOrgContext()
+     const ctx = await getWritableOrgContext()
      if (!ctx.canSetUp || !parsed.success) return { ok: false, error: 'generic' }
      const result = switchPayment(
           { guest: guestPaymentsOf(ctx.organization), pos: posPaymentsOf(ctx.organization) },

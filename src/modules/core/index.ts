@@ -3,7 +3,7 @@
  *
  *   plans.ts       plan limits (outlets, tables, staff) + the free-trial limits ← public (index.ts)
  *   staff-permissions.ts  staff roles + the permission matrix (guide p.17)   ← public (index.ts)
- *   plan-limits.ts hook that refuses creates over the plan limit            ← backend (payload.ts)
+ *   plan-limits.ts limitsNow (plan + smaller booked plan) + the create hook ← backend (payload.ts)
  *   access.ts      who-can-do-what rules used by every collection          ← backend (payload.ts)
  *   collections/   data: media (+ Vercel Blob storage)                     ← backend (payload.ts)
  *   i18n/          Payload content localization + admin UI languages       ← backend (payload.ts)

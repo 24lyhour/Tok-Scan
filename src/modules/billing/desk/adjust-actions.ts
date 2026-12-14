@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
-import { getOrgContext } from '@/modules/tenancy'
+import { getWritableOrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formValues } from '@/shared/lib/validation'
 
@@ -63,7 +63,7 @@ function toState<F extends string>(
 
 /** The owner, or staff who may take payments, of this branch */
 async function counterContext() {
-     const ctx = await getOrgContext()
+     const ctx = await getWritableOrgContext()
      return ctx.can.processPayments ? ctx : null
 }
 

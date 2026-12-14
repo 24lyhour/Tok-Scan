@@ -1,12 +1,21 @@
 'use client'
 
 import { Plus, Search, Users } from 'lucide-react'
+import Link from 'next/link'
 import { useMemo, useState } from 'react'
 
 import { useTranslations } from '@/i18n/client'
+import { PLAN_NAMES, type PlanId } from '@/modules/core'
+import { APP_ROUTES } from '@/shared/config/app-routes'
 import { Select } from '@/shared/components/form'
 import { TableCard, TokScanTable, type TableColumn } from '@/shared/components/tok-scan-table'
-import { formatDay, formatTime, interpolate, localizeDigits } from '@/shared/i18n/format'
+import {
+     formatDate,
+     formatDay,
+     formatTime,
+     interpolate,
+     localizeDigits,
+} from '@/shared/i18n/format'
 import { cn } from '@/shared/lib/utils'
 
 import { STAFF_ROLES, type StaffRole } from '../../collections/staff-members/constants'
@@ -41,7 +50,7 @@ export function StaffWorkspace({
      rows: StaffMemberRow[]
      branches: BranchOption[]
      currentBranch: number
-     seats: { used: number; max: number | null }
+     seats: { used: number; max: number | null; booked: { plan: PlanId; from: string } | null }
 }) {
      const { m, locale } = useTranslations('staff')
      const copy = m.team
@@ -225,6 +234,32 @@ export function StaffWorkspace({
                          </button>
                     </div>
                </div>
+
+               {/* A smaller plan booked next: its seats count already (staff-rules refuses more) */}
+               {seats.booked && seats.max !== null && (
+                    <p
+                         data-testid="staff-seats-booked"
+                         className={cn(
+                              'rounded-xl px-3 py-2 text-sm',
+                              full ? 'bg-saffron-50 text-ink' : 'bg-brand-50 text-ink',
+                         )}
+                    >
+                         {localizeDigits(
+                              interpolate(copy.seatsBooked, {
+                                   plan: PLAN_NAMES[seats.booked.plan],
+                                   date: formatDate(seats.booked.from, locale),
+                                   max: seats.max,
+                              }),
+                              locale,
+                         )}{' '}
+                         <Link
+                              href={APP_ROUTES.settingsBilling}
+                              className="font-semibold text-brand-700 underline underline-offset-2"
+                         >
+                              {copy.seatsBookedLink}
+                         </Link>
+                    </p>
+               )}
 
                <TableCard>
                     <div

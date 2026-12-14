@@ -23,7 +23,12 @@ import {
 } from './super-admin/payload'
 import { orderingCollections, orderingTenantScoped } from './ordering/payload'
 import { tablesCollections, tablesTenantScoped } from './tables/payload'
-import { tenancyCollections, tenancyPlugin, tenancyTenantScoped } from './tenancy/payload'
+import {
+     planLockPlugin,
+     tenancyCollections,
+     tenancyPlugin,
+     tenancyTenantScoped,
+} from './tenancy/payload'
 import { staffCollections, staffTenantScoped } from './staff/payload'
 import { billingCollections, billingTenantScoped } from './billing/payload'
 import { paymentMethodsCollections, paymentMethodsTenantScoped } from './payment-methods/payload'
@@ -65,7 +70,12 @@ const tenantScoped = {
      ...coreTenantScoped,
 }
 
-export const plugins: Plugin[] = [tenancyPlugin(tenantScoped), mediaStorage()]
+export const plugins: Plugin[] = [
+     tenancyPlugin(tenantScoped),
+     // An expired plan (past its grace) can't write through Payload's API either
+     planLockPlugin(tenantScoped),
+     mediaStorage(),
+]
 
 /** Payload admin = tok-scan's super-admin console: languages + our console texts. */
 export const adminI18n: I18nOptions = {

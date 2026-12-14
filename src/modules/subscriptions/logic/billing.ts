@@ -340,10 +340,33 @@ export function planNotice(
  * many days before the paid period ends — one try a day, so a declined card has days to be fixed
  */
 export const AUTO_RENEW_LEAD_DAYS = 3
+/**
+ * After a decline, the card is tried again this many days later — then the next gap, and so on
+ * (decided 2026-12-14, like Stripe's retries): first try 3 days before the end, then 2 days before,
+ * on the last day, and on the grace period's last day. The owner is emailed after each decline.
+ */
+export const AUTO_RENEW_RETRY_DAYS = [1, 2, 2] as const
 /** Declined this many times in a row → auto-renew stops; the owner pays the open invoice */
-export const AUTO_RENEW_MAX_FAILURES = 3
-/** At most one try per this long (the daily job; a re-run never charges twice) */
-const AUTO_RENEW_RETRY_MS = 20 * 60 * 60 * 1000
+export const AUTO_RENEW_MAX_FAILURES = AUTO_RENEW_RETRY_DAYS.length + 1
+/** The daily job runs at about the same hour: a gap of N days is due a few hours early */
+const RETRY_SLACK_MS = 4 * 60 * 60 * 1000
+
+/** Days until the next try after `failures` declines in a row (1 before any decline) */
+const retryDays = (failures: number) =>
+     failures > 0 ? (AUTO_RENEW_RETRY_DAYS[failures - 1] ?? 1) : 1
+
+/**
+ * When the card is tried again after a decline (shown to the owner and in the email) — null when
+ * it wasn't declined, or auto-renew stopped (declined AUTO_RENEW_MAX_FAILURES times)
+ */
+export function nextAutoRenewTry(saved: {
+     failures?: number | null
+     lastTriedAt: Date | null
+}): Date | null {
+     const failures = saved.failures ?? 0
+     if (!saved.lastTriedAt || failures === 0 || failures >= AUTO_RENEW_MAX_FAILURES) return null
+     return new Date(saved.lastTriedAt.getTime() + retryDays(failures) * DAY)
+}
 
 /**
  * Can paying this invoice also turn auto-renew on? ABA's subscription charges a FIXED amount every
@@ -450,14 +473,22 @@ export const abandonedLink = (
 export function autoRenewStep(
      current: Subscription,
      target: ChargeTarget | null,
-     saved: { method: string; plan: SelfServePlan; amount: number; lastTriedAt: Date | null },
+     saved: {
+          method: string
+          plan: SelfServePlan
+          amount: number
+          lastTriedAt: Date | null
+          /** Declines in a row: the next try waits AUTO_RENEW_RETRY_DAYS */
+          failures?: number | null
+     },
      now: Date,
 ): 'charge' | 'wait' | 'stop' {
      if (autoRenewCovers(saved, target) !== 'ok') return 'stop'
      if (!current.paidUntil) return 'wait'
      if (current.paidUntil.getTime() - now.getTime() > AUTO_RENEW_LEAD_DAYS * DAY) return 'wait'
-     if (saved.lastTriedAt && now.getTime() - saved.lastTriedAt.getTime() < AUTO_RENEW_RETRY_MS)
-          return 'wait'
+     // At most one try a day (a re-run never charges twice); after a decline, the retry's gap
+     const gap = retryDays(saved.failures ?? 0) * DAY - RETRY_SLACK_MS
+     if (saved.lastTriedAt && now.getTime() - saved.lastTriedAt.getTime() < gap) return 'wait'
      return 'charge'
 }
 
@@ -465,6 +496,12 @@ export function autoRenewStep(
 export const AUTO_RENEW_REMIND_DAYS = 7
 /** "Card expires" warning (email and Plan & billing): a saved card or account expiring within this many days */
 export const CARD_EXPIRY_WARN_DAYS = 30
+/**
+ * The last "card expires" email (decided 2026-12-14): this many days before, when the card first
+ * warned about is still the one saved — an owner who missed the first one hears again before
+ * the renewal is declined
+ */
+export const CARD_EXPIRY_FINAL_DAYS = 3
 /** ABA: an ABA account token expires 90 days after it was linked, renewed or last charged */
 const ABA_ACCOUNT_TOKEN_DAYS = 90
 
@@ -478,6 +515,8 @@ export type ReminderRow = {
      lastChargedAt?: string | null
      remindedFor?: string | null
      expiryWarnedFor?: string | null
+     expiryFinalWarnedFor?: string | null
+     expiredWarnedFor?: string | null
 }
 
 /**
@@ -500,17 +539,34 @@ export function expiresSoon(row: ReminderRow, now: Date): Date | null {
      return at && at.getTime() - now.getTime() <= CARD_EXPIRY_WARN_DAYS * DAY ? at : null
 }
 
+/** The saved card / ABA account has expired (its date has passed): its expiry, else null */
+export function tokenExpired(row: ReminderRow, now: Date): Date | null {
+     const at = tokenExpiry(row)
+     return at && at.getTime() <= now.getTime() ? at : null
+}
+
+/** A "card expires" email due: the expiry date, and whether it is the last reminder */
+export type ExpiryNotice = { at: Date; final: boolean }
+
 /**
  * Which reminder emails an auto-renew needs today (the daily job), each once: "charged soon" once
- * per paid period (within AUTO_RENEW_REMIND_DAYS of its end), "card expires" once per expiry date.
- * Only while auto-renew is on.
+ * per paid period (within AUTO_RENEW_REMIND_DAYS of its end); "card expires" once per expiry date
+ * within CARD_EXPIRY_WARN_DAYS, then a last time within CARD_EXPIRY_FINAL_DAYS (one email only
+ * when the first is already that late); "card expired" once its date has passed (decided
+ * 2026-12-14) — then nothing else: a card that can't pay is never "charged soon". Only while
+ * auto-renew is on. A new card has another expiry date: warned again from the start.
  */
 export function remindersDue(
      row: ReminderRow,
      paidUntil: Date | null,
      now: Date,
-): { upcoming: Date | null; expiring: Date | null } {
-     if (row.status !== 'active') return { upcoming: null, expiring: null }
+): { upcoming: Date | null; expiring: ExpiryNotice | null; expired: Date | null } {
+     const none = { upcoming: null, expiring: null, expired: null }
+     if (row.status !== 'active') return none
+     const gone = tokenExpired(row, now)
+     if (gone) {
+          return sameMoment(dateOf(row.expiredWarnedFor), gone) ? none : { ...none, expired: gone }
+     }
      const left = paidUntil ? paidUntil.getTime() - now.getTime() : -1
      const upcoming =
           paidUntil &&
@@ -519,9 +575,17 @@ export function remindersDue(
           !sameMoment(dateOf(row.remindedFor), paidUntil)
                ? paidUntil
                : null
-     const soon = expiresSoon(row, now)
-     const expiring = soon && !sameMoment(dateOf(row.expiryWarnedFor), soon) ? soon : null
-     return { upcoming, expiring }
+     return { upcoming, expiring: expiryNoticeDue(row, now), expired: null }
+}
+
+/** Only for a card not expired yet (remindersDue checks) */
+function expiryNoticeDue(row: ReminderRow, now: Date): ExpiryNotice | null {
+     const at = expiresSoon(row, now)
+     if (!at) return null
+     const lastDays = at.getTime() - now.getTime() <= CARD_EXPIRY_FINAL_DAYS * DAY
+     if (!sameMoment(dateOf(row.expiryWarnedFor), at)) return { at, final: lastDays }
+     if (lastDays && !sameMoment(dateOf(row.expiryFinalWarnedFor), at)) return { at, final: true }
+     return null
 }
 
 /** "Visa •••• 4242", or null before ABA says */

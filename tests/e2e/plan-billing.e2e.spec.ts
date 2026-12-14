@@ -74,6 +74,10 @@ test.beforeAll(async () => {
                checkOk: null,
                checkMessage: null,
                bankTransfer: null,
+               offerKhqr: true,
+               offerAbaPay: true,
+               offerCards: true,
+               offerAutoRenew: true,
           },
           overrideAccess: true,
      })
@@ -95,6 +99,10 @@ test.afterAll(async () => {
                checkOk: g.checkOk ?? null,
                checkMessage: g.checkMessage ?? null,
                bankTransfer: g.bankTransfer ?? null,
+               offerKhqr: g.offerKhqr ?? true,
+               offerAbaPay: g.offerAbaPay ?? true,
+               offerCards: g.offerCards ?? true,
+               offerAutoRenew: g.offerAutoRenew ?? true,
           },
           overrideAccess: true,
      })
@@ -458,6 +466,189 @@ test('a link closed before any card is entered is dropped: auto-renew never show
      await expect(page.getByTestId('set-up-auto-renew')).toBeVisible()
 })
 
+test('tok-scan staff switch ways to pay off (Payment methods): owners no longer see them', async ({
+     page,
+     browser,
+}) => {
+     test.skip(!fakeAba, 'needs the dev server’s fake bank (ABA_FAKE=1)')
+     // Console: ABA KHQR and cards off (e.g. ABA hasn't enabled them yet)
+     const staff = await browser.newPage()
+     await apiLogin(staff, testSuperAdmin)
+     await staff.goto('/console/gateways')
+     const methods = staff.getByTestId('gateway-methods')
+     await expect(methods).toContainText('Bank transfer')
+     await expect(methods).toContainText('Always on')
+     const flip = async (name: string, on: boolean) => {
+          const toggle = methods.getByRole('switch', { name })
+          await toggle.click()
+          await expect(
+               staff.getByText(`${name}: ${on ? 'on' : 'off'} for restaurants.`),
+          ).toBeVisible()
+          await expect(toggle).toHaveAttribute('aria-checked', String(on))
+     }
+     await flip('ABA KHQR', false)
+     await flip('Credit / debit card', false)
+
+     try {
+          // Owner: Set up auto-renew offers the ABA account only
+          await apiLogin(page, testOwner)
+          await page.goto('/settings/billing')
+          const offer = page.getByTestId('set-up-auto-renew')
+          await expect(offer.getByRole('button', { name: 'Link ABA account' })).toBeVisible()
+          await expect(offer.getByRole('button', { name: 'Link a card' })).toHaveCount(0)
+
+          // An invoice to pay (an upgrade): ABA PAY and bank transfer only
+          await page.getByRole('radio', { name: /Monthly/ }).click()
+          await page.getByRole('button', { name: 'Upgrade · Premium' }).click()
+          await page
+               .getByRole('dialog', { name: 'Premium · Monthly' })
+               .getByRole('button', { name: 'Continue to payment' })
+               .click()
+          const invoice = page.getByTestId('open-invoice')
+          await expect(invoice.getByRole('button', { name: /^ABA PAY/ })).toBeEnabled()
+          await expect(invoice.getByRole('button', { name: /^Bank transfer/ })).toBeVisible()
+          await expect(invoice.getByRole('button', { name: /^ABA KHQR/ })).toHaveCount(0)
+          await expect(invoice.getByRole('button', { name: /^Credit \/ debit card/ })).toHaveCount(
+               0,
+          )
+
+          // Put the invoice away (the next tests start without one)
+          await invoice.getByRole('button', { name: 'Cancel this invoice' }).click()
+          await page
+               .getByRole('alertdialog', { name: /^Cancel invoice/ })
+               .getByRole('button', { name: 'Cancel this invoice' })
+               .click()
+          await expect(page.getByTestId('open-invoice')).toHaveCount(0)
+     } finally {
+          await flip('ABA KHQR', true)
+          await flip('Credit / debit card', true)
+          await staff.close()
+     }
+})
+
+test('a declined auto-renew charge: when it is tried again, on Plan & billing and the dashboard', async ({
+     page,
+}) => {
+     // Auto-renew on, its first charge declined an hour ago (tried again tomorrow)
+     const payload = await getPayload({ config })
+     const mine = { tenant: { equals: organizationId } }
+     await payload.delete({ collection: 'plan-autopay', where: mine, overrideAccess: true })
+     const row = await payload.create({
+          collection: 'plan-autopay',
+          data: {
+               tenant: organizationId,
+               customerId: `tsorg${String(organizationId).padStart(4, '0')}`,
+               status: 'active',
+               method: 'linkCard',
+               plan: 'growth',
+               amount: 49,
+               cardType: 'Visa',
+               last4: '4242',
+               failures: 1,
+               lastTriedAt: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+               lastError: 'Insufficient funds',
+          },
+          overrideAccess: true,
+     })
+     try {
+          await apiLogin(page, testOwner)
+          await page.goto('/settings/billing')
+          const retry = page.getByTestId('auto-renew-retry')
+          await expect(retry).toContainText('(Insufficient funds)')
+          await expect(retry).toContainText('We’ll try Visa •••• 4242 again on')
+          await expect(page.getByTestId('auto-renew')).toContainText('Auto-renew · on')
+
+          // An invoice waiting (here an upgrade): the dashboard says the card was declined
+          await page.getByRole('radio', { name: /Monthly/ }).click()
+          await page.getByRole('button', { name: 'Upgrade · Premium' }).click()
+          await page
+               .getByRole('dialog', { name: 'Premium · Monthly' })
+               .getByRole('button', { name: 'Continue to payment' })
+               .click()
+          await expect(page.getByTestId('open-invoice')).toBeVisible()
+          await page.goto('/dashboard')
+          const notice = page.getByTestId('plan-notice')
+          await expect(notice).toContainText('Auto-renew couldn’t charge Visa •••• 4242')
+          await expect(notice).toContainText('We’ll try again on')
+          await notice.getByRole('link', { name: /^Pay / }).click()
+          await expect(page).toHaveURL(/\/settings\/billing$/)
+
+          // Put the invoice away (the next tests start without one)
+          const invoice = page.getByTestId('open-invoice')
+          await invoice.getByRole('button', { name: 'Cancel this invoice' }).click()
+          await page
+               .getByRole('alertdialog', { name: /^Cancel invoice/ })
+               .getByRole('button', { name: 'Cancel this invoice' })
+               .click()
+          await expect(page.getByTestId('open-invoice')).toHaveCount(0)
+     } finally {
+          await payload.delete({
+               collection: 'plan-autopay',
+               id: row.id,
+               overrideAccess: true,
+          })
+     }
+})
+
+test('a saved card that expires: "expires on" before, "expired on" after — on Plan & billing', async ({
+     page,
+}) => {
+     const payload = await getPayload({ config })
+     const DAY = 24 * 60 * 60 * 1000
+     const mine = { tenant: { equals: organizationId } }
+     await payload.delete({ collection: 'plan-autopay', where: mine, overrideAccess: true })
+     const row = await payload.create({
+          collection: 'plan-autopay',
+          data: {
+               tenant: organizationId,
+               customerId: `tsorg${String(organizationId).padStart(4, '0')}`,
+               status: 'active',
+               method: 'linkCard',
+               plan: 'growth',
+               amount: 49,
+               cardType: 'Visa',
+               last4: '4242',
+               expiresAt: new Date(Date.now() + 10 * DAY).toISOString(),
+          },
+          overrideAccess: true,
+     })
+     try {
+          await apiLogin(page, testOwner)
+          await page.goto('/settings/billing')
+          await expect(page.getByTestId('auto-renew-expiring')).toContainText(
+               'Visa •••• 4242 expires on',
+          )
+          await expect(page.getByTestId('auto-renew-expired')).toHaveCount(0)
+
+          // Its date passed: auto-renew can't charge it
+          await payload.update({
+               collection: 'plan-autopay',
+               id: row.id,
+               data: { expiresAt: new Date(Date.now() - DAY).toISOString() },
+               overrideAccess: true,
+          })
+          await page.reload()
+          const expired = page.getByTestId('auto-renew-expired')
+          await expect(expired).toContainText('Visa •••• 4242 expired on')
+          await expect(expired).toContainText('auto-renew can’t charge it')
+          await expect(page.getByTestId('auto-renew-expiring')).toHaveCount(0)
+
+          // The renewal came due: not charged, auto-renew stopped — said so, not "declined"
+          await payload.update({
+               collection: 'plan-autopay',
+               id: row.id,
+               data: { status: 'failed', stopped: 'expired' },
+               overrideAccess: true,
+          })
+          await page.reload()
+          await expect(page.getByTestId('auto-renew')).toContainText(
+               'Stopped: Visa •••• 4242 had expired, so it wasn’t charged.',
+          )
+     } finally {
+          await payload.delete({ collection: 'plan-autopay', id: row.id, overrideAccess: true })
+     }
+})
+
 test('a link ABA never answers stops waiting: "not saved", and it is offered again', async ({
      page,
 }) => {
@@ -593,6 +784,117 @@ test('a smaller plan is booked, not charged: nothing locks, and it can be cancel
      await expect(page.getByTestId('booked-change')).toHaveCount(0)
 })
 
+test('a smaller plan booked: its limits apply already — told on Plan & billing, the switcher and Staff', async ({
+     page,
+}) => {
+     // Premium, 20 days left; the restaurant has 1 outlet (Starter's limit)
+     const payload = await getPayload({ config })
+     await payload.update({
+          collection: 'plan-invoices',
+          where: { tenant: { equals: organizationId }, status: { equals: 'unpaid' } },
+          data: { status: 'void' },
+          overrideAccess: true,
+     })
+     await payload.update({
+          collection: 'organizations',
+          id: organizationId,
+          data: {
+               plan: 'premium',
+               planPeriod: 'month',
+               paidUntil: new Date(Date.now() + 20 * 24 * 60 * 60 * 1000).toISOString(),
+          },
+          depth: 0,
+          overrideAccess: true,
+     })
+     await apiLogin(page, testOwner)
+     await page.goto('/settings/billing')
+     await page.getByRole('radio', { name: /Monthly/ }).click()
+     await page.getByRole('button', { name: 'Switch · Starter' }).click()
+     await page
+          .getByRole('dialog', { name: 'Starter · Monthly' })
+          .getByRole('button', { name: 'Book this plan' })
+          .click()
+
+     // Plan & billing: Starter's limits from now, and how to lift them
+     await expect(page.getByTestId('booked-limits')).toHaveText(
+          'Until then, you can’t go over Starter’s limits: Outlets 1 · Tables 15 · Staff seats 5. Cancel the change to add more.',
+     )
+     await expect(page.getByTestId('booked-over')).toHaveCount(0)
+
+     // The switcher: no "Create outlet" — cancel the change for more
+     await page.goto('/dashboard')
+     await page.getByRole('button', { name: 'Switch organization or outlet' }).click()
+     await expect(page.getByRole('link', { name: /Starter is booked next/ })).toBeVisible()
+     await expect(page.getByRole('button', { name: /Create outlet/ })).toHaveCount(0)
+
+     // Staff: Starter's 5 seats count already
+     await page.goto('/staff')
+     await expect(page.getByTestId('staff-seats-booked')).toContainText(
+          /Starter starts on .+ with 5 staff seats/,
+     )
+     await expect(page.getByText(/^[0-9]+ of 5 staff seats$/)).toBeVisible()
+
+     // The server refuses a second outlet too (not just the switcher)
+     await expect(
+          payload.create({
+               collection: 'outlets',
+               data: { name: 'Second', tenant: organizationId },
+               overrideAccess: true,
+          }),
+     ).rejects.toThrow(/plan booked from/)
+
+     // Cancelled: Premium's limits again
+     await page.goto('/settings/billing')
+     await page.getByTestId('cancel-change').click()
+     await expect(page.getByText('Change cancelled. You stay on Premium.')).toBeVisible()
+     await page.goto('/staff')
+     await expect(page.getByTestId('staff-seats-booked')).toHaveCount(0)
+     await expect(page.getByText(/^[0-9]+ of 50 staff seats$/)).toBeVisible()
+})
+
+test('more used than the plan allows: a warning on the dashboard and Plan & billing', async ({
+     page,
+}) => {
+     // A second outlet while on Premium, then the plan becomes Starter (as tok-scan could set it)
+     const payload = await getPayload({ config })
+     const second = await payload.create({
+          collection: 'outlets',
+          data: { name: 'Second', tenant: organizationId },
+          depth: 0,
+          overrideAccess: true,
+     })
+     const setPlan = (plan: 'starter' | 'premium') =>
+          payload.update({
+               collection: 'organizations',
+               id: organizationId,
+               data: {
+                    plan,
+                    planPeriod: 'month',
+                    paidUntil: new Date(Date.now() + 20 * 24 * 60 * 60 * 1000).toISOString(),
+               },
+               depth: 0,
+               overrideAccess: true,
+          })
+     try {
+          await setPlan('starter')
+          await apiLogin(page, testOwner)
+          await page.goto('/dashboard')
+          const notice = page.getByTestId('plan-notice-over')
+          await expect(notice).toContainText('You use more than your Starter plan allows.')
+          await expect(notice).toContainText('You have 2 outlets; this plan allows 1.')
+          await notice.getByRole('link', { name: 'See plans' }).click()
+          await expect(page).toHaveURL(/\/settings\/billing/)
+          await expect(page.getByTestId('plan-usage-over')).toContainText(
+               'You use more than your plan allows',
+          )
+     } finally {
+          await payload.delete({ collection: 'outlets', id: second.id, overrideAccess: true })
+          await setPlan('premium')
+     }
+     await page.goto('/dashboard')
+     await expect(page.getByTestId('plan-notice-over')).toHaveCount(0)
+})
+
 test('the plan ran out: 2 days of grace on every page, then locked — all but Plan & billing, and guests', async ({
      page,
      browser,
@@ -626,6 +928,19 @@ test('the plan ran out: 2 days of grace on every page, then locked — all but P
      const guest = await browser.newPage()
      await guest.goto(guestTable)
      await expect(guest.getByText('isn’t open here right now')).toHaveCount(0)
+     // A tab opened before the lock, with a rate typed (saved after the lock below)
+     const stale = await page.context().newPage()
+     await stale.goto('/settings/rates')
+     await stale.getByRole('button', { name: 'Add rate' }).click()
+     const addRate = stale.getByRole('dialog', { name: 'Add an exchange rate' })
+     await addRate.getByLabel('1 USD =').fill('4,321')
+     const rates = () =>
+          payload.count({
+               collection: 'exchange-rates',
+               where: { tenant: { equals: organizationId } },
+               overrideAccess: true,
+          })
+     const ratesBefore = (await rates()).totalDocs
 
      // Ended 3 days ago: locked — every page shows the lock screen, guests can't order
      await endedAgo(3)
@@ -638,6 +953,16 @@ test('the plan ran out: 2 days of grace on every page, then locked — all but P
      await guest.goto(guestTable)
      await expect(guest.getByText('isn’t open here right now')).toBeVisible()
 
+     // The server refuses too: the old tab's Save sends the owner to Plan & billing, nothing saved
+     await addRate.getByRole('button', { name: 'Save' }).click()
+     await expect(stale).toHaveURL(/\/settings\/billing$/)
+     expect((await rates()).totalDocs).toBe(ratesBefore)
+     await stale.close()
+     // …and Payload's API: no writes for a locked restaurant
+     // (a table in this restaurant: refused before its fields are even checked)
+     const apiWrite = () => page.request.post('/api/tables', { data: { tenant: organizationId } })
+     expect((await apiWrite()).status()).toBe(403)
+
      // Plan & billing stays open: "Pay now" leads there, to pay and unlock
      await page.goto('/dashboard')
      await page.getByTestId('plan-locked').getByRole('link', { name: 'Pay now' }).click()
@@ -649,6 +974,8 @@ test('the plan ran out: 2 days of grace on every page, then locked — all but P
      await endedAgo(-20)
      await page.goto('/dashboard')
      await expect(page.getByTestId('plan-locked')).toHaveCount(0)
+     // The API answers again (here: the incomplete table is refused as invalid, not forbidden)
+     expect((await apiWrite()).status()).toBe(400)
      await expect(page.getByTestId('plan-grace')).toHaveCount(0)
      await guest.goto(guestTable)
      await expect(guest.getByText('isn’t open here right now')).toHaveCount(0)

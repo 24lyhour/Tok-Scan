@@ -7,7 +7,7 @@ import { APP_ROUTES } from '@/shared/config/app-routes'
 import { relationId } from '@/shared/lib/payload'
 import { formValues } from '@/shared/lib/validation'
 
-import { getMenuContext } from '../../server/context'
+import { getWritableMenuContext } from '../../server/context'
 import { menuErrorFrom } from '../../server/errors'
 import { type MenuFormState, validate } from '../../validation/errors'
 import { idSchema, optionalIdSchema } from '../../validation/id.schema'
@@ -29,7 +29,7 @@ export async function saveMenu(
      _prev: MenuFormState<MenuField>,
      formData: FormData,
 ): Promise<MenuFormState<MenuField>> {
-     const { payload, user, organization, outlet, canEdit } = await getMenuContext()
+     const { payload, user, organization, outlet, canEdit } = await getWritableMenuContext()
      if (!canEdit) return { status: 'error', formError: 'generic' }
 
      const result = validate(menuSchema, formValues(formData, MENU_LIST_FIELDS))
@@ -144,7 +144,7 @@ export async function saveMenu(
 
 /** Delete a menu. Its categories stay (in the other menus they're ticked in, or in every menu). */
 export async function deleteMenu(rawId: number): Promise<DeleteResult> {
-     const { payload, user, canEdit } = await getMenuContext()
+     const { payload, user, canEdit } = await getWritableMenuContext()
      const id = idSchema.safeParse(rawId)
      if (!canEdit || !id.success) return { ok: false, error: 'generic' }
      try {
@@ -159,7 +159,7 @@ export async function deleteMenu(rawId: number): Promise<DeleteResult> {
 
 /** Make this menu the default (shown when no schedule matches); the old default is cleared. */
 export async function makeDefaultMenu(rawId: number): Promise<DeleteResult> {
-     const { payload, user, canEdit } = await getMenuContext()
+     const { payload, user, canEdit } = await getWritableMenuContext()
      const id = idSchema.safeParse(rawId)
      if (!canEdit || !id.success) return { ok: false, error: 'generic' }
      try {

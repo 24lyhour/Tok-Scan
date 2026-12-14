@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 
-import { getOrgContext } from '@/modules/tenancy'
+import { getWritableOrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formValues } from '@/shared/lib/validation'
 
@@ -18,7 +18,13 @@ export async function saveShifts(
      _prev: SettingsFormState<ShiftsField>,
      formData: FormData,
 ): Promise<SettingsFormState<ShiftsField>> {
-     const { payload, user, organization, outlet, canSetUp: canEdit } = await getOrgContext()
+     const {
+          payload,
+          user,
+          organization,
+          outlet,
+          canSetUp: canEdit,
+     } = await getWritableOrgContext()
      if (!canEdit) return { status: 'error', formError: 'generic' }
 
      const result = validate(shiftsSchema, formValues(formData))

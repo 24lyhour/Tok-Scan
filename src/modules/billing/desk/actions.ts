@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 
 import { posAllows, posPaymentsOf } from '@/modules/payment-methods/rules'
-import { getOrgContext } from '@/modules/tenancy'
+import { getWritableOrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { defaultLocale } from '@/shared/i18n/locales'
 
@@ -15,7 +15,7 @@ import { takePaymentSchema } from '../validation/billing.schema'
  * who may take payments (guide p.17: Manager, Cashier); only an open visit of this branch.
  */
 export async function takePayment(input: unknown): Promise<PayResult> {
-     const ctx = await getOrgContext()
+     const ctx = await getWritableOrgContext()
      const parsed = takePaymentSchema.safeParse(input)
      if (!ctx.can.processPayments || !parsed.success) return { ok: false, error: 'generic' }
      const { payload, user, outlet } = ctx

@@ -5,6 +5,8 @@ import type { Payload } from 'payload'
 import { type AbaAccount } from '@/modules/payment-methods'
 import { decryptSecret } from '@/modules/payment-methods/payload'
 
+import { offeredPlanMethods, type PlanMethods } from '../logic/pay-methods'
+
 /**
  * tok-scan's OWN ABA PayWay account — the one restaurants pay their plan into. Separate from every
  * restaurant's ABA account (theirs take their guests' bills, in Settings → Payments). It is set by
@@ -24,7 +26,14 @@ export async function tokscanAbaAccount(
      payload: Payload,
      { any = false }: { any?: boolean } = {},
 ): Promise<AbaAccount | null> {
-     const billing = await loadTokscanBilling(payload)
+     return accountOf(payload, await loadTokscanBilling(payload), any)
+}
+
+function accountOf(
+     payload: Payload,
+     billing: Awaited<ReturnType<typeof loadTokscanBilling>>,
+     any: boolean,
+): AbaAccount | null {
      if (!any && !billing.abaActive) return null
      const merchantId = billing.abaMerchantId?.trim()
      const apiKey = billing.abaApiKey ? decryptSecret(billing.abaApiKey) : null
@@ -32,9 +41,14 @@ export async function tokscanAbaAccount(
      return { merchantId, apiKey, sandbox: billing.abaSandbox ?? true, logger: payload.logger }
 }
 
-/** Can restaurants pay their plan online right now? */
-export const tokscanAbaReady = async (payload: Payload) =>
-     (await tokscanAbaAccount(payload)) !== null
+/**
+ * The ways owners can pay their plan online right now: the account ready (keys, switched on) and
+ * each way switched on in the console (Payment methods). All off: bank transfer only.
+ */
+export async function tokscanPlanMethods(payload: Payload): Promise<PlanMethods> {
+     const billing = await loadTokscanBilling(payload)
+     return offeredPlanMethods(accountOf(payload, billing, false) !== null, billing)
+}
 
 /** How to pay by bank transfer (bank, account, name), or null: contact the tok-scan team */
 export const tokscanBankTransfer = async (payload: Payload) =>

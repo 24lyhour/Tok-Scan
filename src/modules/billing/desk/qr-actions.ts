@@ -13,7 +13,7 @@ import {
 } from '@/modules/payment-methods'
 import { khqrSvg } from '@/modules/tables/rules'
 import { posAllows, posPaymentsOf } from '@/modules/payment-methods/rules'
-import { getOrgContext } from '@/modules/tenancy'
+import { getWritableOrgContext } from '@/modules/tenancy'
 import type { CheckoutPayment } from '@/payload-types'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { relationId } from '@/shared/lib/payload'
@@ -31,7 +31,7 @@ const sessionSchema = z.object({ sessionId: z.coerce.number().int().positive() }
  * p.17: Manager, Cashier); only an open visit of this branch.
  */
 async function counterVisit(input: unknown) {
-     const ctx = await getOrgContext()
+     const ctx = await getWritableOrgContext()
      const parsed = sessionSchema.safeParse(input)
      if (!ctx.can.processPayments || !parsed.success) return { ok: false, error: 'generic' } as Fail
      const { payload, user, outlet } = ctx

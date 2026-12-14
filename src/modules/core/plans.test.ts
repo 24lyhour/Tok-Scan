@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+     isSmaller,
      limitsFor,
      menuLimitFor,
      MENU_TEMPLATE_ACCESS,
      PLAN_LIMITS,
      planLockOf,
      planOf,
+     stricterLimits,
      TRIAL_LIMITS,
 } from './plans'
 
@@ -78,5 +80,31 @@ describe('planLockOf (paid: 2 days of grace, then locked · trial: locked at onc
           expect(planLockOf({ plan: 'chain', paidUntil: ended }, late)).toBeNull()
           expect(planLockOf({ plan: 'premium', paidUntil: null }, late)).toBeNull()
           expect(planLockOf({ plan: 'trial', trialEndsAt: null }, late)).toBeNull()
+     })
+})
+
+describe('stricterLimits / isSmaller (a smaller plan booked next)', () => {
+     const growth = PLAN_LIMITS.growth!
+     const starter = PLAN_LIMITS.starter!
+
+     it('takes the smaller of each limit', () => {
+          expect(stricterLimits(growth, starter)).toEqual(starter)
+          expect(
+               stricterLimits({ outlets: 1, tables: 60, staff: 25 }, { ...starter, tables: 99 }),
+          ).toEqual({ outlets: 1, tables: 60, staff: 5 })
+     })
+
+     it('no fixed limit (Chain) gives way to the other plan', () => {
+          expect(stricterLimits(null, starter)).toEqual(starter)
+          expect(stricterLimits(growth, null)).toEqual(growth)
+          expect(stricterLimits(null, null)).toBeNull()
+     })
+
+     it('a plan is smaller when it allows less of anything', () => {
+          expect(isSmaller(growth, starter)).toBe(true)
+          expect(isSmaller(starter, growth)).toBe(false)
+          expect(isSmaller(growth, growth)).toBe(false)
+          expect(isSmaller(null, starter)).toBe(true)
+          expect(isSmaller(growth, null)).toBe(false)
      })
 })

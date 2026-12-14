@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 
-import { getOrgContext } from '@/modules/tenancy'
+import { getWritableOrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 
 import { priceLines } from '../logic/price-lines'
@@ -24,7 +24,7 @@ export type StaffOrderResult =
  * The activity log keeps who took it.
  */
 export async function placeStaffOrder(input: unknown): Promise<StaffOrderResult> {
-     const ctx = await getOrgContext()
+     const ctx = await getWritableOrgContext()
      const { payload, user, organization, outlet, can, member, staffMode } = ctx
      if (!can.workOrders || (staffMode && !member)) return { ok: false, error: 'generic' }
      const parsed = staffOrderSchema.safeParse(input)

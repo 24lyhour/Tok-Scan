@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
-import { getOrgContext } from '@/modules/tenancy'
+import { getWritableOrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formValues } from '@/shared/lib/validation'
 
@@ -19,7 +19,7 @@ const ABA = { provider: { equals: 'aba_payway' as const } }
 
 /** The ABA PayWay row of this restaurant, as the signed-in owner / admin (access rules on) */
 async function findRow() {
-     const ctx = await getOrgContext()
+     const ctx = await getWritableOrgContext()
      const { docs } = await ctx.payload.find({
           collection: 'payment-methods',
           where: { tenant: { equals: ctx.organization.id }, ...ABA },

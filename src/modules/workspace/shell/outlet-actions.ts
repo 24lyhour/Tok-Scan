@@ -4,13 +4,13 @@ import { cookies } from 'next/headers'
 import type { Payload } from 'payload'
 import { z } from 'zod'
 
-import { limitsFor } from '@/modules/core'
-import { addOutletTo, availableIn } from '@/modules/core/payload'
+import { addOutletTo, availableIn, limitsNow } from '@/modules/core/payload'
 import { newQrKey } from '@/modules/tables/rules'
 import {
      ACTIVE_OUTLET_COOKIE,
      ACTIVE_OUTLET_MAX_AGE,
      getOrgContext,
+     getWritableOrgContext,
      type OrgContext,
 } from '@/modules/tenancy'
 import { OUTLET_LIMITS } from '@/modules/tenancy/rules'
@@ -34,9 +34,12 @@ async function rememberOutlet(id: number) {
      })
 }
 
-/** The owner / an admin in their own browser — never a shared staff device (its branch is fixed) */
-async function ownerContext() {
-     const ctx = await getOrgContext()
+/**
+ * The owner / an admin in their own browser — never a shared staff device (its branch is fixed).
+ * `writable`: refused once the plan is locked (switching outlets stays open: it changes nothing).
+ */
+async function ownerContext({ writable = false } = {}) {
+     const ctx = writable ? await getWritableOrgContext() : await getOrgContext()
      return ctx.canSetUp ? ctx : null
 }
 
@@ -197,14 +200,14 @@ function copiedSettings(from: Outlet) {
  * The owner then works in the new outlet.
  */
 export async function createOutlet(input: unknown): Promise<Result> {
-     const ctx = await ownerContext()
+     const ctx = await ownerContext({ writable: true })
      if (!ctx) return { ok: false, error: 'denied' }
      const parsed = newOutletSchema.safeParse(input)
      if (!parsed.success) return { ok: false, error: 'invalid' }
      const { name, address, phone, copy } = parsed.data
      const { payload, organization, outlet: current } = ctx
 
-     const limits = limitsFor(organization)
+     const { limits } = await limitsNow(payload, organization)
      const c = await copyable(payload, ctx)
      if (limits) {
           const count = (collection: 'outlets' | 'tables') =>

@@ -2,7 +2,7 @@
 
 import { z } from 'zod'
 
-import { getOrgContext } from '@/modules/tenancy'
+import { getWritableOrgContext } from '@/modules/tenancy'
 import { type DisplayFeed, isTillCode } from '@/shared/lib/customer-feed'
 
 import { type CustomerDisplayState, loadCustomerDisplay, saveDisplayFeed } from './data'
@@ -64,7 +64,7 @@ const feedSchema = z.object({
 export async function saveCustomerDisplay(input: DisplayFeed): Promise<void> {
      const parsed = feedSchema.safeParse(input)
      if (!parsed.success) return
-     const { payload, organization, outlet, can } = await getOrgContext()
+     const { payload, organization, outlet, can } = await getWritableOrgContext()
      if (!can.processPayments || parsed.data.outlet !== outlet.id) return
      await saveDisplayFeed(
           payload,
@@ -78,7 +78,7 @@ export async function saveCustomerDisplay(input: DisplayFeed): Promise<void> {
  * payments, on this branch's device). Nothing for anyone else.
  */
 export async function pollCustomerDisplay(till: string | null): Promise<CustomerDisplayState> {
-     const { payload, organization, outlet, can } = await getOrgContext()
+     const { payload, organization, outlet, can } = await getWritableOrgContext()
      if (!can.processPayments) return { feed: null, payment: null }
      return loadCustomerDisplay(payload, {
           organizationId: organization.id,

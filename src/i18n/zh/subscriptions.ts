@@ -42,6 +42,10 @@ export const subscriptions: SubscriptionsContent = {
           bookedDue:
                '下一个套餐：{plan} · {period}，自 {date} 起 · {amount}，开始时支付。在此之前可随时更改或取消。',
           cancelChange: '取消更改',
+          /** A smaller plan booked: its limits apply already */
+          bookedLimits: '在此之前，您不能超过 {plan} 的限额：{limits}。',
+          bookedLimitsCancel: '如需添加更多，请取消更改。',
+          bookedOver: '您目前的使用量超过 {plan} 的限额。请在 {date} 前删除多出的部分：',
           cancelled: '已取消更改。您将继续使用 {plan}。',
      },
      usage: {
@@ -50,6 +54,7 @@ export const subscriptions: SubscriptionsContent = {
           tables: '餐桌',
           staff: '员工席位',
           noLimit: '不限',
+          over: '您的使用量超过了套餐限额，因此无法添加新的内容。请删除多出的部分，或升级套餐。',
      },
      plans: {
           title: '套餐',
@@ -213,9 +218,14 @@ export const subscriptions: SubscriptionsContent = {
           pending: '正在等待 ABA 确认已保存的卡。付款后需要片刻。',
           pendingLink: '正在等待 ABA 保存您的卡或 ABA 账户。本页会自动更新。',
           failed: '已停止：{card} 被拒绝（{error}）。请支付待付发票以保留方案，然后重新开启自动续费。',
+          /** Stopped because the card had expired when the renewal was due */
+          failedExpired:
+               '已停止：{card} 已到期，因此未扣款。请支付待付发票以保留方案，然后绑定新卡。',
           notSaved:
                'ABA 没有保存您的卡或 ABA 账户，自动续费尚未开启。请在下方重试，或每月用 KHQR 付款。如果一直这样，请联系 tok-scan。',
           savedCard: '已保存的卡',
+          noReason: '未提供原因',
+          retrying: '{date} 扣款被拒（{error}）。我们将于 {next} 再次尝试 {card}——或立即支付发票。',
           turnOff: '关闭',
           offTitle: '关闭自动续费？',
           offBody: '您的卡将从 ABA 移除。方案保留到期末；之后每月由您自行付款。',
@@ -230,6 +240,8 @@ export const subscriptions: SubscriptionsContent = {
           keep: '保留',
           stopped: '自动续费已关闭。',
           expiring: '{card} 将于 {date} 到期。如需继续自动续费，请在此之前关闭自动续费并绑定新卡。',
+          /** The saved card's date has passed (auto-renew still on) */
+          expired: '{card} 已于 {date} 到期，自动续费无法从中扣款。请关闭自动续费并绑定新卡，或自行支付。',
           cantFollow:
                '{card} 是按 {plan} 每月 {amount} 保存的，因此无法支付 {next}。请关闭自动续费并重新绑定卡片，或在 {next} 开始时自行支付。',
           yearlyNext: '自动续费仅支付月付套餐。请在 {next}（年付）开始时自行支付。',
@@ -283,6 +295,19 @@ export const subscriptions: SubscriptionsContent = {
      },
      emails: {
           button: '打开套餐与账单',
+          payButton: '立即付款',
+          declined: {
+               subject: '自动续费无法从您的卡扣款（{restaurant}）',
+               preheader: '我们将于 {date} 再次尝试 {card}。',
+               title: '您的卡被拒绝',
+               body: '我们无法从 {card} 扣款 {amount}（{plan} 套餐，原因：{error}）。我们将于 {date} 再次尝试。为让 {restaurant} 不间断运营，请立即在「套餐与账单」中付款，或向银行确认您的卡。',
+          },
+          stopped: {
+               subject: '{restaurant} 的自动续费已停止：请支付 {amount} 以保持营业',
+               preheader: '{card} 已被拒绝 {count} 次。',
+               title: '自动续费已停止',
+               body: '我们尝试了 {card} {count} 次，每次都被拒绝（{error}），因此自动续费现已关闭。请在「套餐与账单」中支付 {plan} 套餐的 {amount}，让 {restaurant} 保持营业：套餐结束 2 天后餐厅将被锁定。',
+          },
           footer: '您收到此邮件，是因为 {restaurant} 已开启自动续费。您可以随时在“套餐与账单”中关闭。',
           upcoming: {
                subject: '您的 tok-scan 套餐将于 {date} 续费',
@@ -295,6 +320,29 @@ export const subscriptions: SubscriptionsContent = {
                preheader: '绑定新卡以继续自动续费。',
                title: '您保存的卡即将到期',
                body: '为自动续费保存的 {card} 将于 {date} 到期。如需继续自动续费，请在“套餐与账单”中关闭自动续费，然后绑定新卡。',
+          },
+          /** The last "card expires" email, 3 days before (the same card still saved) */
+          expiringFinal: {
+               subject: '最后提醒：您用于 tok-scan 的卡将于 {date} 到期',
+               preheader: '请立即绑定新卡，否则下次续费将无法扣款。',
+               title: '您保存的卡将在几天后到期',
+               body: '为自动续费保存的 {card} 将于 {date} 到期，目前仍是在用的卡。请在此之前于“套餐与账单”中关闭自动续费并绑定新卡，否则下次续费将被拒绝。',
+          },
+          /** "Card expired" (auto-renew still on): sent once, alone */
+          expired: {
+               subject: '您用于 tok-scan 的卡已到期',
+               preheader: '自动续费无法扣款。请绑定新卡或自行支付。',
+               title: '您保存的卡已到期',
+               body: '为自动续费保存的 {card} 已于 {date} 到期，因此无法续费 {plan}。请在“套餐与账单”中关闭自动续费并绑定新卡，或在 {until} 前自行支付，以免服务中断。',
+               bodyNow: '为自动续费保存的 {card} 已于 {date} 到期，因此无法续费 {plan}。请在“套餐与账单”中关闭自动续费并绑定新卡，或自行支付，以免服务中断。',
+          },
+          /** The renewal was due but the card had expired: not charged, pay it yourself (once) */
+          expiredStop: {
+               subject: '您的卡已到期：请自行支付 tok-scan 费用 {amount}',
+               preheader: '自动续费未从 {card} 扣款，现已关闭。',
+               title: '这次请自行支付套餐费用',
+               body: '为自动续费保存的 {card} 已于 {date} 到期，因此我们未扣款，自动续费现已关闭。请在 {until} 前于“套餐与账单”中支付 {plan} 套餐的 {amount}，以保持 {restaurant} 营业：套餐结束 2 天后餐厅将被锁定。您也可以在那里绑定新卡。',
+               bodyNow: '为自动续费保存的 {card} 已于 {date} 到期，因此我们未扣款，自动续费现已关闭。请于“套餐与账单”中支付 {plan} 套餐的 {amount}，以保持 {restaurant} 营业：套餐结束 2 天后餐厅将被锁定。您也可以在那里绑定新卡。',
           },
           cantPay: {
                subject: '自动续费无法支付您的下一个 tok-scan 套餐',
@@ -313,7 +361,7 @@ export const subscriptions: SubscriptionsContent = {
           unknown: '餐厅 #{id}',
           problems: {
                held: '{restaurant}：一笔续费已暂停。之前的 ABA 付款尚未关闭，因此没有再次扣款。请在 ABA 后台查看。',
-               stopped: '{restaurant}：扣款被拒 3 次后，自动续费已停止。店主需支付未结发票。',
+               stopped: '{restaurant}：扣款被拒 4 次后，自动续费已停止。店主需支付未结发票。',
                error: '{restaurant}：自动续费扣款出错（{message}）。',
                abaOff: '控制台中的 ABA 已关闭：{count} 笔自动续费扣款在等待。',
                emailFailed: '{restaurant}：提醒邮件发送失败（{message}）。',
@@ -343,6 +391,8 @@ export const subscriptions: SubscriptionsContent = {
           lastPaid: '最近付款：{number} · {amount} · {date}（{via}）',
      },
      notice: {
+          declined:
+               '自动续费无法从 {card} 扣款（{error}）。我们将于 {date} 再次尝试——或立即支付 {amount}。',
           invoice: '{plan} · {period} 的发票 {number} 正在等待付款：{amount}。',
           trialSoon: '您的免费试用将于 {date} 结束：还剩 {days}。选择套餐以继续使用 tok-scan。',
           trialEnded: '您的免费试用已于 {date} 结束。选择套餐以继续使用 tok-scan。',
@@ -350,10 +400,13 @@ export const subscriptions: SubscriptionsContent = {
                '您的 {plan} 套餐（{period}，{price}）将于 {date} 到期：还剩 {days}。现在续期，服务不中断。',
           overdue: '您的 {plan} 套餐（{period}）已于 {date} 到期。请付款以继续。',
           pay: '支付 {amount}',
+          overLimits:
+               '您的使用量超过了 {plan} 套餐的限额。{detail}在删除多出的部分或升级之前，无法添加新的内容。',
+          upgrade: '查看套餐',
      },
      gateway: {
           title: 'tok-scan 的 ABA PayWay 账户',
-          note: '餐厅在线将 tok-scan 套餐费付入此账户——ABA KHQR 或银行卡（可每月自动续费）。这是 tok-scan 自己的账户——不是餐厅的（餐厅的账户收取顾客账单）。',
+          note: '餐厅在线将 tok-scan 套餐费付入此账户——ABA KHQR、ABA PAY 或银行卡（银行卡或 ABA 账户可每月自动续费）。这是 tok-scan 自己的账户——不是餐厅的（餐厅的账户收取顾客账单）。',
           fake: '模拟银行已开启（ABA_FAKE=1）：测试连接和付款由模拟 ABA 回应——没有真实资金。生产环境中绝不开启。',
           merchantId: '商户 ID',
           merchantIdHint: '来自 ABA PayWay（字母、数字、- 和 _）。',
@@ -378,7 +431,7 @@ export const subscriptions: SubscriptionsContent = {
           testFailed: 'ABA 拒绝了密钥',
           active: '餐厅可在线支付套餐',
           activeOnHint:
-               '开启：餐厅主可在「套餐与账单」中用 ABA KHQR 或银行卡（Visa、Mastercard、UnionPay、JCB）付款，并保存银行卡以自动续费月付方案。银行转账始终可用。',
+               '开启：餐厅主可在「套餐与账单」中用「付款方式」里开启的方式付款（ABA KHQR、ABA PAY、银行卡），并保存银行卡或 ABA 账户以自动续费月付方案。银行转账始终可用。',
           activeOffHint:
                '关闭：餐厅主只能银行转账，已保存的银行卡也不会扣款。需先测试成功才能开启。',
           activeOn: '在线付款已开启。',
@@ -403,6 +456,36 @@ export const subscriptions: SubscriptionsContent = {
           changeWarning:
                '请逐个字符核对。商户号或密钥有误，餐厅将无法在线付款。保存新密钥后，在线支付会关闭，直到您再次测试连接。',
           cancel: '取消并锁定',
+          methodsTitle: '付款方式',
+          methodsNote:
+               '选择餐厅可以如何支付套餐。ABA 尚未在 tok-scan 商户账户上开通的方式请关闭——餐厅主将不会看到它。',
+          methodsInactive: '在线付款已关闭，餐厅主只能看到银行转账。开启后这些选择才会生效。',
+          methods: {
+               khqr: {
+                    label: 'ABA KHQR',
+                    hint: '用 ABA Mobile 或任何 Bakong 银行应用扫码。',
+               },
+               abaPay: {
+                    label: 'ABA PAY',
+                    hint: '在 ABA Mobile 应用中付款（在手机上打开）。',
+               },
+               cards: {
+                    label: '信用卡 / 借记卡',
+                    hint: 'Visa、Mastercard、UnionPay、JCB——在 ABA 自己的银行卡页面。',
+               },
+               autoRenew: {
+                    label: '自动续费（已保存的银行卡 / ABA 账户）',
+                    hint: '付款时的「自动续费」，以及绑定银行卡 / 绑定 ABA 账户。需要 ABA 开通 Credentials on File。关闭：已保存的卡仍会继续续费。',
+               },
+               transfer: {
+                    label: '银行转账',
+                    hint: '始终提供，使用上方的银行转账信息。',
+               },
+          },
+          autoRenewNeeds: '需要开启信用卡 / 借记卡或 ABA PAY。',
+          always: '始终开启',
+          methodOn: '{method}：已为餐厅开启。',
+          methodOff: '{method}：已为餐厅关闭。',
      },
      errors: {
           required: '此项为必填。',
@@ -417,6 +500,7 @@ export const subscriptions: SubscriptionsContent = {
           prepaidMore:
                '您已为下一周期支付的金额高于此套餐价格。请选择价格至少相当的套餐，或联系 tok-scan。',
           abaOff: '暂不支持在线付款：请银行转账。',
+          methodOff: '此付款方式目前不可用。请选择其他方式，或通过银行转账付款。',
           abaFailed: 'ABA 没有回应。请稍后重试。',
           notUnpaid: '此发票已不再等待付款。',
           autoRenewMonthly: '自动续费仅适用于全价的月付方案。',

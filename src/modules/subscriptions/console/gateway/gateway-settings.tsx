@@ -3,6 +3,7 @@ import { abaFakeMode } from '@/modules/payment-methods'
 import { getCurrentUser, getPublicOrigin } from '@/modules/tenancy'
 
 import { PLAN_ABA_CALLBACK_PATH } from '../../server/invoices'
+import { savedPlanMethods } from '../../logic/pay-methods'
 import { loadTokscanBilling } from '../../server/tokscan-aba'
 import { GatewayForm, type GatewayView } from './form'
 
@@ -21,6 +22,7 @@ export async function TokscanGatewaySettings() {
           hasKey: !!billing.abaApiKey,
           sandbox: billing.abaSandbox ?? true,
           active: !!billing.abaActive,
+          methods: savedPlanMethods(billing),
           bankTransfer: billing.bankTransfer ?? '',
           check: billing.checkedAt
                ? {

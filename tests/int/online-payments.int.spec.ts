@@ -38,8 +38,14 @@ let aba: { code: number; amount?: number; currency?: string; down?: boolean } = 
 const abaCalls: string[] = []
 
 const realFetch = globalThis.fetch
+/** Telegram's sendMessage (a fake: the bill-paid alert, Settings → Notifications) */
+const telegramCalls: Record<string, unknown>[] = []
 vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
      const url = String(input instanceof Request ? input.url : input)
+     if (url.startsWith('https://api.telegram.org/')) {
+          telegramCalls.push(JSON.parse(String(init?.body)) as Record<string, unknown>)
+          return Response.json({ ok: true, result: {} })
+     }
      if (!url.includes('payway.com.kh')) return realFetch(input, init)
      abaCalls.push(url)
      if (aba.down) throw new TypeError('fetch failed')
@@ -349,6 +355,64 @@ describe('settling a guest’s online payment', () => {
 
           expect(await settleCheckout(payload, again)).toBe('duplicate')
           expect(await invoicesOf(first.session.id)).toHaveLength(1)
+     })
+})
+
+describe('Telegram alert (Settings → Notifications)', () => {
+     const setTelegram = (telegram: Organization['telegram']) =>
+          payload.update({
+               collection: 'organizations',
+               id: org.id,
+               data: { telegram },
+               depth: 0,
+               overrideAccess: true,
+          })
+     afterEach(async () => {
+          delete process.env.TELEGRAM_BOT_TOKEN
+          telegramCalls.length = 0
+          await setTelegram({ chatId: null, topicId: null, payments: true })
+     })
+
+     it('a bill paid → one message to the restaurant’s group (and topic): amount, table, how, who', async () => {
+          process.env.TELEGRAM_BOT_TOKEN = 'it-bot-token'
+          await setTelegram({ chatId: '-1007770001', topicId: 5, payments: true })
+          const { session, checkout } = await servedVisitWithCheckout(13)
+          aba = { code: 0, amount: 13 }
+          expect(await settleCheckout(payload, checkout)).toBe('paid')
+
+          await vi.waitFor(() => expect(telegramCalls).toHaveLength(1))
+          const [invoice] = await invoicesOf(session.id)
+          const sent = telegramCalls[0]!
+          expect(sent).toMatchObject({
+               chat_id: '-1007770001',
+               message_thread_id: 5,
+               parse_mode: 'HTML',
+          })
+          const text = String(sent.text)
+          expect(text).toContain('<b>$13.00 paid</b>')
+          expect(text).toContain(`Table T01 · ${invoice!.number}`)
+          expect(text).toContain('ABA KHQR $13.00')
+          expect(text).toContain('By ABA PayWay')
+     })
+
+     it('switched off, no group saved, or no bot on the server → nothing sent', async () => {
+          process.env.TELEGRAM_BOT_TOKEN = 'it-bot-token'
+          await setTelegram({ chatId: '-1007770001', topicId: null, payments: false })
+          aba = { code: 0, amount: 13 }
+          expect(await settleCheckout(payload, (await servedVisitWithCheckout(13)).checkout)).toBe(
+               'paid',
+          )
+          await setTelegram({ chatId: null, topicId: null, payments: true })
+          expect(await settleCheckout(payload, (await servedVisitWithCheckout(13)).checkout)).toBe(
+               'paid',
+          )
+          delete process.env.TELEGRAM_BOT_TOKEN
+          await setTelegram({ chatId: '-1007770001', topicId: null, payments: true })
+          expect(await settleCheckout(payload, (await servedVisitWithCheckout(13)).checkout)).toBe(
+               'paid',
+          )
+          await new Promise((resolve) => setTimeout(resolve, 300))
+          expect(telegramCalls).toHaveLength(0)
      })
 })
 

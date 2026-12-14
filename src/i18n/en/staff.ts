@@ -57,6 +57,10 @@ export const staff = {
           /** "3 of 5 staff seats" */
           seats: '{used} of {max} staff seats',
           seatsUnlimited: '{used} staff',
+          /** A smaller plan is booked: its seats count already */
+          seatsBooked:
+               '{plan} starts on {date} with {max} staff seats, so you can’t add more than that now. Cancel the change in Plan & billing to add more.',
+          seatsBookedLink: 'Plan & billing',
           switchOffTitle: 'Switch off {name}?',
           switchOffBody:
                'They can’t sign in any more and free a staff seat. Their name stays on past orders and shift reports. You can switch them on again.',
@@ -311,6 +315,8 @@ export const staff = {
           pinFormat: 'A PIN is exactly 4 digits.',
           pinTaken: 'Someone in this branch already has this PIN. Choose another.',
           seatLimit: 'Every staff seat of your plan is taken. Switch someone off, or upgrade.',
+          seatLimitBooked:
+               'The plan you booked next has fewer staff seats, and they are all taken. Switch someone off, or cancel the change in Plan & billing.',
           branchInvalid: 'This branch is not in your restaurant.',
           pinNewBranch: 'Moving to another branch: give them a new PIN.',
           pinWrong: 'Wrong PIN. Try again.',

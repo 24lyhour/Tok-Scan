@@ -3,7 +3,12 @@ import { tenantsArrayField } from '@payloadcms/plugin-multi-tenant/fields'
 import type { MultiTenantPluginConfig } from '@payloadcms/plugin-multi-tenant/types'
 import type { ArrayField, Plugin } from 'payload'
 
-import { isSuperAdmin, ORG_ROLES, superAdminOnly } from '@/modules/core/payload'
+import {
+     isSuperAdmin,
+     ORG_ROLES,
+     refuseLockedApiWrites,
+     superAdminOnly,
+} from '@/modules/core/payload'
 
 /** Tenant-scoped collections: slug → plugin options ({} = defaults) */
 export type TenantScoped = NonNullable<MultiTenantPluginConfig['collections']>
@@ -55,5 +60,30 @@ export function tenancyPlugin(scoped: TenantScoped): Plugin {
                },
           },
           collections: scoped,
+     })
+}
+
+/**
+ * A restaurant whose plan is locked (core/plans.ts) can't write through Payload's API: every
+ * tenant-scoped collection gets core's `refuseLockedApiWrites` (server actions are refused by
+ * `getWritableOrgContext`). After `tenancyPlugin`, so it sees the final collections.
+ */
+export function planLockPlugin(scoped: TenantScoped): Plugin {
+     return (config) => ({
+          ...config,
+          collections: (config.collections ?? []).map((collection) =>
+               collection.slug in scoped
+                    ? {
+                           ...collection,
+                           hooks: {
+                                ...collection.hooks,
+                                beforeOperation: [
+                                     ...(collection.hooks?.beforeOperation ?? []),
+                                     refuseLockedApiWrites,
+                                ],
+                           },
+                      }
+                    : collection,
+          ),
      })
 }

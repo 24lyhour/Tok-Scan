@@ -21,6 +21,7 @@ import {
      prepaidTooMuch,
      quotePlan,
 } from '../logic/billing'
+import { anyOnlineMethod, linkMethodsOf, methodAllows } from '../logic/pay-methods'
 import type { SubscriptionsErrorCode } from '../validation/errors'
 import { planChoiceSchema } from '../validation/plan.schema'
 import { usageOf } from './data'
@@ -36,6 +37,7 @@ import {
      startPlanPayment,
      subscriptionOf,
 } from '../server/invoices'
+import { tokscanPlanMethods } from '../server/tokscan-aba'
 
 type Fail = {
      ok: false
@@ -65,6 +67,24 @@ async function ownInvoice(ctx: NonNullable<Awaited<ReturnType<typeof owner>>>, i
 }
 
 const refresh = () => revalidatePath('/', 'layout')
+
+/**
+ * Refused when tok-scan switched that way to pay off (console → Payment methods) — a page opened
+ * before the switch still offers it. Nothing online at all: 'abaOff' (pay by bank transfer).
+ */
+async function methodRefused(
+     payload: Parameters<typeof tokscanPlanMethods>[0],
+     via: 'khqr' | 'abaPay' | 'card' | 'linkCard' | 'linkAccount',
+     autoRenew = false,
+): Promise<SubscriptionsErrorCode | null> {
+     const methods = await tokscanPlanMethods(payload)
+     if (!anyOnlineMethod(methods)) return 'abaOff'
+     const allowed =
+          via === 'linkCard' || via === 'linkAccount'
+               ? linkMethodsOf(methods)[via]
+               : methodAllows(methods, via, autoRenew)
+     return allowed ? null : 'methodOff'
+}
 
 /**
  * The owner chooses a plan (monthly / yearly): an invoice for it, priced by the rules
@@ -146,6 +166,8 @@ export async function payPlanOnline(input: unknown): Promise<
      if (!ctx) return { ok: false, error: 'forbidden' }
      const invoice = await ownInvoice(ctx, input)
      if (!invoice || invoice.status !== 'unpaid') return { ok: false, error: 'notUnpaid' }
+     const refused = await methodRefused(ctx.payload, 'khqr')
+     if (refused) return { ok: false, error: refused }
      try {
           const started = await startPlanPayment(ctx.payload, invoice, ctx.organization.name)
           if (!started.ok) return { ok: false, error: started.error }
@@ -185,6 +207,8 @@ export async function payPlanByCard(
      if (!parsed.success) return { ok: false, error: 'generic' }
      const invoice = await ownInvoice(ctx, parsed.data.invoiceId)
      if (!invoice || invoice.status !== 'unpaid') return { ok: false, error: 'notUnpaid' }
+     const refused = await methodRefused(ctx.payload, parsed.data.via, parsed.data.autoRenew)
+     if (refused) return { ok: false, error: refused }
      try {
           const started = await startPlanCardPayment(ctx.payload, invoice, ctx.organization.name, {
                autoRenew: parsed.data.autoRenew,
@@ -288,6 +312,8 @@ export async function linkAutoRenew(input: unknown): Promise<
      if (!parsed.success) return { ok: false, error: 'generic' }
      const row = await autopayOf(ctx.payload, ctx.organization.id)
      if (row?.status === 'active') return { ok: false, error: 'autoRenewOn' }
+     const refused = await methodRefused(ctx.payload, parsed.data.method)
+     if (refused) return { ok: false, error: refused }
      try {
           const started = await startAutoRenewLink(
                ctx.payload,

@@ -10,7 +10,7 @@ import { relationId } from '@/shared/lib/payload'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formValues } from '@/shared/lib/validation'
 
-import { getMenuContext, type MenuContext } from '../../server/context'
+import { getWritableMenuContext, type MenuContext } from '../../server/context'
 import { menuErrorFrom } from '../../server/errors'
 import {
      DISH_FIELDS,
@@ -43,7 +43,7 @@ export async function saveDish(
      _prev: MenuFormState<DishField>,
      formData: FormData,
 ): Promise<MenuFormState<DishField>> {
-     const ctx = await getMenuContext()
+     const ctx = await getWritableMenuContext()
      if (!ctx.canEdit) return { status: 'error', formError: 'generic' }
 
      const result = validate(dishSchema, formValues(formData))
@@ -246,7 +246,7 @@ export async function setDishAvailable(raw: {
      id: number
      available: boolean
 }): Promise<DeleteResult> {
-     const { payload, user, canEdit } = await getMenuContext()
+     const { payload, user, canEdit } = await getWritableMenuContext()
      const input = availabilitySchema.safeParse(raw)
      if (!canEdit || !input.success) return { ok: false, error: 'generic' }
      try {
@@ -266,7 +266,7 @@ export async function setDishAvailable(raw: {
 
 /** Delete a dish. */
 export async function deleteDish(rawId: number): Promise<DeleteResult> {
-     const { payload, user, canEdit } = await getMenuContext()
+     const { payload, user, canEdit } = await getWritableMenuContext()
      const id = idSchema.safeParse(rawId)
      if (!canEdit || !id.success) return { ok: false, error: 'generic' }
      try {

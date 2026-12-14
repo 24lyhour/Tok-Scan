@@ -1,6 +1,6 @@
 'use server'
 
-import { getMenuContext } from '../../server/context'
+import { getWritableMenuContext } from '../../server/context'
 import { type ExportPhoto, loadMenuExport } from './data'
 
 /**
@@ -9,7 +9,7 @@ import { type ExportPhoto, loadMenuExport } from './data'
  * managers (Edit menu & prices).
  */
 export async function menuExportPhotos(): Promise<ExportPhoto[]> {
-     const ctx = await getMenuContext()
+     const ctx = await getWritableMenuContext()
      if (!ctx.canEdit) return []
      return (await loadMenuExport(ctx)).photos
 }

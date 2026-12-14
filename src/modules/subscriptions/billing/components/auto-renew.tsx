@@ -30,8 +30,11 @@ export function AutoRenew({
      plan,
      until,
      lastError,
+     stoppedExpired = false,
      expiresOn,
+     expired = false,
      warning,
+     retry,
 }: {
      status: 'pending' | 'active' | 'failed' | 'notSaved'
      /** Saved with a first payment, or linked without paying */
@@ -44,10 +47,16 @@ export function AutoRenew({
      /** The paid period's end, formatted */
      until: string | null
      lastError: string | null
+     /** Stopped because the card had expired when the renewal was due (never charged) */
+     stoppedExpired?: boolean
      /** The saved card / ABA account expires within 30 days (formatted), else null */
      expiresOn: string | null
+     /** `expiresOn` has passed: auto-renew can't charge the card */
+     expired?: boolean
      /** It can't pay the booked next plan (a card saved for another price, or yearly), else null */
      warning?: string | null
+     /** Declined, tried again on a later day (still on): when, why, and the next try */
+     retry?: string | null
 }) {
      const { m } = useTranslations('subscriptions')
      const copy = m.autoRenew
@@ -106,7 +115,10 @@ export function AutoRenew({
                       : copy.pendingLink
                  : status === 'notSaved'
                    ? copy.notSaved
-                   : interpolate(copy.failed, { card: saved, error: lastError ?? '' })
+                   : interpolate(stoppedExpired ? copy.failedExpired : copy.failed, {
+                          card: saved,
+                          error: lastError ?? '',
+                     })
 
      return (
           <section
@@ -139,9 +151,17 @@ export function AutoRenew({
                          </p>
                          <p className="text-sm text-ink-2">{text}</p>
                          {status === 'active' && expiresOn && (
-                              <Heads testId="auto-renew-expiring">
-                                   {interpolate(copy.expiring, { card: saved, date: expiresOn })}
+                              <Heads
+                                   testId={expired ? 'auto-renew-expired' : 'auto-renew-expiring'}
+                              >
+                                   {interpolate(expired ? copy.expired : copy.expiring, {
+                                        card: saved,
+                                        date: expiresOn,
+                                   })}
                               </Heads>
+                         )}
+                         {status === 'active' && retry && (
+                              <Heads testId="auto-renew-retry">{retry}</Heads>
                          )}
                          {status === 'active' && warning && (
                               <Heads testId="auto-renew-cant-pay">{warning}</Heads>

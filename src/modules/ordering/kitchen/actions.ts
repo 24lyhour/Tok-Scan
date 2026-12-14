@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 
-import { getOrgContext } from '@/modules/tenancy'
+import { getWritableOrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 
 import { kitchenSteps } from '../logic/kitchen'
@@ -16,7 +16,7 @@ import { kitchenStepSchema } from '../validation/order.schema'
  * device already moved the order (the board then shows where it is now).
  */
 export async function kitchenStep(input: unknown): Promise<MoveOrderResult> {
-     const ctx = await getOrgContext()
+     const ctx = await getWritableOrgContext()
      const parsed = kitchenStepSchema.safeParse(input)
      if (!ctx.can.workOrders || !parsed.success) return { ok: false, error: 'generic' }
      const { id, to } = parsed.data

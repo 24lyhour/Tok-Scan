@@ -1,4 +1,5 @@
 import {
+     Bell,
      BookOpen,
      ChefHat,
      Clock,
@@ -14,7 +15,16 @@ import { getTranslations } from '@/i18n/server'
 import { PageTabs } from '@/shared/components/ui/page-tabs'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 
-const TABS = ['billing', 'profile', 'menu', 'service', 'shifts', 'payments', 'rates'] as const
+const TABS = [
+     'billing',
+     'profile',
+     'menu',
+     'service',
+     'shifts',
+     'payments',
+     'rates',
+     'notifications',
+] as const
 export type SettingsTab = (typeof TABS)[number]
 
 const HREF: Record<SettingsTab, string> = {
@@ -25,6 +35,7 @@ const HREF: Record<SettingsTab, string> = {
      payments: APP_ROUTES.settingsPayments,
      rates: APP_ROUTES.settingsRates,
      billing: APP_ROUTES.settingsBilling,
+     notifications: APP_ROUTES.settingsNotifications,
 }
 const ICON: Record<SettingsTab, LucideIcon> = {
      profile: Store,
@@ -34,6 +45,7 @@ const ICON: Record<SettingsTab, LucideIcon> = {
      payments: CreditCard,
      rates: Percent,
      billing: Sparkles,
+     notifications: Bell,
 }
 
 /** Top of every Settings page: the section tabs, the page title and subtitle, an optional action. */

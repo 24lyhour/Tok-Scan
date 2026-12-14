@@ -6,10 +6,12 @@ import { exchangeRateNow } from '@/modules/payment-methods'
 import { markOrdersPaid } from '@/modules/ordering'
 import type { Invoice, Organization, Outlet, TableSession } from '@/payload-types'
 import { usdToKhr } from '@/shared/i18n/format'
+import { inBackground } from '@/shared/lib/background'
 
 import type { BillTotals } from '../logic/bill'
 import { invoiceMonth, invoiceNumber, invoicePrefix, nextInvoiceSequence } from '../logic/numbers'
 import type { VisitBill } from './bill'
+import { alertBillPaid } from './telegram-alert'
 
 /** The month's next invoice number of this restaurant (numbers are zero-padded: text order works) */
 async function nextInvoiceNumber(payload: Payload, organization: Organization, now: Date) {
@@ -113,6 +115,8 @@ export async function saveInvoice(
                await writePayments(invoice, req)
                await markOrdersPaid(payload, orderIds, at, req)
                if (transactionID != null) await payload.db.commitTransaction(transactionID)
+               // Saved for good: the restaurant's Telegram group hears of it (never waited for)
+               inBackground(() => alertBillPaid(payload, organization, outlet, invoice))
                return { ok: true, invoice }
           } catch (error) {
                // Nothing of this attempt is kept

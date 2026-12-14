@@ -35,7 +35,9 @@ import { formValues } from '@/shared/lib/validation'
 import { GATEWAY_LIMITS } from '../../collections/plan-invoices/constants'
 import { validate } from '../../validation/errors'
 import { GATEWAY_FIELDS, type GatewayField, gatewaySchema } from '../../validation/gateway.schema'
+import type { PlanMethods } from '../../logic/pay-methods'
 import { saveGateway, setGatewayActive, testGateway } from './actions'
+import { GatewayMethods } from './methods-card'
 
 const secondary =
      'inline-flex h-10 items-center gap-1.5 rounded-xl border border-line bg-white px-4 text-sm font-semibold text-ink hover:bg-paper disabled:opacity-60'
@@ -46,14 +48,16 @@ export type GatewayView = {
      hasKey: boolean
      sandbox: boolean
      active: boolean
+     /** Each way to pay, as switched on (Payment methods) */
+     methods: PlanMethods
      bankTransfer: string
      check: { ok: boolean; at: string; message: string } | null
 }
 
 /**
  * Console → Payment gateways: 1 tok-scan's ABA keys + bank-transfer details · 2 Test connection
- * and "Restaurants can pay their plan with ABA" (on only after a successful test) · 3 what to
- * give ABA (domain, callback URL). Same steps as a restaurant's own ABA setup — and the same lock:
+ * and "Restaurants can pay their plan with ABA" (on only after a successful test) · 3 which ways to
+ * pay (Payment methods) · 4 what to give ABA (domain, callback URL). Same steps as a restaurant's own ABA setup — and the same lock:
  * once saved, the keys are read-only until "Unlock to change" (a wrong merchant ID would send every
  * restaurant's plan payment nowhere).
  */
@@ -344,6 +348,8 @@ export function GatewayForm({
                          />
                     </div>
                </SettingsSection>
+
+               <GatewayMethods methods={view.methods} active={active} />
 
                <SettingsSection title={copy.setupTitle} note={copy.setupNote}>
                     {[

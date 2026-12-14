@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 
-import { getOrgContext } from '@/modules/tenancy'
+import { getWritableOrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { relationId } from '@/shared/lib/payload'
 import { formValues } from '@/shared/lib/validation'
@@ -19,7 +19,7 @@ export async function saveRecipe(
      _prev: RecipeFormState<RecipeField>,
      formData: FormData,
 ): Promise<RecipeFormState<RecipeField>> {
-     const { payload, user, organization, canEdit } = await getOrgContext()
+     const { payload, user, organization, canEdit } = await getWritableOrgContext()
      if (!canEdit) return { status: 'error', formError: 'generic' }
      const result = validate(recipeSchema, formValues(formData, RECIPE_LIST_FIELDS))
      if (!result.ok) return { status: 'error', fieldErrors: result.fieldErrors }

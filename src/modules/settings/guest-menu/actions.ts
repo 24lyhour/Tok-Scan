@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { ValidationError } from 'payload'
 
 import { planOf } from '@/modules/core'
-import { getOrgContext } from '@/modules/tenancy'
+import { getWritableOrgContext } from '@/modules/tenancy'
 import { canUseMenuTemplate } from '@/modules/templates/rules'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formValues } from '@/shared/lib/validation'
@@ -20,7 +20,7 @@ export async function saveGuestMenu(
      _prev: SettingsFormState<GuestMenuField>,
      formData: FormData,
 ): Promise<SettingsFormState<GuestMenuField>> {
-     const { payload, user, organization, canSetUp: canEdit } = await getOrgContext()
+     const { payload, user, organization, canSetUp: canEdit } = await getWritableOrgContext()
      if (!canEdit) return { status: 'error', formError: 'generic' }
 
      const result = validate(guestMenuSchema, formValues(formData))

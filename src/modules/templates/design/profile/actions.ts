@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 
-import { getOrgContext } from '@/modules/tenancy'
+import { getWritableOrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formValues } from '@/shared/lib/validation'
 
@@ -22,7 +22,7 @@ export async function saveProfile(
      _prev: TemplateFormState<ProfileField>,
      formData: FormData,
 ): Promise<TemplateFormState<ProfileField>> {
-     const { payload, user, outlet, canEdit } = await getOrgContext()
+     const { payload, user, outlet, canEdit } = await getWritableOrgContext()
      if (!canEdit) return { status: 'error', formError: 'generic' }
 
      const result = validate(profileSchema, formValues(formData, PROFILE_LIST_FIELDS))

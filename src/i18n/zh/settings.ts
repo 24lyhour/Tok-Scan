@@ -1,7 +1,13 @@
 import type { SettingsContent } from '../en/settings'
 
 export const settings: SettingsContent = {
-     meta: { profile: '餐厅资料', menu: '顾客菜单', service: '厨房与服务', shifts: '班次与会计' },
+     meta: {
+          profile: '餐厅资料',
+          menu: '顾客菜单',
+          service: '厨房与服务',
+          shifts: '班次与会计',
+          notifications: '通知',
+     },
      nav: '设置分区',
      tabs: {
           profile: '资料',
@@ -11,6 +17,7 @@ export const settings: SettingsContent = {
           payments: '支付',
           rates: '汇率与税费',
           billing: '套餐与账单',
+          notifications: '通知',
      },
      preview: '在菜单上查看',
      save: '保存更改',
@@ -107,6 +114,40 @@ export const settings: SettingsContent = {
                vat: '应交增值税',
           },
      },
+     notifications: {
+          title: '通知',
+          subtitle: '餐厅有动态时，在您的 Telegram 群组中收到提醒。',
+          telegram: 'Telegram',
+          telegramNote: '提醒会发送到您的一个 Telegram 群组，涵盖所有门店。',
+          steps: {
+               add: '创建一个 Telegram 群组（或使用已有群组），并将 {bot} 加入群组。',
+               addNoName:
+                    '创建一个 Telegram 群组（或使用已有群组），并将 tok-scan 的机器人加入群组。',
+               chatId: '获取群组的 chat ID：暂时把 @RawDataBot 加入群组，复制 "chat": "id" 后面的数字，然后将其移除。粘贴到下方。',
+               test: '点击“发送测试消息”，然后点击“保存更改”。',
+          },
+          chatId: '群组 chat ID',
+          chatIdHint: '大多数群组以 -100 开头，例如 -1001234567890。留空：不发送提醒。',
+          topicId: '话题 ID（可选）',
+          topicIdHint: '仅适用于开启话题的群组。留空：General 话题。',
+          alerts: '提醒',
+          payments: '顾客付款',
+          paymentsHint: '每笔已支付的账单（收银台或线上）：金额、支付方式、桌号及收款人。',
+          test: '发送测试消息',
+          testing: '发送中…',
+          testSent: '已发送。请查看您的 Telegram 群组。',
+          testFailed: '未发送。Telegram 返回：{message}',
+          testNeedsChat: '请先输入群组 chat ID。',
+          notReady: 'tok-scan 尚未开启 Telegram 提醒。请联系 tok-scan 团队。',
+          message: {
+               paid: '已支付 {amount}',
+               table: '桌号 {label}',
+               counter: '柜台销售',
+               by: '收款人 {name}',
+               testTitle: 'tok-scan 已连接',
+               test: '{restaurant} 会将提醒发送到此聊天。',
+          },
+     },
      errors: {
           templateLocked: '此设计从 Growth 套餐起可用。',
           tooLong: '内容太长。',
@@ -118,6 +159,8 @@ export const settings: SettingsContent = {
           shiftOverlap: '班次重叠：每个班次必须在上一个班次结束后开始。',
           shiftTooLong: '所有班次加起来超过一天（24 小时）。',
           accountCode: '最多 20 个字母、数字、点或短横线。',
+          telegramChatId: '请输入群组的 chat ID，例如 -1001234567890（或频道的 @名称）。',
+          telegramTopicId: '请输入话题编号，或留空。',
           generic: '出了点问题，请重试。',
      },
 }

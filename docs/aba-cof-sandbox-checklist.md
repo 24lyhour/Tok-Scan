@@ -79,10 +79,12 @@ within the next 3 days (Payload admin → Organizations) and calls the daily job
 
 ## 6. Declines and staff alerts
 
-- [ ] With ABA's sandbox **declining** card: the first charge is declined. The card shows the
-      error, and a later day retries.
-- [ ] After 3 declines: **Auto-renew · stopped**, the invoice stays open for the owner, and tok-scan
-      staff get the email "plan billing needs a look" naming the restaurant.
+- [ ] With ABA's sandbox **declining** card: the first charge is declined. Plan & billing and the
+      dashboard show the error and the next try's date, and the owner gets the email "Auto-renew
+      couldn't charge your card". It is tried again 1, then 2, then 2 days later.
+- [ ] After 4 declines: **Auto-renew · stopped**, the invoice stays open for the owner, who gets
+      "Auto-renew stopped … pay to keep it open", and tok-scan staff get the email "plan billing
+      needs a look" naming the restaurant.
 - [ ] Console → Overview → Needs attention lists the restaurant under **Auto-renew problems**.
 
 ## 7. Reminder emails
@@ -93,6 +95,13 @@ Needs `RESEND_API_KEY` on the server, with tok-scan.store verified in Resend.
       renews on …"** in the restaurant's language, once only (run it again: no second email).
 - [ ] With a card expiring within 30 days, the email also says the card expires. Plan & billing
       shows the yellow "expires on …" note.
+- [ ] Leave that card saved and move its expiry to 2 days ahead, then run the daily job: the owner
+      gets **"Last reminder: your card for tok-scan expires on …"**, once only.
+- [ ] Move its expiry to yesterday and run the daily job: **"Your card for tok-scan has expired"**,
+      once only, and no "renews on" email. Plan & billing says "… expired on …".
+- [ ] Keep it expired and set `paidUntil` to 2 days ahead, then run the daily job: nothing is sent
+      to ABA, auto-renew shows **"Stopped: … had expired"**, the renewal invoice waits, and the owner
+      gets **"Your card expired: pay … for tok-scan yourself"** once.
 
 ## When it all passes
 

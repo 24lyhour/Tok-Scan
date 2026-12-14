@@ -2,7 +2,7 @@ import 'server-only'
 
 import { cache } from 'react'
 
-import { getOrgContext, type OrgContext } from '@/modules/tenancy'
+import { getOrgContext, getWritableOrgContext, type OrgContext } from '@/modules/tenancy'
 
 /**
  * Every tables page and action starts here: the owner's organization and current outlet, and
@@ -11,6 +11,12 @@ import { getOrgContext, type OrgContext } from '@/modules/tenancy'
  */
 export const getTablesContext = cache(async (): Promise<OrgContext> => {
      const ctx = await getOrgContext()
+     return { ...ctx, canEdit: ctx.canSetUp }
+})
+
+/** For tables actions: refused once the plan is locked (tenancy `getWritableOrgContext`) */
+export const getWritableTablesContext = cache(async (): Promise<OrgContext> => {
+     const ctx = await getWritableOrgContext()
      return { ...ctx, canEdit: ctx.canSetUp }
 })
 

@@ -2,7 +2,7 @@ import 'server-only'
 
 import type { Payload } from 'payload'
 
-import { PLAN_PERIODS } from '@/modules/core'
+import { isSmaller, PLAN_LIMITS, PLAN_PERIODS } from '@/modules/core'
 import type { Organization } from '@/payload-types'
 
 import { SELF_SERVE_PLANS } from '../collections/plan-invoices/constants'
@@ -16,11 +16,13 @@ import {
      isBookedChange,
      limitsOf,
      linkableAutoRenew,
+     nextAutoRenewTry,
      overLimits,
      planState,
      prepaidTooMuch,
      quotePlan,
      renewalTarget,
+     tokenExpired,
      type Usage,
 } from '../logic/billing'
 import { autopayOf } from '../server/autopay-store'
@@ -30,7 +32,8 @@ import {
      subscriptionOf,
      voidStaleInvoices,
 } from '../server/invoices'
-import { tokscanAbaReady, tokscanBankTransfer } from '../server/tokscan-aba'
+import { anyOnlineMethod, linkMethodsOf } from '../logic/pay-methods'
+import { tokscanBankTransfer, tokscanPlanMethods } from '../server/tokscan-aba'
 
 /** Invoices shown in Billing history */
 const HISTORY = 12
@@ -89,6 +92,9 @@ export async function loadBilling(payload: Payload, organization: Organization, 
      const trialEndsAt = org.trialEndsAt ? new Date(org.trialEndsAt) : null
      const unpaid = invoices.docs.find((i) => i.status === 'unpaid') ?? null
      const autopay = await autopayOf(payload, org.id)
+     // The ways to pay switched on in the console (none while tok-scan's ABA account isn't ready)
+     const methods = await tokscanPlanMethods(payload)
+     const link = linkMethodsOf(methods)
      // A link ABA never answered in time (refused on its page, QR ran out, page left): not saved
      const notSaved = autopay ? abandonedLink(autopay, now) : false
      // The next period paid already (its amount is credit for another choice), or booked unpaid
@@ -149,21 +155,35 @@ export async function loadBilling(payload: Payload, organization: Organization, 
                       amount: next.invoice.amount,
                       periodStart: next.invoice.periodStart,
                       paid: next.paid,
+                      /**
+                       * A smaller plan: its limits apply already (core limitsNow refuses more),
+                       * and what is used beyond them now (only data from before the booking)
+                       */
+                      limits: isSmaller(limitsOf(current.plan), PLAN_LIMITS[next.invoice.plan])
+                           ? PLAN_LIMITS[next.invoice.plan]
+                           : null,
+                      over: overLimits(usage, next.invoice.plan),
                  }
                : null,
           history: invoices.docs,
-          abaReady: await tokscanAbaReady(payload),
+          /** Any online way to pay (else bank transfer only) */
+          abaReady: anyOnlineMethod(methods),
+          /** Each way to pay, as switched on in the console (Payment methods) */
+          methods,
+          /** Linking without paying: by card, by ABA account */
+          link,
           /** How to pay by bank transfer (set by tok-scan in the console: Payment gateways) */
           bankTransfer: await tokscanBankTransfer(payload),
           /** Paying the open invoice by card can also turn auto-renew on (monthly, full price) */
-          autoRenewOffered: open ? canAutoRenew(open) : false,
+          autoRenewOffered: open ? canAutoRenew(open) && methods.autoRenew : false,
           /**
            * "Set up auto-renew" without paying now (Link card / Link ABA account): auto-renew
            * neither on nor waiting, and the next period monthly (this plan, or the booked change) —
            * that plan and its monthly price
            */
           linkOffer:
-               !autopay || notSaved || autopay.status === 'off' || autopay.status === 'failed'
+               (link.linkCard || link.linkAccount) &&
+               (!autopay || notSaved || autopay.status === 'off' || autopay.status === 'failed')
                     ? linkableAutoRenew(current, now, nextPlan)
                     : null,
           /** Auto-renew (ABA Credentials on File): the saved card and how it stands — never its token */
@@ -186,11 +206,31 @@ export async function loadBilling(payload: Payload, organization: Organization, 
                            cardType: autopay.cardType ?? null,
                            last4: autopay.last4 ?? null,
                            lastError: autopay.lastError ?? null,
+                           /** Why it stopped (failed: declined, or the card had expired) */
+                           stopped: autopay.stopped ?? null,
+                           /** Declined, tried again later (AUTO_RENEW_RETRY_DAYS), still on */
+                           retry:
+                                autopay.status === 'active' && (autopay.failures ?? 0) > 0
+                                     ? {
+                                            failures: autopay.failures ?? 0,
+                                            triedOn: autopay.lastTriedAt ?? null,
+                                            nextTry:
+                                                 nextAutoRenewTry({
+                                                      failures: autopay.failures,
+                                                      lastTriedAt: autopay.lastTriedAt
+                                                           ? new Date(autopay.lastTriedAt)
+                                                           : null,
+                                                 })?.toISOString() ?? null,
+                                       }
+                                     : null,
                            /** The card / ABA account expires within 30 days: link a new one */
                            expiresOn:
                                 autopay.status === 'active'
                                      ? (expiresSoon(autopay, now)?.toISOString() ?? null)
                                      : null,
+                           /** …or has expired already: auto-renew can't charge it */
+                           expired:
+                                autopay.status === 'active' && tokenExpired(autopay, now) !== null,
                       }
                     : null,
      }

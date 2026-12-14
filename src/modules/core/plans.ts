@@ -144,3 +144,29 @@ export function limitsFor(organization?: { plan?: string | null }): PlanLimits |
      const plan = planOf(organization)
      return plan === 'trial' ? TRIAL_LIMITS : PLAN_LIMITS[plan]
 }
+
+/**
+ * The limits that apply while a plan is booked for the next period: for each resource the
+ * smaller of the two (null = no fixed limit). A restaurant on Growth that booked Starter can't
+ * add a second outlet — it would no longer fit Starter on the day it starts.
+ */
+export function stricterLimits(
+     current: PlanLimits | null,
+     next: PlanLimits | null,
+): PlanLimits | null {
+     if (!current) return next
+     if (!next) return current
+     return {
+          outlets: Math.min(current.outlets, next.outlets),
+          tables: Math.min(current.tables, next.tables),
+          staff: Math.min(current.staff, next.staff),
+     }
+}
+
+/** Does `next` allow less than `current` of any resource? */
+export const isSmaller = (current: PlanLimits | null, next: PlanLimits | null) =>
+     next !== null &&
+     (current === null ||
+          next.outlets < current.outlets ||
+          next.tables < current.tables ||
+          next.staff < current.staff)

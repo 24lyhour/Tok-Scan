@@ -2,6 +2,7 @@ import type { CollectionConfig } from 'payload'
 
 import { PLAN_PERIODS, PLAN_TIERS } from '@/modules/core'
 import { defaultLocale, localeCodes } from '@/shared/i18n/locales'
+import { isTelegramChatId, TELEGRAM_LIMITS } from '@/shared/lib/telegram'
 import { guestPaymentsField, posPaymentsField } from '@/modules/payment-methods/payload'
 import { FREE_MENU_TEMPLATE, MENU_TEMPLATE_IDS } from '@/modules/templates/rules'
 import {
@@ -97,6 +98,25 @@ export const Organizations: CollectionConfig = {
                          return isSocialLink(link) || 'linkInvalid'
                     },
                })),
+          },
+          {
+               // Telegram alerts (Settings → Notifications): the restaurant's group that tok-scan's
+               // bot posts to (a topic in it, optional) and which alerts it gets
+               name: 'telegram',
+               type: 'group',
+               fields: [
+                    {
+                         name: 'chatId',
+                         type: 'text',
+                         maxLength: TELEGRAM_LIMITS.chatId,
+                         // Same rule as the Settings form
+                         validate: (value: unknown) =>
+                              !value || isTelegramChatId(String(value)) || 'telegramChatId',
+                    },
+                    { name: 'topicId', type: 'number', min: 1, max: TELEGRAM_LIMITS.topicId },
+                    // Each bill paid (counter or ABA online): amount, how, table, who
+                    { name: 'payments', type: 'checkbox', defaultValue: true },
+               ],
           },
           {
                name: 'brand',
