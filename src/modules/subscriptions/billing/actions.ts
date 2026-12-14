@@ -14,7 +14,13 @@ import { getOrgContext } from '@/modules/tenancy'
 import { khqrSvg } from '@/modules/tables/rules'
 import type { LimitedResource } from '@/modules/core'
 
-import { overLimits, quotePlan } from '../logic/billing'
+import {
+     abandonedLink,
+     isBookedChange,
+     overLimits,
+     prepaidTooMuch,
+     quotePlan,
+} from '../logic/billing'
 import type { SubscriptionsErrorCode } from '../validation/errors'
 import { planChoiceSchema } from '../validation/plan.schema'
 import { usageOf } from './data'
@@ -23,6 +29,7 @@ import { autopayOf, fetchLinkedToken, saveCardToken, stopAutopay } from '../serv
 import {
      cancelPlanInvoice,
      createPlanInvoice,
+     nextPeriodOf,
      payerOf,
      settlePlanPayment,
      startPlanCardPayment,
@@ -61,10 +68,14 @@ const refresh = () => revalidatePath('/', 'layout')
 
 /**
  * The owner chooses a plan (monthly / yearly): an invoice for it, priced by the rules
- * (logic/billing.ts). Refused when the restaurant uses more than that plan allows, or while a paid
- * change is booked (it starts first). Any older unpaid invoice is replaced.
+ * (logic/billing.ts). A smaller plan or monthly ↔ yearly is BOOKED (`booked`): nothing to pay
+ * today, paid when it starts; choosing again replaces it. Any older unpaid invoice is replaced.
+ * Refused when the restaurant uses more than that plan allows; when the next period is already
+ * paid: that same plan again ('booked'), or one cheaper than what was paid ('prepaidMore').
  */
-export async function choosePlan(input: unknown): Promise<{ ok: true; invoiceId: number } | Fail> {
+export async function choosePlan(
+     input: unknown,
+): Promise<{ ok: true; invoiceId: number; booked: boolean } | Fail> {
      const ctx = await owner()
      if (!ctx) return { ok: false, error: 'forbidden' }
      const parsed = planChoiceSchema.safeParse(input)
@@ -78,33 +89,28 @@ export async function choosePlan(input: unknown): Promise<{ ok: true; invoiceId:
                depth: 0,
                overrideAccess: true,
           })
-          const { totalDocs: booked } = await payload.count({
-               collection: 'plan-invoices',
-               where: {
-                    tenant: { equals: org.id },
-                    status: { equals: 'paid' },
-                    applied: { equals: false },
-               },
-               overrideAccess: true,
-          })
-          if (booked) return { ok: false, error: 'booked' }
+          // The next period already paid (an older booked change): its amount is credit
+          const next = await nextPeriodOf(payload, org.id)
+          const prepaid = next?.paid ? next.invoice : null
+          if (prepaid && prepaid.plan === parsed.data.plan && prepaid.period === parsed.data.period)
+               return { ok: false, error: 'booked' }
           const over = overLimits(await usageOf(payload, org.id), parsed.data.plan)
           if (over.length) return { ok: false, error: 'overLimit', over }
-          const invoice = await createPlanInvoice(
-               payload,
-               org.id,
-               quotePlan(subscriptionOf(org), parsed.data, now),
-               now,
-          )
+          const quote = quotePlan(subscriptionOf(org), parsed.data, now, prepaid)
+          if (prepaidTooMuch(quote)) return { ok: false, error: 'prepaidMore' }
+          const invoice = await createPlanInvoice(payload, org.id, quote, now)
           refresh()
-          return { ok: true, invoiceId: invoice.id }
+          return { ok: true, invoiceId: invoice.id, booked: isBookedChange(quote) }
      } catch (error) {
           payload.logger.error({ err: error, msg: 'Plan & billing: choosing a plan failed' })
           return { ok: false, error: 'generic' }
      }
 }
 
-/** The owner gives up a waiting invoice (chooses nothing, or will choose again) */
+/**
+ * The owner gives up a waiting invoice (chooses nothing, or will choose again) — also "Cancel
+ * change" / "Keep <plan>" on a booked change not paid yet: the current plan simply continues
+ */
 export async function cancelPlanChoice(input: unknown): Promise<{ ok: true } | Fail> {
      const ctx = await owner()
      if (!ctx) return { ok: false, error: 'forbidden' }
@@ -313,7 +319,7 @@ export async function linkAutoRenew(input: unknown): Promise<
  * first; else ABA is asked (Get token details).
  */
 export async function checkAutoRenewLink(): Promise<
-     { ok: true; status: 'pending' | 'active' | 'none' } | Fail
+     { ok: true; status: 'pending' | 'active' | 'notSaved' | 'none' } | Fail
 > {
      const ctx = await owner()
      if (!ctx) return { ok: false, error: 'forbidden' }
@@ -322,10 +328,37 @@ export async function checkAutoRenewLink(): Promise<
           await fetchLinkedToken(ctx.payload, row)
           row = await autopayOf(ctx.payload, ctx.organization.id)
      }
+     // Still no token after the link's time (ABA refused on its page, QR ran out): stop waiting
      const status =
-          row?.status === 'active' ? 'active' : row?.status === 'pending' ? 'pending' : 'none'
-     if (status === 'active') refresh()
+          row?.status === 'active'
+               ? 'active'
+               : row?.status === 'pending'
+                 ? abandonedLink(row, new Date())
+                      ? 'notSaved'
+                      : 'pending'
+                 : 'none'
+     if (status !== 'pending') refresh()
      return { ok: true, status }
+}
+
+/**
+ * The owner closes the link window (or "Stop linking") before ABA saved anything: the waiting link
+ * is dropped, so auto-renew never shows as on without a card. ABA is asked once first — a card or
+ * ABA account saved in that moment is kept (`active`).
+ */
+export async function cancelAutoRenewLink(): Promise<
+     { ok: true; status: 'active' | 'none' } | Fail
+> {
+     const ctx = await owner()
+     if (!ctx) return { ok: false, error: 'forbidden' }
+     let row = await autopayOf(ctx.payload, ctx.organization.id)
+     if (row?.status === 'pending' && row.method !== 'subscription') {
+          await fetchLinkedToken(ctx.payload, row)
+          row = await autopayOf(ctx.payload, ctx.organization.id)
+          if (row?.status === 'pending') await stopAutopay(ctx.payload, row, 'off', 'owner')
+     }
+     refresh()
+     return { ok: true, status: row?.status === 'active' ? 'active' : 'none' }
 }
 
 /**
@@ -335,7 +368,7 @@ export async function checkAutoRenewLink(): Promise<
 export async function simulateAutoRenewLink(
      outcome: 'approved' | 'declined',
      testCard?: unknown,
-): Promise<{ ok: true; status: 'pending' | 'active' | 'none' } | Fail> {
+): Promise<{ ok: true; status: 'pending' | 'active' | 'notSaved' | 'none' } | Fail> {
      if (!abaFakeMode()) return { ok: false, error: 'generic' }
      const ctx = await owner()
      if (!ctx) return { ok: false, error: 'forbidden' }

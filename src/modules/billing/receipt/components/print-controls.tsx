@@ -1,6 +1,5 @@
 'use client'
 
-import { Printer } from 'lucide-react'
 import { useEffect } from 'react'
 
 /** Opened by "Print receipt" (`?print=1`): print at once, then close the tab it opened */
@@ -20,19 +19,8 @@ export function AutoPrint() {
      return null
 }
 
-/** The receipt page's Print button */
-export function PrintButton({ label }: { label: string }) {
-     return (
-          <button
-               type="button"
-               onClick={() => window.print()}
-               className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800"
-          >
-               <Printer aria-hidden className="size-4" />
-               {label}
-          </button>
-     )
-}
+/** The receipt page's Print button (shared) */
+export { PrintButton } from '@/shared/components/ui/print-button'
 
 /** Open an invoice's receipt in a new tab and print it (after the payment, Paid today) */
 export function openReceipt(href: string) {

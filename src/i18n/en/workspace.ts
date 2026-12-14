@@ -99,6 +99,22 @@ export const workspace = {
           paidUntil: 'Paid until {date}',
           manage: 'Plan & billing',
      },
+     /** Plan ran out: paid plan → grace days (a bar on every page), then locked · trial → locked at once */
+     planLock: {
+          grace: 'Your {plan} plan ended on {date}. Pay by {locks}, or tok-scan locks your restaurant.',
+          graceStaff:
+               'This restaurant’s plan has ended. tok-scan locks it on {locks} unless the owner pays.',
+          lockedTitle: 'Your restaurant is locked',
+          locked: 'Your {plan} plan ended on {date} and the {days}-day grace period is over. Pay your plan to unlock tok-scan at once — your menu, orders and data are all kept.',
+          lockedTrial:
+               'Your free trial ended on {date}. Choose a plan to unlock tok-scan at once — your menu, orders and data are all kept.',
+          lockedStaff:
+               'This restaurant’s tok-scan plan has ended. Ask the owner to pay it in Plan & billing; everything opens again at once.',
+          guests: 'Guests can’t order by QR until it’s paid.',
+          pay: 'Pay now',
+          choose: 'Choose a plan',
+          help: 'Need help? Contact tok-scan',
+     },
      topbar: {
           today: 'Today, {date}',
           search: 'Search orders, tables, invoices…',

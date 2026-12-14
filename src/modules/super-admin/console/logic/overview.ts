@@ -11,6 +11,8 @@ export const GMV_DAYS = 30
 export const SIGNUP_WEEKS = 8
 /** Trials ending within this many days are listed under "Needs attention" */
 export const TRIAL_SOON_DAYS = 7
+/** Auto-renews stopped after declines stay under "Needs attention" this many days */
+export const AUTO_RENEW_PROBLEM_DAYS = 14
 /** Rows in the Overview lists (top restaurants, needs attention) */
 export const OVERVIEW_LIST = 5
 

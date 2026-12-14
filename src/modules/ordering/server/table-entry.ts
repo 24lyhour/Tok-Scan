@@ -3,6 +3,7 @@ import 'server-only'
 import type { Payload } from 'payload'
 import { cache } from 'react'
 
+import { planLockNow } from '@/modules/core/payload'
 import type { Organization, Outlet, Table } from '@/payload-types'
 import { relationId } from '@/shared/lib/payload'
 
@@ -16,7 +17,10 @@ export type TableEntry =
      | { kind: 'notFound' }
      /** The restaurant exists but the code is old, copied wrong or from another table */
      | { kind: 'invalid'; organization: Organization }
-     /** Restaurant suspended or closed, or this branch closed: guests can't use it */
+     /**
+      * Restaurant suspended or closed, its plan locked (ran out + grace days), or this branch
+      * closed: guests can't use it
+      */
      | { kind: 'unavailable'; organization: Organization }
      | { kind: 'ok'; organization: Organization; outlet: Outlet; table: Table }
 
@@ -53,7 +57,11 @@ const findTableEntryOnce = cache(async function findTableEntryUncached(
      })
      const organization = orgs[0]
      if (!organization) return { kind: 'notFound' }
-     if (UNAVAILABLE_ORG.includes(organization.status)) {
+     // Plan locked (trial / paid period ended, grace days over): no ordering until it pays
+     if (
+          UNAVAILABLE_ORG.includes(organization.status) ||
+          (await planLockNow(payload, organization))?.kind === 'locked'
+     ) {
           return { kind: 'unavailable', organization }
      }
      if (!key) return { kind: 'invalid', organization }

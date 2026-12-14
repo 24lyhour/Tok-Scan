@@ -5,6 +5,7 @@ import type {
      PlanInvoiceStatus,
      PlanPaidVia,
      PlanState,
+     StaffProblemKind,
      SubscriptionsErrorCode,
 } from '@/modules/subscriptions'
 import type { PluralForms } from '@/shared/i18n/format'
@@ -17,13 +18,25 @@ export const subscriptions = {
           trial: 'You’re on the free trial: {days} left. Choose a plan to keep going.',
           trialNoEnd: 'You’re on the free trial. Choose a plan when you’re ready.',
           trialEnded: 'Your free trial has ended. Choose a plan to keep using tok-scan.',
-          active: 'You’re on {plan}. It renews on {date}.',
+          active: 'You’re on {plan}, paid until {date}.',
+          activeAuto: 'You’re on {plan}. It renews by itself on {date}.',
+          bookedNext: 'You’re on {plan} until {date}. Then {next} ({period}) starts, already paid.',
+          bookedChange: 'You’re on {plan} until {date}. Then {next} ({period}) starts.',
           renewSoon: 'Your {plan} plan ends on {date}. Renew now so nothing stops.',
           overdue: 'Your {plan} plan ended on {date}. Pay to continue.',
           contract: 'You’re on {plan}, set up with the tok-scan team.',
           choose: 'Choose a plan',
           renew: 'Renew {plan}',
-     } satisfies Record<PlanState | 'trialNoEnd' | 'choose' | 'renew', string>,
+     } satisfies Record<
+          | PlanState
+          | 'trialNoEnd'
+          | 'activeAuto'
+          | 'bookedNext'
+          | 'bookedChange'
+          | 'choose'
+          | 'renew',
+          string
+     >,
      days: { one: '{count} day', other: '{count} days' } as PluralForms,
      /** Monthly / Yearly, plan limits and features: the landing page's pricing texts (one copy) */
      periods: {
@@ -46,7 +59,11 @@ export const subscriptions = {
                overdue: 'Overdue',
                contract: 'Active',
           } satisfies Record<PlanState, string>,
-          booked: 'Booked: {plan} · {period} from {date}, already paid.',
+          booked: 'Next plan: {plan} · {period} from {date}. Already paid.',
+          bookedDue:
+               'Next plan: {plan} · {period} from {date} · {amount}, paid when it starts. You can change or cancel it until then.',
+          cancelChange: 'Cancel change',
+          cancelled: 'Change cancelled. You stay on {plan}.',
      },
      usage: {
           title: 'Usage',
@@ -64,6 +81,10 @@ export const subscriptions = {
           upgrade: 'Upgrade',
           switch: 'Switch',
           renew: 'Renew',
+          keep: 'Keep {plan}',
+          next: 'Next plan',
+          booked: 'Booked',
+          prepaidMore: 'You’ve already paid more for your next period',
           tooBig: 'Too small for what you use now',
           note: 'Guests’ payments (KHQR, ABA, cash) go straight to your own accounts — tok-scan only bills the plan.',
      },
@@ -74,7 +95,9 @@ export const subscriptions = {
           renewal: 'Continues from {start} for one more {per}: until {end}.',
           upgrade: '{plan} starts as soon as it’s paid. You pay only the difference for the {days} left; it still renews on {end}.',
           scheduled:
-               'Starts on {start}, when your current period ends, until {end}. Pay now or any time before.',
+               'Starts on {start}, when your current period ends, until {end}. Nothing to pay today: it’s paid when it starts, and you can change or cancel it until then.',
+          scheduledCredit:
+               'Replaces the plan you already paid for {start} – {end}. You pay only the difference.',
           /** What the plan gives: its limits (and what the restaurant uses now), menus, features */
           included: 'What you get with {plan}',
           youUse: 'you use {used}',
@@ -91,6 +114,10 @@ export const subscriptions = {
           create: 'Continue to payment',
           creating: 'One moment…',
           cancel: 'Cancel',
+          prepaid: 'Already paid for your next period',
+          dueOn: 'To pay on {date}',
+          book: 'Book this plan',
+          bookedToast: 'Booked: {plan} starts on {date}. Nothing to pay today.',
           overTitle: 'This plan is too small for what you use',
           over: {
                outlets: 'You have {used} outlets; this plan allows {limit}.',
@@ -213,12 +240,20 @@ export const subscriptions = {
      },
      autoRenew: {
           title: 'Auto-renew',
-          states: { pending: 'saving your card', active: 'on', failed: 'stopped' },
+          states: {
+               pending: 'saving your card',
+               active: 'on',
+               failed: 'stopped',
+               notSaved: 'not saved',
+          },
           on: '{card} is charged {amount} for {plan} a few days before each month ends — next before {date}.',
           pending: 'Waiting for ABA to confirm your saved card. This takes a moment after paying.',
           pendingLink:
                'Waiting for ABA to save your card or ABA account. This page updates by itself.',
           failed: 'Stopped: {card} was declined ({error}). Pay the open invoice to keep your plan, then turn auto-renew on again.',
+          /** ABA never answered the link in time (refused on its page, or the page was left) */
+          notSaved:
+               'ABA didn’t save your card or ABA account, so auto-renew isn’t on. Try again below, or pay each month by KHQR. If it keeps happening, contact tok-scan.',
           savedCard: 'Your saved card',
           turnOff: 'Turn off',
           offTitle: 'Turn off auto-renew?',
@@ -227,8 +262,21 @@ export const subscriptions = {
           dismissTitle: 'Put this notice away?',
           dismissBody:
                'Auto-renew is already stopped. You can turn it on again when you pay by card.',
+          notSavedDismissBody:
+               'Auto-renew isn’t on. You can try saving your card again, or pay each month by KHQR.',
+          stopLink: 'Stop linking',
+          stopLinkTitle: 'Stop linking?',
+          stopLinkBody:
+               'Nothing has been saved, so auto-renew stays off. You can link a card or ABA account again at any time.',
+          linkStopped: 'Linking stopped. Auto-renew is off.',
           keep: 'Keep it',
           stopped: 'Auto-renew is off.',
+          expiring:
+               '{card} expires on {date}. To keep auto-renew, turn it off and link your new card before then.',
+          cantFollow:
+               '{card} is saved for {plan} at {amount} a month, so it can’t pay {next}. Turn auto-renew off and link the card again, or pay {next} yourself when it starts.',
+          yearlyNext:
+               'Auto-renew pays monthly plans only. Pay {next} (yearly) yourself when it starts.',
      },
      history: {
           title: 'Billing history',
@@ -240,6 +288,9 @@ export const subscriptions = {
                string
           >,
           via: { aba: 'ABA', manual: 'Transfer' } satisfies Record<PlanPaidVia, string>,
+          covers: '{plan} · {start} – {end}',
+          receipt: 'Receipt',
+          receiptOf: 'Receipt for {number}',
      },
      kinds: {
           new: 'New plan',
@@ -248,6 +299,80 @@ export const subscriptions = {
           scheduled: 'From next period',
      } satisfies Record<PlanInvoiceKind, string>,
      /** tok-scan's console: a restaurant's plan, marking a bank transfer paid */
+     /** A paid invoice's receipt (/plan-receipt/{number}): print, or save as PDF */
+     receipt: {
+          metaTitle: 'Receipt {number}',
+          title: 'Receipt',
+          back: 'Plan & billing',
+          print: 'Print / Save as PDF',
+          share: 'Share',
+          shareText: 'tok-scan receipt {number} · {restaurant}',
+          copied: 'Link copied. Anyone with this link can see this receipt.',
+          copyFailed: 'Couldn’t copy the link. Copy it from the address bar instead.',
+          shareHint:
+               'Share gives a private link: anyone who has it can see this receipt, without logging in.',
+          sharedView: 'Shared receipt',
+          notFound: 'This receipt doesn’t exist, or its invoice isn’t paid yet.',
+          number: 'Receipt no.',
+          paidOn: 'Paid on',
+          billedTo: 'Billed to',
+          from: 'From',
+          description: 'Description',
+          amount: 'Amount',
+          item: 'tok-scan {plan} plan · {period}',
+          periods: { month: 'Monthly', year: 'Yearly' } satisfies Record<PlanPeriod, string>,
+          covers: 'Covers {start} – {end}',
+          listPrice: 'Plan price',
+          credit: 'Credit for days already paid',
+          total: 'Total paid',
+          paidBy: 'Paid by',
+          via: { aba: 'ABA PayWay', manual: 'Bank transfer' } satisfies Record<PlanPaidVia, string>,
+          reference: 'Reference',
+          thanks: 'Thank you for using tok-scan.',
+          seller: 'tok-scan · tok-scan.store',
+     },
+     /** Emails to the owner while auto-renew is on (the daily job, each once) */
+     emails: {
+          button: 'Open Plan & billing',
+          footer: 'You get this email because auto-renew is on for {restaurant}. You can turn it off any time in Plan & billing.',
+          upcoming: {
+               subject: 'Your tok-scan plan renews on {date}',
+               preheader: '{amount} for {plan}, charged automatically.',
+               title: 'Your plan renews soon',
+               body: '{card} will be charged {amount} for {plan} a few days before {date}. You don’t need to do anything: this is only a reminder.',
+          },
+          expiring: {
+               subject: 'Your card for tok-scan expires on {date}',
+               preheader: 'Link your new card to keep auto-renew.',
+               title: 'Your saved card expires soon',
+               body: '{card}, saved for auto-renew, expires on {date}. To keep renewing automatically, turn auto-renew off in Plan & billing and link your new card.',
+          },
+          /** A booked change auto-renew can't pay (a card saved for another price, or yearly) */
+          cantPay: {
+               subject: 'Auto-renew can’t pay your next tok-scan plan',
+               preheader: 'Pay {next} yourself before {date}.',
+               title: 'Your next plan needs paying',
+               body: '{next} ({period}) starts on {date}, but your saved card can’t pay it automatically. Pay it in Plan & billing before {date} so nothing stops — or, for a monthly plan, turn auto-renew off and link your card again.',
+          },
+     },
+     /** The daily plan job's email to tok-scan staff when something needs a look */
+     staffAlert: {
+          subject: 'tok-scan: plan billing needs a look ({count})',
+          preheader: 'From the daily plan job.',
+          title: 'Plan billing needs a look',
+          intro: 'The daily plan job on {date} found:',
+          button: 'Open the console',
+          footer: 'Sent to tok-scan staff by the daily plan job.',
+          unknown: 'Restaurant #{id}',
+          problems: {
+               held: '{restaurant}: a renewal is held. The earlier ABA payment isn’t closed yet, so it wasn’t charged again. Check it in ABA’s portal.',
+               stopped: '{restaurant}: auto-renew stopped after 3 declined charges. The owner pays the open invoice.',
+               error: '{restaurant}: the auto-renew charge failed with an error ({message}).',
+               abaOff: 'ABA is switched off in the console: {count} auto-renew charges waited.',
+               emailFailed: '{restaurant}: the reminder email couldn’t be sent ({message}).',
+               jobFailed: 'The daily plan job failed: {message}',
+          } satisfies Record<StaffProblemKind, string>,
+     },
      console: {
           title: 'Plan & billing',
           paidUntil: '{plan} · {period} · paid until {date}',
@@ -346,7 +471,9 @@ export const subscriptions = {
                'Only tok-scan staff can change this. This browser is now signed in as a restaurant owner — sign in to the console again (or use another browser window for the console).',
           planInvalid: 'Choose Starter, Growth or Premium — for Chain, talk to sales.',
           overLimit: 'This plan is too small for what you use now.',
-          booked: 'A change is already paid and starts at your next period. Choose again after it starts.',
+          booked: 'This plan is already paid for your next period.',
+          prepaidMore:
+               'You’ve already paid more than this plan costs for your next period. Choose a plan of at least that price, or contact tok-scan.',
           abaOff: 'Paying online isn’t available yet: pay by bank transfer.',
           abaFailed: 'ABA didn’t answer. Please try again in a moment.',
           notUnpaid: 'This invoice is no longer waiting for payment.',

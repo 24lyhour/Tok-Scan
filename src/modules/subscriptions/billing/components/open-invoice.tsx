@@ -146,6 +146,7 @@ export function OpenInvoice({
                id: 'abaPay',
                label: copy.abaPay,
                hint: copy.abaPayHint,
+               logo: PAYMENT_LOGOS.abaPay,
                icon: Smartphone,
                badge: autoRenewOffered && autoRenew ? copy.accountSaved : undefined,
                disabled: !abaReady,

@@ -6,6 +6,8 @@
  * dashboard warns only in the trial's last week.
  */
 import config from '@payload-config'
+import type { PostgresAdapter } from '@payloadcms/db-postgres'
+import { sql } from '@payloadcms/db-postgres/drizzle'
 import { type Browser, expect, test } from '@playwright/test'
 import { getPayload } from 'payload'
 
@@ -235,6 +237,50 @@ test('the owner chooses Growth monthly and pays it (ABA KHQR, or by transfer)', 
      await expect(page.getByTestId('plan-notice')).toHaveCount(0)
 })
 
+test('a paid invoice has its receipt: A4, to print, save as PDF or share', async ({
+     page,
+     browser,
+}) => {
+     await apiLogin(page, testOwner)
+     await page.goto('/settings/billing')
+     // Paid in the test before: Billing history links its receipt
+     const link = page.getByRole('link', { name: /^Receipt for TS-/ }).first()
+     const number = (await link.getAttribute('aria-label'))!.replace('Receipt for ', '')
+     await link.click()
+     await expect(page).toHaveURL(new RegExp(`/plan-receipt/${number}$`))
+     const receipt = page.getByTestId('plan-receipt')
+     await expect(receipt).toContainText(number)
+     await expect(receipt).toContainText('tok-scan Growth plan · Monthly')
+     await expect(receipt).toContainText('Billed to')
+     await expect(page.getByTestId('plan-receipt-total')).toHaveText('$49.00')
+     await expect(page.getByRole('button', { name: 'Print / Save as PDF' })).toBeVisible()
+
+     // Share: a private link that opens this receipt for anyone, without logging in
+     const share = page.getByRole('button', { name: 'Share' })
+     const shared = (await share.getAttribute('data-share-url'))!
+     expect(shared).toMatch(new RegExp(`/plan-receipt/${number}\\?k=[A-Za-z0-9_-]{32}$`))
+     const guest = await browser.newContext()
+     try {
+          const view = await guest.newPage()
+          await view.goto(shared)
+          await expect(view.getByTestId('plan-receipt')).toContainText(number)
+          await expect(view.getByText('Shared receipt')).toBeVisible()
+          await expect(view.getByRole('button', { name: 'Share' })).toHaveCount(0)
+          // A changed key, or the key on another number: nothing
+          await view.goto(`${shared.slice(0, -1)}${shared.endsWith('A') ? 'B' : 'A'}`)
+          await expect(view.getByTestId('plan-receipt')).toHaveCount(0)
+          await view.goto(shared.replace(number, 'TS-0000-0000'))
+          await expect(view.getByTestId('plan-receipt')).toHaveCount(0)
+     } finally {
+          await guest.close()
+     }
+
+     // Another restaurant's (or an unknown) number: no receipt
+     await page.goto('/plan-receipt/TS-0000-0000')
+     await expect(page.getByText('This receipt doesn’t exist')).toBeVisible()
+     await expect(page.getByTestId('plan-receipt')).toHaveCount(0)
+})
+
 test('the owner renews Growth by card with auto-renew on, then turns it off', async ({ page }) => {
      test.skip(!fakeAba, 'needs the dev server’s fake bank (ABA_FAKE=1)')
      // Renew shows in the paid month's last two weeks: the month now ends in 10 days
@@ -361,6 +407,103 @@ test('the owner sets up auto-renew without paying: links a card, then an ABA acc
      await expect(page.getByTestId('auto-renew')).toHaveCount(0)
 })
 
+test('a link closed before any card is entered is dropped: auto-renew never shows as on', async ({
+     page,
+}) => {
+     test.skip(!fakeAba, 'needs the dev server’s fake bank (ABA_FAKE=1)')
+     const payload = await getPayload({ config })
+     await payload.delete({
+          collection: 'plan-autopay',
+          where: { tenant: { equals: organizationId } },
+          overrideAccess: true,
+     })
+     await apiLogin(page, testOwner)
+     await page.goto('/settings/billing')
+
+     // Link a card, then close ABA's card page without typing anything
+     await page
+          .getByTestId('set-up-auto-renew')
+          .getByRole('button', { name: 'Link a card' })
+          .click()
+     const linkCard = page.getByRole('dialog', { name: 'Link a card for auto-renew' })
+     await expect(linkCard.getByTestId('test-card-page')).toBeVisible()
+     await linkCard.getByRole('button', { name: 'Close' }).click()
+     await expect(linkCard).toHaveCount(0)
+     await expect(page.getByTestId('auto-renew')).toHaveCount(0)
+     await expect(page.getByTestId('set-up-auto-renew')).toBeVisible()
+     const rows = await payload.find({
+          collection: 'plan-autopay',
+          where: { tenant: { equals: organizationId }, status: { equals: 'pending' } },
+          overrideAccess: true,
+     })
+     expect(rows.totalDocs).toBe(0)
+
+     // ABA's own window closed instead (the page shows "saving your card"): Stop linking
+     await page
+          .getByTestId('set-up-auto-renew')
+          .getByRole('button', { name: 'Link ABA account' })
+          .click()
+     await expect(
+          page.getByRole('dialog', { name: 'Link your ABA account for auto-renew' }),
+     ).toBeVisible()
+     await page.reload()
+     const auto = page.getByTestId('auto-renew')
+     await expect(auto).toContainText('Auto-renew · saving your card')
+     await auto.getByRole('button', { name: 'Stop linking' }).click()
+     await page
+          .getByRole('alertdialog', { name: 'Stop linking?' })
+          .getByRole('button', { name: 'Stop linking' })
+          .click()
+     await expect(page.getByTestId('auto-renew')).toHaveCount(0)
+     await expect(page.getByTestId('set-up-auto-renew')).toBeVisible()
+})
+
+test('a link ABA never answers stops waiting: "not saved", and it is offered again', async ({
+     page,
+}) => {
+     // A card link started 6 minutes ago that ABA never answered (e.g. refused on its own page:
+     // "Service is not enable", code 32): no token will come
+     const payload = await getPayload({ config })
+     await payload.delete({
+          collection: 'plan-autopay',
+          where: { tenant: { equals: organizationId } },
+          overrideAccess: true,
+     })
+     const link = await payload.create({
+          collection: 'plan-autopay',
+          data: {
+               tenant: organizationId,
+               customerId: `tsorg${String(organizationId).padStart(4, '0')}`,
+               status: 'pending',
+               method: 'linkCard',
+               requestId: `tsl${organizationId}xe2e`,
+               plan: 'growth',
+               amount: 49,
+          },
+          overrideAccess: true,
+     })
+     const db = (payload.db as unknown as PostgresAdapter).drizzle
+     await db.execute(
+          sql`UPDATE "plan_autopay" SET "updated_at" = now() - interval '6 minutes' WHERE "id" = ${link.id}`,
+     )
+
+     await apiLogin(page, testOwner)
+     await page.goto('/settings/billing')
+     const auto = page.getByTestId('auto-renew')
+     await expect(auto).toContainText('Auto-renew · not saved')
+     await expect(auto).toContainText('ABA didn’t save your card or ABA account')
+     // Try again: Set up auto-renew is offered below
+     await expect(page.getByTestId('set-up-auto-renew')).toBeVisible()
+
+     await auto.getByRole('button', { name: 'OK, put away' }).click()
+     await page
+          .getByRole('alertdialog', { name: 'Put this notice away?' })
+          .getByRole('button', { name: 'OK, put away' })
+          .click()
+     await expect(page.getByTestId('auto-renew')).toHaveCount(0)
+     await expect(page.getByTestId('set-up-auto-renew')).toBeVisible()
+})
+
 test('an upgrade paid by transfer: tok-scan marks it paid in the console', async ({
      page,
      browser,
@@ -386,4 +529,190 @@ test('an upgrade paid by transfer: tok-scan marks it paid in the console', async
      await page.reload()
      await expect(page.getByTestId('open-invoice')).toHaveCount(0)
      await expect(page.getByTestId('current-plan')).toContainText('Premium')
+})
+
+test('a smaller plan is booked, not charged: nothing locks, and it can be cancelled (Keep Premium)', async ({
+     page,
+}) => {
+     // On Premium monthly with 20 days left, nothing waiting
+     const payload = await getPayload({ config })
+     await payload.update({
+          collection: 'plan-invoices',
+          where: { tenant: { equals: organizationId }, status: { equals: 'unpaid' } },
+          data: { status: 'void' },
+          overrideAccess: true,
+     })
+     await payload.update({
+          collection: 'organizations',
+          id: organizationId,
+          data: {
+               plan: 'premium',
+               planPeriod: 'month',
+               paidUntil: new Date(Date.now() + 20 * 24 * 60 * 60 * 1000).toISOString(),
+          },
+          depth: 0,
+          overrideAccess: true,
+     })
+     await apiLogin(page, testOwner)
+     await page.goto('/settings/billing')
+     await page.getByRole('radio', { name: /Monthly/ }).click()
+
+     // Switch to Growth: booked from the end of this month — nothing to pay today
+     await page.getByRole('button', { name: 'Switch · Growth' }).click()
+     const confirm = page.getByRole('dialog', { name: 'Growth · Monthly' })
+     await expect(confirm).toContainText('Nothing to pay today')
+     await expect(confirm).toContainText(/To pay on /)
+     await confirm.getByRole('button', { name: 'Book this plan' }).click()
+     await expect(
+          page.getByText(/Booked: Growth starts on .+\. Nothing to pay today\./),
+     ).toBeVisible()
+
+     // Shown as the next plan, no invoice to pay, and nothing locked
+     const booked = page.getByTestId('booked-change')
+     await expect(booked).toContainText('Next plan: Growth')
+     await expect(booked).toContainText('paid when it starts')
+     await expect(page.getByTestId('open-invoice')).toHaveCount(0)
+     await expect(page.getByTestId('plan-banner')).toContainText('Then Growth (Monthly) starts.')
+     await expect(page.getByRole('button', { name: 'Booked · Growth' })).toBeDisabled()
+     await expect(page.getByRole('button', { name: 'Switch · Starter' })).toBeEnabled()
+
+     // "Keep Premium" cancels it: Premium simply continues
+     await page.getByRole('button', { name: 'Keep Premium · Premium' }).click()
+     await expect(page.getByText('Change cancelled. You stay on Premium.')).toBeVisible()
+     await expect(page.getByTestId('booked-change')).toHaveCount(0)
+     await expect(page.getByRole('button', { name: 'Switch · Growth' })).toBeEnabled()
+
+     // Booked again, then "Cancel change" on the Current plan card does the same
+     await page.getByRole('button', { name: 'Switch · Growth' }).click()
+     await page
+          .getByRole('dialog', { name: 'Growth · Monthly' })
+          .getByRole('button', { name: 'Book this plan' })
+          .click()
+     await page.getByTestId('cancel-change').click()
+     await expect(page.getByText('Change cancelled. You stay on Premium.')).toBeVisible()
+     await expect(page.getByTestId('booked-change')).toHaveCount(0)
+})
+
+test('the plan ran out: 2 days of grace on every page, then locked — all but Plan & billing, and guests', async ({
+     page,
+     browser,
+}) => {
+     const payload = await getPayload({ config })
+     const DAY = 24 * 60 * 60 * 1000
+     const endedAgo = (days: number) =>
+          payload.update({
+               collection: 'organizations',
+               id: organizationId,
+               data: {
+                    plan: 'growth',
+                    planPeriod: 'month',
+                    paidUntil: new Date(Date.now() - days * DAY).toISOString(),
+               },
+               depth: 0,
+               overrideAccess: true,
+          })
+     const guestTable = `/r/e2e-bistro/t/T01?k=e2ekey01`
+     await apiLogin(page, testOwner)
+
+     // Ended yesterday: still working, a red bar on every page with "Pay now"
+     await endedAgo(1)
+     await page.goto('/dashboard')
+     const grace = page.getByTestId('plan-grace')
+     await expect(grace).toContainText('Your Growth plan ended on')
+     await expect(grace).toContainText('or tok-scan locks your restaurant')
+     await expect(page.getByTestId('plan-locked')).toHaveCount(0)
+     await page.goto('/tables')
+     await expect(page.getByTestId('plan-grace')).toBeVisible()
+     const guest = await browser.newPage()
+     await guest.goto(guestTable)
+     await expect(guest.getByText('isn’t open here right now')).toHaveCount(0)
+
+     // Ended 3 days ago: locked — every page shows the lock screen, guests can't order
+     await endedAgo(3)
+     await page.goto('/dashboard')
+     const locked = page.getByTestId('plan-locked')
+     await expect(locked).toContainText('Your restaurant is locked')
+     await expect(locked).toContainText('2-day grace period is over')
+     await page.goto('/tables')
+     await expect(page.getByTestId('plan-locked')).toBeVisible()
+     await guest.goto(guestTable)
+     await expect(guest.getByText('isn’t open here right now')).toBeVisible()
+
+     // Plan & billing stays open: "Pay now" leads there, to pay and unlock
+     await page.goto('/dashboard')
+     await page.getByTestId('plan-locked').getByRole('link', { name: 'Pay now' }).click()
+     await expect(page).toHaveURL(/\/settings\/billing/)
+     await expect(page.getByTestId('plan-locked')).toHaveCount(0)
+     await expect(page.getByRole('button', { name: 'Choose · Growth' })).toBeEnabled()
+
+     // Paid (a new period): unlocked at once, for the owner and for guests
+     await endedAgo(-20)
+     await page.goto('/dashboard')
+     await expect(page.getByTestId('plan-locked')).toHaveCount(0)
+     await expect(page.getByTestId('plan-grace')).toHaveCount(0)
+     await guest.goto(guestTable)
+     await expect(guest.getByText('isn’t open here right now')).toHaveCount(0)
+     await guest.close()
+})
+
+test('a free trial locks the moment it ends; a next period already paid is never shown as ended', async ({
+     page,
+}) => {
+     const payload = await getPayload({ config })
+     const DAY = 24 * 60 * 60 * 1000
+     const org = (data: Record<string, unknown>) =>
+          payload.update({
+               collection: 'organizations',
+               id: organizationId,
+               data,
+               depth: 0,
+               overrideAccess: true,
+          })
+     await apiLogin(page, testOwner)
+
+     // Trial ended an hour ago: no grace days — locked, "Choose a plan"
+     await org({
+          plan: 'trial',
+          planPeriod: null,
+          paidUntil: null,
+          trialEndsAt: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+     })
+     await page.goto('/dashboard')
+     const locked = page.getByTestId('plan-locked')
+     await expect(locked).toContainText('Your free trial ended on')
+     await expect(locked.getByRole('link', { name: 'Choose a plan' })).toBeVisible()
+     await expect(page.getByTestId('plan-grace')).toHaveCount(0)
+
+     // Premium ended yesterday, but Growth for the next period is already paid (switched by the
+     // daily job later): never "ended", never locked
+     const paidUntil = new Date(Date.now() - DAY)
+     await org({ plan: 'premium', planPeriod: 'month', paidUntil: paidUntil.toISOString() })
+     const next = await payload.create({
+          collection: 'plan-invoices',
+          data: {
+               tenant: organizationId,
+               number: `TS-9912-${String(Date.now()).slice(-4)}`,
+               plan: 'growth',
+               period: 'month',
+               kind: 'scheduled',
+               amount: 49,
+               listPrice: 49,
+               credit: 0,
+               periodStart: paidUntil.toISOString(),
+               periodEnd: new Date(paidUntil.getTime() + 30 * DAY).toISOString(),
+               status: 'paid',
+               paidAt: new Date().toISOString(),
+               applied: false,
+          },
+          depth: 0,
+          overrideAccess: true,
+     })
+     try {
+          await page.goto('/dashboard')
+          await expect(page.getByTestId('plan-grace')).toHaveCount(0)
+          await expect(page.getByTestId('plan-locked')).toHaveCount(0)
+     } finally {
+          await payload.delete({ collection: 'plan-invoices', id: next.id, overrideAccess: true })
+          await org({ paidUntil: new Date(Date.now() + 20 * DAY).toISOString() })
+     }
 })

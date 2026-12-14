@@ -16,7 +16,7 @@ import { APP_ROUTES } from '@/shared/config/app-routes'
 
 import { linkableAutoRenew } from '../logic/billing'
 import { savingCard } from './autopay-store'
-import { PLAN_ABA_CALLBACK_PATH, subscriptionOf } from './invoices'
+import { nextPeriodOf, PLAN_ABA_CALLBACK_PATH, subscriptionOf } from './invoices'
 import { tokscanAbaAccount } from './tokscan-aba'
 
 /** Back on Plan & billing after ABA's page (the page then waits for the token) */
@@ -40,7 +40,7 @@ export function linkedReturn(): Response {
 
 /**
  * "Set up auto-renew" without paying now (ABA Credentials on File — tok-scan's plan subscription
- * only), for a monthly plan still running:
+ * only), for a plan still running whose next period is monthly (this plan, or the booked change):
  * - `linkCard`: the signed Link card form, which the owner's browser posts through ABA's JS plugin
  *   (#aba_merchant_request → aba_webservice): ABA's card page opens in ABA's own window over
  *   tok-scan and takes the card and its 3-D Secure code; Done → /payway/linked;
@@ -61,7 +61,9 @@ export async function startAutoRenewLink(
 > {
      const account = await tokscanAbaAccount(payload)
      if (!account) return { ok: false, error: 'abaOff' }
-     const linkable = linkableAutoRenew(subscriptionOf(organization), now)
+     // For the next period's plan: the booked change, else this plan again
+     const next = await nextPeriodOf(payload, organization.id)
+     const linkable = linkableAutoRenew(subscriptionOf(organization), now, next?.invoice ?? null)
      if (!linkable) return { ok: false, error: 'autoRenewMonthly' }
 
      const origin = await getPublicOrigin()

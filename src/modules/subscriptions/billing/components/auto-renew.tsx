@@ -2,7 +2,7 @@
 
 import { AlertTriangle, CreditCard, RefreshCw } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { useTransition } from 'react'
+import { type ReactNode, useTransition } from 'react'
 import { Button } from 'react-aria-components'
 
 import { useTranslations } from '@/i18n/client'
@@ -12,14 +12,15 @@ import { toast } from '@/shared/components/toast'
 import { interpolate } from '@/shared/i18n/format'
 import { cn } from '@/shared/lib/utils'
 
-import { checkAutoRenewLink, stopAutoRenew } from '../actions'
+import { cancelAutoRenewLink, checkAutoRenewLink, stopAutoRenew } from '../actions'
 import { showCardSuccess } from './card-success'
 import { BTN_GHOST } from './ui'
 
 /**
  * Auto-renew (ABA Credentials on File): the card saved at ABA and how it stands — on (charged each
  * month a few days before the period ends), waiting for ABA to confirm the card (asked every few
- * seconds), or stopped after declines. Turn off removes the card at ABA; the plan runs to its end.
+ * seconds, for a few minutes), not saved (ABA never answered: refused on its own page, or the link
+ * was left), or stopped after declines. Turn off removes the card at ABA; the plan runs to its end.
  */
 export function AutoRenew({
      status,
@@ -29,8 +30,10 @@ export function AutoRenew({
      plan,
      until,
      lastError,
+     expiresOn,
+     warning,
 }: {
-     status: 'pending' | 'active' | 'failed'
+     status: 'pending' | 'active' | 'failed' | 'notSaved'
      /** Saved with a first payment, or linked without paying */
      method: 'subscription' | 'linkCard' | 'linkAccount'
      /** "Visa •••• 4242", or null before ABA says */
@@ -41,13 +44,20 @@ export function AutoRenew({
      /** The paid period's end, formatted */
      until: string | null
      lastError: string | null
+     /** The saved card / ABA account expires within 30 days (formatted), else null */
+     expiresOn: string | null
+     /** It can't pay the booked next plan (a card saved for another price, or yearly), else null */
+     warning?: string | null
 }) {
      const { m } = useTranslations('subscriptions')
      const copy = m.autoRenew
      const router = useRouter()
      const [stopping, startStop] = useTransition()
      const saved = card ?? copy.savedCard
-     const failed = status === 'failed'
+     // Stopped (declined) or never saved: a warning, put away with "OK"
+     const failed = status === 'failed' || status === 'notSaved'
+     // A link still waiting for ABA (its window closed, page left): nothing saved yet — "Stop linking"
+     const linking = status === 'pending' && method !== 'subscription'
 
      // Waiting for ABA's token (e.g. back from ABA's card page): asks until it is saved
      usePaymentStatus(
@@ -68,11 +78,24 @@ export function AutoRenew({
 
      const stop = () =>
           startStop(async () => {
-               const result = await stopAutoRenew()
-               if (result.ok) toast.success(copy.stopped)
-               else toast.error(m.errors[result.error])
+               if (linking) {
+                    const result = await cancelAutoRenewLink()
+                    if (!result.ok) toast.error(m.errors[result.error])
+                    // ABA saved it in that moment: kept
+                    else if (result.status === 'active')
+                         showCardSuccess({
+                              title: m.link.success,
+                              note: interpolate(m.link.successNote, { plan, amount }),
+                         })
+                    else toast.success(copy.linkStopped)
+               } else {
+                    const result = await stopAutoRenew()
+                    if (result.ok) toast.success(copy.stopped)
+                    else toast.error(m.errors[result.error])
+               }
                router.refresh()
           })
+     const stopLabel = failed ? copy.dismiss : linking ? copy.stopLink : copy.turnOff
 
      const text =
           status === 'active'
@@ -81,7 +104,9 @@ export function AutoRenew({
                  ? method === 'subscription'
                       ? copy.pending
                       : copy.pendingLink
-                 : interpolate(copy.failed, { card: saved, error: lastError ?? '' })
+                 : status === 'notSaved'
+                   ? copy.notSaved
+                   : interpolate(copy.failed, { card: saved, error: lastError ?? '' })
 
      return (
           <section
@@ -113,14 +138,32 @@ export function AutoRenew({
                               {copy.title} · {copy.states[status]}
                          </p>
                          <p className="text-sm text-ink-2">{text}</p>
+                         {status === 'active' && expiresOn && (
+                              <Heads testId="auto-renew-expiring">
+                                   {interpolate(copy.expiring, { card: saved, date: expiresOn })}
+                              </Heads>
+                         )}
+                         {status === 'active' && warning && (
+                              <Heads testId="auto-renew-cant-pay">{warning}</Heads>
+                         )}
                     </div>
                </div>
                <TokScanConfirmModal
-                    title={failed ? copy.dismissTitle : copy.offTitle}
-                    description={failed ? copy.dismissBody : copy.offBody}
+                    title={
+                         failed ? copy.dismissTitle : linking ? copy.stopLinkTitle : copy.offTitle
+                    }
+                    description={
+                         status === 'notSaved'
+                              ? copy.notSavedDismissBody
+                              : failed
+                                ? copy.dismissBody
+                                : linking
+                                  ? copy.stopLinkBody
+                                  : copy.offBody
+                    }
                     trigger={
                          <Button className={BTN_GHOST} isDisabled={stopping}>
-                              {failed ? copy.dismiss : copy.turnOff}
+                              {stopLabel}
                          </Button>
                     }
                     actions={(close) => (
@@ -137,11 +180,24 @@ export function AutoRenew({
                                    }}
                                    className="inline-flex h-10 items-center rounded-xl bg-error px-4 text-sm font-semibold text-white hover:bg-error/90 disabled:opacity-60"
                               >
-                                   {failed ? copy.dismiss : copy.turnOff}
+                                   {stopLabel}
                               </button>
                          </>
                     )}
                />
           </section>
+     )
+}
+
+/** A heads-up under auto-renew (card expiring, can't pay the next plan): saffron, never an error */
+function Heads({ testId, children }: { testId: string; children: ReactNode }) {
+     return (
+          <p
+               data-testid={testId}
+               className="mt-2 flex items-start gap-1.5 rounded-xl bg-saffron-50 px-3 py-2 text-sm text-ink"
+          >
+               <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0 text-saffron-600" />
+               {children}
+          </p>
      )
 }

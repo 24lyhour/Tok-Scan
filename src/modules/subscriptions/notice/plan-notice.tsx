@@ -1,12 +1,21 @@
 import type { Payload } from 'payload'
 
 import { getTranslations } from '@/i18n/server'
-import { PLAN_NAMES } from '@/modules/core'
+import { PLAN_NAMES, planLockOf } from '@/modules/core'
 import type { Organization } from '@/payload-types'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formatDate, formatMoney, interpolate, plural } from '@/shared/i18n/format'
 
-import { daysUntil, isStale, planNotice, priceOf } from '../logic/billing'
+import {
+     autoRenewCovers,
+     daysUntil,
+     dueToPay,
+     isBookedChange,
+     isStale,
+     planNotice,
+     priceOf,
+     renewalTarget,
+} from '../logic/billing'
 import { openInvoiceOf, subscriptionOf } from '../server/invoices'
 import { PlanBanner } from './plan-banner'
 
@@ -43,15 +52,28 @@ export async function PlanNotice({
                overrideAccess: true,
           }),
           // A card saved for auto-renew: no "renew soon" (it renews itself)
-          payload.count({
+          payload.find({
                collection: 'plan-autopay',
                where: { tenant: { equals: organization.id }, status: { equals: 'active' } },
+               limit: 1,
+               depth: 0,
                overrideAccess: true,
           }),
      ])
      const current = subscriptionOf(organization)
-     // One that no longer fits the plan is voided by Plan & billing / the daily job: not shown
-     const invoice = open.docs.find((i) => !isStale(openInvoiceOf(i), current, now)) ?? null
+     const card = autoRenew.docs[0] ?? null
+     // One that no longer fits the plan is voided by Plan & billing / the daily job: not shown.
+     // A booked change is asked for only in its last days, and not when auto-renew pays it
+     const invoice =
+          open.docs.find((i) => {
+               const due = { ...i, periodStart: new Date(i.periodStart) }
+               if (isStale(openInvoiceOf(i), current, now) || !dueToPay(due, now)) return false
+               const paidByCard =
+                    isBookedChange(i) &&
+                    card !== null &&
+                    autoRenewCovers(card, renewalTarget(current, i)) === 'ok'
+               return !paidByCard
+          }) ?? null
      const trialEndsAt = organization.trialEndsAt ? new Date(organization.trialEndsAt) : null
      const kind = planNotice(
           current,
@@ -59,11 +81,13 @@ export async function PlanNotice({
           {
                open: invoice !== null,
                booked: booked.totalDocs > 0,
-               autoRenew: autoRenew.totalDocs > 0,
+               autoRenew: card !== null,
           },
           now,
      )
-     if (!kind) return null
+     // Trial / plan ended: the app shell's grace bar (or lock screen) says it on every page
+     if (!kind || ((kind === 'trialEnded' || kind === 'overdue') && planLockOf(organization)))
+          return null
 
      const { m, locale } = await getTranslations('subscriptions')
      const landing = (await getTranslations('landing', locale)).m.pricing

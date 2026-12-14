@@ -10,6 +10,7 @@ export const GO_LIVE_ITEMS = [
      'outlet',
      'tables',
      'menu',
+     'stock',
      'payments',
      'staff',
 ] as const
@@ -21,6 +22,10 @@ export const GO_LIVE_LINKS: Partial<Record<GoLiveItem, string>> = {
      outlet: onboardingRoutes.outlet,
      tables: APP_ROUTES.tables,
      menu: APP_ROUTES.menu,
+     stock: APP_ROUTES.stockItems,
+     /** The restaurant's own ABA PayWay keys, Test connection, on / off */
+     payments: APP_ROUTES.settingsPayments,
+     staff: APP_ROUTES.staff,
 }
 
 /** Button for an unfinished item: a link when the item has a page, else "coming soon". */
@@ -28,23 +33,32 @@ type ActionKey = keyof OnboardingContent['goLive']['actions']
 
 export const GO_LIVE_ACTIONS: Partial<Record<GoLiveItem, ActionKey>> = {
      menu: 'addMenu',
+     stock: 'addStock',
      payments: 'connect',
      staff: 'invite',
 }
 
 export type GoLiveRow = { id: GoLiveItem; done: boolean; href?: string; action?: ActionKey }
 
-/** Rows with done/undone state for this owner. TODO: payments, staff once those modules exist. */
+/**
+ * Rows with done/undone state for this owner, at the outlet chosen in the switcher: tables, menu,
+ * stock and staff are that outlet's own (a second branch shows its own progress). Payments = the
+ * restaurant's own ABA PayWay account switched on (one for every outlet; not tok-scan's billing).
+ */
 export function goLiveRows(
-     ctx: Pick<OnboardingContext, 'organization' | 'outlet' | 'tables' | 'hasMenu'>,
+     ctx: Pick<
+          OnboardingContext,
+          'organization' | 'outlet' | 'tables' | 'hasMenu' | 'hasStock' | 'hasPayments' | 'hasStaff'
+     >,
 ): GoLiveRow[] {
      const done: Record<GoLiveItem, boolean> = {
           organization: Boolean(ctx.organization),
           outlet: Boolean(ctx.outlet),
           tables: ctx.tables.length > 0,
           menu: ctx.hasMenu,
-          payments: false,
-          staff: false,
+          stock: ctx.hasStock,
+          payments: ctx.hasPayments,
+          staff: ctx.hasStaff,
      }
      return GO_LIVE_ITEMS.map((id) => ({
           id,

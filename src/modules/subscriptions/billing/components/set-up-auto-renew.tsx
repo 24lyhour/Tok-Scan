@@ -1,17 +1,22 @@
 'use client'
 
-import { CreditCard, FlaskConical, RefreshCw, Smartphone } from 'lucide-react'
+import { FlaskConical, RefreshCw, Smartphone } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 
 import { useTranslations } from '@/i18n/client'
 import { type AbaWebCheckout, openAbaCheckout } from '@/modules/payment-methods/rules'
-import { mmss, useCountdown, usePaymentStatus } from '@/shared/components/payment'
+import { mmss, PAYMENT_LOGOS, useCountdown, usePaymentStatus } from '@/shared/components/payment'
 import { TokScanModal } from '@/shared/components/tok-scan-modal'
 import { toast } from '@/shared/components/toast'
 import { interpolate } from '@/shared/i18n/format'
 
-import { checkAutoRenewLink, linkAutoRenew, simulateAutoRenewLink } from '../actions'
+import {
+     cancelAutoRenewLink,
+     checkAutoRenewLink,
+     linkAutoRenew,
+     simulateAutoRenewLink,
+} from '../actions'
 import { submitTopLevel } from './aba-form'
 import { showCardSuccess } from './card-success'
 import { FakeCardPage } from './fake-card-page'
@@ -109,7 +114,7 @@ export function SetUpAutoRenew({
                          onClick={() => start('linkCard')}
                          className={BTN_GHOST}
                     >
-                         <CreditCard aria-hidden className="size-4" />
+                         <ButtonLogo src={PAYMENT_LOGOS.cards} />
                          {copy.card}
                     </button>
                     <button
@@ -118,7 +123,7 @@ export function SetUpAutoRenew({
                          onClick={() => start('linkAccount')}
                          className={BTN_GHOST}
                     >
-                         <Smartphone aria-hidden className="size-4" />
+                         <ButtonLogo src={PAYMENT_LOGOS.abaPay} />
                          {copy.account}
                     </button>
                </div>
@@ -137,6 +142,14 @@ export function SetUpAutoRenew({
                     />
                )}
           </section>
+     )
+}
+
+/** ABA's own logo tile (cards, ABA PAY — their merchant guideline): its rounded corners are in the SVG, none added */
+function ButtonLogo({ src }: { src: string }) {
+     return (
+          // eslint-disable-next-line @next/next/no-img-element -- a tiny static SVG from /public
+          <img src={src} alt="" width={24} height={24} className="size-6 shrink-0" />
      )
 }
 
@@ -176,6 +189,8 @@ function LinkDialog({
                const result = await checkAutoRenewLink()
                if (!result.ok) return false
                if (result.status === 'active') saved()
+               // ABA didn't answer in time: the page now says "not saved" (and offers it again)
+               else if (result.status === 'notSaved') onClose()
                return result.status !== 'pending'
           },
           {
@@ -184,6 +199,15 @@ function LinkDialog({
                enabled: started.method === 'linkAccount',
           },
      )
+
+     // Closed / cancelled before ABA saved anything: the waiting link is dropped (never left
+     // showing as auto-renew) — unless ABA saved it in that moment
+     const dismiss = () =>
+          startAnswer(async () => {
+               const result = await cancelAutoRenewLink()
+               if (result.ok && result.status === 'active') saved()
+               else onClose()
+          })
 
      const answer = (
           outcome: 'approved' | 'declined',
@@ -202,7 +226,7 @@ function LinkDialog({
      return (
           <TokScanModal
                isOpen
-               onOpenChange={(open) => !open && onClose()}
+               onOpenChange={(open) => !open && dismiss()}
                title={started.method === 'linkCard' ? copy.cardTitle : copy.accountTitle}
                size="md"
           >
@@ -214,7 +238,7 @@ function LinkDialog({
                               holder={holder}
                               busy={answering}
                               onAnswer={answer}
-                              onCancel={onClose}
+                              onCancel={dismiss}
                          />
                     ) : (
                          <div className="space-y-4 text-center" data-testid="link-waiting">
@@ -268,7 +292,12 @@ function LinkDialog({
                                         </button>
                                    </div>
                               )}
-                              <button type="button" onClick={onClose} className={BTN_GHOST}>
+                              <button
+                                   type="button"
+                                   disabled={answering}
+                                   onClick={dismiss}
+                                   className={BTN_GHOST}
+                              >
                                    {m.pay.close}
                               </button>
                          </div>

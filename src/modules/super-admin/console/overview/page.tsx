@@ -126,7 +126,8 @@ function OrgLine({
 
 function AttentionCard({ data, m, locale }: { data: OverviewData } & Text) {
      const copy = m.overview.attention
-     const clear = data.pending.length === 0 && data.trials.length === 0
+     const clear =
+          data.pending.length === 0 && data.trials.length === 0 && data.autoRenew.length === 0
      const n = (value: number) => localizeDigits(value, locale)
      const go = (label: string) => (
           <span className="inline-flex items-center gap-0.5 font-semibold text-brand-700 group-hover:underline">
@@ -196,6 +197,34 @@ function AttentionCard({ data, m, locale }: { data: OverviewData } & Text) {
                                                        o.ended ? copy.endedOn : copy.endsOn,
                                                        { date: formatDate(o.trialEndsAt, locale) },
                                                   )}
+                                                  end={go(copy.open)}
+                                             />
+                                        ))}
+                                   </ul>
+                              </section>
+                         )}
+                         {data.autoRenew.length > 0 && (
+                              <section
+                                   aria-label={copy.autoRenew}
+                                   data-testid="attention-auto-renew"
+                              >
+                                   <h3 className="mb-1 text-xs font-semibold tracking-wide text-ink-3 uppercase">
+                                        {copy.autoRenew}
+                                   </h3>
+                                   <ul>
+                                        {data.autoRenew.map((o) => (
+                                             <OrgLine
+                                                  key={o.id}
+                                                  href={orgHref(o.id)}
+                                                  org={o}
+                                                  sub={
+                                                       o.stopped
+                                                            ? copy.autoRenewStopped
+                                                            : interpolate(copy.autoRenewTries, {
+                                                                   count: n(o.failures),
+                                                                   error: o.lastError ?? '',
+                                                              })
+                                                  }
                                                   end={go(copy.open)}
                                              />
                                         ))}

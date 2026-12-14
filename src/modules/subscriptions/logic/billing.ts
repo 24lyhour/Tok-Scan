@@ -4,9 +4,14 @@
  * - the same plan while paid → renewal, from the day the current period ends;
  * - a bigger plan, same period → upgrade at once, paying only the difference for the days left
  *   (the renewal date stays);
- * - a smaller plan, or monthly ↔ yearly → booked from the day the current period ends;
+ * - a smaller plan, or monthly ↔ yearly → booked from the day the current period ends, and NOT
+ *   charged now (decided 2026-12-14, as Stripe / app stores do): paid when it starts — by
+ *   auto-renew, or by the owner in its last RENEW_SOON_DAYS — and changed or cancelled until then;
+ * - a next period already paid (an older booked change) counts as credit: another plan for it costs
+ *   only the difference; a cheaper one is refused (no refunds online);
  * - a plan smaller than what the restaurant already uses is refused (remove outlets first…);
- * - Chain is a contract (talk to sales); nothing is switched off automatically when unpaid.
+ * - Chain is a contract (talk to sales). Unpaid after a paid period: PLAN_GRACE_DAYS of warning,
+ *   then locked until it pays; the free trial locks the moment it ends (core → planLockOf).
  * Dates are moments; months and years are counted on Phnom Penh's calendar (UTC+7, no DST).
  */
 import {
@@ -87,8 +92,34 @@ export type Quote = {
      periodEnd: Date
 }
 
-/** The price of `choice` from `current`, at `now` */
+/** The next period, already paid (a booked change paid before this rule): its plan and amount */
+export type Prepaid = { plan: SelfServePlan; period: PlanPeriod; amount: number }
+
+/**
+ * The price of `choice` from `current`, at `now`. `prepaid`: the next period is already paid —
+ * choosing for that period (anything but an upgrade now) replaces it, the paid amount as credit.
+ */
 export function quotePlan(
+     current: Subscription,
+     choice: { plan: SelfServePlan; period: PlanPeriod },
+     now: Date,
+     prepaid: Prepaid | null = null,
+): Quote {
+     const quote = baseQuote(current, choice, now)
+     if (!prepaid || (quote.kind !== 'renewal' && quote.kind !== 'scheduled')) return quote
+     return {
+          ...quote,
+          kind: 'scheduled',
+          credit: prepaid.amount,
+          amount: Math.max(0, cents(quote.listPrice - prepaid.amount)),
+     }
+}
+
+/** The next period is already paid with more than this choice costs: refused (no refunds online) */
+export const prepaidTooMuch = (quote: Pick<Quote, 'kind' | 'credit' | 'listPrice'>) =>
+     quote.kind === 'scheduled' && quote.credit - quote.listPrice > 0.005
+
+function baseQuote(
      current: Subscription,
      choice: { plan: SelfServePlan; period: PlanPeriod },
      now: Date,
@@ -241,17 +272,17 @@ export function afterPayment(current: Subscription, invoice: OpenInvoice, now: D
                          paidUntil: invoice.periodEnd,
                     },
                }
-          case 'scheduled':
+          case 'scheduled': {
+               // Paid after its start (the plan ran out meanwhile): its period starts now
+               const late = invoice.periodStart.getTime() < now.getTime()
+               const end = late ? addPeriod(now, invoice.period) : invoice.periodEnd
                return {
-                    periodStart: invoice.periodStart,
-                    periodEnd: invoice.periodEnd,
+                    periodStart: late ? now : invoice.periodStart,
+                    periodEnd: end,
                     switchNow: invoice.periodStart.getTime() <= now.getTime(),
-                    next: {
-                         plan: invoice.plan,
-                         period: invoice.period,
-                         paidUntil: invoice.periodEnd,
-                    },
+                    next: { plan: invoice.plan, period: invoice.period, paidUntil: end },
                }
+          }
      }
 }
 
@@ -327,51 +358,175 @@ export const canAutoRenew = (invoice: {
      invoice.period === 'month' && Math.abs(invoice.amount - priceOf(invoice.plan, 'month')) < 0.005
 
 /**
- * Can auto-renew be set up WITHOUT paying now (ABA Link card / Link account)? A self-serve plan,
- * paid monthly and still running: the saved card is then charged its monthly price before the
- * period ends. The plan the card is linked for, and that price — or null.
+ * Can auto-renew be set up WITHOUT paying now (ABA Link card / Link account)? A paid plan still
+ * running whose next period is a self-serve monthly plan — this one again, or the booked change
+ * (`next`): the saved card is then charged its monthly price before the period ends. The plan the
+ * card is linked for, and that price — or null.
  */
 export function linkableAutoRenew(
      current: Subscription,
      now: Date,
+     next: NextPlan | null = null,
 ): { plan: SelfServePlan; amount: number } | null {
-     const plan = (SELF_SERVE_PLANS as readonly string[]).includes(current.plan)
-          ? (current.plan as SelfServePlan)
-          : null
-     if (!plan || current.period !== 'month' || !isPaidActive(current, now)) return null
-     return { plan, amount: priceOf(plan, 'month') }
+     if (!isPaidActive(current, now)) return null
+     const target = renewalTarget(current, next)
+     if (!target || target.period !== 'month') return null
+     return { plan: target.plan, amount: target.amount }
 }
 
-/** A link not finished in this time is given up (ABA's link QR lasts 10 minutes) */
-export const AUTO_RENEW_LINK_MINUTES = 15
+/** The plan of the next period, when one is booked (paid or not) */
+export type NextPlan = { plan: SelfServePlan; period: PlanPeriod }
 
-/** A card / ABA account link still waiting for ABA's token long after it began: abandoned */
+/** What the next period costs at list price: the booked change, else this plan again (or null) */
+export type ChargeTarget = NextPlan & { amount: number }
+
+export function renewalTarget(current: Subscription, next: NextPlan | null): ChargeTarget | null {
+     const target =
+          next ??
+          ((SELF_SERVE_PLANS as readonly string[]).includes(current.plan) && current.period
+               ? { plan: current.plan as SelfServePlan, period: current.period }
+               : null)
+     return target ? { ...target, amount: priceOf(target.plan, target.period) } : null
+}
+
+/**
+ * Can the saved card pay `target`? Auto-renew is monthly. A card / ABA account LINKED without
+ * paying (ABA's flexible amount, MITU_FLEX) follows the plan; one saved with a payment (ABA's fixed
+ * monthly amount, MITR_FIX) pays only its own plan at its own price.
+ * 'fixed': saved with a payment for another plan / price · 'yearly' · 'none': no self-serve plan.
+ */
+export function autoRenewCovers(
+     saved: { method: string; plan: SelfServePlan; amount: number },
+     target: ChargeTarget | null,
+): 'ok' | 'fixed' | 'yearly' | 'none' {
+     if (!target) return 'none'
+     if (target.period !== 'month') return 'yearly'
+     if (
+          saved.method === 'subscription' &&
+          (saved.plan !== target.plan || Math.abs(saved.amount - target.amount) >= 0.005)
+     )
+          return 'fixed'
+     return 'ok'
+}
+
+/**
+ * A booked change not paid yet (`scheduled`, no credit): paid when it starts, so it is asked for
+ * only in its last RENEW_SOON_DAYS. Any other unpaid invoice is to pay now.
+ */
+export const isBookedChange = (invoice: { kind: PlanInvoiceKind; credit?: number | null }) =>
+     invoice.kind === 'scheduled' && !(invoice.credit && invoice.credit > 0)
+
+export const dueToPay = (
+     invoice: { kind: PlanInvoiceKind; credit?: number | null; periodStart: Date },
+     now: Date,
+) =>
+     !isBookedChange(invoice) ||
+     invoice.periodStart.getTime() - now.getTime() <= RENEW_SOON_DAYS * DAY
+
+/**
+ * How long a link may wait for ABA's token before tok-scan stops waiting (decided 2026-12-14):
+ * ABA's card page takes a minute or two with the 3-D Secure code; ABA's link QR lasts 10 minutes.
+ * ABA can also refuse at once on its own page (e.g. "Service is not enable", code 32) and never
+ * call back — the owner then sees "not saved" instead of waiting forever.
+ */
+export const AUTO_RENEW_LINK_MINUTES = { linkCard: 5, linkAccount: 11 } as const
+
+/** A card / ABA account link still waiting for ABA's token after its time: given up */
 export const abandonedLink = (
      row: { status: string; method: string; updatedAt: string },
      now: Date,
 ) =>
      row.status === 'pending' &&
-     row.method !== 'subscription' &&
-     now.getTime() - new Date(row.updatedAt).getTime() > AUTO_RENEW_LINK_MINUTES * 60_000
+     (row.method === 'linkCard' || row.method === 'linkAccount') &&
+     now.getTime() - new Date(row.updatedAt).getTime() >
+          AUTO_RENEW_LINK_MINUTES[row.method] * 60_000
 
 /**
- * What the daily job does with a restaurant's auto-renew: `charge` the saved card now, `wait`, or
- * `stop` it — the plan, the period or the price changed since the card was saved (ABA's amount is
- * fixed: the owner saves the card again with the new plan).
+ * What the daily job does with a restaurant's auto-renew: `charge` the saved card now for `target`
+ * (the next period: the booked change, else this plan again), `wait`, or `stop` it — the card
+ * can't pay the next period (autoRenewCovers: a yearly plan, or a card saved with a payment for
+ * another plan / price: the owner links it again for the new plan).
  */
 export function autoRenewStep(
      current: Subscription,
-     saved: { plan: SelfServePlan; amount: number; lastTriedAt: Date | null },
+     target: ChargeTarget | null,
+     saved: { method: string; plan: SelfServePlan; amount: number; lastTriedAt: Date | null },
      now: Date,
 ): 'charge' | 'wait' | 'stop' {
-     if (current.plan !== saved.plan || current.period !== 'month') return 'stop'
-     if (Math.abs(priceOf(saved.plan, 'month') - saved.amount) >= 0.005) return 'stop'
+     if (autoRenewCovers(saved, target) !== 'ok') return 'stop'
      if (!current.paidUntil) return 'wait'
      if (current.paidUntil.getTime() - now.getTime() > AUTO_RENEW_LEAD_DAYS * DAY) return 'wait'
      if (saved.lastTriedAt && now.getTime() - saved.lastTriedAt.getTime() < AUTO_RENEW_RETRY_MS)
           return 'wait'
      return 'charge'
 }
+
+/** "Charged soon" email: sent this many days before the paid period ends (the first try is 3 days before) */
+export const AUTO_RENEW_REMIND_DAYS = 7
+/** "Card expires" warning (email and Plan & billing): a saved card or account expiring within this many days */
+export const CARD_EXPIRY_WARN_DAYS = 30
+/** ABA: an ABA account token expires 90 days after it was linked, renewed or last charged */
+const ABA_ACCOUNT_TOKEN_DAYS = 90
+
+const dateOf = (value: string | null | undefined) => (value ? new Date(value) : null)
+
+/** What the reminders read of an auto-renew (plan-autopay) */
+export type ReminderRow = {
+     status: string
+     cardType?: string | null
+     expiresAt?: string | null
+     lastChargedAt?: string | null
+     remindedFor?: string | null
+     expiryWarnedFor?: string | null
+}
+
+/**
+ * When the saved card / ABA account stops working, or null when ABA didn't say. An ABA account's
+ * date moves on with each charge (90 days after the last one), so the saved date alone would warn
+ * too early for an account that is charged every month.
+ */
+export function tokenExpiry(row: ReminderRow): Date | null {
+     const saved = dateOf(row.expiresAt)
+     if (row.cardType !== 'ABA ACCOUNT' || !row.lastChargedAt) return saved
+     const fromCharge = new Date(
+          new Date(row.lastChargedAt).getTime() + ABA_ACCOUNT_TOKEN_DAYS * DAY,
+     )
+     return saved && saved > fromCharge ? saved : fromCharge
+}
+
+/** The token's expiry when it is within CARD_EXPIRY_WARN_DAYS (or already past), else null */
+export function expiresSoon(row: ReminderRow, now: Date): Date | null {
+     const at = tokenExpiry(row)
+     return at && at.getTime() - now.getTime() <= CARD_EXPIRY_WARN_DAYS * DAY ? at : null
+}
+
+/**
+ * Which reminder emails an auto-renew needs today (the daily job), each once: "charged soon" once
+ * per paid period (within AUTO_RENEW_REMIND_DAYS of its end), "card expires" once per expiry date.
+ * Only while auto-renew is on.
+ */
+export function remindersDue(
+     row: ReminderRow,
+     paidUntil: Date | null,
+     now: Date,
+): { upcoming: Date | null; expiring: Date | null } {
+     if (row.status !== 'active') return { upcoming: null, expiring: null }
+     const left = paidUntil ? paidUntil.getTime() - now.getTime() : -1
+     const upcoming =
+          paidUntil &&
+          left > 0 &&
+          left <= AUTO_RENEW_REMIND_DAYS * DAY &&
+          !sameMoment(dateOf(row.remindedFor), paidUntil)
+               ? paidUntil
+               : null
+     const soon = expiresSoon(row, now)
+     const expiring = soon && !sameMoment(dateOf(row.expiryWarnedFor), soon) ? soon : null
+     return { upcoming, expiring }
+}
+
+/** "Visa •••• 4242", or null before ABA says */
+export const cardLabel = (row: { cardType?: string | null; last4?: string | null }) =>
+     row.last4 ? `${row.cardType ?? ''} •••• ${row.last4}`.trim() : null
 
 /** Whole days from `now` until `date` (0 when it has passed) */
 export const daysUntil = (date: Date, now: Date) =>

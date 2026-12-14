@@ -22,6 +22,7 @@ import { cn } from '@/shared/lib/utils'
 import type { PlanInvoiceKind, SelfServePlan } from '../../collections/plan-invoices/constants'
 import { priceOf } from '../../logic/billing'
 import { choosePlan } from '../actions'
+import { useCancelChange } from './cancel-change'
 import { BTN_GHOST, BTN_PAY, BTN_PRIMARY } from './ui'
 
 /** One plan × period, as the server priced it (dates as ISO text) */
@@ -37,6 +38,16 @@ export type PlanChoiceView = {
           periodEnd: string
      }
      over: { resource: LimitedResource; used: number; limit: number }[]
+     /** The next period is already paid with more than this costs (no refunds online) */
+     refused: 'prepaidMore' | null
+}
+
+/** The next period when a change is booked: paid already, or paid when it starts */
+export type NextPlanView = {
+     invoiceId: number
+     plan: SelfServePlan
+     period: PlanPeriod
+     paid: boolean
 }
 
 /** The landing page's pricing texts this picker reuses (one copy of every plan text) */
@@ -69,7 +80,10 @@ const DAY = 24 * 60 * 60 * 1000
  * The plan cards (guide p.26) with Monthly / Yearly: each card's button says what choosing it does
  * (Choose, Upgrade, Switch, Renew, or Current plan); a plan smaller than what the restaurant uses
  * is greyed out. Choosing opens a confirmation with the price and when it starts, then creates
- * the invoice (the page then shows it, ready to pay). Chain: talk to sales.
+ * the invoice (to pay now), or books the change (Switch: paid when it starts). Nothing is locked
+ * while a change is booked (decided 2026-12-14, as Stripe / app stores do): its card says "Next
+ * plan", another plan replaces it, and the current one says "Keep <plan>" (cancels the change —
+ * or, the next period already paid, replaces it for the difference). Chain: talk to sales.
  */
 export function PlanPicker({
      choices,
@@ -77,25 +91,34 @@ export function PlanPicker({
      pricing,
      details,
      locale,
-     locked,
+     next,
 }: {
      choices: PlanChoiceView[]
      current: { plan: PlanTier; period: PlanPeriod | null; active: boolean; renewDue: boolean }
      pricing: PricingTexts
      details: Record<SelfServePlan, PlanDetails>
      locale: Locale
-     /** A paid change is booked: nothing can be chosen until it starts */
-     locked: boolean
+     /** A change booked for the next period (paid or not), else null */
+     next: NextPlanView | null
 }) {
      const { m } = useTranslations('subscriptions')
      const [period, setPeriod] = useState<PlanPeriod>(current.period ?? 'month')
      const [picked, setPicked] = useState<PlanChoiceView | null>(null)
      const money = (n: number) => formatMoney(n, 'USD', { cents: !Number.isInteger(n) })
+     const currentName =
+          current.plan === 'trial'
+               ? m.current.trial
+               : pricing.names[current.plan as keyof PricingTexts['names']]
+     const { cancel, pending: cancelling } = useCancelChange(currentName)
 
      const isCurrent = (c: PlanChoiceView) =>
           current.active && c.plan === current.plan && c.period === current.period
+     const isNext = (c: PlanChoiceView) =>
+          next !== null && c.plan === next.plan && c.period === next.period
 
      const buttonLabel = (c: PlanChoiceView) => {
+          if (isNext(c)) return m.plans.booked
+          if (isCurrent(c) && next) return interpolate(m.plans.keep, { plan: currentName })
           if (isCurrent(c)) return current.renewDue ? m.plans.renew : m.plans.current
           return {
                new: m.plans.choose,
@@ -153,13 +176,28 @@ export function PlanPicker({
                          .filter((c) => c.period === period)
                          .map((c) => {
                               const mine = isCurrent(c)
+                              const booked = isNext(c)
                               const tooBig = c.over.length > 0
-                              const disabled = locked || tooBig || (mine && !current.renewDue)
+                              const disabled =
+                                   tooBig ||
+                                   c.refused !== null ||
+                                   booked ||
+                                   cancelling ||
+                                   (mine && !current.renewDue && !next)
+                              // "Keep <plan>" with a change booked but not paid: cancels it
+                              const choose = () =>
+                                   mine && next && !next.paid
+                                        ? cancel(next.invoiceId)
+                                        : setPicked(c)
                               // Growth: brand green "Most popular" · Premium: gold (as on the landing page)
                               const highlight = PLAN_HIGHLIGHT[c.plan]
                               const gold = highlight === 'premium'
                               const accented = gold || highlight === 'primary' || mine
-                              const badge = mine ? m.plans.current : pricing.plans[c.plan].badge
+                              const badge = mine
+                                   ? m.plans.current
+                                   : booked
+                                     ? m.plans.next
+                                     : pricing.plans[c.plan].badge
                               return (
                                    <li
                                         key={c.plan}
@@ -221,14 +259,19 @@ export function PlanPicker({
                                                   {m.plans.tooBig}
                                              </p>
                                         )}
+                                        {!tooBig && c.refused === 'prepaidMore' && (
+                                             <p className="mt-3 text-xs text-ink-3">
+                                                  {m.plans.prepaidMore}
+                                             </p>
+                                        )}
                                         <button
                                              type="button"
                                              disabled={disabled}
-                                             onClick={() => setPicked(c)}
+                                             onClick={choose}
                                              aria-label={`${buttonLabel(c)} · ${pricing.names[c.plan]}`}
                                              className={cn(
                                                   'mt-4',
-                                                  mine || c.quote.kind === 'scheduled'
+                                                  mine || booked || c.quote.kind === 'scheduled'
                                                        ? BTN_GHOST
                                                        : gold
                                                          ? cn(BTN_PAY, 'h-10')
@@ -279,11 +322,7 @@ export function PlanPicker({
                          name={pricing.names[picked.plan]}
                          periodName={picked.period === 'year' ? pricing.yearly : pricing.monthly}
                          details={details[picked.plan]}
-                         currentName={
-                              current.plan === 'trial'
-                                   ? m.current.trial
-                                   : pricing.names[current.plan as keyof PricingTexts['names']]
-                         }
+                         currentName={currentName}
                          locale={locale}
                          money={money}
                          onClose={() => setPicked(null)}
@@ -359,7 +398,10 @@ function ConfirmPlan({
           1,
           Math.ceil((new Date(q.periodEnd).getTime() - new Date(q.periodStart).getTime()) / DAY),
      )
-     const explain = interpolate(copy[q.kind], {
+     // A booked change: nothing to pay today · replacing a next period already paid: the difference
+     const booking = q.kind === 'scheduled' && q.credit === 0
+     const replacing = q.kind === 'scheduled' && q.credit > 0
+     const explain = interpolate(replacing ? copy.scheduledCredit : copy[q.kind], {
           plan: name,
           per,
           start: date(q.periodStart),
@@ -373,6 +415,13 @@ function ConfirmPlan({
                if (result.ok) {
                     onClose()
                     router.refresh()
+                    if (result.booked)
+                         toast.success(
+                              interpolate(copy.bookedToast, {
+                                   plan: name,
+                                   date: date(q.periodStart),
+                              }),
+                         )
                     // The invoice appears on top, ready to pay
                     window.scrollTo({ top: 0, behavior: 'smooth' })
                     return
@@ -425,7 +474,9 @@ function ConfirmPlan({
                                              {q.credit > 0 && (
                                                   <div className="flex justify-between gap-3">
                                                        <dt className="text-ink-2">
-                                                            {copy.credit} ({currentName})
+                                                            {replacing
+                                                                 ? copy.prepaid
+                                                                 : `${copy.credit} (${currentName})`}
                                                        </dt>
                                                        <dd className="tabular text-success">
                                                             −{money(q.credit)}
@@ -433,7 +484,13 @@ function ConfirmPlan({
                                                   </div>
                                              )}
                                              <div className="flex justify-between gap-3 border-t border-line pt-2 font-semibold">
-                                                  <dt className="text-ink">{copy.total}</dt>
+                                                  <dt className="text-ink">
+                                                       {booking
+                                                            ? interpolate(copy.dueOn, {
+                                                                   date: date(q.periodStart),
+                                                              })
+                                                            : copy.total}
+                                                  </dt>
                                                   <dd
                                                        className="tabular text-ink"
                                                        data-testid="plan-total"
@@ -460,7 +517,11 @@ function ConfirmPlan({
                                         disabled={pending}
                                         className={BTN_PRIMARY}
                                    >
-                                        {pending ? copy.creating : copy.create}
+                                        {pending
+                                             ? copy.creating
+                                             : booking
+                                               ? copy.book
+                                               : copy.create}
                                    </button>
                               )}
                          </ModalFooter>

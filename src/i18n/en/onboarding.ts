@@ -145,16 +145,20 @@ export const onboarding = {
                outlet: 'Add first outlet',
                tables: 'Tables & QR codes',
                menu: 'Add menu items',
+               stock: 'Set up stock',
                payments: 'Connect KHQR / ABA PayWay',
                staff: 'Invite staff',
           },
           actions: {
                importCsv: 'Import CSV',
                addMenu: 'Add menu',
+               addStock: 'Add stock',
                connect: 'Connect',
                invite: 'Invite',
           },
           editSetup: 'Edit setup',
+          /** Next to the progress once every step is done */
+          allDone: 'All set',
           approvalNote:
                'Build everything and take cash orders during the free trial. Choose and pay for a plan (ABA KHQR) and your restaurant is active at once — no waiting for our team.',
      },

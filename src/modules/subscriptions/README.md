@@ -18,6 +18,9 @@ and tok-scan marks it paid in the console.
 | `server/tokscan-aba.ts`      | tok-scan's ABA account (console → Payment gateways; fake with `ABA_FAKE=1` in dev)      |
 | `server/callback.ts`         | ABA's callback → `/payway/plan-callback` (payments, and saved cards)                    |
 | `server/cron.ts`             | daily job → `/cron/subscriptions`: booked plans switch, stale invoices void, auto-renew |
+| `server/reminders.ts`        | owner emails while auto-renew is on: "renews on …" (7 days before) · "card expires"     |
+| `server/staff-alert.ts`      | the daily job's email to tok-scan staff: held, stopped, errors, ABA off, job failed     |
+| `receipt/`                   | `/plan-receipt/{number}`: a paid invoice's receipt, A4, Print / Save as PDF             |
 | `billing/`                   | the `/settings/billing` page (owner / admin in their own browser), actions, components  |
 | `console/`                   | the console's Plan & billing block (org panel): Mark paid (with reference) · Cancel     |
 
@@ -28,9 +31,25 @@ and tok-scan marks it paid in the console.
 - **Renewal** (same plan and period): continues from `paidUntil`.
 - **Upgrade** (same period, dearer plan): starts when paid. The amount is the new price for the
   days left, minus what is already paid for them. `paidUntil` stays the same.
-- **Anything else** (a cheaper plan, another period): it is booked for when the current period
-  ends. It can be paid now, and the daily job (or the next visit to the page) switches it on its
-  day.
+- **Anything else** (a cheaper plan, another period) is **booked, not charged** (decided
+  2026-12-14, as Stripe and the app stores do). It starts when the current period ends and is paid
+  then: by auto-renew 3 days before, or by the owner, who is asked to pay only in its last 14 days.
+  Until it starts nothing is locked. Choosing another plan replaces it, and "Keep <plan>" or
+  "Cancel change" drops it. The daily job (or the next visit to the page) switches it on its day.
+- **A next period already paid** (a change booked and paid earlier) counts as **credit**. Another
+  plan for that period costs only the difference, and the old payment is then used up (marked
+  applied without switching). A cheaper plan is refused, because there are no refunds online.
+- **Auto-renew follows the next plan** when the card or ABA account was *linked* (ABA's flexible
+  amount, MITU_FLEX), and renews the new plan afterwards. A card saved with a payment (ABA's fixed
+  amount, MITR_FIX) pays only its own plan. If a change is booked, the page warns, and at charge time
+  auto-renew stops (`planChanged`) and the owner pays it.
+- **Grace, then locked** (decided 2026-12-14, `core → planLockOf` / `planLockNow`). When a paid
+  period ends, every app page shows a red bar for `PLAN_GRACE_DAYS` (2 days). The free trial has no
+  grace: it locks the moment it ends, after a week of warnings on the dashboard. A next period
+  already paid (a booked change the daily job hasn't switched yet) counts as paid. Once locked,
+  every app page shows the lock screen except Plan & billing (to pay) and My shift (to close the
+  till), and guests' QR ordering says the restaurant is unavailable. Nothing is deleted, and
+  paying unlocks everything at once. Chain is never locked automatically.
 - **Paid = active.** Paying activates a restaurant on the trial or waiting for approval, with no
   approval by tok-scan. A suspended or closed restaurant stays that way.
 - **Limits:** a plan too small for the outlets / tables / active staff in use is refused.
@@ -61,10 +80,47 @@ and tok-scan marks it paid in the console.
        computer, or ABA Mobile on a phone. The token is active as soon as ABA sends it. If the
        callback never comes, the page asks ABA through Get token details (by the link's
        `request_id`). Linked tokens are charged as `MITU_FLEX`.
+     - **Stops waiting (decided 2026-12-14):** ABA can refuse on its own page and never call
+       back, e.g. "Service is not enable" (code 32) when COF isn't switched on. So a link still
+       without a token after **5 minutes (card)** or **11 minutes (ABA account, its QR lasts 10)**
+       shows **"not saved"**, with Set up auto-renew offered again (`abandonedLink` in
+       `logic/billing.ts`, asked by the page's 4-second check too). A token that comes later
+       still turns auto-renew on.
+     - **The callback's token is never trusted (audit 2026-12-14):** `/payway/plan-callback` is
+       public and ABA doesn't sign it. For a link it only makes tok-scan ask ABA (Get token details,
+       signed); the body's token is ignored. A token saved with a first payment (ABA has no lookup
+       for it) is taken only when the callback names that payment's `tran_id`
+       (`acceptCallbackToken` in `server/autopay-store.ts`). Confirm on ABA's sandbox that this
+       callback carries `tran_id`.
+     - **Never charged twice (audit 2026-12-14):** when yesterday's renewal is still waiting, the
+       daily job charges it again only once ABA says the old payment failed, or has closed it.
+       Otherwise it waits and counts a decline, so the owner is told after 3
+       (`renewalInvoice` in `server/autopay.ts`).
+     - **Reminders (decided 2026-12-14):** while auto-renew is on, the daily job emails the owner
+       once per period **7 days before it ends** ("your plan renews on …", before the first try 3
+       days before), and once per expiry date when the saved card or ABA account **expires within
+       30 days**. Both due on the same day: one email. Owners have no saved language, so emails use
+       the restaurant's main language (its guest-menu language), else English. An ABA account's
+       expiry counts from its last charge (ABA: 90 days), so a monthly charge never warns. Plan &
+       billing shows the same "expires on …" note on the auto-renew card.
+     - **Staff alert (decided 2026-12-14):** what the daily job can't do by itself (a renewal held,
+       auto-renew stopped after declines, a charge error, ABA switched off while auto-renews wait, a
+       reminder that can't be sent, the job failing) is emailed once per run to every tok-scan staff
+       account (`admins`), in English, and logged. Console → Overview → Needs attention lists
+       auto-renews with declined tries, or stopped in the last 14 days.
+     - **Sandbox test:** [docs/aba-cof-sandbox-checklist.md](../../../docs/aba-cof-sandbox-checklist.md).
      - **Before going live:** ABA must enable COF on tok-scan's merchant profile, with
        `https://<domain>/payway/plan-callback` as its COF callback. ABA's pages disagree on the hash
        orders and on how the callback is signed, so confirm them on ABA's sandbox
        (`payment-methods/logic/aba-cof.ts`).
+- **Receipts (decided 2026-12-14):** each paid invoice has a receipt (Billing history → the
+  receipt icon): A4, the restaurant and owner's email, plan, period and dates, an upgrade's credit,
+  total, how and when it was paid. **Print / Save as PDF** uses the browser's print dialog. It keeps
+  Khmer and Chinese exactly as on screen, which PDF libraries don't (they break Khmer).
+  **Share** gives a private link (`?k=`, an HMAC of the invoice signed with `PAYLOAD_SECRET`,
+  `logic/receipt-key.ts`): anyone who has it sees that one receipt, read-only, without logging in
+  (for an accountant). On a phone it opens the share sheet; on a computer it copies the link. A wrong
+  key looks the same as an unknown number. Changing `PAYLOAD_SECRET` ends every shared link.
 - **Chain** is arranged with sales and set by tok-scan staff (Edit organization → Plan).
 
 Entry points: `index.ts` (pages, callback, cron, console block) · `rules.ts` (browser-safe) ·

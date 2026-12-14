@@ -30,6 +30,7 @@ import {
      activatesOnPayment,
      afterPayment,
      canAutoRenew,
+     isBookedChange,
      isStale,
      nextInvoiceSequence,
      type OpenInvoice,
@@ -71,6 +72,37 @@ export const openInvoiceOf = (invoice: PlanInvoice): OpenInvoice => ({
      periodStart: new Date(invoice.periodStart),
      periodEnd: new Date(invoice.periodEnd),
 })
+
+/**
+ * The restaurant's next period, when one is booked: already paid (`paid`, waiting for its start),
+ * else a booked change not paid yet (paid when it starts — logic/billing.ts → isBookedChange).
+ * Null: the next period is this plan again.
+ */
+export async function nextPeriodOf(
+     payload: Payload,
+     organizationId: number,
+): Promise<{ invoice: PlanInvoice; paid: boolean } | null> {
+     const { docs } = await payload.find({
+          collection: 'plan-invoices',
+          where: {
+               tenant: { equals: organizationId },
+               or: [
+                    { and: [{ status: { equals: 'paid' } }, { applied: { equals: false } }] },
+                    { and: [{ status: { equals: 'unpaid' } }, { kind: { equals: 'scheduled' } }] },
+               ],
+          },
+          sort: '-createdAt',
+          pagination: false,
+          depth: 0,
+          overrideAccess: true,
+     })
+     const paid = docs
+          .filter((i) => i.status === 'paid')
+          .sort((a, b) => a.periodStart.localeCompare(b.periodStart))[0]
+     if (paid) return { invoice: paid, paid: true }
+     const booked = docs.find((i) => i.status === 'unpaid' && isBookedChange(i))
+     return booked ? { invoice: booked, paid: false } : null
+}
 
 const findOrg = (payload: Payload, id: number) =>
      payload.findByID({ collection: 'organizations', id, depth: 0, overrideAccess: true })
@@ -231,6 +263,22 @@ export async function recordPlanPayment(
           overrideAccess: true,
      })
      const organizationId = relationId(invoice.tenant)!
+     // It replaces a next period already paid (that payment was its credit): the old one is used
+     // up — marked applied WITHOUT switching, so it never starts on top of this one
+     if (invoice.kind === 'scheduled' && (invoice.credit ?? 0) > 0) {
+          await payload.update({
+               collection: 'plan-invoices',
+               where: {
+                    tenant: { equals: organizationId },
+                    status: { equals: 'paid' },
+                    applied: { equals: false },
+                    id: { not_equals: invoice.id },
+               },
+               data: { applied: true },
+               depth: 0,
+               overrideAccess: true,
+          })
+     }
      // Its first payment is in: a card saved with it (ABA's token already came) renews from now on
      if (invoice.tranId) {
           await db(payload).execute(sql`

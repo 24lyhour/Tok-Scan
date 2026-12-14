@@ -25,6 +25,7 @@ import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/shared/c
 import { Note } from '@/shared/components/ui/note'
 import { StatCard, StatNote, TrendNote } from '@/shared/components/ui/stat-card'
 import { interpolate, localizeDigits } from '@/shared/i18n/format'
+import { cn } from '@/shared/lib/utils'
 
 import { APP_ROUTES } from '@/shared/config/app-routes'
 
@@ -34,8 +35,8 @@ import { DashboardTabs } from './dashboard-tabs'
 type KpiId = 'revenue' | 'orders' | 'pending' | 'completed' | 'customers' | 'avgTicket'
 
 /**
- * Dashboard → Overview (guide p.8): the "Get <restaurant> live" checklist until setup is finished
- * (p.22), the plan notice when the plan needs the owner (subscriptions), today's numbers (from the reports module), best sellers, and the outlet's tables live.
+ * Dashboard → Overview (guide p.8): the "Get <restaurant> live" checklist of the chosen outlet
+ * (p.22; kept once finished, decided 2026-12-14), the plan notice when the plan needs the owner (subscriptions), today's numbers (from the reports module), best sellers, and the outlet's tables live.
  * Re-read every 30 s. The app layout (AppShell) adds the sidebar and top bar. Built from shared
  * pieces: ChecklistCard · StatCard · Card · TableStatusGrid · Note.
  */
@@ -47,7 +48,9 @@ export async function DashboardPage() {
      const common = (await getTranslations('common', locale)).m
      const copy = m.dashboard
      const n = (value: number) => localizeDigits(value, locale)
-     const setupDone = ctx.rows.every((r) => r.done)
+     // The owner always sees the outlet's checklist ("All set" once done); staff devices have none
+     const showChecklist = ctx.rows.length > 0
+     const onTrial = ctx.plan.tier === 'trial'
 
      const { sales, tableStatus } = await loadDashboard(
           ctx.payload,
@@ -145,8 +148,13 @@ export async function DashboardPage() {
                {!ctx.staffMode && MANAGER_ROLES.includes(ctx.role) && (
                     <PlanNotice payload={ctx.payload} organization={ctx.organization} />
                )}
-               {!setupDone && (
-                    <section className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
+               {showChecklist && (
+                    <section
+                         className={cn(
+                              'grid gap-4',
+                              onTrial && 'lg:grid-cols-[minmax(0,1fr)_18rem]',
+                         )}
+                    >
                          <ChecklistCard
                               rows={ctx.rows}
                               title={interpolate(onboarding.goLive.title, {
@@ -156,7 +164,10 @@ export async function DashboardPage() {
                               locale={locale}
                               soonLabel={common.states.soon}
                          />
-                         <Note className="h-fit">{onboarding.goLive.approvalNote}</Note>
+                         {/* "…during the free trial. Choose and pay for a plan…": trial only */}
+                         {onTrial && (
+                              <Note className="h-fit">{onboarding.goLive.approvalNote}</Note>
+                         )}
                     </section>
                )}
 

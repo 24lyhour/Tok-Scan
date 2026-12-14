@@ -1,4 +1,6 @@
+import { FileText } from 'lucide-react'
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { redirect } from 'next/navigation'
 
 import { TranslationsProvider } from '@/i18n/provider'
@@ -21,8 +23,9 @@ import { formatDate, formatMoney, interpolate, localizeDigits, plural } from '@/
 import { cn } from '@/shared/lib/utils'
 
 import { SELF_SERVE_PLANS, type SelfServePlan } from '../collections/plan-invoices/constants'
-import { isPaidActive, priceOf } from '../logic/billing'
+import { cardLabel, isPaidActive, priceOf } from '../logic/billing'
 import { AutoRenew } from './components/auto-renew'
+import { CancelChange } from './components/cancel-change'
 import { CardSuccess } from './components/card-success'
 import { SetUpAutoRenew } from './components/set-up-auto-renew'
 import { OpenInvoice } from './components/open-invoice'
@@ -37,10 +40,14 @@ export async function billingMetadata(): Promise<Metadata> {
 
 const PLAN_IDS: PlanId[] = ['starter', 'growth', 'premium', 'chain']
 
+/** Spaces that never break a line ("Jan 24, 2027" stays whole) */
+const keepTogether = (text: string) => text.replace(/ /g, '\u00a0')
+
 /**
  * /settings/billing — Plan & billing (guide p.26): how the plan stands (green bar), the invoice
- * waiting for payment, the current plan, usage against its limits, billing history, and the plans
- * (monthly / yearly) to choose, upgrade, switch or renew. Paid with tok-scan's own ABA account, or
+ * to pay now, the current plan (with a booked change and "Cancel change"), usage against its
+ * limits, billing history, and the plans (monthly / yearly) to choose, upgrade, switch or renew —
+ * never locked while a change is booked. Paid with tok-scan's own ABA account, or
  * by transfer that tok-scan marks paid. Owner / admins in their own browser only.
  */
 export async function BillingPage() {
@@ -132,17 +139,35 @@ export async function BillingPage() {
           }),
      ) as Record<SelfServePlan, PlanDetails>
 
+     const autoRenewOn = data.autopay?.status === 'active'
+     const until = current.paidUntil ? date(current.paidUntil) : ''
+     const { next } = data
+     const periodName = (period: 'month' | 'year') =>
+          period === 'year' ? landing.yearly : landing.monthly
+     // A change booked: say what comes next (paid already, or paid when it starts), never "renews"
+     const bookedText = next
+          ? interpolate(next.paid ? m.banner.bookedNext : m.banner.bookedChange, {
+                 plan: planName,
+                 date: until,
+                 next: PLAN_NAMES[next.plan],
+                 period: m.receipt.periods[next.period],
+            })
+          : null
      const bannerText = {
           trial: data.trialEndsAt ? interpolate(m.banner.trial, { days }) : m.banner.trialNoEnd,
           trialEnded: m.banner.trialEnded,
-          active: interpolate(m.banner.active, {
-               plan: planName,
-               date: current.paidUntil ? date(current.paidUntil) : '',
-          }),
-          renewSoon: interpolate(m.banner.renewSoon, {
-               plan: planName,
-               date: current.paidUntil ? date(current.paidUntil) : '',
-          }),
+          active:
+               bookedText ??
+               interpolate(autoRenewOn ? m.banner.activeAuto : m.banner.active, {
+                    plan: planName,
+                    date: until,
+               }),
+          renewSoon:
+               bookedText ??
+               interpolate(m.banner.renewSoon, {
+                    plan: planName,
+                    date: current.paidUntil ? date(current.paidUntil) : '',
+               }),
           overdue: interpolate(m.banner.overdue, {
                plan: planName,
                date: current.paidUntil ? date(current.paidUntil) : '',
@@ -150,9 +175,8 @@ export async function BillingPage() {
           contract: interpolate(m.banner.contract, { plan: planName }),
      }[state]
      const renewDue = state === 'renewSoon' || state === 'overdue'
-     const autoRenewOn = data.autopay?.status === 'active'
      const bannerAction =
-          data.open || data.booked || (autoRenewOn && state === 'renewSoon')
+          data.open || next || (autoRenewOn && state === 'renewSoon')
                ? null
                : state === 'trial' || state === 'trialEnded'
                  ? m.banner.choose
@@ -211,15 +235,35 @@ export async function BillingPage() {
                          <AutoRenew
                               status={data.autopay.status}
                               method={data.autopay.method}
-                              card={
-                                   data.autopay.last4
-                                        ? `${data.autopay.cardType ?? ''} •••• ${data.autopay.last4}`.trim()
-                                        : null
-                              }
-                              amount={formatMoney(data.autopay.amount, 'USD', { cents: true })}
-                              plan={PLAN_NAMES[data.autopay.plan]}
-                              until={current.paidUntil ? date(current.paidUntil) : null}
+                              card={cardLabel(data.autopay)}
+                              // What the next charge pays: the booked plan when the card can
+                              amount={formatMoney(data.autopay.charges.amount, 'USD', {
+                                   cents: true,
+                              })}
+                              plan={PLAN_NAMES[data.autopay.charges.plan]}
+                              until={data.autopay.renewsOn ? date(data.autopay.renewsOn) : null}
                               lastError={data.autopay.lastError}
+                              expiresOn={
+                                   data.autopay.expiresOn ? date(data.autopay.expiresOn) : null
+                              }
+                              warning={
+                                   next && data.autopay.cantPay === 'fixed'
+                                        ? interpolate(m.autoRenew.cantFollow, {
+                                               card:
+                                                    cardLabel(data.autopay) ??
+                                                    m.autoRenew.savedCard,
+                                               plan: PLAN_NAMES[data.autopay.plan],
+                                               amount: formatMoney(data.autopay.amount, 'USD', {
+                                                    cents: true,
+                                               }),
+                                               next: PLAN_NAMES[next.plan],
+                                          })
+                                        : next && data.autopay.cantPay === 'yearly'
+                                          ? interpolate(m.autoRenew.yearlyNext, {
+                                                 next: PLAN_NAMES[next.plan],
+                                            })
+                                          : null
+                              }
                          />
                     )}
 
@@ -281,17 +325,32 @@ export async function BillingPage() {
                                                  })
                                                : m.current.contract}
                                    </p>
-                                   {data.booked && (
-                                        <p className="rounded-xl bg-brand-50 px-3 py-2 text-xs text-ink">
-                                             {interpolate(m.current.booked, {
-                                                  plan: PLAN_NAMES[data.booked.plan],
-                                                  period:
-                                                       data.booked.period === 'year'
-                                                            ? landing.yearly
-                                                            : landing.monthly,
-                                                  date: date(data.booked.periodStart),
-                                             })}
-                                        </p>
+                                   {next && (
+                                        <div
+                                             data-testid="booked-change"
+                                             className="space-y-2 rounded-xl bg-brand-50 px-3 py-2 text-xs text-ink"
+                                        >
+                                             <p>
+                                                  {interpolate(
+                                                       next.paid
+                                                            ? m.current.booked
+                                                            : m.current.bookedDue,
+                                                       {
+                                                            plan: PLAN_NAMES[next.plan],
+                                                            period: periodName(next.period),
+                                                            date: date(next.periodStart),
+                                                            amount: money(next.amount),
+                                                       },
+                                                  )}
+                                             </p>
+                                             {/* Nothing charged yet: cancel any time before it starts */}
+                                             {!next.paid && (
+                                                  <CancelChange
+                                                       invoiceId={next.invoiceId}
+                                                       currentPlan={planName}
+                                                  />
+                                             )}
+                                        </div>
                                    )}
                               </div>
                          </ReportCard>
@@ -352,15 +411,42 @@ export async function BillingPage() {
                                         {
                                              id: 'number',
                                              header: m.history.columns.number,
-                                             className: 'whitespace-nowrap',
                                              cell: (r) => (
                                                   <span>
-                                                       <span className="block font-mono text-xs font-semibold text-ink">
-                                                            {r.number}
+                                                       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                                            <span className="font-mono text-xs font-semibold whitespace-nowrap text-ink">
+                                                                 {r.number}
+                                                            </span>
+                                                            {r.status === 'paid' && (
+                                                                 <Link
+                                                                      href={APP_ROUTES.planReceipt(
+                                                                           r.number,
+                                                                      )}
+                                                                      aria-label={interpolate(
+                                                                           m.history.receiptOf,
+                                                                           { number: r.number },
+                                                                      )}
+                                                                      className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold text-brand-700 hover:bg-brand-50"
+                                                                 >
+                                                                      <FileText
+                                                                           aria-hidden
+                                                                           className="size-3.5"
+                                                                      />
+                                                                      {m.history.receipt}
+                                                                 </Link>
+                                                            )}
                                                        </span>
                                                        <span className="block text-xs text-ink-3">
-                                                            {PLAN_NAMES[r.plan]} ·{' '}
-                                                            {date(r.periodStart)}
+                                                            {interpolate(m.history.covers, {
+                                                                 plan: PLAN_NAMES[r.plan],
+                                                                 // Each date stays on one line
+                                                                 start: keepTogether(
+                                                                      date(r.periodStart),
+                                                                 ),
+                                                                 end: keepTogether(
+                                                                      date(r.periodEnd),
+                                                                 ),
+                                                            })}
                                                        </span>
                                                   </span>
                                              ),
@@ -412,7 +498,16 @@ export async function BillingPage() {
                          pricing={pricing}
                          details={details}
                          locale={locale}
-                         locked={data.booked !== null}
+                         next={
+                              next
+                                   ? {
+                                          invoiceId: next.invoiceId,
+                                          plan: next.plan,
+                                          period: next.period,
+                                          paid: next.paid,
+                                     }
+                                   : null
+                         }
                     />
                </div>
           </TranslationsProvider>

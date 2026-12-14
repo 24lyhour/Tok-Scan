@@ -9,6 +9,7 @@
  *   server/                      invoices (create, pay, apply, void) · autopay (save card, charge
  *                                monthly) · tokscan-aba.ts · callback.ts (ABA) · cron.ts (daily)
  *   billing/                     the /settings/billing page, its actions and components
+ *   receipt/                     /plan-receipt/{number}: a paid invoice's receipt (A4, print / PDF)
  *   console/                     tok-scan staff: mark paid / cancel · gateway/ (tok-scan's own ABA
  *                                account, console → Payment gateways)
  *   globals/                     tokscan-billing: that account, one record (API key encrypted)
@@ -20,9 +21,11 @@ export * from './collections/plan-invoices/constants'
 export * from './collections/plan-autopay/constants'
 export type * from './types'
 export { BillingPage, billingMetadata } from './billing/page'
+export { PlanReceiptPage, planReceiptMetadata } from './receipt/page'
 export { OrgBilling } from './console/org-billing'
 export { TokscanGatewaySettings } from './console/gateway/gateway-settings'
 export { PlanNotice } from './notice/plan-notice'
+export { PlanBanner } from './notice/plan-banner'
 export { planAbaCallback, planAbaCallbackAlive } from './server/callback'
 export { linkedReturn } from './server/autopay-link'
 export { subscriptionsCron } from './server/cron'

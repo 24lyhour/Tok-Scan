@@ -127,6 +127,9 @@ async function staffDeviceContext() {
           tables,
           step: 'done' as const,
           hasMenu: true,
+          hasStock: true,
+          hasPayments: true,
+          hasStaff: true,
           role,
           organizations: [
                {

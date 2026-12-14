@@ -129,11 +129,11 @@ export async function stopAutopay(
 }
 
 /**
- * ABA's COF callback: the card saved by a first payment or linked (`active`), or removed / frozen
- * at ABA. A linked one is active at once; one saved with a payment once that payment is paid.
- * Public, so never trusted further than it can do harm: a token is taken only for a restaurant
- * waiting for one (pending) — it becomes active once that first payment is paid (asked of ABA, never
- * read from this body); removal is believed only with the token tok-scan already holds.
+ * Saves a token tok-scan believes (from Get token details, a callback acceptCallbackToken checked,
+ * or the local fake bank): the card saved by a first payment or linked (`active`), or removed /
+ * frozen at ABA. A linked one is active at once; one saved with a payment once that payment is paid
+ * (asked of ABA). Taken only for a restaurant waiting for one (pending); removal is believed only
+ * with the token tok-scan already holds. Never call it with a callback's body: acceptCallbackToken.
  */
 export async function saveCardToken(
      payload: Payload,
@@ -199,10 +199,37 @@ export async function saveCardToken(
  * reach): ABA is asked for it (Get token details, by the link's request_id). Same rules as the
  * callback — for this restaurant's ctid only.
  */
-export async function fetchLinkedToken(payload: Payload, row: PlanAutopay) {
-     if (row.status !== 'pending' || row.method === 'subscription' || !row.requestId) return
+export async function fetchLinkedToken(
+     payload: Payload,
+     row: PlanAutopay,
+): Promise<'saved' | 'removed' | 'ignored'> {
+     if (row.status !== 'pending' || row.method === 'subscription' || !row.requestId)
+          return 'ignored'
      const account = await tokscanAbaAccount(payload, { any: true })
-     if (!account) return
+     if (!account) return 'ignored'
      const credential = await abaTokenDetails(account, row.requestId)
-     if (credential && credential.ctid === row.customerId) await saveCardToken(payload, credential)
+     if (!credential || credential.ctid !== row.customerId) return 'ignored'
+     return saveCardToken(payload, credential)
+}
+
+/**
+ * ABA's COF callback, which anyone can post (public, and ABA's docs describe no signature): its
+ * token is never taken at its word (audit 2026-12-14).
+ * - Linked (Link card / Link account): only a sign that ABA has the token. It is fetched from ABA
+ *   (Get token details, signed with tok-scan's key) by the link's request_id; the body's is ignored.
+ * - Saved with a first payment (ABA can't be asked for it): taken only when the callback names that
+ *   payment's tran_id (12 random bytes, known only to the owner's browser and ABA); still active only
+ *   once ABA says the payment is paid (saveCardToken).
+ * - Removed / frozen at ABA: believed only with the token tok-scan already holds (saveCardToken).
+ */
+export async function acceptCallbackToken(
+     payload: Payload,
+     credential: AbaCredential,
+): Promise<'saved' | 'removed' | 'ignored'> {
+     if (credential.status !== 'active') return saveCardToken(payload, credential)
+     const row = await find(payload, { customerId: { equals: credential.ctid } })
+     if (!row || row.status !== 'pending') return 'ignored'
+     if (row.method !== 'subscription') return fetchLinkedToken(payload, row)
+     if (!row.tranId || credential.tranId !== row.tranId) return 'ignored'
+     return saveCardToken(payload, credential)
 }

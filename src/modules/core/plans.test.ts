@@ -5,6 +5,7 @@ import {
      menuLimitFor,
      MENU_TEMPLATE_ACCESS,
      PLAN_LIMITS,
+     planLockOf,
      planOf,
      TRIAL_LIMITS,
 } from './plans'
@@ -52,5 +53,30 @@ describe('menuLimitFor', () => {
           expect(menuLimitFor({ plan: 'starter' })).toBe(3)
           expect(menuLimitFor({ plan: 'growth' })).toBeNull()
           expect(menuLimitFor({})).toBe(3)
+     })
+})
+
+describe('planLockOf (paid: 2 days of grace, then locked · trial: locked at once)', () => {
+     const ended = '2026-12-10T10:00:00.000Z'
+     const at = (iso: string) => new Date(iso)
+     it('runs until its end; 2 days of grace; then locked', () => {
+          const paid = { plan: 'growth', paidUntil: ended }
+          expect(planLockOf(paid, at('2026-12-10T09:59:00Z'))).toBeNull()
+          expect(planLockOf(paid, at('2026-12-11T10:00:00Z'))).toMatchObject({
+               kind: 'grace',
+               locksAt: at('2026-12-12T10:00:00Z'),
+          })
+          expect(planLockOf(paid, at('2026-12-12T10:00:00Z'))?.kind).toBe('locked')
+     })
+     it('the free trial has no grace: locked the moment it ends', () => {
+          const trial = { plan: 'trial', trialEndsAt: ended }
+          expect(planLockOf(trial, at('2026-12-10T09:59:00Z'))).toBeNull()
+          expect(planLockOf(trial, at('2026-12-10T10:00:00Z'))?.kind).toBe('locked')
+     })
+     it('never Chain (a contract), nor a plan or trial without an end date', () => {
+          const late = at('2027-06-01T00:00:00Z')
+          expect(planLockOf({ plan: 'chain', paidUntil: ended }, late)).toBeNull()
+          expect(planLockOf({ plan: 'premium', paidUntil: null }, late)).toBeNull()
+          expect(planLockOf({ plan: 'trial', trialEndsAt: null }, late)).toBeNull()
      })
 })

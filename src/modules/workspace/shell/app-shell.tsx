@@ -1,4 +1,4 @@
-import { Repeat, Sparkles, Store } from 'lucide-react'
+import { Repeat, Store } from 'lucide-react'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 
@@ -6,7 +6,7 @@ import { TranslationsProvider } from '@/i18n/provider'
 import { getTranslations } from '@/i18n/server'
 import { AssistantWidget } from '@/modules/agents'
 import { PLAN_NAMES } from '@/modules/core'
-import { MANAGER_ROLES } from '@/modules/core/payload'
+import { MANAGER_ROLES, planLockNow } from '@/modules/core/payload'
 import { usesKitchen } from '@/modules/ordering/rules'
 import { switchStaff } from '@/modules/staff'
 import { authRoutes, LogoutButton } from '@/modules/tenancy'
@@ -18,6 +18,8 @@ import { formatDate, interpolate, localizeDigits } from '@/shared/i18n/format'
 
 import { getWorkspaceContext } from '../server/context'
 import { HideOn } from './hide-on'
+import { PlanLockFrame } from './plan-lock'
+import { PLAN_LOOK } from './plan-look'
 import { Sidebar } from './sidebar'
 import { Switcher } from './switcher'
 import { Topbar } from './topbar'
@@ -38,9 +40,22 @@ export async function AppShell({ children }: { children: ReactNode }) {
 
      // "Free trial" on the trial; the plan's product name once tok-scan sets a paid plan
      const planLabel = plan.tier === 'trial' ? m.plan.trial : PLAN_NAMES[plan.tier]
+     const PlanIcon = PLAN_LOOK[plan.tier].icon
      // Plan & billing is for the owner / admins in their own browser (never a staff device)
      const canManagePlan = !ctx.staffMode && MANAGER_ROLES.includes(ctx.role)
      const access = { can: ctx.can, staffMode: ctx.staffMode }
+     // The plan ran out: grace days (a bar on every page), then locked (all but Plan & billing)
+     const page = (
+          <PlanLockFrame
+               lock={await planLockNow(ctx.payload, organization)}
+               tier={plan.tier}
+               canPay={canManagePlan}
+               m={m.planLock}
+               locale={locale}
+          >
+               {children}
+          </PlanLockFrame>
+     )
      // A counter-service branch (Kitchen display off) has no kitchen screen to open
      const hidden = usesKitchen(ctx.outlet) ? [] : (['kitchen'] as const)
 
@@ -112,7 +127,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
                               />
                          }
                     >
-                         {children}
+                         {page}
                     </ShellLayout>
                </TranslationsProvider>
           )
@@ -127,7 +142,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
                >
                     <p className="flex items-center justify-between gap-2">
                          <span className="flex items-center gap-1 font-semibold text-saffron-300">
-                              <Sparkles aria-hidden className="size-3.5" />
+                              <PlanIcon aria-hidden className="size-3.5" />
                               {planLabel}
                          </span>
                          {plan.limits && (
@@ -219,10 +234,11 @@ export async function AppShell({ children }: { children: ReactNode }) {
                               })}
                               planBadge={planLabel}
                               planHref={canManagePlan ? APP_ROUTES.settingsBilling : undefined}
+                              tier={plan.tier}
                          />
                     }
                >
-                    {children}
+                    {page}
                </ShellLayout>
                {/* Not over the POS register: its Charge / Send sit bottom right */}
                <HideOn paths={[APP_ROUTES.pos]}>

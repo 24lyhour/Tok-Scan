@@ -93,6 +93,20 @@ export const workspace: WorkspaceContent = {
           paidUntil: '已付至 {date}',
           manage: '套餐与账单',
      },
+     planLock: {
+          grace: '您的 {plan} 套餐已于 {date} 到期。请在 {locks} 前付款，否则 tok-scan 将锁定您的餐厅。',
+          graceStaff: '本餐厅的套餐已到期。除非店主付款，tok-scan 将于 {locks} 锁定餐厅。',
+          lockedTitle: '您的餐厅已被锁定',
+          locked: '您的 {plan} 套餐已于 {date} 到期，{days} 天宽限期已结束。支付套餐即可立即解锁 tok-scan——您的菜单、订单和数据都会保留。',
+          lockedTrial:
+               '您的免费试用已于 {date} 结束。选择套餐即可立即解锁 tok-scan——您的菜单、订单和数据都会保留。',
+          lockedStaff:
+               '本餐厅的 tok-scan 套餐已到期。请让店主在“套餐与账单”中付款，付款后立即恢复使用。',
+          guests: '付款前，顾客无法扫码点餐。',
+          pay: '立即付款',
+          choose: '选择套餐',
+          help: '需要帮助？联系 tok-scan',
+     },
      topbar: {
           today: '今天，{date}',
           search: '搜索订单、餐桌、发票…',

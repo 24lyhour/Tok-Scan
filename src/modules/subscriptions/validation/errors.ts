@@ -17,8 +17,10 @@ export const SUBSCRIPTIONS_ERROR_CODES = [
      'planInvalid',
      /** The restaurant uses more than that plan allows */
      'overLimit',
-     /** A paid change is already booked: it starts first */
+     /** The next period is already paid for this same plan */
      'booked',
+     /** The next period is already paid with more than this plan costs (no refunds online) */
+     'prepaidMore',
      /** Paying online isn't set up (tok-scan's ABA keys) */
      'abaOff',
      /** ABA didn't answer with a QR */

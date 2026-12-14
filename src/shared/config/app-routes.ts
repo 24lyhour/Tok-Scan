@@ -106,6 +106,8 @@ export const APP_ROUTES = {
      stockLocations: '/inventory/locations',
      /** Plan & billing (subscriptions module, guide p.26): the restaurant's tok-scan plan */
      settingsBilling: '/settings/billing',
+     /** A paid plan invoice's receipt, A4, to print or save as PDF (subscriptions module) */
+     planReceipt: (number: string) => `/plan-receipt/${encodeURIComponent(number)}`,
 } as const
 
 /** tok-scan super-admin console (guide p.27) — route `src/app/(frontend)/console`. */

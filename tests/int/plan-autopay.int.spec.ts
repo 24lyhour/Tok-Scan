@@ -27,11 +27,19 @@ const { chargeDueAutopays } = await import('@/modules/subscriptions/server/autop
 const { fetchLinkedToken, savingCard } =
      await import('@/modules/subscriptions/server/autopay-store')
 const { startAutoRenewLink } = await import('@/modules/subscriptions/server/autopay-link')
-const { createPlanInvoice, startPlanCardPayment, subscriptionOf } =
-     await import('@/modules/subscriptions/server/invoices')
+const { sendAutoRenewReminders } = await import('@/modules/subscriptions/server/reminders')
+const { alertStaff } = await import('@/modules/subscriptions/server/staff-alert')
+const {
+     applyDueInvoices,
+     createPlanInvoice,
+     recordPlanPayment,
+     startPlanCardPayment,
+     subscriptionOf,
+} = await import('@/modules/subscriptions/server/invoices')
 const { planAbaCallback } = await import('@/modules/subscriptions/server/callback')
 const { quotePlan } = await import('@/modules/subscriptions/logic/billing')
 const { abaCtid } = await import('@/modules/payment-methods')
+const { encryptSecret } = await import('@/modules/payment-methods/payload')
 
 const run = Date.now().toString(36)
 const DAY = 24 * 60 * 60 * 1000
@@ -42,6 +50,16 @@ let savedGateway: TokscanBilling | null = null
 
 /** What the fake ABA answers to check-transaction (0 approved · 2 pending · 3 declined) */
 let aba: { code: number; amount?: number } = { code: 2 }
+/** What the fake ABA answers to Get token details (the token a link saved), and to close-transaction */
+const ACCOUNT_TOKEN = {
+     pwt: 'PWT-ACCOUNT',
+     source_of_fund: '000 111 222',
+     type: 'ABA ACCOUNT',
+}
+let linked: { pwt: string; source_of_fund: string; type: string } = ACCOUNT_TOKEN
+let closes = true
+/** check-transaction answers in turn, before falling back to `aba` */
+let nextChecks: { code: number; amount?: number }[] = []
 const calls: { path: string; body: Record<string, unknown> | null }[] = []
 
 const realFetch = globalThis.fetch
@@ -60,21 +78,19 @@ vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
      }
      if (url.includes('get-token-details')) {
           return Response.json({
-               payment_credential: {
-                    ctid: abaCtid(org.id),
-                    pwt: 'PWT-ACCOUNT',
-                    source_of_fund: '000 111 222',
-                    type: 'ABA ACCOUNT',
-                    status: 1,
-               },
+               payment_credential: { ctid: abaCtid(org.id), ...linked, status: 1 },
                status: { code: '00', message: 'Success.' },
           })
      }
+     if (url.includes('close-transaction') && !closes) {
+          return Response.json({ status: { code: '99', message: 'Not closed.' } }, { status: 500 })
+     }
      if (url.includes('check-transaction')) {
+          const answer = nextChecks.shift() ?? aba
           return Response.json({
                data: {
-                    payment_status_code: aba.code,
-                    payment_amount: aba.amount,
+                    payment_status_code: answer.code,
+                    payment_amount: answer.amount,
                     payment_currency: 'USD',
                     apv: '777001',
                },
@@ -86,6 +102,9 @@ vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
 
 afterEach(() => {
      aba = { code: 2 }
+     linked = ACCOUNT_TOKEN
+     closes = true
+     nextChecks = []
      calls.length = 0
 })
 
@@ -213,6 +232,15 @@ describe('auto-renew (ABA Credentials on File)', () => {
                amount: 49,
           })
 
+          // A forged token without the first payment's tran_id (or with another): never taken
+          for (const forged of [{}, { tran_id: 'TSGUESS0001' }]) {
+               await callback({
+                    ...forged,
+                    payment_credential: { ctid, pwt: 'PWT-FORGED', type: 'Visa', status: 1 },
+               })
+          }
+          expect(await autopay(true)).toMatchObject({ status: 'pending', pwt: null })
+
           // ABA's token arrives before the payment is confirmed: kept, still pending
           await callback({
                tran_id: tranId,
@@ -289,10 +317,14 @@ describe('auto-renew (ABA Credentials on File)', () => {
           const end = new Date(Date.now() + 4 * DAY)
           await setOrg({ paidUntil: end.toISOString() })
           aba = { code: 3 }
+          let last: Awaited<ReturnType<typeof chargeDueAutopays>> | null = null
           for (const daysBefore of [3, 2, 1]) {
                const at = new Date(end.getTime() - daysBefore * DAY + DAY / 2)
-               expect((await chargeDueAutopays(payload, at)).declined).toBe(1)
+               last = await chargeDueAutopays(payload, at)
+               expect(last.declined).toBe(1)
           }
+          // Staff are told it stopped (the daily job emails them)
+          expect(last!.problems).toContainEqual({ kind: 'stopped', organizationId: org.id })
           expect(charges()).toHaveLength(3)
           const row = await autopay(true)
           expect(row).toMatchObject({
@@ -353,21 +385,28 @@ describe('auto-renew (ABA Credentials on File)', () => {
           expect(pending).toMatchObject({ status: 'pending', method: 'linkCard', amount: 49 })
           expect(pending.requestId).toBe(started.web?.fields.request_id)
 
+          // Anyone can post to the callback: a forged token is never saved — the callback only
+          // makes tok-scan ask ABA (Get token details, by the link's request_id)
+          linked = { pwt: 'PWT-LINKED', source_of_fund: '424242******4242', type: 'Visa' }
           await callback({
                request_id: pending.requestId,
                payment_credential: {
                     ctid: abaCtid(org.id),
-                    pwt: 'PWT-LINKED',
-                    source_of_fund: '424242******4242',
-                    type: 'Visa',
+                    pwt: 'PWT-FORGED',
+                    source_of_fund: '999999******9999',
+                    type: 'JCB',
                     status: 1,
                },
           })
+          const asked = calls.find((c) => c.path.endsWith('/get-token-details'))
+          expect(asked?.body).toMatchObject({ request_id: pending.requestId })
           expect(await autopay()).toMatchObject({
                status: 'active',
                cardType: 'Visa',
                last4: '4242',
           })
+          const { decryptSecret } = await import('@/modules/payment-methods/payload')
+          expect(decryptSecret((await autopay(true)).pwt!)).toBe('PWT-LINKED')
 
           await setOrg({ paidUntil: new Date(Date.now() + 2 * DAY).toISOString() })
           await chargeDueAutopays(payload)
@@ -429,5 +468,286 @@ describe('auto-renew (ABA Credentials on File)', () => {
                frequency: '1M',
           })
           expect(await autopay()).toMatchObject({ status: 'pending', method: 'subscription' })
+     })
+
+     it('yesterday’s charge still pending at ABA: never charged again until ABA has closed it', async () => {
+          const { encryptSecret } = await import('@/modules/payment-methods/payload')
+          const end = new Date(Date.now() + 2 * DAY)
+          await setOrg({ plan: 'growth', planPeriod: 'month', paidUntil: end.toISOString() })
+          const mine = { tenant: { equals: org.id } }
+          await payload.delete({ collection: 'plan-invoices', where: mine, overrideAccess: true })
+          const row = await autopay()
+          await payload.update({
+               collection: 'plan-autopay',
+               id: row.id,
+               data: {
+                    status: 'active',
+                    method: 'linkCard',
+                    plan: 'growth',
+                    amount: 49,
+                    stopped: null,
+                    failures: 0,
+                    lastTriedAt: null,
+                    pwt: encryptSecret('PWT-HELD'),
+               },
+               depth: 0,
+               overrideAccess: true,
+          })
+          // Day 1: ABA takes the charge but hasn't confirmed it
+          const day1 = new Date(end.getTime() - 2 * DAY)
+          expect((await chargeDueAutopays(payload, day1)).pending).toBe(1)
+          expect(charges()).toHaveLength(1)
+
+          // Day 2: still pending and ABA won't close it → not charged a second time
+          calls.length = 0
+          closes = false
+          const day2 = await chargeDueAutopays(payload, new Date(day1.getTime() + DAY))
+          expect(day2.held).toBe(1)
+          // Staff are told it is held (check it in ABA's portal)
+          expect(day2.problems).toContainEqual({ kind: 'held', organizationId: org.id })
+          expect(calls.some((c) => c.path.endsWith('/close-transaction'))).toBe(true)
+          expect(charges()).toHaveLength(0)
+          expect(await autopay()).toMatchObject({ status: 'active', failures: 1 })
+
+          // Day 3: ABA closes it (the old try: pending, then closed) → charged again, approved
+          calls.length = 0
+          closes = true
+          nextChecks = [{ code: 2 }, { code: 0, amount: 49 }]
+          const outcome = await chargeDueAutopays(payload, new Date(day1.getTime() + 2 * DAY))
+          expect(outcome.charged).toBe(1)
+          expect(charges()).toHaveLength(1)
+          expect(await autopay()).toMatchObject({ status: 'active', failures: 0 })
+     })
+
+     it('reminder emails: "renews on" a week before, "card expires" within 30 days — each once', async () => {
+          const sendEmail = vi.spyOn(payload, 'sendEmail').mockResolvedValue(undefined as never)
+          const toOwner = () => sendEmail.mock.calls.filter(([e]) => e.to === owner.email)
+          try {
+               await setOrg({
+                    plan: 'growth',
+                    planPeriod: 'month',
+                    paidUntil: new Date(Date.now() + 5 * DAY).toISOString(),
+                    menuLanguage: 'km',
+               })
+               const row = await autopay()
+               await payload.update({
+                    collection: 'plan-autopay',
+                    id: row.id,
+                    data: {
+                         status: 'active',
+                         method: 'linkCard',
+                         plan: 'growth',
+                         amount: 49,
+                         stopped: null,
+                         failures: 0,
+                         cardType: 'Visa',
+                         last4: '4242',
+                         expiresAt: new Date(Date.now() + 20 * DAY).toISOString(),
+                         lastChargedAt: null,
+                         remindedFor: null,
+                         expiryWarnedFor: null,
+                    },
+                    depth: 0,
+                    overrideAccess: true,
+               })
+
+               // Both due: one email, in the restaurant's language (Khmer), to the owner
+               await sendAutoRenewReminders(payload)
+               expect(toOwner()).toHaveLength(1)
+               const [email] = toOwner()[0]!
+               expect(email.subject).toContain('tok-scan')
+               expect(email.html).toContain('lang="km"')
+               expect(email.html).toContain('Visa •••• 4242')
+               expect(email.html).toContain('$49.00')
+               expect(email.html).toContain('/settings/billing')
+               const sent = await autopay()
+               expect(sent.remindedFor).toBeTruthy()
+               expect(sent.expiryWarnedFor).toBeTruthy()
+
+               // The next day: nothing sent again
+               await sendAutoRenewReminders(payload)
+               expect(toOwner()).toHaveLength(1)
+
+               // Can't be sent: staff are told, and it is tried again the next day
+               await payload.update({
+                    collection: 'plan-autopay',
+                    id: row.id,
+                    data: { remindedFor: null },
+                    depth: 0,
+                    overrideAccess: true,
+               })
+               sendEmail.mockRejectedValueOnce(new Error('Resend is down'))
+               const failed = await sendAutoRenewReminders(payload)
+               expect(failed.problems).toContainEqual({
+                    kind: 'emailFailed',
+                    organizationId: org.id,
+                    message: 'Resend is down',
+               })
+               expect((await autopay()).remindedFor).toBeNull()
+          } finally {
+               sendEmail.mockRestore()
+               await setOrg({ menuLanguage: 'en' })
+          }
+     })
+
+     it('staff alert: one email to every tok-scan staff account, naming each restaurant', async () => {
+          const staff = await payload.create({
+               collection: 'admins',
+               data: { email: `alert-${run}@test.tok-scan.local`, password: 'test-password-123' },
+               overrideAccess: true,
+          })
+          const sendEmail = vi.spyOn(payload, 'sendEmail').mockResolvedValue(undefined as never)
+          try {
+               expect(await alertStaff(payload, [])).toBe(false)
+               expect(sendEmail).not.toHaveBeenCalled()
+
+               const sent = await alertStaff(payload, [
+                    { kind: 'held', organizationId: org.id },
+                    { kind: 'abaOff', count: 2 },
+               ])
+               expect(sent).toBe(true)
+               expect(sendEmail).toHaveBeenCalledTimes(1)
+               const [email] = sendEmail.mock.calls[0]!
+               expect(email.to).toContain(staff.email)
+               expect(email.subject).toBe('tok-scan: plan billing needs a look (2)')
+               expect(email.html).toContain(`IT Autopay ${run}: a renewal is held.`)
+               expect(email.html).toContain('ABA is switched off in the console: 2 auto-renew')
+               expect(email.html).toContain('/console')
+          } finally {
+               sendEmail.mockRestore()
+               await payload.delete({ collection: 'admins', id: staff.id, overrideAccess: true })
+          }
+     })
+})
+
+describe('booked changes: nothing paid when booked, paid when they start (decided 2026-12-14)', () => {
+     /** A fresh start: no invoices, Growth monthly ending in `days`, the card as given */
+     async function start(days: number, card: Partial<PlanAutopay>) {
+          await payload.delete({
+               collection: 'plan-invoices',
+               where: { tenant: { equals: org.id } },
+               overrideAccess: true,
+          })
+          await setOrg({
+               plan: 'growth',
+               planPeriod: 'month',
+               paidUntil: new Date(Date.now() + days * DAY).toISOString(),
+          })
+          const row = await autopay()
+          await payload.update({
+               collection: 'plan-autopay',
+               id: row.id,
+               data: {
+                    status: 'active',
+                    stopped: null,
+                    failures: 0,
+                    lastTriedAt: null,
+                    lastChargedAt: null,
+                    plan: 'growth',
+                    amount: 49,
+                    pwt: encryptSecret('PWT-BOOKED'),
+                    ...card,
+               },
+               depth: 0,
+               overrideAccess: true,
+          })
+     }
+     const book = (
+          plan: 'starter' | 'growth' | 'premium',
+          prepaid: Parameters<typeof quotePlan>[3] = null,
+     ) =>
+          createPlanInvoice(
+               payload,
+               org.id,
+               quotePlan(subscriptionOf(org), { plan, period: 'month' }, new Date(), prepaid),
+          )
+     const invoice = (id: number) =>
+          payload.findByID({ collection: 'plan-invoices', id, depth: 0, overrideAccess: true })
+
+     it('a linked card pays the booked change when it starts, then renews the new plan', async () => {
+          await start(2, { method: 'linkCard' })
+          const booked = await book('starter')
+          expect(booked).toMatchObject({ kind: 'scheduled', status: 'unpaid', amount: 19 })
+
+          aba = { code: 0, amount: 19 }
+          expect((await chargeDueAutopays(payload)).charged).toBe(1)
+          expect(charges()).toHaveLength(1)
+          expect(charges()[0]!.body).toMatchObject({ amount: 19, token_flag: 'MITU_FLEX' })
+          // Paid, waiting for its start; the card now renews Starter
+          expect(await invoice(booked.id)).toMatchObject({ status: 'paid', applied: false })
+          expect(await autopay()).toMatchObject({ status: 'active', plan: 'starter', amount: 19 })
+          expect(subscriptionOf(org).plan).toBe('growth')
+     })
+
+     it('a card saved with a payment (fixed amount) can’t pay it: stopped, left for the owner', async () => {
+          await start(2, { method: 'subscription' })
+          const booked = await book('starter')
+          expect((await chargeDueAutopays(payload)).stopped).toBe(1)
+          expect(charges()).toHaveLength(0)
+          expect(await autopay()).toMatchObject({ status: 'off', stopped: 'planChanged' })
+          expect(await invoice(booked.id)).toMatchObject({ status: 'unpaid' })
+     })
+
+     it('a next period already paid is credit: Keep Growth costs the difference; the old one never starts', async () => {
+          await start(10, { method: 'linkCard' })
+          // An older booked change, paid when it was booked (before this rule)
+          const old = await book('starter')
+          await recordPlanPayment(payload, old.id, { via: 'manual', markedBy: 'it' })
+          expect(await invoice(old.id)).toMatchObject({ status: 'paid', applied: false })
+
+          // "Keep Growth": Growth for that same period, the $19 already paid as credit
+          const keep = await book('growth', await invoice(old.id))
+          expect(keep).toMatchObject({ kind: 'scheduled', listPrice: 49, credit: 19, amount: 30 })
+          // While it waits, the paid one is still there (nothing lost if the owner gives up)
+          expect(await invoice(old.id)).toMatchObject({ status: 'paid', applied: false })
+
+          await recordPlanPayment(payload, keep.id, { via: 'manual', markedBy: 'it' })
+          // The old payment is used up: marked applied without switching
+          expect(await invoice(old.id)).toMatchObject({ status: 'paid', applied: true })
+          const end = new Date(subscriptionOf(org).paidUntil!)
+          expect(await applyDueInvoices(payload, new Date(end.getTime() + 1000), org.id)).toBe(1)
+          const after = await payload.findByID({
+               collection: 'organizations',
+               id: org.id,
+               depth: 0,
+               overrideAccess: true,
+          })
+          expect(after.plan).toBe('growth')
+          expect(new Date(after.paidUntil!).getTime()).toBeGreaterThan(end.getTime() + 27 * DAY)
+     })
+
+     it('reminder emails name the booked change; one the card can’t pay says “pay it yourself”', async () => {
+          const sendEmail = vi.spyOn(payload, 'sendEmail').mockResolvedValue(undefined as never)
+          const toOwner = () => sendEmail.mock.calls.filter(([e]) => e.to === owner.email)
+          const fresh = {
+               remindedFor: null,
+               expiryWarnedFor: null,
+               expiresAt: new Date(Date.now() + 400 * DAY).toISOString(),
+          }
+          try {
+               // A linked card follows the booked change: "renews on", for Starter's $19
+               await start(5, { method: 'linkCard', ...fresh })
+               await setOrg({ menuLanguage: 'en' })
+               await book('starter')
+               await sendAutoRenewReminders(payload)
+               expect(toOwner()).toHaveLength(1)
+               expect(toOwner()[0]![0].subject).toContain('Your tok-scan plan renews on')
+               expect(toOwner()[0]![0].html).toContain('$19.00')
+
+               // A card saved with a payment (fixed $49) can't pay it: told to pay it themselves
+               sendEmail.mockClear()
+               await start(5, { method: 'subscription', ...fresh })
+               await book('starter')
+               await sendAutoRenewReminders(payload)
+               expect(toOwner()).toHaveLength(1)
+               const [email] = toOwner()[0]!
+               expect(email.subject).toBe('Auto-renew can’t pay your next tok-scan plan')
+               expect(email.html).toContain('Starter (Monthly) starts on')
+               // Once
+               await sendAutoRenewReminders(payload)
+               expect(toOwner()).toHaveLength(1)
+          } finally {
+               sendEmail.mockRestore()
+          }
      })
 })

@@ -5,7 +5,7 @@ import { getPayload } from 'payload'
 
 import { readCredential } from '@/modules/payment-methods'
 
-import { saveCardToken } from './autopay-store'
+import { acceptCallbackToken } from './autopay-store'
 import { settlePlanPayment } from './invoices'
 
 /** Our tran_ids: letters and digits, at most 20 */
@@ -31,7 +31,8 @@ async function readBody(request: Request): Promise<Record<string, unknown> | nul
  * - a plan payment changed: only its `tran_id` is read — the invoice is found by it, then ABA is
  *   asked (signed with tok-scan's key) and the answer settles it, never this body's status;
  * - a card was saved for auto-renew (Credentials on File, `payment_credential`) — the same address
- *   is given to ABA as the COF callback; see autopay-store.ts → saveCardToken for what is believed.
+ *   is given to ABA as the COF callback. Its token is never taken at its word: see
+ *   autopay-store.ts → acceptCallbackToken (a linked one is fetched from ABA instead).
  * Public. Always 200, so ABA doesn't retry forever.
  */
 export async function planAbaCallback(request: Request): Promise<Response> {
@@ -41,7 +42,7 @@ export async function planAbaCallback(request: Request): Promise<Response> {
      const credential = readCredential(body)
      if (credential) {
           try {
-               const result = await saveCardToken(payload, credential)
+               const result = await acceptCallbackToken(payload, credential)
                payload.logger.info({
                     msg: 'Plan & billing: ABA card callback',
                     ctid: credential.ctid,

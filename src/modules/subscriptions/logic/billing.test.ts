@@ -2,9 +2,19 @@ import { describe, expect, it } from 'vitest'
 
 import {
      activatesOnPayment,
+     autoRenewCovers,
      autoRenewStep,
      abandonedLink,
+     dueToPay,
+     isBookedChange,
+     type NextPlan,
+     prepaidTooMuch,
+     renewalTarget,
      canAutoRenew,
+     cardLabel,
+     expiresSoon,
+     remindersDue,
+     tokenExpiry,
      linkableAutoRenew,
      addPeriod,
      afterPayment,
@@ -303,50 +313,210 @@ describe('linkableAutoRenew', () => {
 
 describe('abandonedLink', () => {
      const now = new Date('2026-12-12T12:00:00Z')
-     const row = { status: 'pending', method: 'linkAccount', updatedAt: '2026-12-12T11:50:00Z' }
-     it('a link still waiting after 15 minutes is given up — never a card saved with a payment', () => {
-          expect(abandonedLink(row, now)).toBe(false)
-          expect(abandonedLink({ ...row, updatedAt: '2026-12-12T11:40:00Z' }, now)).toBe(true)
-          expect(
-               abandonedLink(
-                    { ...row, method: 'subscription', updatedAt: '2026-12-12T11:00:00Z' },
-                    now,
-               ),
-          ).toBe(false)
-          expect(
-               abandonedLink({ ...row, status: 'active', updatedAt: '2026-12-12T11:00:00Z' }, now),
-          ).toBe(false)
+     const card = { status: 'pending', method: 'linkCard', updatedAt: '2026-12-12T11:57:00Z' }
+     const account = { ...card, method: 'linkAccount' }
+     it('a card link is given up after 5 minutes', () => {
+          expect(abandonedLink(card, now)).toBe(false)
+          expect(abandonedLink({ ...card, updatedAt: '2026-12-12T11:54:00Z' }, now)).toBe(true)
+     })
+     it('an ABA account link after 11 minutes (its QR lasts 10)', () => {
+          expect(abandonedLink({ ...account, updatedAt: '2026-12-12T11:50:00Z' }, now)).toBe(false)
+          expect(abandonedLink({ ...account, updatedAt: '2026-12-12T11:48:00Z' }, now)).toBe(true)
+     })
+     it('never a card saved with a payment, nor one already saved', () => {
+          const old = '2026-12-12T11:00:00Z'
+          expect(abandonedLink({ ...card, method: 'subscription', updatedAt: old }, now)).toBe(
+               false,
+          )
+          expect(abandonedLink({ ...card, status: 'active', updatedAt: old }, now)).toBe(false)
      })
 })
 
 describe('autoRenewStep', () => {
-     const saved = { plan: 'growth' as const, amount: 49, lastTriedAt: null }
+     // A card saved with a payment (ABA's fixed monthly amount)
+     const saved: {
+          method: string
+          plan: 'growth'
+          amount: number
+          lastTriedAt: Date | null
+     } = { method: 'subscription', plan: 'growth', amount: 49, lastTriedAt: null }
+     const linked = { ...saved, method: 'linkCard' }
      const until = (text: string): Subscription => ({ ...growthMonthly, paidUntil: pp(text) })
+     const step = (
+          current: Subscription,
+          card: typeof saved,
+          now: Date,
+          next: NextPlan | null = null,
+     ) => autoRenewStep(current, renewalTarget(current, next), card, now)
      it('charges from 3 days before the period ends, not earlier', () => {
-          expect(
-               autoRenewStep(until('2026-12-31T10:00:00'), saved, pp('2026-12-27T10:00:00')),
-          ).toBe('wait')
-          expect(
-               autoRenewStep(until('2026-12-31T10:00:00'), saved, pp('2026-12-28T10:00:00')),
-          ).toBe('charge')
+          expect(step(until('2026-12-31T10:00:00'), saved, pp('2026-12-27T10:00:00'))).toBe('wait')
+          expect(step(until('2026-12-31T10:00:00'), saved, pp('2026-12-28T10:00:00'))).toBe(
+               'charge',
+          )
           // Ran out already (the job missed a day): still charged
-          expect(
-               autoRenewStep(until('2026-12-31T10:00:00'), saved, pp('2027-01-02T10:00:00')),
-          ).toBe('charge')
+          expect(step(until('2026-12-31T10:00:00'), saved, pp('2027-01-02T10:00:00'))).toBe(
+               'charge',
+          )
      })
      it('one try a day', () => {
           const tried = { ...saved, lastTriedAt: pp('2026-12-28T00:10:00') }
-          expect(
-               autoRenewStep(until('2026-12-31T10:00:00'), tried, pp('2026-12-28T09:00:00')),
-          ).toBe('wait')
-          expect(
-               autoRenewStep(until('2026-12-31T10:00:00'), tried, pp('2026-12-29T00:10:00')),
-          ).toBe('charge')
+          expect(step(until('2026-12-31T10:00:00'), tried, pp('2026-12-28T09:00:00'))).toBe('wait')
+          expect(step(until('2026-12-31T10:00:00'), tried, pp('2026-12-29T00:10:00'))).toBe(
+               'charge',
+          )
      })
-     it('stops when the plan, the period or the price changed', () => {
+     it('a card saved with a payment stops when the plan, the period or the price changed', () => {
           const now = pp('2026-12-30T10:00:00')
-          expect(autoRenewStep({ ...growthMonthly, plan: 'premium' }, saved, now)).toBe('stop')
-          expect(autoRenewStep({ ...growthMonthly, period: 'year' }, saved, now)).toBe('stop')
-          expect(autoRenewStep(growthMonthly, { ...saved, amount: 39 }, now)).toBe('stop')
+          expect(step({ ...growthMonthly, plan: 'premium' }, saved, now)).toBe('stop')
+          expect(step({ ...growthMonthly, period: 'year' }, saved, now)).toBe('stop')
+          expect(step(growthMonthly, { ...saved, amount: 39 }, now)).toBe('stop')
+          // A booked change to another plan: its fixed amount can't pay it
+          expect(step(growthMonthly, saved, now, { plan: 'starter', period: 'month' })).toBe('stop')
+     })
+     it('a linked card follows the plan: the booked change, or a plan changed since', () => {
+          const now = pp('2026-12-30T10:00:00')
+          expect(step(growthMonthly, linked, now, { plan: 'starter', period: 'month' })).toBe(
+               'charge',
+          )
+          expect(step({ ...growthMonthly, plan: 'premium' }, linked, now)).toBe('charge')
+          // Auto-renew is monthly: never a yearly plan
+          expect(step(growthMonthly, linked, now, { plan: 'growth', period: 'year' })).toBe('stop')
+     })
+})
+
+describe('booked changes (decided 2026-12-14: booked now, paid when they start)', () => {
+     const now = pp('2026-12-12T10:00:00')
+     it('a smaller plan is booked with nothing to pay today; asked for in its last 14 days', () => {
+          const q = quotePlan(growthMonthly, { plan: 'starter', period: 'month' }, now)
+          expect(isBookedChange(q)).toBe(true)
+          // Growth ends 31 Dec: 19 days away → not yet; from 17 Dec → to pay
+          expect(dueToPay(q, now)).toBe(false)
+          expect(dueToPay(q, pp('2026-12-17T10:00:00'))).toBe(true)
+          // Any other invoice is to pay now
+          const up = quotePlan(growthMonthly, { plan: 'premium', period: 'month' }, now)
+          expect(isBookedChange(up)).toBe(false)
+          expect(dueToPay(up, now)).toBe(true)
+     })
+     it('paid after its start (the plan ran out meanwhile): its period starts then', () => {
+          const q = quotePlan(growthMonthly, { plan: 'starter', period: 'month' }, now)
+          const late = pp('2027-01-05T09:00:00')
+          const paid = afterPayment(growthMonthly, q, late)
+          expect(paid.switchNow).toBe(true)
+          expect(paid.periodStart).toEqual(late)
+          expect(paid.next.paidUntil).toEqual(pp('2027-02-05T09:00:00'))
+     })
+     it('a next period already paid is credit: another plan costs only the difference', () => {
+          const prepaid = { plan: 'starter' as const, period: 'month' as const, amount: 19 }
+          const keep = quotePlan(growthMonthly, { plan: 'growth', period: 'month' }, now, prepaid)
+          expect(keep).toMatchObject({ kind: 'scheduled', listPrice: 49, credit: 19, amount: 30 })
+          expect(keep.periodStart).toEqual(growthMonthly.paidUntil)
+          expect(isBookedChange(keep)).toBe(false)
+          expect(prepaidTooMuch(keep)).toBe(false)
+          // Cheaper than what was paid: refused (no refunds online)
+          const big = { plan: 'premium' as const, period: 'month' as const, amount: 89 }
+          const down = quotePlan(growthMonthly, { plan: 'starter', period: 'month' }, now, big)
+          expect(prepaidTooMuch(down)).toBe(true)
+          expect(down.amount).toBe(0)
+          // An upgrade now is not for the next period: no credit
+          const up = quotePlan(growthMonthly, { plan: 'premium', period: 'month' }, now, prepaid)
+          expect(up).toMatchObject({ kind: 'upgrade', credit: expect.any(Number) })
+          expect(prepaidTooMuch(up)).toBe(false)
+     })
+     it('what auto-renew pays next, and whether the saved card can', () => {
+          expect(renewalTarget(growthMonthly, null)).toEqual({
+               plan: 'growth',
+               period: 'month',
+               amount: 49,
+          })
+          const starter = renewalTarget(growthMonthly, { plan: 'starter', period: 'month' })
+          expect(starter).toEqual({ plan: 'starter', period: 'month', amount: 19 })
+          expect(renewalTarget(trial, null)).toBeNull()
+          const fixed = { method: 'subscription', plan: 'growth' as const, amount: 49 }
+          expect(autoRenewCovers(fixed, renewalTarget(growthMonthly, null))).toBe('ok')
+          expect(autoRenewCovers(fixed, starter)).toBe('fixed')
+          expect(autoRenewCovers({ ...fixed, method: 'linkAccount' }, starter)).toBe('ok')
+          expect(
+               autoRenewCovers(
+                    { ...fixed, method: 'linkAccount' },
+                    renewalTarget(growthMonthly, { plan: 'growth', period: 'year' }),
+               ),
+          ).toBe('yearly')
+          expect(autoRenewCovers(fixed, null)).toBe('none')
+     })
+     it('auto-renew can be linked for the booked plan (monthly only)', () => {
+          expect(
+               linkableAutoRenew(growthMonthly, now, { plan: 'starter', period: 'month' }),
+          ).toEqual({ plan: 'starter', amount: 19 })
+          expect(
+               linkableAutoRenew(growthMonthly, now, { plan: 'growth', period: 'year' }),
+          ).toBeNull()
+          // A yearly plan whose booked change is monthly: linkable for it
+          expect(
+               linkableAutoRenew({ ...growthMonthly, period: 'year' }, now, {
+                    plan: 'growth',
+                    period: 'month',
+               }),
+          ).toEqual({ plan: 'growth', amount: 49 })
+     })
+})
+
+describe('auto-renew reminders', () => {
+     const until = pp('2026-12-31T10:00:00')
+     const on = {
+          status: 'active',
+          cardType: 'Visa',
+          expiresAt: pp('2028-05-31T00:00:00').toISOString(),
+     }
+
+     it('"charged soon": from 7 days before the period ends, once per period', () => {
+          expect(remindersDue(on, until, pp('2026-12-24T09:00:00')).upcoming).toBeNull()
+          expect(remindersDue(on, until, pp('2026-12-24T11:00:00')).upcoming).toEqual(until)
+          const sent = { ...on, remindedFor: until.toISOString() }
+          expect(remindersDue(sent, until, pp('2026-12-25T11:00:00')).upcoming).toBeNull()
+          // The next period: reminded again
+          const next = pp('2027-01-31T10:00:00')
+          expect(remindersDue(sent, next, pp('2027-01-25T10:00:00')).upcoming).toEqual(next)
+          // Ran out already, or auto-renew not on: nothing
+          expect(remindersDue(on, until, pp('2027-01-01T10:00:00')).upcoming).toBeNull()
+          expect(
+               remindersDue({ ...on, status: 'failed' }, until, pp('2026-12-26T10:00:00')),
+          ).toEqual({
+               upcoming: null,
+               expiring: null,
+          })
+     })
+
+     it('"card expires": within 30 days of the expiry, once per expiry date', () => {
+          const card = { ...on, expiresAt: pp('2027-01-31T00:00:00').toISOString() }
+          expect(remindersDue(card, until, pp('2026-12-20T00:00:00')).expiring).toBeNull()
+          const due = remindersDue(card, until, pp('2027-01-02T00:00:00')).expiring
+          expect(due).toEqual(pp('2027-01-31T00:00:00'))
+          const warned = { ...card, expiryWarnedFor: due!.toISOString() }
+          expect(remindersDue(warned, until, pp('2027-01-03T00:00:00')).expiring).toBeNull()
+          // A new card (another expiry): warned again when its time comes
+          expect(expiresSoon({ ...card, expiresAt: null }, pp('2027-01-02T00:00:00'))).toBeNull()
+     })
+
+     it('an ABA account: 90 days after its last charge, not the date saved when it was linked', () => {
+          const account = {
+               status: 'active',
+               cardType: 'ABA ACCOUNT',
+               expiresAt: pp('2027-03-01T00:00:00').toISOString(),
+               lastChargedAt: pp('2027-02-28T00:00:00').toISOString(),
+          }
+          expect(tokenExpiry(account)).toEqual(pp('2027-05-29T00:00:00'))
+          expect(expiresSoon(account, pp('2027-02-28T12:00:00'))).toBeNull()
+          // Never charged yet: the date ABA gave
+          expect(tokenExpiry({ ...account, lastChargedAt: null })).toEqual(
+               pp('2027-03-01T00:00:00'),
+          )
+          // A card's date never moves
+          expect(tokenExpiry({ ...account, cardType: 'Visa' })).toEqual(pp('2027-03-01T00:00:00'))
+     })
+
+     it('the card as the owner reads it', () => {
+          expect(cardLabel({ cardType: 'Visa', last4: '4242' })).toBe('Visa •••• 4242')
+          expect(cardLabel({ cardType: null, last4: '4242' })).toBe('•••• 4242')
+          expect(cardLabel({ cardType: 'Visa', last4: null })).toBeNull()
      })
 })

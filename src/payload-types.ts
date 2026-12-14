@@ -1320,6 +1320,8 @@ export interface PlanAutopay {
   lastTriedAt?: string | null;
   lastChargedAt?: string | null;
   lastError?: string | null;
+  remindedFor?: string | null;
+  expiryWarnedFor?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -2526,6 +2528,8 @@ export interface PlanAutopaySelect<T extends boolean = true> {
   lastTriedAt?: T;
   lastChargedAt?: T;
   lastError?: T;
+  remindedFor?: T;
+  expiryWarnedFor?: T;
   updatedAt?: T;
   createdAt?: T;
 }

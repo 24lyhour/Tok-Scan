@@ -5,6 +5,7 @@ import { sql } from '@payloadcms/db-postgres/drizzle'
 import type { Payload } from 'payload'
 
 import {
+     type AbaStatus,
      chargeAbaCredential,
      checkAbaTransaction,
      laterFlag,
@@ -16,13 +17,20 @@ import { getPublicOrigin } from '@/modules/tenancy'
 import type { PlanAutopay, PlanInvoice } from '@/payload-types'
 import { relationId } from '@/shared/lib/payload'
 
-import { AUTO_RENEW_MAX_FAILURES, autoRenewStep, quotePlan } from '../logic/billing'
+import {
+     AUTO_RENEW_MAX_FAILURES,
+     autoRenewStep,
+     type ChargeTarget,
+     quotePlan,
+     renewalTarget,
+} from '../logic/billing'
+import { problemText, type StaffProblem } from '../logic/staff-alert'
 import { stopAutopay, tokenOf } from './autopay-store'
 import {
      createPlanInvoice,
+     nextPeriodOf,
      PLAN_ABA_CALLBACK_PATH,
      recordPlanPayment,
-     settlePlanPayment,
      subscriptionOf,
      unpaidInvoices,
 } from './invoices'
@@ -30,7 +38,7 @@ import { tokscanAbaAccount } from './tokscan-aba'
 
 const db = (payload: Payload) => (payload.db as unknown as PostgresAdapter).drizzle
 
-type Outcome = 'charged' | 'pending' | 'declined' | 'stopped' | 'waiting' | 'skipped'
+type Outcome = 'charged' | 'pending' | 'declined' | 'held' | 'stopped' | 'waiting' | 'skipped'
 
 /**
  * Auto-renew (ABA Credentials on File — ABA never charges by itself): the daily job charges each
@@ -42,6 +50,7 @@ export async function chargeDueAutopays(payload: Payload, now = new Date()) {
           charged: 0,
           pending: 0,
           declined: 0,
+          held: 0,
           stopped: 0,
           waiting: 0,
           skipped: 0,
@@ -54,27 +63,35 @@ export async function chargeDueAutopays(payload: Payload, now = new Date()) {
           overrideAccess: true,
           showHiddenFields: true,
      })
-     if (!docs.length) return tally
+     // What staff are told (server/staff-alert.ts)
+     const problems: StaffProblem[] = []
+     if (!docs.length) return { ...tally, problems }
      // Switched off in the console: nothing is charged (the cards stay saved)
      const account = await tokscanAbaAccount(payload)
      if (!account) {
           payload.logger.warn({ msg: 'Plan & billing: auto-renew skipped — ABA is switched off' })
           tally.skipped = docs.length
-          return tally
+          problems.push({ kind: 'abaOff', count: docs.length })
+          return { ...tally, problems }
      }
      for (const row of docs) {
           try {
-               tally[await renewOne(payload, account, row, now)]++
+               tally[await renewOne(payload, account, row, now, problems)]++
           } catch (error) {
                payload.logger.error({
                     err: error,
                     msg: 'Plan & billing: auto-renew failed',
                     ctid: row.customerId,
                })
+               problems.push({
+                    kind: 'error',
+                    organizationId: relationId(row.tenant) ?? undefined,
+                    message: problemText(error),
+               })
                tally.skipped++
           }
      }
-     return tally
+     return { ...tally, problems }
 }
 
 async function renewOne(
@@ -82,6 +99,7 @@ async function renewOne(
      account: NonNullable<Awaited<ReturnType<typeof tokscanAbaAccount>>>,
      row: PlanAutopay,
      now: Date,
+     problems: StaffProblem[],
 ): Promise<Outcome> {
      const organizationId = relationId(row.tenant)
      if (!organizationId) return 'skipped'
@@ -92,31 +110,27 @@ async function renewOne(
           overrideAccess: true,
      })
      const current = subscriptionOf(org)
+     const next = await nextPeriodOf(payload, organizationId)
+     // The next period is already paid (a change booked): nothing to charge
+     if (next?.paid) return 'waiting'
+     // What the next period is: the booked change (not paid yet), else this plan again
+     const target = renewalTarget(current, next?.invoice ?? null)
      const step = autoRenewStep(
           current,
+          target,
           {
+               method: row.method,
                plan: row.plan,
                amount: row.amount,
                lastTriedAt: row.lastTriedAt ? new Date(row.lastTriedAt) : null,
           },
           now,
      )
-     if (step === 'stop') {
+     if (step === 'stop' || !target) {
           await stopAutopay(payload, row, 'off', 'planChanged')
           return 'stopped'
      }
      if (step === 'wait') return 'waiting'
-     // The next period is already paid (a change booked): nothing to charge
-     const { totalDocs: booked } = await payload.count({
-          collection: 'plan-invoices',
-          where: {
-               tenant: { equals: organizationId },
-               status: { equals: 'paid' },
-               applied: { equals: false },
-          },
-          overrideAccess: true,
-     })
-     if (booked) return 'waiting'
      // Claimed in ONE statement: two runs at the same moment never charge twice
      const claimed = await db(payload).execute(sql`
           UPDATE plan_autopay SET last_tried_at = ${now.toISOString()}::timestamptz
@@ -126,8 +140,22 @@ async function renewOne(
      `)
      if (!claimed.rows.length) return 'waiting'
 
-     const invoice = await renewalInvoice(payload, organizationId, row, now)
+     const invoice = await renewalInvoice(
+          payload,
+          account,
+          organizationId,
+          target,
+          next?.invoice ?? null,
+          now,
+     )
      if (!invoice) return 'charged'
+     // Yesterday's try may still go through: never charged again (tried tomorrow, counted as a
+     // decline so the owner hears of it after 3)
+     if (invoice === 'unsure') {
+          problems.push({ kind: 'held', organizationId })
+          await declined(payload, row, 'Previous ABA payment not closed', problems)
+          return 'held'
+     }
      const pwt = tokenOf(row)
      if (!pwt) {
           await stopAutopay(payload, row, 'failed', 'declined')
@@ -165,7 +193,14 @@ async function renewOne(
           await payload.update({
                collection: 'plan-autopay',
                id: row.id,
-               data: { failures: 0, lastChargedAt: now.toISOString(), lastError: null },
+               // A linked card follows the plan: it now renews the plan it just paid for
+               data: {
+                    failures: 0,
+                    lastChargedAt: now.toISOString(),
+                    lastError: null,
+                    plan: target.plan,
+                    amount: target.amount,
+               },
                depth: 0,
                overrideAccess: true,
           })
@@ -173,46 +208,81 @@ async function renewOne(
      }
      // Taken by ABA but not confirmed yet: its callback (or tomorrow's run) settles it
      if (charge.sent && (check.status === 'pending' || check.status === 'unknown')) return 'pending'
+     return declined(payload, row, check.message || charge.message, problems)
+}
+
+/** A try that didn't pay: counted; stopped after AUTO_RENEW_MAX_FAILURES (the owner pays the invoice) */
+async function declined(
+     payload: Payload,
+     row: PlanAutopay,
+     message: string,
+     problems: StaffProblem[],
+): Promise<Outcome> {
      const failures = (row.failures ?? 0) + 1
      await payload.update({
           collection: 'plan-autopay',
           id: row.id,
-          data: { failures, lastError: (check.message || charge.message).slice(0, 200) },
+          data: { failures, lastError: message.slice(0, 200) },
           depth: 0,
           overrideAccess: true,
      })
-     if (failures >= AUTO_RENEW_MAX_FAILURES) await stopAutopay(payload, row, 'failed', 'declined')
+     if (failures >= AUTO_RENEW_MAX_FAILURES) {
+          await stopAutopay(payload, row, 'failed', 'declined')
+          problems.push({ kind: 'stopped', organizationId: relationId(row.tenant) ?? undefined })
+     }
      payload.logger.warn({
           msg: 'Plan & billing: auto-renew declined',
           ctid: row.customerId,
           failures,
+          message,
      })
      return 'declined'
 }
 
 /**
- * The month's renewal invoice: the one already waiting (a try that failed yesterday — asked of ABA
- * first, it may have gone through since), or a new one at the saved monthly price. Null when it
- * turned out paid.
+ * The next period's invoice: the booked change (not paid yet), else the one already waiting (a try
+ * that failed yesterday), else a new renewal at the monthly price. Null when the waiting one turned
+ * out paid. 'unsure' when its last ABA payment might still go through — charging again could take
+ * the money twice (audit 2026-12-14): it is charged again only once ABA says that payment failed,
+ * or has closed it.
  */
 async function renewalInvoice(
      payload: Payload,
+     account: NonNullable<Awaited<ReturnType<typeof tokscanAbaAccount>>>,
      organizationId: number,
-     row: PlanAutopay,
+     target: ChargeTarget,
+     booked: PlanInvoice | null,
      now: Date,
-): Promise<PlanInvoice | null> {
-     const waiting = (await unpaidInvoices(payload, organizationId)).find(
-          (i) =>
-               i.plan === row.plan &&
-               i.period === 'month' &&
-               (i.kind === 'renewal' || i.kind === 'new') &&
-               Math.abs(i.amount - row.amount) < 0.005,
-     )
+): Promise<PlanInvoice | 'unsure' | null> {
+     const waiting =
+          booked ??
+          (await unpaidInvoices(payload, organizationId)).find(
+               (i) =>
+                    i.plan === target.plan &&
+                    i.period === 'month' &&
+                    (i.kind === 'renewal' || i.kind === 'new') &&
+                    Math.abs(i.amount - target.amount) < 0.005,
+          )
      if (waiting) {
-          if ((await settlePlanPayment(payload, waiting, now)) === 'paid') return null
-          const account = await tokscanAbaAccount(payload, { any: true })
-          if (account && waiting.tranId) await closeAbaTransaction(account, waiting.tranId)
-          return waiting
+          if (!waiting.tranId) return waiting
+          const check = await checkAbaTransaction(account, waiting.tranId, now)
+          if (paidInFull(check, waiting.amount)) {
+               await recordPlanPayment(
+                    payload,
+                    waiting.id,
+                    { via: 'aba', reference: `Auto-renew · ABA ${check.apv ?? waiting.tranId}` },
+                    now,
+               )
+               return null
+          }
+          if (againAfter(check.status, await closedIfOpen(account, waiting.tranId, check.status)))
+               return waiting
+          payload.logger.error({
+               msg: 'Plan & billing: auto-renew held — previous ABA payment not closed',
+               tranId: waiting.tranId,
+               status: check.status,
+          })
+          return 'unsure'
      }
      const org = await payload.findByID({
           collection: 'organizations',
@@ -223,7 +293,24 @@ async function renewalInvoice(
      return createPlanInvoice(
           payload,
           organizationId,
-          quotePlan(subscriptionOf(org), { plan: row.plan, period: 'month' }, now),
+          quotePlan(subscriptionOf(org), { plan: target.plan, period: 'month' }, now),
           now,
      )
 }
+
+/** A payment ABA hasn't finished (or couldn't be asked about) is closed first; true when closed */
+const closedIfOpen = (
+     account: NonNullable<Awaited<ReturnType<typeof tokscanAbaAccount>>>,
+     tranId: string,
+     status: AbaStatus,
+) =>
+     status === 'pending' || status === 'unknown'
+          ? closeAbaTransaction(account, tranId)
+          : Promise.resolve(false)
+
+/**
+ * May the waiting invoice be charged again? Only when its last payment failed at ABA (declined,
+ * cancelled) or ABA closed it. Never after approved (another amount: tok-scan checks it) or refunded.
+ */
+const againAfter = (status: AbaStatus, closed: boolean) =>
+     status === 'declined' || status === 'cancelled' || closed

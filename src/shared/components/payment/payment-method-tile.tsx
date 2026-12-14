@@ -5,6 +5,7 @@ import { cn } from '@/shared/lib/utils'
 /** ABA PayWay's own logos (their merchant guideline), unchanged — in `public/payments/` */
 export const PAYMENT_LOGOS = {
      abaKhqr: '/payments/aba-khqr.svg',
+     abaPay: '/payments/aba-pay.svg',
      cards: '/payments/cards.svg',
      /** Visa · Mastercard · UnionPay · JCB, in one row */
      cardSchemes: '/payments/card-schemes.svg',
@@ -34,7 +35,7 @@ export function PaymentMethodTile({
                     alt=""
                     width={40}
                     height={40}
-                    className={cn('size-10 shrink-0 rounded-[0.6rem]', className)}
+                    className={cn('size-10 shrink-0', className)}
                />
           )
      }

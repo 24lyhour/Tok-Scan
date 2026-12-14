@@ -14,6 +14,7 @@ import {
      signupsByWeek,
      topByGmv,
      TRIAL_SOON_DAYS,
+     AUTO_RENEW_PROBLEM_DAYS,
 } from '../logic/overview'
 import { daysSince, loadPlatformKpis } from '../server/platform'
 
@@ -38,7 +39,7 @@ export async function loadOverview(payload: Payload) {
      const now = Date.now()
      const signupsFrom = startOfRestaurantDay(addDays(today, -SIGNUP_WEEKS * 7 + 1))
 
-     const [platform, pending, trials, plans, signups] = await Promise.all([
+     const [platform, pending, trials, plans, signups, autopay] = await Promise.all([
           loadPlatformKpis(payload),
           // Waiting longest first
           payload.find({
@@ -85,6 +86,38 @@ export async function loadOverview(payload: Payload) {
                select: { createdAt: true },
                overrideAccess: true,
           }),
+          // Auto-renew that needs a look: declined (or held) tries while on, or stopped after
+          // declines lately — the same the daily job emails staff about (subscriptions)
+          payload.find({
+               collection: 'plan-autopay',
+               where: {
+                    or: [
+                         {
+                              and: [
+                                   { status: { equals: 'active' } },
+                                   { failures: { greater_than: 0 } },
+                              ],
+                         },
+                         {
+                              and: [
+                                   { status: { equals: 'failed' } },
+                                   {
+                                        updatedAt: {
+                                             greater_than_equal: new Date(
+                                                  now - AUTO_RENEW_PROBLEM_DAYS * DAY,
+                                             ).toISOString(),
+                                        },
+                                   },
+                              ],
+                         },
+                    ],
+               },
+               sort: '-updatedAt',
+               limit: OVERVIEW_LIST,
+               // 2: the restaurant, and its logo for the avatar
+               depth: 2,
+               overrideAccess: true,
+          }),
      ])
 
      const top = topByGmv(platform.gmv.byOrg)
@@ -114,6 +147,18 @@ export async function loadOverview(payload: Payload) {
                trialEndsAt: o.trialEndsAt!,
                ended: new Date(o.trialEndsAt!).getTime() <= now,
           })),
+          autoRenew: autopay.docs.flatMap((a) =>
+               typeof a.tenant === 'object' && a.tenant
+                    ? [
+                           {
+                                ...brief(a.tenant),
+                                stopped: a.status === 'failed',
+                                failures: a.failures ?? 0,
+                                lastError: a.lastError ?? null,
+                           },
+                      ]
+                    : [],
+          ),
           top: top.flatMap((t) => {
                const org = topById.get(t.org)
                return org ? [{ ...brief(org), gmv: t.gmv, bills: t.bills }] : []

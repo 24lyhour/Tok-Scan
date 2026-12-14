@@ -13,7 +13,7 @@ import { stepMetadata } from '../components/step-page'
 import { onboardingRoutes, STEP_PATHS } from '../routes'
 import { canPrintQr, goLiveRows } from '../go-live/checklist'
 import { getPublicOrigin, requireStep } from '../server/context'
-import { PrintButton } from './print-button'
+import { PrintButton } from '@/shared/components/ui/print-button'
 
 /**
  * Printable table QR cards — one A6 card per table (guide p.15 "table stand").
@@ -66,7 +66,7 @@ export async function PrintQrPage() {
                                    })}
                               </p>
                          </div>
-                         <PrintButton label={m.print.print} />
+                         <PrintButton label={m.print.print} className="h-11 gap-2 px-5" />
                     </div>
                     <p className="mt-3 text-xs text-ink-3">{m.print.tip}</p>
                </header>

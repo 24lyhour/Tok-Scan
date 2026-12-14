@@ -73,6 +73,41 @@ export function planOf(organization?: { plan?: string | null }): PlanTier {
 }
 
 /**
+ * After a PAID period ends: this many days of grace (a warning on every app page), then tok-scan
+ * locks the restaurant until it pays. The free trial has no grace: locked the moment it ends (it
+ * was warned in its last week). Decided 2026-12-14. Locked = every app page but Plan & billing,
+ * and guests' QR ordering. Nothing is deleted; paying unlocks it at once.
+ */
+export const PLAN_GRACE_DAYS = 2
+
+/** The plan ran out: still in its grace days, or locked (with when it ended and locks) */
+export type PlanLock = { kind: 'grace' | 'locked'; endedAt: Date; locksAt: Date }
+
+/**
+ * How the restaurant stands after its trial / paid period: null while it runs. Chain (a contract
+ * with the tok-scan team) and a trial without an end date are never locked by themselves. On the
+ * server, use core/payload → planLockNow (a next period already paid counts).
+ */
+export function planLockOf(
+     organization: {
+          plan?: string | null
+          paidUntil?: string | null
+          trialEndsAt?: string | null
+     },
+     now = new Date(),
+): PlanLock | null {
+     const plan = planOf(organization)
+     if (plan === 'chain') return null
+     const end = plan === 'trial' ? organization.trialEndsAt : organization.paidUntil
+     if (!end) return null
+     const endedAt = new Date(end)
+     if (endedAt.getTime() > now.getTime()) return null
+     const grace = plan === 'trial' ? 0 : PLAN_GRACE_DAYS
+     const locksAt = new Date(endedAt.getTime() + grace * 24 * 60 * 60 * 1000)
+     return { kind: now.getTime() >= locksAt.getTime() ? 'locked' : 'grace', endedAt, locksAt }
+}
+
+/**
  * Guest menu templates (decided 2026-11-30): the free trial and Starter get the one free template;
  * Growth and up get all of them.
  */

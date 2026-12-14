@@ -7,18 +7,29 @@ import type { Organization } from '@/payload-types'
 
 import { SELF_SERVE_PLANS } from '../collections/plan-invoices/constants'
 import {
+     abandonedLink,
+     autoRenewCovers,
      canAutoRenew,
      daysUntil,
+     dueToPay,
+     expiresSoon,
+     isBookedChange,
      limitsOf,
+     linkableAutoRenew,
      overLimits,
      planState,
+     prepaidTooMuch,
      quotePlan,
+     renewalTarget,
      type Usage,
-     linkableAutoRenew,
-     abandonedLink,
 } from '../logic/billing'
 import { autopayOf } from '../server/autopay-store'
-import { applyDueInvoices, subscriptionOf, voidStaleInvoices } from '../server/invoices'
+import {
+     applyDueInvoices,
+     nextPeriodOf,
+     subscriptionOf,
+     voidStaleInvoices,
+} from '../server/invoices'
 import { tokscanAbaReady, tokscanBankTransfer } from '../server/tokscan-aba'
 
 /** Invoices shown in Billing history */
@@ -47,8 +58,8 @@ export async function usageOf(payload: Payload, organizationId: number): Promise
 
 /**
  * Settings → Plan & billing: the plan now and how it stands, usage against its limits, what each
- * plan would cost (monthly / yearly) and do, the invoice waiting for payment, a change already
- * booked, and the billing history. Booked changes that are due switch first, and unpaid invoices
+ * plan would cost (monthly / yearly) and do, the invoice to pay now, the next period when a change
+ * is booked (paid or not), and the billing history. Booked changes that are due switch first, and unpaid invoices
  * that no longer fit are voided — so the page is always right without waiting for the daily job.
  * Owner / admin only (the caller checks); reads with full access, scoped to this organization.
  */
@@ -62,7 +73,7 @@ export async function loadBilling(payload: Payload, organization: Organization, 
      })
      await voidStaleInvoices(payload, org, now)
 
-     const [usage, invoices, booked] = await Promise.all([
+     const [usage, invoices, next] = await Promise.all([
           usageOf(payload, org.id),
           payload.find({
                collection: 'plan-invoices',
@@ -72,26 +83,28 @@ export async function loadBilling(payload: Payload, organization: Organization, 
                depth: 0,
                overrideAccess: true,
           }),
-          payload.find({
-               collection: 'plan-invoices',
-               where: {
-                    tenant: { equals: org.id },
-                    status: { equals: 'paid' },
-                    applied: { equals: false },
-               },
-               sort: 'periodStart',
-               limit: 1,
-               depth: 0,
-               overrideAccess: true,
-          }),
+          nextPeriodOf(payload, org.id),
      ])
      const current = subscriptionOf(org)
      const trialEndsAt = org.trialEndsAt ? new Date(org.trialEndsAt) : null
-     const open = invoices.docs.find((i) => i.status === 'unpaid') ?? null
-     const bookedInvoice = booked.docs[0] ?? null
-     const saved = await autopayOf(payload, org.id)
-     // A link nobody finished (ABA's QR ran out, the card page was left): as if none
-     const autopay = saved && !abandonedLink(saved, now) ? saved : null
+     const unpaid = invoices.docs.find((i) => i.status === 'unpaid') ?? null
+     const autopay = await autopayOf(payload, org.id)
+     // A link ABA never answered in time (refused on its page, QR ran out, page left): not saved
+     const notSaved = autopay ? abandonedLink(autopay, now) : false
+     // The next period paid already (its amount is credit for another choice), or booked unpaid
+     const prepaid = next?.paid ? next.invoice : null
+     const nextPlan = next ? { plan: next.invoice.plan, period: next.invoice.period } : null
+     // What auto-renew charges next: the booked change, else this plan again — if the card can
+     const target = renewalTarget(current, nextPlan)
+     const covers = autopay?.status === 'active' ? autoRenewCovers(autopay, target) : null
+     // To pay now: any unpaid invoice — but a booked change only in its last days before it
+     // starts, and not when auto-renew will pay it
+     const open =
+          unpaid &&
+          dueToPay({ ...unpaid, periodStart: new Date(unpaid.periodStart) }, now) &&
+          !(isBookedChange(unpaid) && covers === 'ok')
+               ? unpaid
+               : null
 
      return {
           current,
@@ -110,16 +123,34 @@ export async function loadBilling(payload: Payload, organization: Organization, 
           limits: limitsOf(current.plan),
           /** Each self-serve plan, monthly and yearly: what choosing it costs and does */
           choices: SELF_SERVE_PLANS.flatMap((plan) =>
-               PLAN_PERIODS.map((period) => ({
-                    plan,
-                    period,
-                    quote: quotePlan(current, { plan, period }, now),
-                    over: overLimits(usage, plan),
-               })),
+               PLAN_PERIODS.map((period) => {
+                    const quote = quotePlan(current, { plan, period }, now, prepaid)
+                    return {
+                         plan,
+                         period,
+                         quote,
+                         over: overLimits(usage, plan),
+                         /** The next period is paid with more than this costs: not offered */
+                         refused: prepaidTooMuch(quote) ? ('prepaidMore' as const) : null,
+                    }
+               }),
           ),
-          /** The invoice waiting for payment (at most one) */
+          /** The invoice to pay now (at most one) */
           open,
-          booked: bookedInvoice,
+          /**
+           * The next period when a change is booked: `paid` (waiting for its start), else booked
+           * unpaid (paid when it starts; "Cancel change" / choosing again replaces it)
+           */
+          next: next
+               ? {
+                      invoiceId: next.invoice.id,
+                      plan: next.invoice.plan,
+                      period: next.invoice.period,
+                      amount: next.invoice.amount,
+                      periodStart: next.invoice.periodStart,
+                      paid: next.paid,
+                 }
+               : null,
           history: invoices.docs,
           abaReady: await tokscanAbaReady(payload),
           /** How to pay by bank transfer (set by tok-scan in the console: Payment gateways) */
@@ -127,24 +158,39 @@ export async function loadBilling(payload: Payload, organization: Organization, 
           /** Paying the open invoice by card can also turn auto-renew on (monthly, full price) */
           autoRenewOffered: open ? canAutoRenew(open) : false,
           /**
-           * "Set up auto-renew" without paying now (Link card / Link ABA account): a running monthly
-           * plan with auto-renew neither on nor waiting — its plan and monthly price
+           * "Set up auto-renew" without paying now (Link card / Link ABA account): auto-renew
+           * neither on nor waiting, and the next period monthly (this plan, or the booked change) —
+           * that plan and its monthly price
            */
           linkOffer:
-               !autopay || autopay.status === 'off' || autopay.status === 'failed'
-                    ? linkableAutoRenew(current, now)
+               !autopay || notSaved || autopay.status === 'off' || autopay.status === 'failed'
+                    ? linkableAutoRenew(current, now, nextPlan)
                     : null,
           /** Auto-renew (ABA Credentials on File): the saved card and how it stands — never its token */
           autopay:
                autopay && autopay.status !== 'off'
                     ? {
-                           status: autopay.status,
+                           status: notSaved ? ('notSaved' as const) : autopay.status,
                            method: autopay.method,
                            plan: autopay.plan,
                            amount: autopay.amount,
+                           /** What the next charge pays: the next period's plan, if the card can */
+                           charges:
+                                covers === 'ok' && target
+                                     ? { plan: target.plan, amount: target.amount }
+                                     : { plan: autopay.plan, amount: autopay.amount },
+                           /** It can't pay the next period: a card saved for another price, or yearly */
+                           cantPay: covers === 'fixed' || covers === 'yearly' ? covers : null,
+                           /** Charged before this date: the end of the period already paid */
+                           renewsOn: prepaid ? prepaid.periodEnd : (org.paidUntil ?? null),
                            cardType: autopay.cardType ?? null,
                            last4: autopay.last4 ?? null,
                            lastError: autopay.lastError ?? null,
+                           /** The card / ABA account expires within 30 days: link a new one */
+                           expiresOn:
+                                autopay.status === 'active'
+                                     ? (expiresSoon(autopay, now)?.toISOString() ?? null)
+                                     : null,
                       }
                     : null,
      }

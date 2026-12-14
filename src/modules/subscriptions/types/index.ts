@@ -18,3 +18,4 @@ export type {
 export type { SubscriptionsErrorCode, SubscriptionsFormState } from '../validation/errors'
 export type { MarkPaidField, PlanChoice } from '../validation/plan.schema'
 export type { PlanState, Quote } from '../logic/billing'
+export type { StaffProblem, StaffProblemKind } from '../logic/staff-alert'

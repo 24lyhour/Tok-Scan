@@ -62,7 +62,10 @@ export const console: ConsoleContent = {
                endsOn: '{date} 结束',
                endedOn: '已于 {date} 结束',
                open: '打开',
-               allClear: '一切正常：没有待审核的餐厅，本周也没有试用到期。',
+               autoRenew: '自动续费问题',
+               autoRenewStopped: '被拒 3 次后自动续费已停止',
+               autoRenewTries: '被拒 {count} 次 · {error}',
+               allClear: '一切正常：没有待审核的餐厅，本周没有试用到期，自动续费运行正常。',
           },
           top: {
                title: '热门餐厅',

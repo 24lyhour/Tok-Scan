@@ -10,7 +10,7 @@ import type { GoLiveRow } from './checklist'
 
 /**
  * Go-live checklist (guide p.22–23). `compact` = the short version inside step 4;
- * the full version on the dashboard adds edit links and "coming soon" actions.
+ * the full version on the dashboard adds edit links and the actions; "All set" once every step is done.
  */
 export function ChecklistCard({
      rows,
@@ -29,6 +29,7 @@ export function ChecklistCard({
      compact?: boolean
 }) {
      const done = rows.filter((r) => r.done).length
+     const allDone = done === rows.length
      const progress = interpolate(m.progress, {
           done: localizeDigits(done, locale),
           total: localizeDigits(rows.length, locale),
@@ -40,7 +41,20 @@ export function ChecklistCard({
                     <h2 className={cn('font-semibold text-ink', compact ? 'text-sm' : 'text-base')}>
                          {title}
                     </h2>
-                    <span className="tabular text-xs font-semibold text-brand-700">{progress}</span>
+                    <span className="flex items-center gap-2">
+                         {allDone && (
+                              <span
+                                   data-testid="go-live-all-set"
+                                   className="inline-flex items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 text-xs font-semibold text-success"
+                              >
+                                   <Check aria-hidden className="size-3" strokeWidth={3} />
+                                   {m.allDone}
+                              </span>
+                         )}
+                         <span className="tabular text-xs font-semibold text-brand-700">
+                              {progress}
+                         </span>
+                    </span>
                </header>
                <div className="mx-4 mt-2 h-1.5 overflow-hidden rounded-full bg-line" aria-hidden>
                     <span

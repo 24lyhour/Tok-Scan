@@ -73,7 +73,11 @@ export const console = {
                endsOn: 'ends {date}',
                endedOn: 'ended {date}',
                open: 'Open',
-               allClear: 'All clear: nothing waiting for approval and no trial ends this week.',
+               autoRenew: 'Auto-renew problems',
+               autoRenewStopped: 'auto-renew stopped after 3 declines',
+               autoRenewTries: '{count} declined · {error}',
+               allClear:
+                    'All clear: nothing waiting for approval, no trial ends this week, and auto-renew runs fine.',
           },
           top: {
                title: 'Top restaurants',

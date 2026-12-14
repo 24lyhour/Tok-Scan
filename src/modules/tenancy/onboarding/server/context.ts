@@ -2,10 +2,11 @@ import 'server-only'
 
 import { cookies, headers } from 'next/headers'
 import { redirect } from 'next/navigation'
+import type { Where } from 'payload'
 import { cache } from 'react'
 
 import { limitsFor, permissionsOf, type Permissions, type StaffRole } from '@/modules/core'
-import { MANAGER_ROLES, orgIdsWithRole } from '@/modules/core/payload'
+import { availableIn, MANAGER_ROLES, orgIdsWithRole } from '@/modules/core/payload'
 import { TABLE_LIMITS } from '@/modules/tables/rules'
 import type { Organization, Outlet, Table, User } from '@/payload-types'
 import { APP_ROUTES, CONSOLE_ROUTES } from '@/shared/config/app-routes'
@@ -38,9 +39,9 @@ export const getOnboardingContext = cache(async () => {
 
      // The owner's organization = their first membership with orgRole "owner"
      const orgId = relationId(user.tenants?.find((t) => t.orgRole === 'owner')?.tenant)
-     // Every app page waits on this: the organization, its outlets and "has a menu" need only the
-     // id, so they are asked together (one database round trip, not three)
-     const [found, activeOutlet, activeDishes] = orgId
+     // Every app page waits on this: the organization, its outlets and the ABA PayWay check need
+     // only the id, so they are asked together (one database round trip, not three)
+     const [found, activeOutlet, activePayments] = orgId
           ? await Promise.all([
                  payload
                       .findByID({
@@ -64,11 +65,12 @@ export const getOnboardingContext = cache(async () => {
                  ]).then(([r, jar]) =>
                       pickActiveOutlet(r.docs, jar.get(ACTIVE_OUTLET_COOKIE)?.value),
                  ),
-                 // The checklist's "Add menu items": at least one dish on the guest menu (Module 8)
+                 // "Connect KHQR / ABA PayWay": the restaurant's own PayWay account, switched on
+                 // (Settings → Payments, Module 4). One account for every outlet.
                  payload
                       .count({
-                           collection: 'products',
-                           where: { tenant: { equals: orgId }, status: { equals: 'active' } },
+                           collection: 'payment-methods',
+                           where: { tenant: { equals: orgId }, active: { equals: true } },
                            overrideAccess: true,
                       })
                       .then((r) => r.totalDocs),
@@ -76,27 +78,60 @@ export const getOnboardingContext = cache(async () => {
           : [null, null, 0]
      const organization: Organization | null = found
      const outlet: Outlet | null = organization ? activeOutlet : null
-     const hasMenu = organization ? activeDishes > 0 : false
+     const hasPayments = organization ? activePayments > 0 : false
 
-     let tables: Table[] = []
-     if (outlet) {
-          const result = await payload.find({
-               collection: 'tables',
-               where: { outlet: { equals: outlet.id } },
-               sort: 'number',
-               pagination: false,
-               depth: 0,
-               overrideAccess: true,
-          })
-          tables = result.docs
-     }
+     // The rest of the checklist is for the outlet chosen in the switcher: a second branch shows
+     // its own progress. Asked together with its tables (one round trip).
+     const count = (collection: 'products' | 'stock-items' | 'staff-members', where: Where) =>
+          payload.count({ collection, where, overrideAccess: true }).then((r) => r.totalDocs)
+     const [tables, dishes, stockItems, staffMembers] = outlet
+          ? await Promise.all([
+                 payload
+                      .find({
+                           collection: 'tables',
+                           where: { outlet: { equals: outlet.id } },
+                           sort: 'number',
+                           pagination: false,
+                           depth: 0,
+                           overrideAccess: true,
+                      })
+                      .then((r) => r.docs),
+                 // "Add menu items": a dish on this outlet's guest menu (Module 8, Available in)
+                 count('products', {
+                      and: [{ status: { equals: 'active' } }, availableIn(outlet.id)],
+                 }),
+                 // "Set up stock": a stock item this outlet keeps (inventory, Available in)
+                 count('stock-items', {
+                      and: [{ status: { equals: 'active' } }, availableIn(outlet.id)],
+                 }),
+                 // "Invite staff": an active staff member of this outlet (Module 12)
+                 count('staff-members', {
+                      outlet: { equals: outlet.id },
+                      active: { equals: true },
+                 }),
+            ])
+          : [[] as Table[], 0, 0, 0]
+     const hasMenu = dishes > 0
+     const hasStock = stockItems > 0
+     const hasStaff = staffMembers > 0
 
      /** The furthest step this owner may open */
      const step: OnboardingStep = organization
           ? (organization.onboarding?.step ?? 'outlet')
           : 'organization'
 
-     return { payload, user, organization, outlet, tables, step, hasMenu }
+     return {
+          payload,
+          user,
+          organization,
+          outlet,
+          tables,
+          step,
+          hasMenu,
+          hasStock,
+          hasPayments,
+          hasStaff,
+     }
 })
 
 export type OnboardingContext = Awaited<ReturnType<typeof getOnboardingContext>>

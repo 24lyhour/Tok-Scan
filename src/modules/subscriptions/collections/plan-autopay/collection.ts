@@ -65,5 +65,9 @@ export const PlanAutopay: CollectionConfig = {
           { name: 'lastTriedAt', type: 'date' },
           { name: 'lastChargedAt', type: 'date' },
           { name: 'lastError', type: 'text', maxLength: 200 },
+          // Reminder emails, each sent once (server/reminders.ts): the period end the "charged
+          // soon" email was sent for, and the card expiry the "card expires" email was sent for
+          { name: 'remindedFor', type: 'date' },
+          { name: 'expiryWarnedFor', type: 'date' },
      ],
 }
