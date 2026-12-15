@@ -223,6 +223,13 @@ export const Outlets: CollectionConfig = {
                fields: [{ name: 'epoch', type: 'number', defaultValue: 0, min: 0 }],
           },
           {
+               // The daily Telegram summary: the last business day already sent ("2026-12-15"),
+               // so a second run never sends it again
+               name: 'dailySummarySent',
+               type: 'text',
+               admin: { readOnly: true, position: 'sidebar' },
+          },
+          {
                name: 'status',
                type: 'select',
                defaultValue: 'active',

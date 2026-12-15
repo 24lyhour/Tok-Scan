@@ -3,6 +3,7 @@
      "regions": ["sin1"],
      "crons": [
           { "path": "/cron/exchange-rate", "schedule": "5 17 * * *" },
-          { "path": "/cron/subscriptions", "schedule": "10 17 * * *" }
+          { "path": "/cron/subscriptions", "schedule": "10 17 * * *" },
+          { "path": "/cron/daily-summary", "schedule": "20 17 * * *" }
      ]
 }

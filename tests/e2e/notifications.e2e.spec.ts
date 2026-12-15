@@ -1,9 +1,9 @@
 /**
  * Settings → Notifications (Telegram alerts, decided 2026-12-14): the owner saves the restaurant's
- * Telegram group (chat ID, topic) and the guest payments alert; a wrong chat ID is refused. Runs
- * against a server with or without a bot (TELEGRAM_BOT_TOKEN): without one the page says alerts
- * aren't on yet and "Send a test message" is off. Saved = locked until "Unlock to change". No
- * message is sent here; the message itself is checked by the integration tests.
+ * Telegram group (chat ID, topic); a wrong chat ID is refused; saved = locked until "Unlock to
+ * change". The alerts' switches (payments, refunds, daily summary) are never locked: each saves at
+ * once. Runs against a server with or without a bot (TELEGRAM_BOT_TOKEN): without one the page
+ * says alerts aren't on yet and "Send a test message" is off. No message is sent here.
  */
 import config from '@payload-config'
 import { expect, test } from '@playwright/test'
@@ -29,13 +29,21 @@ test.afterAll(async () => {
      await payload.update({
           collection: 'organizations',
           id: organizationId,
-          data: { telegram: { chatId: null, topicId: null, payments: true, refunds: true } },
+          data: {
+               telegram: {
+                    chatId: null,
+                    topicId: null,
+                    payments: true,
+                    refunds: true,
+                    daily: true,
+               },
+          },
           depth: 0,
           overrideAccess: true,
      })
 })
 
-test('the owner saves the Telegram group and the payments alert (then locked); a wrong chat ID is refused', async ({
+test('the owner saves the Telegram group (then locked) and flips the alerts at once; a wrong chat ID is refused', async ({
      page,
 }) => {
      const payload = await getPayload({ config })
@@ -43,7 +51,15 @@ test('the owner saves the Telegram group and the payments alert (then locked); a
      await payload.update({
           collection: 'organizations',
           id: organizationId,
-          data: { telegram: { chatId: null, topicId: null, payments: true, refunds: true } },
+          data: {
+               telegram: {
+                    chatId: null,
+                    topicId: null,
+                    payments: true,
+                    refunds: true,
+                    daily: true,
+               },
+          },
           depth: 0,
           overrideAccess: true,
      })
@@ -64,10 +80,15 @@ test('the owner saves the Telegram group and the payments alert (then locked); a
      const topic = page.getByLabel('Topic ID (optional)')
      const payments = page.getByRole('switch', { name: 'Guest payments' })
      const refunds = page.getByRole('switch', { name: 'Refunds' })
+     const daily = page.getByRole('switch', { name: 'Daily sales summary' })
+     const summaryNow = page.getByRole('button', { name: 'Send today’s summary now' })
      const state = page.getByRole('status').filter({ hasText: /Not set up yet|Locked|Unlocked/ })
      await expect(state).toHaveText('Not set up yet')
      await expect(payments).toBeChecked()
      await expect(refunds).toBeChecked()
+     await expect(daily).toBeChecked()
+     // Nothing saved yet: no summary to send
+     await expect(summaryNow).toHaveCount(0)
 
      // A name instead of the number: refused
      await chat.fill('my group')
@@ -76,32 +97,48 @@ test('the owner saves the Telegram group and the payments alert (then locked); a
 
      await chat.fill('-1001234567890')
      await topic.fill('7')
-     await payments.click()
      await page.getByRole('button', { name: 'Save and lock' }).click()
      await expect(page.getByText('Changes saved')).toBeVisible()
 
-     // Saved = locked: read-only until "Unlock to change"
+     // Saved = the group locked: read-only until "Unlock to change"
      await expect(state).toHaveText('Locked')
      await expect(chat).toBeDisabled()
-     await expect(payments).toBeDisabled()
+     await expect(topic).toBeDisabled()
+
+     // The alerts are never locked: each switch saves the moment it is flipped
+     const telegram = async () =>
+          (
+               await payload.findByID({
+                    collection: 'organizations',
+                    id: organizationId,
+                    depth: 0,
+                    overrideAccess: true,
+               })
+          ).telegram
+     await expect(payments).toBeEnabled()
+     await payments.click()
+     await expect(payments).not.toBeChecked()
+     await expect.poll(async () => (await telegram())?.payments).toBe(false)
+     await daily.click()
+     await expect.poll(async () => (await telegram())?.daily).toBe(false)
+
      await page.reload()
      await expect(chat).toHaveValue('-1001234567890')
      await expect(topic).toHaveValue('7')
-     await expect(payments).not.toBeChecked()
      await expect(chat).toBeDisabled()
-     const org = await payload.findByID({
-          collection: 'organizations',
-          id: organizationId,
-          depth: 0,
-          overrideAccess: true,
-     })
-     expect(org.telegram).toMatchObject({
+     await expect(payments).not.toBeChecked()
+     await expect(refunds).toBeChecked()
+     await expect(daily).not.toBeChecked()
+     expect(await telegram()).toMatchObject({
           chatId: '-1001234567890',
           topicId: 7,
           payments: false,
           refunds: true,
+          daily: false,
      })
-     await expect(refunds).toBeDisabled()
+     // Saved: the summary can be sent now (when this server has the bot)
+     await expect(summaryNow).toBeVisible()
+     if (hasBot) await expect(summaryNow).toBeEnabled()
 
      // Unlock, type, then "Cancel and lock": the saved values come back
      await page.getByRole('button', { name: 'Unlock to change' }).click()
@@ -111,11 +148,22 @@ test('the owner saves the Telegram group and the payments alert (then locked); a
      await expect(state).toHaveText('Locked')
      await expect(chat).toHaveValue('-1001234567890')
 
-     // Unlock and save a change: locked again
+     // Unlocked and typing: flipping a switch keeps what is typed; saving locks again and leaves
+     // the switches as they are
      await page.getByRole('button', { name: 'Unlock to change' }).click()
-     await payments.click()
+     await topic.fill('8')
+     await refunds.click()
+     await expect.poll(async () => (await telegram())?.refunds).toBe(false)
+     await expect(state).toHaveText('Unlocked · changing')
+     await expect(topic).toHaveValue('8')
      await page.getByRole('button', { name: 'Save changes' }).click()
      await expect(page.getByText('Changes saved')).toBeVisible()
      await expect(state).toHaveText('Locked')
-     await expect(payments).toBeChecked()
+     await expect(topic).toHaveValue('8')
+     expect(await telegram()).toMatchObject({
+          topicId: 8,
+          payments: false,
+          refunds: false,
+          daily: false,
+     })
 })

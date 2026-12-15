@@ -6,10 +6,13 @@ import { RESTAURANT_TIME_ZONE } from '@/shared/lib/time'
 import { writeWorkbook } from '../server/excel'
 import { shiftLabel } from '../logic/export-sheets'
 import { exportFileName } from '../logic/summary-filters'
-import { salesSummaryFor, type SalesSummaryView } from './data'
+import { salesSummaryFor, type SummaryViewData } from './data'
 
-/** The heading every sheet starts with: who, which branches, which days, VAT TIN, shifts, when */
-export function headingOf(view: SalesSummaryView, generatedAt = new Date()): string[] {
+/**
+ * The heading every sheet starts with: who, which branches, which days, VAT TIN, shifts, when —
+ * "by tok-scan" for the file sent with the daily summary (no one signed in)
+ */
+export function headingOf(view: SummaryViewData, generatedAt = new Date()): string[] {
      const s = view.m.sales
      const { from, to } = view.filters
      const at = new Intl.DateTimeFormat('en-GB', {
@@ -28,7 +31,10 @@ export function headingOf(view: SalesSummaryView, generatedAt = new Date()): str
                          list: o.shifts.map((sh) => shiftLabel(sh, view.texts)).join(' · '),
                     }) + (view.outlets.length > 1 ? ` (${o.name})` : ''),
           ),
-          interpolate(s.generated, { at, name: view.user.name?.trim() || view.user.email }),
+          interpolate(s.generated, {
+               at,
+               name: view.user ? view.user.name?.trim() || view.user.email : 'tok-scan',
+          }),
      ]
 }
 

@@ -1,30 +1,26 @@
 import { describe, expect, it } from 'vitest'
 
-import { notificationsSchema, telegramTestSchema } from './notifications.schema'
+import { alertSwitchSchema, notificationsSchema, telegramTestSchema } from './notifications.schema'
 
 describe('notifications schema (Telegram)', () => {
-     it('a group chat ID, a topic, the payments and refunds switches', () => {
-          expect(
-               notificationsSchema.parse({
-                    chatId: ' -1001234567890 ',
-                    topicId: '7',
-                    payments: 'on',
-                    refunds: 'on',
-               }),
-          ).toEqual({ chatId: '-1001234567890', topicId: 7, payments: true, refunds: true })
-          expect(
-               notificationsSchema.parse({
-                    chatId: '@kiri_alerts',
-                    topicId: '',
-                    payments: 'off',
-                    refunds: 'off',
-               }),
-          ).toEqual({
+     it('a group chat ID and a topic', () => {
+          expect(notificationsSchema.parse({ chatId: ' -1001234567890 ', topicId: '7' })).toEqual({
+               chatId: '-1001234567890',
+               topicId: 7,
+          })
+          expect(notificationsSchema.parse({ chatId: '@kiri_alerts', topicId: '' })).toEqual({
                chatId: '@kiri_alerts',
                topicId: null,
-               payments: false,
-               refunds: false,
           })
+     })
+
+     it('an alert switch: payments, refunds or daily, on or off', () => {
+          expect(alertSwitchSchema.parse({ alert: 'daily', on: false })).toEqual({
+               alert: 'daily',
+               on: false,
+          })
+          expect(alertSwitchSchema.safeParse({ alert: 'chatId', on: true }).success).toBe(false)
+          expect(alertSwitchSchema.safeParse({ alert: 'refunds', on: 'on' }).success).toBe(false)
      })
 
      it('empty chat: no alerts (allowed); a wrong one or topic is refused with its code', () => {

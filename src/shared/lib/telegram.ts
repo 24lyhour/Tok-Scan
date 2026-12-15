@@ -31,40 +31,38 @@ export type TelegramResult =
 /** Telegram answers in well under a second; longer would only hold the sender */
 const TIMEOUT_MS = 10_000
 
-/**
- * Sends one message to a chat (and topic). Never throws: Telegram's own error comes back (a wrong
- * chat ID, the bot not in the group, a topic that doesn't exist), for the Test button to show.
- */
-export async function sendTelegram(input: {
-     chatId: string
-     topicId?: number | null
-     html: string
-}): Promise<TelegramResult> {
+/** A file's caption: at most this many characters, once the HTML tags are taken out */
+export const TELEGRAM_CAPTION_MAX = 1024
+
+/** Does this HTML fit as a file's caption? (Telegram counts the text, not the tags) */
+export const fitsCaption = (html: string) =>
+     html.replace(/<[^>]+>/g, '').replace(/&(amp|lt|gt);/g, '_').length <= TELEGRAM_CAPTION_MAX
+
+/** One Bot API call. Never throws: Telegram's own error comes back */
+async function callTelegram(
+     method: 'sendMessage' | 'sendDocument',
+     body: Record<string, unknown> | FormData,
+): Promise<TelegramResult> {
      const bot = telegramBot()
      if (!bot) return { ok: false, error: 'noBot', status: null, message: 'No Telegram bot' }
      try {
-          const response = await fetch(`https://api.telegram.org/bot${bot.token}/sendMessage`, {
+          const json = !(body instanceof FormData)
+          const response = await fetch(`https://api.telegram.org/bot${bot.token}/${method}`, {
                method: 'POST',
-               headers: { 'content-type': 'application/json' },
-               body: JSON.stringify({
-                    chat_id: input.chatId.trim(),
-                    ...(input.topicId ? { message_thread_id: input.topicId } : {}),
-                    text: input.html,
-                    parse_mode: 'HTML',
-                    link_preview_options: { is_disabled: true },
-               }),
+               ...(json ? { headers: { 'content-type': 'application/json' } } : {}),
+               body: json ? JSON.stringify(body) : body,
                signal: AbortSignal.timeout(TIMEOUT_MS),
           })
-          const body = (await response.json().catch(() => null)) as {
+          const answer = (await response.json().catch(() => null)) as {
                ok?: boolean
                description?: string
           } | null
-          if (response.ok && body?.ok) return { ok: true }
+          if (response.ok && answer?.ok) return { ok: true }
           return {
                ok: false,
                error: 'telegram',
                status: response.status,
-               message: (body?.description ?? response.statusText).slice(0, 200),
+               message: (answer?.description ?? response.statusText).slice(0, 200),
           }
      } catch (error) {
           return {
@@ -75,4 +73,46 @@ export async function sendTelegram(input: {
                     error instanceof Error ? error.message.slice(0, 200) : 'Telegram unreachable',
           }
      }
+}
+
+/**
+ * Sends one message to a chat (and topic). Never throws: Telegram's own error comes back (a wrong
+ * chat ID, the bot not in the group, a topic that doesn't exist), for the Test button to show.
+ */
+export function sendTelegram(input: {
+     chatId: string
+     topicId?: number | null
+     html: string
+}): Promise<TelegramResult> {
+     return callTelegram('sendMessage', {
+          chat_id: input.chatId.trim(),
+          ...(input.topicId ? { message_thread_id: input.topicId } : {}),
+          text: input.html,
+          parse_mode: 'HTML',
+          link_preview_options: { is_disabled: true },
+     })
+}
+
+/**
+ * Sends one file (e.g. the Sales summary .xlsx) with an HTML caption (fitsCaption). Never throws.
+ */
+export function sendTelegramFile(input: {
+     chatId: string
+     topicId?: number | null
+     file: Uint8Array
+     fileName: string
+     mimeType: string
+     captionHtml: string
+}): Promise<TelegramResult> {
+     const form = new FormData()
+     form.set('chat_id', input.chatId.trim())
+     if (input.topicId) form.set('message_thread_id', String(input.topicId))
+     form.set(
+          'document',
+          new Blob([new Uint8Array(input.file)], { type: input.mimeType }),
+          input.fileName,
+     )
+     form.set('caption', input.captionHtml)
+     form.set('parse_mode', 'HTML')
+     return callTelegram('sendDocument', form)
 }

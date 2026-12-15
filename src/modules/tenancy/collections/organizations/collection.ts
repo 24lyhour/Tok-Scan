@@ -118,6 +118,8 @@ export const Organizations: CollectionConfig = {
                     { name: 'payments', type: 'checkbox', defaultValue: true },
                     // Each refund (money given back): amount, how, why, who, who approved it
                     { name: 'refunds', type: 'checkbox', defaultValue: true },
+                    // Each branch's day once it is over: sales, payments, best sellers
+                    { name: 'daily', type: 'checkbox', defaultValue: true },
                ],
           },
           {

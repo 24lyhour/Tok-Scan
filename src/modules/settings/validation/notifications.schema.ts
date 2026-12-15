@@ -1,13 +1,14 @@
 /**
- * Settings → Notifications: the restaurant's Telegram group (chat ID, optional topic) and which
- * alerts it gets. Zod schema shared by the form and the server action; the organizations
- * collection checks the chat ID with the same rule.
+ * Settings → Notifications: the restaurant's Telegram group (chat ID, optional topic; saved with
+ * the form, then locked) and which alerts it gets (switches that save at once). Zod schemas
+ * shared by the form and the server actions; the organizations collection checks the chat ID with
+ * the same rule.
  */
 import { z } from 'zod'
 
 import { isTelegramChatId, TELEGRAM_LIMITS } from '@/shared/lib/telegram'
 
-export const NOTIFICATION_FIELDS = ['chatId', 'topicId', 'payments', 'refunds'] as const
+export const NOTIFICATION_FIELDS = ['chatId', 'topicId'] as const
 export type NotificationField = (typeof NOTIFICATION_FIELDS)[number]
 
 const chatId = z
@@ -27,18 +28,16 @@ const topicId = z
      )
      .transform((v) => (v === '' ? null : Number(v)))
 
-/** A switch: on unless it posted "off" (missing = on, as the collection's default) */
-const onOff = z
-     .string()
-     .optional()
-     .transform((v) => v !== 'off')
+export const notificationsSchema = z.object({ chatId, topicId })
 
-export const notificationsSchema = z.object({
-     chatId,
-     topicId,
-     // The switches post "on" / "off"
-     payments: onOff,
-     refunds: onOff,
+/** The alerts' switches: each saves the moment it is flipped, even while the group is locked */
+export const ALERT_SWITCHES = ['payments', 'refunds', 'daily'] as const
+export type AlertSwitch = (typeof ALERT_SWITCHES)[number]
+
+/** One alert switch flipped: which, and on or off */
+export const alertSwitchSchema = z.object({
+     alert: z.enum(ALERT_SWITCHES),
+     on: z.boolean(),
 })
 
 /** "Send a test message": the chat typed in the form, saved or not */

@@ -60,6 +60,7 @@ import * as migration_20261214_093351_card_expired_email from './20261214_093351
 import * as migration_20261214_094603_autopay_stop_expired from './20261214_094603_autopay_stop_expired';
 import * as migration_20261214_100805_org_telegram_alerts from './20261214_100805_org_telegram_alerts';
 import * as migration_20261215_040101_org_telegram_refunds from './20261215_040101_org_telegram_refunds';
+import * as migration_20261215_061108_org_telegram_daily_summary from './20261215_061108_org_telegram_daily_summary';
 
 export const migrations = [
   {
@@ -371,5 +372,10 @@ export const migrations = [
     up: migration_20261215_040101_org_telegram_refunds.up,
     down: migration_20261215_040101_org_telegram_refunds.down,
     name: '20261215_040101_org_telegram_refunds',
+  },
+  {
+    up: migration_20261215_061108_org_telegram_daily_summary.up,
+    down: migration_20261215_061108_org_telegram_daily_summary.down,
+    name: '20261215_061108_org_telegram_daily_summary',
   },
 ];

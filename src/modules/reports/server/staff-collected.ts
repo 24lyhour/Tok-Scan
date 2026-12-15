@@ -30,7 +30,8 @@ type Entry = Pick<Refund, 'outlet' | 'at' | 'by' | 'staff' | 'method' | 'amount'
  */
 export async function loadCollected(
      payload: Payload,
-     user: User,
+     /** null = tok-scan itself (the daily Telegram summary) */
+     user: User | null,
      scope: { organizationId: number; outlets: readonly SummaryOutlet[]; filters: SummaryFilters },
 ): Promise<{ collected: CollectedLine[]; payments: PaymentLine[]; methods: MethodLine[] }> {
      const { organizationId, outlets, filters } = scope
@@ -45,7 +46,9 @@ export async function loadCollected(
                less_than: new Date(`${addDays(filters.to, 2)}T00:00:00+07:00`).toISOString(),
           },
      }
-     const read = { pagination: false, depth: 0, user, overrideAccess: false } as const
+     const read = user
+          ? ({ pagination: false, depth: 0, user, overrideAccess: false } as const)
+          : ({ pagination: false, depth: 0, overrideAccess: true } as const)
      const [payments, refunds] = await Promise.all([
           payload.find({
                collection: 'payments',

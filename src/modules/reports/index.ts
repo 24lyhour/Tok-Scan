@@ -10,6 +10,9 @@
  *                   /reports/journal; the .xlsx at /reports/export
  *   analytics/      /dashboard/analytics (Dashboard → Analytics) — charts: net sales by day,
  *                   top products, peak hours
+ *   server/daily-summary  the daily sales summary on Telegram, with the day's Excel file:
+ *                   /cron/daily-summary (each branch's day once it is over) and "Send today's
+ *                   summary" (Settings → Notifications)
  *
  * The dashboard is live: its sales are what guests ORDERED today. The Sales Reports are the
  * books: served orders only (gross → net → total collected). With Billing & Payments both become
@@ -19,4 +22,5 @@ export { loadDashboard, type DashboardData } from './server/dashboard'
 export { AnalyticsPage, analyticsMetadata } from './analytics/page'
 export { SalesSummaryPage, salesSummaryMetadata } from './sales-summary/page'
 export { exportSalesSummary } from './sales-summary/export'
+export { dailySummaryCron, sendSummaryNow } from './server/daily-summary'
 export type { BestSeller, SalesMetrics } from './logic/sales-metrics'

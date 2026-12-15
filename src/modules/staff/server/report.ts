@@ -27,15 +27,19 @@ export type StaffShiftRow = {
 /**
  * Every staff shift of these branches whose business day is in [from, to], oldest first. Shifts
  * whose time ran out are closed first (their report saved). Read as the signed-in owner (access
- * rules apply), filtered by tenant (Module 14 §5.2).
+ * rules apply) — or, `user` null, as tok-scan itself (the daily Telegram summary) — filtered by
+ * tenant (Module 14 §5.2).
  */
 export async function loadStaffShifts(
      payload: Payload,
-     user: User,
+     user: User | null,
      input: { organizationId: number; outletIds: number[]; from: string; to: string },
 ): Promise<StaffShiftRow[]> {
      if (input.outletIds.length === 0) return []
      const now = Date.now()
+     const readAs = user
+          ? { user, overrideAccess: false as const }
+          : { overrideAccess: true as const }
      await Promise.all(input.outletIds.map((id) => settleBranch(payload, id, now)))
      const { docs } = await payload.find({
           collection: 'staff-shifts',
@@ -47,8 +51,7 @@ export async function loadStaffShifts(
           sort: 'clockIn',
           pagination: false,
           depth: 0,
-          user,
-          overrideAccess: false,
+          ...readAs,
      })
      const staffIds = [...new Set(docs.flatMap((d) => relationId(d.staff) ?? []))]
      const members = staffIds.length
@@ -58,8 +61,7 @@ export async function loadStaffShifts(
                  select: { name: true, role: true },
                  pagination: false,
                  depth: 0,
-                 user,
-                 overrideAccess: false,
+                 ...readAs,
             })
           : { docs: [] }
      const memberOf = new Map(members.docs.map((s) => [s.id, s]))

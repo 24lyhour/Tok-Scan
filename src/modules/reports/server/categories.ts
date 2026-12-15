@@ -7,16 +7,19 @@ import { pickText } from '@/shared/i18n/translated-text'
 import { relationId } from '@/shared/lib/payload'
 
 /**
- * Each product's category (key + name in the reader's language), read as the signed-in user.
- * Products deleted since have none.
+ * Each product's category (key + name in the reader's language), read as the signed-in user
+ * (null: as tok-scan itself, for the daily summary — products are found by id). Products deleted
+ * since have none.
  */
 export async function categoriesOf(
      payload: Payload,
-     user: { id: number; collection: 'users' } & object,
+     user: ({ id: number; collection: 'users' } & object) | null,
      productIds: readonly number[],
      locale: Locale,
 ): Promise<Map<number, { key: string; name: string }>> {
-     const read = { depth: 0, pagination: false, user, overrideAccess: false } as const
+     const read = user
+          ? ({ depth: 0, pagination: false, user, overrideAccess: false } as const)
+          : ({ depth: 0, pagination: false, overrideAccess: true } as const)
      const ids = [...new Set(productIds)]
      const products = ids.length
           ? (

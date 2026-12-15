@@ -1,6 +1,6 @@
 'use client'
 
-import { Lock, LockOpen, Send } from 'lucide-react'
+import { ChartColumn, Lock, LockOpen, Send } from 'lucide-react'
 import { useState, useTransition } from 'react'
 
 import { useTranslations } from '@/i18n/client'
@@ -11,7 +11,7 @@ import {
      inputClass,
      LockState,
      SubmitButton,
-     SwitchRow,
+     Toggle,
      useActionForm,
 } from '@/shared/components/form'
 import { toast } from '@/shared/components/toast'
@@ -23,36 +23,48 @@ import { formValues } from '@/shared/lib/validation'
 import { SettingsSection } from '../components/settings-section'
 import { validate } from '../validation/errors'
 import {
+     type AlertSwitch,
      NOTIFICATION_FIELDS,
      type NotificationField,
      notificationsSchema,
 } from '../validation/notifications.schema'
-import { saveNotifications, sendTelegramTest } from './actions'
+import { saveAlertSwitch, saveNotifications, sendTelegramTest, sendTodaysSummary } from './actions'
 
-type Values = { chatId: string; topicId: string; payments: boolean; refunds: boolean }
+type Values = {
+     chatId: string
+     topicId: string
+     payments: boolean
+     refunds: boolean
+     daily: boolean
+}
 
 const secondary =
      'inline-flex h-10 items-center gap-1.5 rounded-xl border border-line bg-white px-4 text-sm font-semibold text-ink hover:bg-paper disabled:cursor-not-allowed disabled:opacity-60'
 
 /**
- * Re-mounts the form with the saved data after a save (keyed by the organization's `updatedAt`);
- * a "Changes saved" toast confirms it. Once a group is saved the form is LOCKED (as the ABA keys,
+ * The Telegram card re-mounts with the saved group after a save (keyed by the chat ID and topic);
+ * a "Changes saved" toast confirms it. Once a group is saved the card is LOCKED (as the ABA keys,
  * decided 2026-12-15): shown read-only, changed only after "Unlock to change" — a wrong chat ID
  * would send the restaurant's alerts to another group. "Send a test message" still tests the
- * saved group while locked.
+ * saved group while locked. The alerts' switches are NOT locked (decided 2026-12-15): each saves
+ * the moment it is flipped — they change what is sent, never where.
  */
-export function NotificationsEditor({
-     version,
-     ...props
-}: {
-     version: string
+export function NotificationsEditor(props: {
      values: Values
      /** This server has tok-scan's Telegram bot (else nothing can be sent) */
      ready: boolean
      botName: string | null
      canEdit: boolean
 }) {
-     return <NotificationsForm key={version} {...props} />
+     return (
+          <div className="space-y-5">
+               <NotificationsForm
+                    key={`${props.values.chatId}|${props.values.topicId}`}
+                    {...props}
+               />
+               <AlertSwitches {...props} />
+          </div>
+     )
 }
 
 function NotificationsForm({
@@ -84,7 +96,11 @@ function NotificationsForm({
           action: saveNotifications,
           validate: (data) => validate(notificationsSchema, formValues(data)),
           fields: NOTIFICATION_FIELDS,
-          onSuccess: () => toast.success(common.toast.saved),
+          onSuccess: () => {
+               toast.success(common.toast.saved)
+               // Saved the same group again: locked all the same
+               setEditing(false)
+          },
      })
      const error = (field: NotificationField) => {
           const code = form.errors[field]
@@ -218,26 +234,6 @@ function NotificationsForm({
                     </button>
                </SettingsSection>
 
-               <SettingsSection title={copy.alerts}>
-                    <fieldset
-                         disabled={!canEdit || locked}
-                         className={cn('space-y-4', locked && 'opacity-70')}
-                    >
-                         <SwitchRow
-                              name="payments"
-                              label={copy.payments}
-                              hint={copy.paymentsHint}
-                              initial={values.payments}
-                         />
-                         <SwitchRow
-                              name="refunds"
-                              label={copy.refunds}
-                              hint={copy.refundsHint}
-                              initial={values.refunds}
-                         />
-                    </fieldset>
-               </SettingsSection>
-
                {!canEdit ? (
                     <p className="text-sm text-ink-3">{m.readOnly}</p>
                ) : locked ? (
@@ -264,5 +260,95 @@ function NotificationsForm({
                     </div>
                )}
           </form>
+     )
+}
+
+/**
+ * Guest payments, refunds, daily summary: each switch saves the moment it is flipped, with a
+ * "Saved" toast (as Kitchen & service); a failed save puts it back. "Send today's summary now"
+ * sends this outlet's day so far to the saved group.
+ */
+function AlertSwitches({
+     values,
+     ready,
+     canEdit,
+}: {
+     values: Values
+     ready: boolean
+     canEdit: boolean
+}) {
+     const { m } = useTranslations('settings')
+     const common = useTranslations('common').m
+     const copy = m.notifications
+     const [alerts, setAlerts] = useState<Record<AlertSwitch, boolean>>({
+          payments: values.payments,
+          refunds: values.refunds,
+          daily: values.daily,
+     })
+     const [pending, startTransition] = useTransition()
+     const [summarizing, startSummary] = useTransition()
+
+     const flip = (alert: AlertSwitch, on: boolean) => {
+          const before = alerts[alert]
+          setAlerts((a) => ({ ...a, [alert]: on }))
+          startTransition(async () => {
+               const result = await saveAlertSwitch({ alert, on })
+               if (result.ok) {
+                    toast.success(common.states.saved)
+               } else {
+                    setAlerts((a) => ({ ...a, [alert]: before }))
+                    toast.error(m.errors.generic)
+               }
+          })
+     }
+
+     const summaryNow = () =>
+          startSummary(async () => {
+               const result = await sendTodaysSummary()
+               if (result.ok) toast.success(copy.testSent)
+               else if (result.error === 'telegram')
+                    toast.error(interpolate(copy.testFailed, { message: result.message }))
+               else if (result.error === 'noBot') toast.error(copy.notReady)
+               else if (result.error === 'noGroup') toast.error(copy.testNeedsChat)
+               else toast.error(m.errors.generic)
+          })
+
+     const rows: { alert: AlertSwitch; label: string; hint: string }[] = [
+          { alert: 'payments', label: copy.payments, hint: copy.paymentsHint },
+          { alert: 'refunds', label: copy.refunds, hint: copy.refundsHint },
+          { alert: 'daily', label: copy.daily, hint: copy.dailyHint },
+     ]
+
+     return (
+          <SettingsSection title={copy.alerts} note={copy.alertsNote}>
+               <fieldset disabled={!canEdit || pending} className="space-y-4">
+                    {rows.map((row) => (
+                         <div key={row.alert} className="flex items-start justify-between gap-4">
+                              <div className="min-w-0">
+                                   <p className="text-sm font-medium text-ink">{row.label}</p>
+                                   <p className="text-xs text-ink-3">{row.hint}</p>
+                              </div>
+                              <Toggle
+                                   name={row.alert}
+                                   checked={alerts[row.alert]}
+                                   onChange={(on) => flip(row.alert, on)}
+                                   label={row.label}
+                              />
+                         </div>
+                    ))}
+               </fieldset>
+               {/* Sends to the saved group: nothing to send to before one is saved */}
+               {values.chatId !== '' && (
+                    <button
+                         type="button"
+                         onClick={summaryNow}
+                         disabled={!ready || summarizing || !canEdit}
+                         className={secondary}
+                    >
+                         <ChartColumn aria-hidden className="size-4" />
+                         {summarizing ? copy.testing : copy.sendSummary}
+                    </button>
+               )}
+          </SettingsSection>
      )
 }

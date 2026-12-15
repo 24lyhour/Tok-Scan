@@ -27,6 +27,13 @@ import { dishOf } from './dish'
 
 type User = { id: number; collection: 'users' } & object
 
+/** How the report reads: as the signed-in owner / admin (access rules apply), or — `null`, the
+ *  nightly Telegram summary — as tok-scan itself, kept to the restaurant by its own filters */
+const readAs = (user: User | null) =>
+     user
+          ? ({ depth: 0, pagination: false, user, overrideAccess: false } as const)
+          : ({ depth: 0, pagination: false, overrideAccess: true } as const)
+
 /** Every branch of the restaurant, with what the report needs (shift options, business days) */
 export async function branchesOf(payload: Payload, user: User, organization: Organization) {
      const { docs } = await payload.find({
@@ -61,7 +68,8 @@ export function businessDayOf(
  * shift it was stamped with when placed — or, for orders older than shifts, worked out from the
  * branch's shifts now. Paid orders carry their bill's discount (with the bill's service charge and
  * VAT); refunds are placed in the business day and shift they were given back (decided
- * 2026-12-07). Read as the signed-in owner / admin (access rules apply).
+ * 2026-12-07). Read as the signed-in owner / admin (access rules apply), or with `user: null` as
+ * tok-scan itself (the daily Telegram summary).
  */
 export async function loadSalesSummary({
      payload,
@@ -73,15 +81,16 @@ export async function loadSalesSummary({
      locale,
 }: {
      payload: Payload
-     user: User
+     /** null = tok-scan itself (no one signed in: the daily summary) */
+     user: User | null
      organization: Organization
-     outlet: Outlet
+     outlet: Pick<Outlet, 'id' | 'name' | 'vatTin' | 'shiftMode' | 'shifts'>
      /** Every branch (branchesOf) */
      branches: readonly Branch[]
      filters: SummaryFilters
      locale: Locale
 }) {
-     const read = { depth: 0, pagination: false, user, overrideAccess: false } as const
+     const read = readAs(user)
      const outletDocs = filters.scope === 'all' ? branches : [outlet]
      const outlets: SummaryOutlet[] = outletDocs.map((o) => ({
           id: o.id,
@@ -218,7 +227,7 @@ export async function loadSalesSummary({
 }
 export type SalesSummaryData = Awaited<ReturnType<typeof loadSalesSummary>>
 
-type Read = { depth: 0; pagination: false; user: User; overrideAccess: false }
+type Read = ReturnType<typeof readAs>
 
 /**
  * A discounted bill's discount, service charge and VAT, shared over its orders by their subtotals

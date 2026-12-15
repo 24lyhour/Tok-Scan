@@ -310,6 +310,7 @@ export interface Organization {
     topicId?: number | null;
     payments?: boolean | null;
     refunds?: boolean | null;
+    daily?: boolean | null;
   };
   brand?: {
     primaryColor?: string | null;
@@ -481,6 +482,7 @@ export interface Outlet {
   staffDevices?: {
     epoch?: number | null;
   };
+  dailySummarySent?: string | null;
   status?: ('active' | 'temporarily_closed' | 'archived') | null;
   updatedAt: string;
   createdAt: string;
@@ -1647,6 +1649,7 @@ export interface OrganizationsSelect<T extends boolean = true> {
         topicId?: T;
         payments?: T;
         refunds?: T;
+        daily?: T;
       };
   brand?:
     | T
@@ -1771,6 +1774,7 @@ export interface OutletsSelect<T extends boolean = true> {
     | {
         epoch?: T;
       };
+  dailySummarySent?: T;
   status?: T;
   updatedAt?: T;
   createdAt?: T;

@@ -15,8 +15,8 @@ Design reference: guide p.18–19 (the Settings sections; only _Tax & charges_ i
 | `shifts/`                        | `/settings/shifts` page, inline form and the `saveShifts` action                  |
 | `validation/service.schema.ts`   | Zod schema: the branch's Kitchen display switch                                   |
 | `service/`                       | `/settings/service` page (Kitchen & service), inline form and `saveService`       |
-| `validation/notifications…`      | Zod schema: Telegram group chat ID, topic, the guest payments alert               |
-| `notifications/`                 | `/settings/notifications` page, form, `saveNotifications` · `sendTelegramTest`    |
+| `validation/notifications…`      | Zod schema: Telegram group chat ID, topic, the alerts' switches                   |
+| `notifications/`                 | page, form, `saveNotifications` · `sendTelegramTest` · `sendTodaysSummary`        |
 
 **Notifications** (decided 2026-12-14, like Thalias) = Telegram alerts. tok-scan has ONE bot
 (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`; `src/shared/lib/telegram.ts`); each restaurant adds
@@ -25,10 +25,17 @@ for every outlet. "Send a test message" posts to what is typed, saved or not, an
 own error. Alerts: **guest payments** — each bill paid (counter or ABA online), sent
 by `billing/server/telegram-alert.ts` after the payment is committed, in the background, in the
 restaurant's language, as the bill's receipt (decided 2026-12-15); **refunds** — each refund the
-moment money goes back (`refundPayment`), with why, who and who approved it (decided 2026-12-15). No bot on the server: the page
-says so and nothing is sent. Once a group is saved the form is **locked** (as the ABA keys,
-`shared/components/form/key-lock.tsx`): "Unlock to change" first, "Cancel and lock" puts the saved
-values back; "Send a test message" still tests the saved group while locked. Alerts for tok-scan
+moment money goes back (`refundPayment`), with why, who and who approved it (decided 2026-12-15);
+**daily sales summary** — each branch's business day once its last shift is over, the same numbers
+as Reports → Sales summary (each shift's total when there are 2+) plus payments by method and best
+sellers, with the day's Sales summary Excel file attached (the message is its caption when it fits) (`reports/server/daily-summary.ts`,
+sent by `/cron/daily-summary` just after midnight; `outlets.dailySummarySent` stops a second send;
+a day with no sales sends nothing). "Send today's summary now" sends this outlet's day so far to the
+saved group. No bot on the server: the page says so and nothing is sent. Once a group is saved
+the Telegram card is **locked** (as the ABA keys, `shared/components/form/key-lock.tsx`): "Unlock to
+change" first, "Cancel and lock" puts the saved values back; "Send a test message" still tests the
+saved group while locked. The alert switches are never locked: each saves the moment it is flipped
+(`saveAlertSwitch`, as Kitchen & service) — they change what is sent, never where. Alerts for tok-scan
 staff (super-admin) come later.
 
 **Restaurant profile** = what is the same for the whole organization (every branch): logo, cover

@@ -1,10 +1,15 @@
 import 'server-only'
 
-import { getTranslations } from '@/i18n/server'
+import type { Payload } from 'payload'
+
+import { getNamespace } from '@/i18n/messages'
 import type { BillingContent, OrderingContent, ReportsContent } from '@/i18n/messages'
+import { getTranslations } from '@/i18n/server'
 import { loadStaffShifts, type ReportShift } from '@/modules/staff'
 import { getOrgContext } from '@/modules/tenancy'
+import type { Organization, Outlet, User } from '@/payload-types'
 import { APP_ROUTES } from '@/shared/config/app-routes'
+import type { Locale } from '@/shared/i18n/locales'
 
 import {
      buildSheets,
@@ -13,10 +18,10 @@ import {
      shiftToken,
      type StaffShiftLine,
 } from '../logic/export-sheets'
-import { parseSummaryFilters } from '../logic/summary-filters'
+import { parseSummaryFilters, type SummaryFilters } from '../logic/summary-filters'
 import { paymentsOfOrders } from '../server/order-payments'
 import { loadCollected } from '../server/staff-collected'
-import { branchesOf, businessDayOf, loadSalesSummary } from '../server/sales-summary'
+import { type Branch, branchesOf, businessDayOf, loadSalesSummary } from '../server/sales-summary'
 
 type Params = Record<string, string | string[] | undefined>
 
@@ -68,10 +73,50 @@ export async function salesSummaryFor(params: Params) {
                       .reduce((a, b) => (b > a ? b : a), businessDayOf(organization, outlet))
                : businessDayOf(organization, outlet)
      const filters = parseSummaryFilters(params, today)
-     const { m, locale } = await getTranslations('reports')
-     const ordering = (await getTranslations('ordering', locale)).m
-     const staff = (await getTranslations('staff', locale)).m
-     const billing = (await getTranslations('billing', locale)).m
+     const { locale } = await getTranslations('reports')
+     const view = await summaryView({
+          payload,
+          user,
+          organization,
+          outlet,
+          branches,
+          filters,
+          locale,
+          taker: [params.taker].flat()[0] ?? '',
+     })
+     return { ...view, user, today }
+}
+export type SalesSummaryView = NonNullable<Awaited<ReturnType<typeof salesSummaryFor>>>
+
+/**
+ * The Sales summary's numbers and sheets for these filters — the page's and the download's, and
+ * (with `user` null, read as tok-scan itself) the Excel file sent with the daily Telegram summary.
+ */
+export async function summaryView({
+     payload,
+     user,
+     organization,
+     outlet,
+     branches,
+     filters,
+     locale,
+     taker,
+}: {
+     payload: Payload
+     /** null = tok-scan itself (the daily summary) */
+     user: User | null
+     organization: Organization
+     outlet: Pick<Outlet, 'id' | 'name' | 'vatTin' | 'shiftMode' | 'shifts'>
+     branches: readonly Branch[]
+     filters: SummaryFilters
+     locale: Locale
+     /** Keep one person's payments ('' = everyone's) */
+     taker: string
+}) {
+     const m = getNamespace(locale, 'reports')
+     const ordering = getNamespace(locale, 'ordering')
+     const staff = getNamespace(locale, 'staff')
+     const billing = getNamespace(locale, 'billing')
      const data = await loadSalesSummary({
           payload,
           user,
@@ -99,7 +144,6 @@ export async function salesSummaryFor(params: Params) {
      const takers = [...new Set(taken.payments.map((l) => l.takenBy))].sort((a, b) =>
           a.localeCompare(b),
      )
-     const taker = [params.taker].flat()[0] ?? ''
      const payments = taker ? taken.payments.filter((l) => l.takenBy === taker) : taken.payments
      // Every staff shift of the period (Module 12), in the shifts the filter keeps
      const branchName = new Map(data.outlets.map((o) => [o.id, o.name]))
@@ -155,7 +199,6 @@ export async function salesSummaryFor(params: Params) {
      })
      return {
           ...data,
-          today,
           payload,
           organization,
           outlet,
@@ -170,7 +213,7 @@ export async function salesSummaryFor(params: Params) {
           stampOf,
      }
 }
-export type SalesSummaryView = NonNullable<Awaited<ReturnType<typeof salesSummaryFor>>>
+export type SummaryViewData = Awaited<ReturnType<typeof summaryView>>
 
 /**
  * Sales Reports → Transactions → Payment (decided 2026-12-04): how each paid order of the list was
