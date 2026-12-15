@@ -59,6 +59,8 @@
      --shadow-dialog: 0 24px 64px -20px color-mix(in oklab, var(--color-ink) 45%, transparent);
      --shadow-device: 0 28px 56px -18px rgb(0 0 0 / 0.58);
      --shadow-fab: 0 12px 32px -8px color-mix(in oklab, var(--color-brand-700) 60%, transparent);
+     /* For a shape cut by a mask (the receipt's zig-zag edge): box shadows are cut with it */
+     --drop-shadow-card: 0 10px 24px color-mix(in oklab, var(--color-ink) 12%, transparent);
 
      /* Motion (p.28) */
      --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
@@ -309,4 +311,11 @@
           inset: 0 0 auto 0;
           border: 0;
      }
+}
+
+/* The receipt's torn bottom edge (guide p.6, S11): a row of small teeth cut by a mask */
+@utility edge-zigzag {
+     --zigzag: 10px;
+     mask: conic-gradient(from -45deg at bottom, transparent, black 1deg 89deg, transparent 90deg)
+          50% / calc(2 * var(--zigzag)) 100%;
 }

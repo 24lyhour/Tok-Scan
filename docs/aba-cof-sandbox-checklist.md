@@ -74,8 +74,8 @@ within the next 3 days (Payload admin → Organizations) and calls the daily job
 - [ ] Billing history shows a new **Paid** invoice with reference `Auto-renew · ABA …`, and the
       plan runs a month longer.
 - [ ] Calling the job again the same day charges **nothing** (one try a day).
-- [ ] The receipt link (Billing history) opens the receipt. **Print / Save as PDF** gives a clean
-      A4 page.
+- [ ] The receipt link (Billing history) opens the receipt. **Download PDF** saves a one-page A4
+      PDF (also from a phone), and **Print** gives a clean A4 page.
 
 ## 6. Declines and staff alerts
 

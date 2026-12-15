@@ -21,7 +21,7 @@ and tok-scan marks it paid in the console.
 | `server/cron.ts`             | daily job → `/cron/subscriptions`: booked plans switch, stale invoices void, auto-renew |
 | `server/reminders.ts`        | owner emails (auto-renew on): "renews on …" · card expires (30 / 3 days) · card expired |
 | `server/staff-alert.ts`      | the daily job's email to tok-scan staff: held, stopped, errors, ABA off, job failed     |
-| `receipt/`                   | `/plan-receipt/{number}`: a paid invoice's receipt, A4, Print / Save as PDF             |
+| `receipt/`                   | `/plan-receipt/{number}`: a paid invoice's receipt, A4: Download PDF, Print, Share      |
 | `billing/`                   | the `/settings/billing` page (owner / admin in their own browser), actions, components  |
 | `console/`                   | the console's Plan & billing block (org panel): Mark paid (with reference) · Cancel     |
 
@@ -138,9 +138,15 @@ and tok-scan marks it paid in the console.
        orders and on how the callback is signed, so confirm them on ABA's sandbox
        (`payment-methods/logic/aba-cof.ts`).
 - **Receipts (decided 2026-12-14):** each paid invoice has a receipt (Billing history → the
-  receipt icon): A4, the restaurant and owner's email, plan, period and dates, an upgrade's credit,
-  total, how and when it was paid. **Print / Save as PDF** uses the browser's print dialog. It keeps
-  Khmer and Chinese exactly as on screen, which PDF libraries don't (they break Khmer).
+  receipt icon): A4, the restaurant and owner's email; a Subscription block (the plan's badge,
+  New / Renewal / Upgrade, billing and its price, service period, the plan's limits); the charges
+  (the plan, an upgrade's credit),
+  total, how and when it was paid, in the guide's receipt style (p.6 S10/S11, decided 2026-12-15:
+  the amount on brand green, dashed rules, a "Scan to verify" QR of its share link, a torn edge).
+  **Download PDF** saves an A4 PDF file that the browser draws from the page (modern-screenshot +
+  jsPDF, loaded on the first click; a phone's page is laid out A4-wide for it). **Print** uses the
+  browser's print dialog, whose "Save as PDF" keeps the text selectable. Both keep Khmer and Chinese
+  exactly as on screen, which PDF libraries' own text doesn't (they break Khmer).
   **Share** gives a private link (`?k=`, an HMAC of the invoice signed with `PAYLOAD_SECRET`,
   `logic/receipt-key.ts`): anyone who has it sees that one receipt, read-only, without logging in
   (for an accountant). On a phone it opens the share sheet; on a computer it copies the link. A wrong

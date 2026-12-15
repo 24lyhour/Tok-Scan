@@ -272,7 +272,8 @@ function LinkDialog({
                                         dangerouslySetInnerHTML={{ __html: started.qrSvg }}
                                    />
                               )}
-                              <p className="text-sm text-ink-2">{copy.scan}</p>
+                              {/* The pretend QR can't be scanned: the banner above says so */}
+                              {!started.fake && <p className="text-sm text-ink-2">{copy.scan}</p>}
                               {started.deeplink && (
                                    <a href={started.deeplink} className={BTN_PAY}>
                                         <Smartphone aria-hidden className="size-4" />

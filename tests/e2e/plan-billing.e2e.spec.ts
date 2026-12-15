@@ -5,6 +5,8 @@
  * (the card saved at ABA) and turns it off, then upgrades and pays by bank transfer, which tok-scan staff mark paid in the console. The
  * dashboard warns only in the trial's last week.
  */
+import { readFile } from 'node:fs/promises'
+
 import config from '@payload-config'
 import type { PostgresAdapter } from '@payloadcms/db-postgres'
 import { sql } from '@payloadcms/db-postgres/drizzle'
@@ -245,7 +247,7 @@ test('the owner chooses Growth monthly and pays it (ABA KHQR, or by transfer)', 
      await expect(page.getByTestId('plan-notice')).toHaveCount(0)
 })
 
-test('a paid invoice has its receipt: A4, to print, save as PDF or share', async ({
+test('a paid invoice has its receipt: A4, to download as PDF, print or share', async ({
      page,
      browser,
 }) => {
@@ -258,10 +260,24 @@ test('a paid invoice has its receipt: A4, to print, save as PDF or share', async
      await expect(page).toHaveURL(new RegExp(`/plan-receipt/${number}$`))
      const receipt = page.getByTestId('plan-receipt')
      await expect(receipt).toContainText(number)
-     await expect(receipt).toContainText('tok-scan Growth plan · Monthly')
+     // The subscription bought: plan, billing, the dates it covers, what it includes
+     await expect(receipt).toContainText('Growth plan')
+     await expect(receipt).toContainText('Monthly · $49.00 a month')
+     await expect(receipt).toContainText('Staff seats 25')
+     await expect(receipt).toContainText('Growth plan — monthly subscription')
      await expect(receipt).toContainText('Billed to')
      await expect(page.getByTestId('plan-receipt-total')).toHaveText('$49.00')
-     await expect(page.getByRole('button', { name: 'Print / Save as PDF' })).toBeVisible()
+     await expect(receipt).toContainText(fakeAba ? 'Paid · ABA PayWay' : 'Paid · Bank transfer')
+     await expect(receipt.getByRole('img', { name: 'Scan to verify this receipt' })).toBeVisible()
+     await expect(page.getByRole('button', { name: 'Print' })).toBeVisible()
+     // Download PDF: an A4 PDF file named after the invoice
+     const [pdf] = await Promise.all([
+          page.waitForEvent('download'),
+          page.getByRole('button', { name: 'Download PDF' }).click(),
+     ])
+     expect(pdf.suggestedFilename()).toBe(`${number}.pdf`)
+     const head = await readFile((await pdf.path())!, { encoding: 'latin1' })
+     expect(head.startsWith('%PDF-')).toBe(true)
 
      // Share: a private link that opens this receipt for anyone, without logging in
      const share = page.getByRole('button', { name: 'Share' })
