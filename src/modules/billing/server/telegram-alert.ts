@@ -8,7 +8,7 @@ import type { Invoice, Organization, Outlet, Refund } from '@/payload-types'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formatDateTime, formatMoney, interpolate } from '@/shared/i18n/format'
 import { isLocale, type Locale } from '@/shared/i18n/locales'
-import { sendTelegram, telegramBot } from '@/shared/lib/telegram'
+import { alertTarget, sendTelegram, type TelegramAlert, telegramBot } from '@/shared/lib/telegram'
 
 import { cashPair } from '../drawer/components/drawer-ui'
 import { paidBillMessage, refundMessage } from '../logic/telegram-message'
@@ -35,14 +35,15 @@ async function post(
      payload: Payload,
      organization: Organization,
      html: string,
-     what: string,
+     alert: TelegramAlert,
 ): Promise<void> {
-     const telegram = organization.telegram
-     if (!telegram?.chatId) return
-     const sent = await sendTelegram({ chatId: telegram.chatId, topicId: telegram.topicId, html })
+     // The alert's own group, else the main one
+     const to = alertTarget(organization.telegram, alert)
+     if (!to) return
+     const sent = await sendTelegram({ ...to, html })
      if (!sent.ok) {
           payload.logger.warn({
-               msg: `Telegram: ${what} alert not sent`,
+               msg: `Telegram: ${alert} alert not sent`,
                organization: organization.id,
                status: sent.status,
                error: sent.message,
@@ -80,7 +81,8 @@ export async function alertBillPaid(
      invoice: Invoice,
 ) {
      const telegram = organization.telegram
-     if (!telegram?.chatId || telegram.payments === false || !telegramBot()) return
+     if (!alertTarget(telegram, 'payments') || telegram?.payments === false || !telegramBot())
+          return
      try {
           const locale = localeOf(organization)
           const copy = getNamespace(locale, 'settings').notifications.message
@@ -113,6 +115,7 @@ export async function alertBillPaid(
                     restaurant: organization.name,
                     outlet: outlet.name,
                     invoice: receipt.number,
+                    source: receipt.sources.map((s) => copy.source[s]).join(' + '),
                     where,
                     at: formatDateTime(receipt.paidAt, locale),
                     by: receipt.by,
@@ -132,6 +135,7 @@ export async function alertBillPaid(
                                 })
                               : null,
                     payments: receipt.payments.map((p) => ({
+                         kind: p.method,
                          method: billing.methods[p.method],
                          amount: money(p.amount),
                          note:
@@ -155,7 +159,7 @@ export async function alertBillPaid(
                },
                interpolate,
           )
-          await post(payload, organization, html, 'bill-paid')
+          await post(payload, organization, html, 'payments')
      } catch (error) {
           payload.logger.error({ err: error, msg: 'Telegram: bill-paid alert failed' })
      }
@@ -175,7 +179,7 @@ export async function alertRefund(
      invoice: Invoice,
 ) {
      const telegram = organization.telegram
-     if (!telegram?.chatId || telegram.refunds === false || !telegramBot()) return
+     if (!alertTarget(telegram, 'refunds') || telegram?.refunds === false || !telegramBot()) return
      try {
           const locale = localeOf(organization)
           const copy = getNamespace(locale, 'settings').notifications.message
@@ -208,7 +212,7 @@ export async function alertRefund(
                copy,
                interpolate,
           )
-          await post(payload, organization, html, 'refund')
+          await post(payload, organization, html, 'refunds')
      } catch (error) {
           payload.logger.error({ err: error, msg: 'Telegram: refund alert failed' })
      }

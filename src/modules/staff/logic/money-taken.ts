@@ -31,8 +31,9 @@ export type MoneyTaken = {
      /** Payments confirmed (each part of a split payment is one) */
      payments: number
      collected: number
-     /** Per method, in the usual order (cash first), only the ones used */
-     byMethod: { method: PaymentMethod; total: number }[]
+     /** Per method, in the usual order (cash first), only the ones used; `count` = payments
+      *  (absent in reports saved before 2026-12-15) */
+     byMethod: { method: PaymentMethod; total: number; count?: number }[]
      /** Refunds given back: how many, and how much */
      refunds: number
      refunded: number
@@ -55,7 +56,13 @@ export function moneyTaken(
           byMethod: PAYMENT_METHODS.flatMap((method) => {
                const used = payments.filter((p) => p.method === method)
                return used.length
-                    ? [{ method, total: cents(used.reduce((sum, p) => sum + p.amount, 0)) }]
+                    ? [
+                           {
+                                method,
+                                total: cents(used.reduce((sum, p) => sum + p.amount, 0)),
+                                count: used.length,
+                           },
+                      ]
                     : []
           }),
           refunds: refunds.length,

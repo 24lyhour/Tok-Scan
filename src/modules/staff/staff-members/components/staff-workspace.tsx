@@ -37,7 +37,8 @@ const inTab = (row: StaffMemberRow, tab: Tab) =>
             : !row.active
 
 /**
- * The restaurant's team, every branch (Module 12 spec §6; branches decided 2026-12-04): who is working now, their role, shift and Auto
+ * The team of the outlet the owner is working in (Module 12 spec §6; one outlet at a time since
+ * 2026-12-15 — the staff who can sign in on its devices): who is working now, their role, shift and Auto
  * clock-in (switch per row), Add / Edit (drawer), close someone's shift, switch off / on. Small
  * lists: tabs, search and the role filter work in the browser.
  */
@@ -45,9 +46,12 @@ export function StaffWorkspace({
      rows,
      branches,
      currentBranch,
+     branch,
      seats,
 }: {
      rows: StaffMemberRow[]
+     /** The outlet's name (the list is its staff only) */
+     branch: string
      branches: BranchOption[]
      currentBranch: number
      seats: { used: number; max: number | null; booked: { plan: PlanId; from: string } | null }
@@ -57,8 +61,6 @@ export function StaffWorkspace({
      const [tab, setTab] = useState<Tab>('all')
      const [q, setQ] = useState('')
      const [role, setRole] = useState<StaffRole | ''>('')
-     const [branchId, setBranchId] = useState<number | ''>('')
-     const several = branches.length > 1
      const branchOf = (row: StaffMemberRow) => branches.find((b) => b.id === row.outletId)
      const shiftsOf = (row: StaffMemberRow) => branchOf(row)?.shifts ?? []
      const [editing, setEditing] = useState<{ open: boolean; member?: StaffMemberRow }>({
@@ -73,10 +75,9 @@ export function StaffWorkspace({
                (r) =>
                     inTab(r, tab) &&
                     (!role || r.role === role) &&
-                    (!branchId || r.outletId === branchId) &&
                     (!needle || r.name.toLowerCase().includes(needle)),
           )
-     }, [rows, tab, q, role, branchId])
+     }, [rows, tab, q, role])
 
      const shiftLabel = (row: StaffMemberRow) => {
           if (!row.shiftKey) return <span className="text-ink-3">{copy.noShift}</span>
@@ -122,17 +123,6 @@ export function StaffWorkspace({
                ),
           },
           { id: 'role', header: copy.columns.role, cell: (r) => <RoleChip role={r.role} m={m} /> },
-          ...(several
-               ? [
-                      {
-                           id: 'branch',
-                           header: copy.columns.branch,
-                           cell: (r: StaffMemberRow) => (
-                                <span className="text-ink-2">{branchOf(r)?.name ?? '–'}</span>
-                           ),
-                      },
-                 ]
-               : []),
           { id: 'shift', header: copy.columns.shift, cell: shiftLabel },
           {
                id: 'auto',
@@ -316,23 +306,6 @@ export function StaffWorkspace({
                                    </option>
                               ))}
                          </Select>
-                         {several && (
-                              <Select
-                                   compact
-                                   aria-label={copy.columns.branch}
-                                   value={String(branchId)}
-                                   onChange={(e) =>
-                                        setBranchId(e.target.value ? Number(e.target.value) : '')
-                                   }
-                              >
-                                   <option value="">{copy.allBranches}</option>
-                                   {branches.map((b) => (
-                                        <option key={b.id} value={b.id}>
-                                             {b.name}
-                                        </option>
-                                   ))}
-                              </Select>
-                         )}
                     </div>
                     <TokScanTable
                          rows={shown}
@@ -340,7 +313,9 @@ export function StaffWorkspace({
                          columns={columns}
                          caption={copy.title}
                          minWidth="60rem"
-                         empty={rows.length === 0 ? copy.empty : copy.noMatch}
+                         empty={
+                              rows.length === 0 ? interpolate(copy.empty, { branch }) : copy.noMatch
+                         }
                     />
                </TableCard>
 

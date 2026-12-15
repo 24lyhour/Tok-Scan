@@ -24,6 +24,10 @@ export const STAFF_ERROR_CODES = [
      'onBreak',
      'notOnBreak',
      'tooManyBreaks',
+     /** No Telegram group gets the daily summary (or no bot on this server) */
+     'summaryNoGroup',
+     /** Telegram refused the daily summary */
+     'summaryFailed',
      'generic',
 ] as const
 export type StaffErrorCode = (typeof STAFF_ERROR_CODES)[number]

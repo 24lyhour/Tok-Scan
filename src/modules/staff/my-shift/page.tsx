@@ -24,6 +24,7 @@ import { cn } from '@/shared/lib/utils'
 import { ShiftReportCard } from '../components/shift-report-card'
 import { TakenList } from '../components/taken-list'
 import { clockLabel, durationLabel, PresencePill, RoleChip } from '../components/staff-ui'
+import { SendSummaryButton } from './components/send-summary-button'
 import { ShiftButtons } from './components/shift-buttons'
 import { loadMyShift } from './data'
 
@@ -172,6 +173,7 @@ export async function MyShiftPage() {
                               </div>
                               <div className="flex flex-wrap items-center gap-2">
                                    <ShiftButtons state={state} manual={manual} />
+                                   {view.canSendSummary && <SendSummaryButton />}
                                    <Link
                                         href={APP_ROUTES.orders}
                                         className="inline-flex h-12 items-center rounded-xl px-4 text-base font-semibold text-brand-700 hover:bg-brand-50"

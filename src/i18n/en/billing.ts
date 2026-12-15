@@ -1102,6 +1102,8 @@ export const billing: BillingContent = {
           tableInvalid: 'Choose another table of this branch.',
           mergeDiscount:
                'One of these bills has a discount. Remove it first, join the bills, then give the discount again.',
+          qrCancelFailed:
+               'The ABA QR for this bill is still waiting and ABA can’t be reached to cancel it. Try again in a moment.',
           onlinePending:
                'The guest is paying online. Wait a moment, or ask them to tap Change method.',
           onlineOff: 'Online payment isn’t available here. Please ask a staff member.',

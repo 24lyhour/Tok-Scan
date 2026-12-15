@@ -15,10 +15,15 @@ import { PinPad } from './components/pin-pad'
 import { StartDevice } from './components/start-device'
 import { RestaurantClock } from '@/shared/components/restaurant-clock'
 
-/** The branch and the time the pad opened */
+/** The branch, the time the pad opened, and how many of its staff can sign in */
 async function padData() {
-     const { organization, outlet } = await getOrgContext()
-     return { organization, outlet, now: Date.now() }
+     const { payload, organization, outlet } = await getOrgContext()
+     const { totalDocs: staff } = await payload.count({
+          collection: 'staff-members',
+          where: { outlet: { equals: outlet.id }, active: { not_equals: false } },
+          overrideAccess: true,
+     })
+     return { organization, outlet, staff, now: Date.now() }
 }
 
 export async function staffSignInMetadata(): Promise<Metadata> {
@@ -39,7 +44,7 @@ export async function StaffSignInPage() {
           if (!user) redirect(`/login?next=${encodeURIComponent(APP_ROUTES.staffSignIn)}`)
           return <StartHere />
      }
-     const { organization, outlet, now } = await padData()
+     const { organization, outlet, staff, now } = await padData()
      const { m, locale } = await getTranslations('staff')
      const common = (await getTranslations('common', locale)).m
      const logo = organizationProfileOf(organization).logoUrl
@@ -77,6 +82,17 @@ export async function StaffSignInPage() {
                               </h1>
                               <p className="text-white/80">{m.pad.intro}</p>
                          </div>
+                         {/* Nobody of this branch can sign in (none added, or all switched off):
+                             said at once, not "Wrong PIN" after typing (decided 2026-12-15) */}
+                         {staff === 0 && (
+                              <p
+                                   role="status"
+                                   data-testid="no-staff"
+                                   className="max-w-sm rounded-xl bg-white/10 px-4 py-3 text-center text-sm text-saffron-300"
+                              >
+                                   {interpolate(m.pad.noStaff, { branch: outlet.name })}
+                              </p>
+                         )}
                          <PinPad m={{ ...m.pad, errors: m.errors }} />
                     </section>
                     <footer className="flex justify-center px-4 pb-6">

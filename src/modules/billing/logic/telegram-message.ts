@@ -1,13 +1,18 @@
 /**
  * The Telegram alert for a paid bill (Settings → Notifications, decided 2026-12-14; a receipt
- * since 2026-12-15): pure, so it is unit-tested; texts come from the restaurant's language.
+ * since 2026-12-15; a clean, one-fact-a-line layout since 2026-12-15): pure, so it is
+ * unit-tested; texts come from the restaurant's language.
  *
- *   🧾 $15.60 paid · Kiri · Main
- *   Table T03 · INV-KIRI-2612-00042 · 14 Dec 2026, 14:32
+ *   🧾 $15.60 paid · KHQR + Cash
+ *   Kiri · Main
  *
- *   2× Fish Amok — $13.00
- *   1× Iced Coffee — $2.00
- *       Less sugar
+ *   📱 Digital menu · Table T03
+ *   🔖 INV-KIRI-2612-00042
+ *   🕒 14 Dec 2026, 14:32
+ *
+ *   ┃ 2× Fish Amok — $13.00          (a quote box; folded when long)
+ *   ┃ 1× Iced Coffee — $2.00
+ *   ┃     Less sugar
  *
  *   Subtotal $15.00
  *   Discount 10% −$1.50
@@ -15,20 +20,36 @@
  *   Total $15.60
  *   ≈ ៛64,000 @ 4,100
  *
- *   ✅ KHQR $10.00
- *   ✅ Cash $5.60 · Received $10.00 · Change $4.40
- *   By Dara
- *   View receipt (a link)
+ *   🏦 KHQR $10.00
+ *   💵 Cash $5.60
+ *      ↳ Received $10.00 · Change $4.40
+ *   👤 By Dara
+ *   🔗 View receipt (a link)
  */
+import type { PaymentMethod } from '../collections/payments/constants'
 import { telegramText } from '@/shared/lib/telegram'
 
 /** At most this many dishes are listed; the rest are counted ("+3 more") */
 export const ALERT_MAX_LINES = 30
 
+/** More dish lines than this: the box is folded (tap to open), so the totals stay in view */
+export const ALERT_FOLD_LINES = 6
+
+/** Each payment method's mark */
+const METHOD_ICON: Record<PaymentMethod, string> = {
+     cash: '💵',
+     khqr: '🏦',
+     aba: '🏦',
+     card: '💳',
+     other: '🔹',
+}
+
 export type PaidBillAlert = {
      restaurant: string
      outlet: string
      invoice: string
+     /** Where it was ordered: "📱 Digital menu", "🖥️ POS", both ("… + …"); '' when not known */
+     source: string
      /** "Table T03", "Dine-in · Dara", "Takeaway" */
      where: string
      at: string
@@ -39,8 +60,9 @@ export type PaidBillAlert = {
      total: string
      /** "≈ ៛64,000 @ 4,100", or null */
      riel: string | null
-     /** Each payment; cash adds what was handed over and the change */
-     payments: { method: string; amount: string; note: string | null }[]
+     /** Each payment (`kind`: which method, `method`: its name); cash adds what was handed over
+      *  and the change */
+     payments: { kind: PaymentMethod; method: string; amount: string; note: string | null }[]
      /** The printed receipt's page, or null */
      link: string | null
 }
@@ -66,24 +88,34 @@ export function paidBillMessage(
           ...(line.options.length ? [`    <i>${t(line.options.join(' · '))}</i>`] : []),
      ])
      if (hidden > 0) dishes.push(`<i>${t(fill(copy.more, { count: String(hidden) }))}</i>`)
+     const methods = [...new Set(alert.payments.map((p) => p.method))].join(' + ')
+     const quote = dishes.length > ALERT_FOLD_LINES ? '<blockquote expandable>' : '<blockquote>'
      const blocks = [
           [
-               `🧾 <b>${t(fill(copy.paid, { amount: alert.total }))}</b> · ${t(alert.restaurant)} · ${t(alert.outlet)}`,
-               [alert.where, alert.invoice, alert.at].filter(Boolean).map(t).join(' · '),
+               `🧾 <b>${t(fill(copy.paid, { amount: alert.total }))}</b>${methods ? ` · ${t(methods)}` : ''}`,
+               `${t(alert.restaurant)} · ${t(alert.outlet)}`,
           ],
-          dishes,
+          [
+               [alert.source, alert.where].filter(Boolean).map(t).join(' · '),
+               `🔖 ${t(alert.invoice)}`,
+               `🕒 ${t(alert.at)}`,
+          ].filter((line) => line.trim() !== ''),
+          dishes.length ? [`${quote}${dishes.join('\n')}</blockquote>`] : [],
           [
                ...alert.sums.map((sum) => `${t(sum.label)} ${t(sum.value)}`),
                `<b>${t(copy.total)} ${t(alert.total)}</b>`,
                ...(alert.riel ? [t(alert.riel)] : []),
           ],
           [
-               ...alert.payments.map(
-                    (p) => `✅ ${t(p.method)} ${t(p.amount)}${p.note ? ` · ${t(p.note)}` : ''}`,
-               ),
-               t(fill(copy.by, { name: alert.by })),
+               ...alert.payments.flatMap((p) => [
+                    `${METHOD_ICON[p.kind]} ${t(p.method)} ${t(p.amount)}`,
+                    ...(p.note ? [`     ↳ ${t(p.note)}`] : []),
+               ]),
+               `👤 ${t(fill(copy.by, { name: alert.by }))}`,
                ...(alert.link
-                    ? [`<a href="${t(alert.link).replace(/"/g, '&quot;')}">${t(copy.receipt)}</a>`]
+                    ? [
+                           `🔗 <a href="${t(alert.link).replace(/"/g, '&quot;')}">${t(copy.receipt)}</a>`,
+                      ]
                     : []),
           ],
      ]

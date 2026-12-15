@@ -18,8 +18,8 @@ export async function notificationSettingsMetadata(): Promise<Metadata> {
 /**
  * /settings/notifications — Telegram alerts (decided 2026-12-14): the restaurant's own group
  * (chat ID, optional topic) that tok-scan's bot posts to, for every outlet, and which alerts it
- * gets (guest payments, refunds, the daily sales summary). "Send a test message" checks it before
- * saving; "Send today's summary now" shows the daily summary at once.
+ * gets (guest payments, refunds, the daily sales summary, each staff shift closed). "Send a test
+ * message" checks it before saving; "Send today's summary now" shows the daily summary at once.
  */
 export async function NotificationSettingsPage() {
      const { organization, canSetUp: canEdit, staffMode } = await getOrgContext()
@@ -43,6 +43,23 @@ export async function NotificationSettingsPage() {
                               payments: telegram?.payments !== false,
                               refunds: telegram?.refunds !== false,
                               daily: telegram?.daily !== false,
+                              shifts: telegram?.shifts !== false,
+                              paymentsChatId: telegram?.paymentsChatId ?? '',
+                              paymentsTopicId: telegram?.paymentsTopicId
+                                   ? String(telegram.paymentsTopicId)
+                                   : '',
+                              refundsChatId: telegram?.refundsChatId ?? '',
+                              refundsTopicId: telegram?.refundsTopicId
+                                   ? String(telegram.refundsTopicId)
+                                   : '',
+                              dailyChatId: telegram?.dailyChatId ?? '',
+                              dailyTopicId: telegram?.dailyTopicId
+                                   ? String(telegram.dailyTopicId)
+                                   : '',
+                              shiftsChatId: telegram?.shiftsChatId ?? '',
+                              shiftsTopicId: telegram?.shiftsTopicId
+                                   ? String(telegram.shiftsTopicId)
+                                   : '',
                          }}
                          ready={bot !== null}
                          botName={bot?.username ?? null}

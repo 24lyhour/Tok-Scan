@@ -103,6 +103,14 @@ export function formatDay(value: number | Date, locale: Locale): string {
      )
 }
 
+/** "Tue" / "អង្គារ" / "周二" — the weekday at the restaurant (Phnom Penh) */
+export function formatWeekday(value: string | number | Date, locale: Locale): string {
+     return new Intl.DateTimeFormat(getLocaleConfig(locale).intl, {
+          weekday: 'short',
+          timeZone: RESTAURANT_TIME_ZONE,
+     }).format(new Date(value))
+}
+
 /** An hour of the day, 0–23 → "7 PM" (en) · "១៩:០០" (km) · "19:00" (zh) */
 export function formatHour(hour: number, locale: Locale): string {
      return locale === 'en'

@@ -1,7 +1,7 @@
 'use client'
 
 import { ChartColumn, Lock, LockOpen, Send } from 'lucide-react'
-import { useState, useTransition } from 'react'
+import { type ReactNode, useState, useTransition } from 'react'
 
 import { useTranslations } from '@/i18n/client'
 import {
@@ -28,15 +28,15 @@ import {
      type NotificationField,
      notificationsSchema,
 } from '../validation/notifications.schema'
-import { saveAlertSwitch, saveNotifications, sendTelegramTest, sendTodaysSummary } from './actions'
+import {
+     saveAlertSwitch,
+     saveNotifications,
+     sendAlertTest,
+     sendTelegramTest,
+     sendTodaysSummary,
+} from './actions'
 
-type Values = {
-     chatId: string
-     topicId: string
-     payments: boolean
-     refunds: boolean
-     daily: boolean
-}
+type Values = Record<NotificationField, string> & Record<AlertSwitch, boolean>
 
 const secondary =
      'inline-flex h-10 items-center gap-1.5 rounded-xl border border-line bg-white px-4 text-sm font-semibold text-ink hover:bg-paper disabled:cursor-not-allowed disabled:opacity-60'
@@ -59,10 +59,9 @@ export function NotificationsEditor(props: {
      return (
           <div className="space-y-5">
                <NotificationsForm
-                    key={`${props.values.chatId}|${props.values.topicId}`}
+                    key={NOTIFICATION_FIELDS.map((f) => props.values[f]).join('|')}
                     {...props}
                />
-               <AlertSwitches {...props} />
           </div>
      )
 }
@@ -107,22 +106,63 @@ function NotificationsForm({
           return code ? m.errors[code] : undefined
      }
 
-     // Tests what is typed now, saved or not — locked: the saved group (its boxes are disabled)
-     const test = (formElement: HTMLFormElement | null) => {
+     // What is typed now, saved or not — locked: the saved groups (their boxes are disabled)
+     const typedIn = (formElement: HTMLFormElement | null) => {
           const data = new FormData(formElement ?? undefined)
-          const typed = (name: keyof Values) => String(data.get(name) ?? '').trim()
-          const chatId = locked ? values.chatId : typed('chatId')
-          const topicId = locked ? values.topicId : typed('topicId')
-          if (!chatId) {
+          return Object.fromEntries(
+               NOTIFICATION_FIELDS.map((f) => [
+                    f,
+                    locked ? values[f] : String(data.get(f) ?? '').trim(),
+               ]),
+          ) as Record<NotificationField, string>
+     }
+
+     const test = (formElement: HTMLFormElement | null) => {
+          const typed = typedIn(formElement)
+          if (!typed.chatId) {
                toast.error(copy.testNeedsChat)
                return
           }
           startTest(async () => {
-               const result = await sendTelegramTest({ chatId, topicId })
-               if (result.ok) toast.success(copy.testSent)
+               const result = await sendTelegramTest(typed)
+               if (result.ok)
+                    toast.success(
+                         result.groups > 1
+                              ? interpolate(copy.testSentMany, { count: result.groups })
+                              : copy.testSent,
+                    )
                else if (result.error === 'telegram')
-                    toast.error(interpolate(copy.testFailed, { message: result.message }))
+                    toast.error(
+                         interpolate(copy.testFailedFor, {
+                              alerts: result.alerts || copy.mainGroup,
+                              message: result.message,
+                         }),
+                    )
                else if (result.error === 'noBot') toast.error(copy.notReady)
+               else if (result.error === 'invalid') toast.error(m.errors.telegramChatId)
+               else toast.error(m.errors.generic)
+          })
+     }
+
+     // "Send test" under one alert: only the group that alert goes to
+     const testAlert = (formElement: HTMLFormElement | null, alert: AlertSwitch, label: string) => {
+          const typed = typedIn(formElement)
+          if (!typed.chatId && !typed[`${alert}ChatId`]) {
+               toast.error(copy.testNeedsChat)
+               return
+          }
+          startTest(async () => {
+               const result = await sendAlertTest(typed, alert)
+               if (result.ok) toast.success(interpolate(copy.testSentFor, { alert: label }))
+               else if (result.error === 'telegram')
+                    toast.error(
+                         interpolate(copy.testFailedFor, {
+                              alerts: label,
+                              message: result.message,
+                         }),
+                    )
+               else if (result.error === 'noBot') toast.error(copy.notReady)
+               else if (result.error === 'noGroup') toast.error(copy.testNeedsChat)
                else if (result.error === 'invalid') toast.error(m.errors.telegramChatId)
                else toast.error(m.errors.generic)
           })
@@ -234,6 +274,81 @@ function NotificationsForm({
                     </button>
                </SettingsSection>
 
+               {/* The alerts: each switch (saves at once) with, under it, the group it goes to —
+                   empty = the main group; locked with the Telegram card (decided 2026-12-15) */}
+               <AlertSwitches
+                    values={values}
+                    ready={ready}
+                    canEdit={canEdit}
+                    group={(alert, label) => {
+                         const chat = `${alert}ChatId` as const
+                         const topic = `${alert}TopicId` as const
+                         return (
+                              <>
+                                   <fieldset
+                                        disabled={!canEdit || locked}
+                                        className={cn(
+                                             'grid gap-3 sm:grid-cols-[2fr_1fr]',
+                                             locked && 'opacity-70',
+                                        )}
+                                   >
+                                        <Field
+                                             id={form.id(chat)}
+                                             label={copy.groups.chatId}
+                                             error={error(chat)}
+                                        >
+                                             <div className="relative">
+                                                  <input
+                                                       {...form.fieldProps(chat)}
+                                                       defaultValue={values[chat]}
+                                                       maxLength={TELEGRAM_LIMITS.chatId}
+                                                       placeholder={copy.mainGroup}
+                                                       inputMode="text"
+                                                       autoCapitalize="none"
+                                                       spellCheck={false}
+                                                       onChange={() => form.clearError(chat)}
+                                                       className={cn(inputClass, locked && 'pr-10')}
+                                                  />
+                                                  {locked && <FieldLock />}
+                                             </div>
+                                        </Field>
+                                        <Field
+                                             id={form.id(topic)}
+                                             label={copy.groups.topicId}
+                                             error={error(topic)}
+                                        >
+                                             <div className="relative">
+                                                  <input
+                                                       {...form.fieldProps(topic)}
+                                                       defaultValue={values[topic]}
+                                                       inputMode="numeric"
+                                                       maxLength={10}
+                                                       placeholder="—"
+                                                       onChange={() => form.clearError(topic)}
+                                                       className={cn(inputClass, locked && 'pr-10')}
+                                                  />
+                                                  {locked && <FieldLock />}
+                                             </div>
+                                        </Field>
+                                   </fieldset>
+                                   {/* Outside the locked boxes: a saved group can still be tested */}
+                                   <button
+                                        type="button"
+                                        data-testid="alert-test"
+                                        onClick={(event) =>
+                                             testAlert(event.currentTarget.form, alert, label)
+                                        }
+                                        disabled={!ready || testing || !canEdit}
+                                        className={cn(secondary, 'h-9 px-3 text-xs')}
+                                   >
+                                        <Send aria-hidden className="size-3.5" />
+                                        {testing ? copy.testing : copy.testOne}
+                                   </button>
+                              </>
+                         )
+                    }}
+               />
+
                {!canEdit ? (
                     <p className="text-sm text-ink-3">{m.readOnly}</p>
                ) : locked ? (
@@ -264,7 +379,7 @@ function NotificationsForm({
 }
 
 /**
- * Guest payments, refunds, daily summary: each switch saves the moment it is flipped, with a
+ * Guest payments, refunds, daily summary, shift closed: each switch saves the moment it is flipped, with a
  * "Saved" toast (as Kitchen & service); a failed save puts it back. "Send today's summary now"
  * sends this outlet's day so far to the saved group.
  */
@@ -272,10 +387,13 @@ function AlertSwitches({
      values,
      ready,
      canEdit,
+     group,
 }: {
      values: Values
      ready: boolean
      canEdit: boolean
+     /** Under each switch: the group that alert goes to (the form's boxes) */
+     group: (alert: AlertSwitch, label: string) => ReactNode
 }) {
      const { m } = useTranslations('settings')
      const common = useTranslations('common').m
@@ -284,6 +402,7 @@ function AlertSwitches({
           payments: values.payments,
           refunds: values.refunds,
           daily: values.daily,
+          shifts: values.shifts,
      })
      const [pending, startTransition] = useTransition()
      const [summarizing, startSummary] = useTransition()
@@ -317,26 +436,36 @@ function AlertSwitches({
           { alert: 'payments', label: copy.payments, hint: copy.paymentsHint },
           { alert: 'refunds', label: copy.refunds, hint: copy.refundsHint },
           { alert: 'daily', label: copy.daily, hint: copy.dailyHint },
+          { alert: 'shifts', label: copy.shifts, hint: copy.shiftsHint },
      ]
 
      return (
           <SettingsSection title={copy.alerts} note={copy.alertsNote}>
-               <fieldset disabled={!canEdit || pending} className="space-y-4">
+               <div data-testid="alert-groups" className="divide-y divide-line">
                     {rows.map((row) => (
-                         <div key={row.alert} className="flex items-start justify-between gap-4">
-                              <div className="min-w-0">
-                                   <p className="text-sm font-medium text-ink">{row.label}</p>
-                                   <p className="text-xs text-ink-3">{row.hint}</p>
+                         <div
+                              key={row.alert}
+                              data-alert={row.alert}
+                              className="space-y-3 py-4 first:pt-0 last:pb-0"
+                         >
+                              <div className="flex items-start justify-between gap-4">
+                                   <div className="min-w-0">
+                                        <p className="text-sm font-medium text-ink">{row.label}</p>
+                                        <p className="text-xs text-ink-3">{row.hint}</p>
+                                   </div>
+                                   <fieldset disabled={!canEdit || pending}>
+                                        <Toggle
+                                             name={row.alert}
+                                             checked={alerts[row.alert]}
+                                             onChange={(on) => flip(row.alert, on)}
+                                             label={row.label}
+                                        />
+                                   </fieldset>
                               </div>
-                              <Toggle
-                                   name={row.alert}
-                                   checked={alerts[row.alert]}
-                                   onChange={(on) => flip(row.alert, on)}
-                                   label={row.label}
-                              />
+                              {group(row.alert, row.label)}
                          </div>
                     ))}
-               </fieldset>
+               </div>
                {/* Sends to the saved group: nothing to send to before one is saved */}
                {values.chatId !== '' && (
                     <button

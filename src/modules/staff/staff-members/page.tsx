@@ -36,6 +36,7 @@ export async function StaffMembersPage() {
                          rows={view.rows}
                          branches={view.branches}
                          currentBranch={view.currentBranch}
+                         branch={view.branch}
                          seats={view.seats}
                     />
                     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">

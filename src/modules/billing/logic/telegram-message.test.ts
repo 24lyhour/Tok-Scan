@@ -22,6 +22,7 @@ const bill: PaidBillAlert = {
      restaurant: 'Kiri',
      outlet: 'Main',
      invoice: 'INV-KIRI-2612-00042',
+     source: '📱 Digital menu',
      where: 'Table T03',
      at: '14 Dec 2026, 14:32',
      by: 'Dara',
@@ -37,22 +38,31 @@ const bill: PaidBillAlert = {
      total: '$14.92',
      riel: '≈ ៛61,200 @ 4,100',
      payments: [
-          { method: 'KHQR', amount: '$10.00', note: null },
-          { method: 'Cash', amount: '$4.92', note: 'Received $10.00 · Change $5.08' },
+          { kind: 'khqr', method: 'KHQR', amount: '$10.00', note: null },
+          {
+               kind: 'cash',
+               method: 'Cash',
+               amount: '$4.92',
+               note: 'Received $10.00 · Change $5.08',
+          },
      ],
      link: 'https://tok-scan.store/receipt/INV-KIRI-2612-00042',
 }
 
 describe('paidBillMessage (Telegram, a bill paid — its receipt)', () => {
-     it('heading; the dishes; the totals and ≈ Riel; each payment, who took it, the link', () => {
+     it('title and method; place; one fact a line; the dishes boxed; totals; each payment', () => {
           expect(paidBillMessage(bill, copy, interpolate)).toBe(
                [
-                    '🧾 <b>$14.92 paid</b> · Kiri · Main',
-                    'Table T03 · INV-KIRI-2612-00042 · 14 Dec 2026, 14:32',
+                    '🧾 <b>$14.92 paid</b> · KHQR + Cash',
+                    'Kiri · Main',
                     '',
-                    '2× Fish Amok — $13.00',
+                    '📱 Digital menu · Table T03',
+                    '🔖 INV-KIRI-2612-00042',
+                    '🕒 14 Dec 2026, 14:32',
+                    '',
+                    '<blockquote>2× Fish Amok — $13.00',
                     '1× Iced Coffee — $2.00',
-                    '    <i>Less sugar</i>',
+                    '    <i>Less sugar</i></blockquote>',
                     '',
                     'Subtotal $15.00',
                     'Discount 10% −$1.50',
@@ -60,10 +70,11 @@ describe('paidBillMessage (Telegram, a bill paid — its receipt)', () => {
                     '<b>Total $14.92</b>',
                     '≈ ៛61,200 @ 4,100',
                     '',
-                    '✅ KHQR $10.00',
-                    '✅ Cash $4.92 · Received $10.00 · Change $5.08',
-                    'By Dara',
-                    '<a href="https://tok-scan.store/receipt/INV-KIRI-2612-00042">View receipt</a>',
+                    '🏦 KHQR $10.00',
+                    '💵 Cash $4.92',
+                    '     ↳ Received $10.00 · Change $5.08',
+                    '👤 By Dara',
+                    '🔗 <a href="https://tok-scan.store/receipt/INV-KIRI-2612-00042">View receipt</a>',
                ].join('\n'),
           )
      })
@@ -82,7 +93,9 @@ describe('paidBillMessage (Telegram, a bill paid — its receipt)', () => {
           )
           expect(text).toContain(`1× Dish ${ALERT_MAX_LINES} — $1.00`)
           expect(text).not.toContain(`Dish ${ALERT_MAX_LINES + 1} `)
-          expect(text).toContain('<i>+3 more items</i>')
+          expect(text).toContain('<i>+3 more items</i></blockquote>')
+          // A long list is folded, so the totals stay in view
+          expect(text).toContain('<blockquote expandable>1× Dish 1 — $1.00')
           expect(text).not.toContain('≈')
           expect(text).not.toContain('<a ')
      })
@@ -99,7 +112,7 @@ describe('paidBillMessage (Telegram, a bill paid — its receipt)', () => {
                copy,
                interpolate,
           )
-          expect(text).toContain('Tom &amp; Jerry &lt;Café&gt; · A&amp;B')
+          expect(text).toContain('\nTom &amp; Jerry &lt;Café&gt; · A&amp;B\n')
           expect(text).toContain('1× Fish &amp; &lt;Chips&gt; — $1.00')
           expect(text).toContain('By &lt;b&gt;x&lt;/b&gt;')
      })

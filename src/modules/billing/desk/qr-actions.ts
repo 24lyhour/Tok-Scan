@@ -4,13 +4,7 @@ import { revalidatePath } from 'next/cache'
 import type { Payload } from 'payload'
 import { z } from 'zod'
 
-import {
-     abaFakeMode,
-     type CheckoutPaymentStatus,
-     closeAbaTransaction,
-     fakeSettle,
-     loadAbaAccount,
-} from '@/modules/payment-methods'
+import { abaFakeMode, type CheckoutPaymentStatus, fakeSettle } from '@/modules/payment-methods'
 import { khqrSvg } from '@/modules/tables/rules'
 import { posAllows, posPaymentsOf } from '@/modules/payment-methods/rules'
 import { getWritableOrgContext } from '@/modules/tenancy'
@@ -18,6 +12,7 @@ import type { CheckoutPayment } from '@/payload-types'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { relationId } from '@/shared/lib/payload'
 
+import { cancelCheckout } from '../online/server/cancel'
 import { settleCheckout } from '../online/server/settle'
 import { startCheckout } from '../online/server/start'
 import type { BillingErrorCode } from '../validation/errors'
@@ -194,19 +189,9 @@ export async function cancelCounterQr(input: unknown): Promise<CounterQrStatus> 
      const { payload, organization } = found.ctx
      const checkout = await latestCheckout(payload, found.session.id)
      if (!checkout || checkout.status !== 'pending') return statusOf(payload, checkout)
-     const account = await loadAbaAccount(payload, organization.id, { any: true })
-     if (!account || !(await closeAbaTransaction(account, checkout.tranId))) {
-          return { ok: false, error: 'onlineFailed' }
-     }
-     const settled = await statusOf(payload, checkout)
-     if (!settled.ok || settled.status !== 'pending') return settled
-     await payload.update({
-          collection: 'checkout-payments',
-          id: checkout.id,
-          data: { status: 'cancelled' },
-          depth: 0,
-          overrideAccess: true,
-     })
+     const status = await cancelCheckout(payload, organization.id, checkout)
+     if (status === 'unreachable') return { ok: false, error: 'onlineFailed' }
+     if (status !== 'cancelled') return statusOf(payload, { ...checkout, status })
      revalidate()
      return { ok: true, status: 'cancelled', invoice: null }
 }

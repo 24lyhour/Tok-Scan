@@ -21,17 +21,28 @@ Design reference: guide p.18–19 (the Settings sections; only _Tax & charges_ i
 **Notifications** (decided 2026-12-14, like Thalias) = Telegram alerts. tok-scan has ONE bot
 (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`; `src/shared/lib/telegram.ts`); each restaurant adds
 it to its own group and saves the group's chat ID (+ a topic, optional) on `organizations.telegram`,
-for every outlet. "Send a test message" posts to what is typed, saved or not, and shows Telegram's
-own error. Alerts: **guest payments** — each bill paid (counter or ABA online), sent
+for every outlet. Each alert may go to a group of its own (decided 2026-12-15: e.g. receipts to
+the cashiers' group, refunds / daily summary / shifts to the owner's): `telegram.<alert>ChatId` +
+`<alert>TopicId`, empty = the main group, a topic alone = that topic in the main group
+(`alertTarget`, `src/shared/lib/telegram.ts`). "Send a test message" posts to every group typed,
+saved or not — each told which alerts it gets — and shows Telegram's own error; "Send test" under
+each alert posts to that alert's group only (`sendAlertTest`, decided 2026-12-15). Alerts: **guest payments** — each bill paid (counter or ABA online), sent
 by `billing/server/telegram-alert.ts` after the payment is committed, in the background, in the
 restaurant's language, as the bill's receipt (decided 2026-12-15); **refunds** — each refund the
 moment money goes back (`refundPayment`), with why, who and who approved it (decided 2026-12-15);
-**daily sales summary** — each branch's business day once its last shift is over, the same numbers
-as Reports → Sales summary (each shift's total when there are 2+) plus payments by method and best
-sellers, with the day's Sales summary Excel file attached (the message is its caption when it fits) (`reports/server/daily-summary.ts`,
+**daily sales summary** — each branch's business day once its last shift is over, laid out like a
+POS end-of-day report (decided 2026-12-15): net sales, total collected (≈ Riel), orders and average
+compared with the same day last week, a ⚠️ line when the cash drawers were short or over; then,
+folded (Telegram expandable quote), sales from gross to total, payments by method (counts), the
+drawers' check, dine-in / takeaway / cancelled, the busiest hour, each shift (2+), best sellers. The
+same numbers as Reports → Sales summary, with the day's Sales summary Excel file attached (the
+message is its caption when it fits) (`reports/server/daily-summary.ts`,
 sent by `/cron/daily-summary` just after midnight; `outlets.dailySummarySent` stops a second send;
 a day with no sales sends nothing). "Send today's summary now" sends this outlet's day so far to the
-saved group. No bot on the server: the page says so and nothing is sent. Once a group is saved
+saved group, and cashiers send it from My shift; the message ends with who sent it, or 🤖 when the
+cron sent it (decided 2026-12-15); **shift closed** — each staff shift when it closes (by them, the owner, or by itself):
+net sales, orders, the money they took, discounts, and the cash drawer they closed, ⚠️ when short
+or over (decided 2026-12-15; `staff/server/shift-alert.ts`, `organizations.telegram.shifts`). No bot on the server: the page says so and nothing is sent. Once a group is saved
 the Telegram card is **locked** (as the ABA keys, `shared/components/form/key-lock.tsx`): "Unlock to
 change" first, "Cancel and lock" puts the saved values back; "Send a test message" still tests the
 saved group while locked. The alert switches are never locked: each saves the moment it is flipped

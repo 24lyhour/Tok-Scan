@@ -239,6 +239,11 @@ test('Customer display: one till each, Cancel QR, paid by card, next sale', asyn
      await expect(screen.getByRole('img', { name: 'Scan to pay' })).toHaveCount(0)
      await expect(screen.getByRole('complementary', { name: 'Total' })).toContainText('$11.55')
 
+     // A new QR, then paid by card without Cancel QR (decided 2026-12-15): the POS cancels its own
+     // waiting QR first — not refused with "The guest is paying online"
+     await pay.getByRole('button', { name: 'Show ABA QR · $11.55' }).click()
+     await expect(screen.getByRole('img', { name: 'Scan to pay' })).toBeVisible()
+
      // Paid by card (not ABA): "Thank you" too; Next sale: welcome
      await pay.getByRole('radio', { name: 'Card' }).click()
      await pay.getByRole('button', { name: 'Confirm card · $11.55' }).click()

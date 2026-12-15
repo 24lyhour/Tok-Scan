@@ -536,6 +536,7 @@ export const billing: BillingContent = {
           billChanged: '此账单刚刚有变动，请检查后重试。',
           tableInvalid: '请选择本分店的其他餐桌。',
           mergeDiscount: '其中一张账单有折扣。请先取消折扣，合并账单后再重新给折扣。',
+          qrCancelFailed: '此账单的 ABA 二维码仍在等待，且暂时无法连接 ABA 取消它。请稍后再试。',
           onlinePending: '顾客正在在线支付。请稍候，或请顾客点击“更换支付方式”。',
           onlineOff: '此处暂不支持在线支付，请询问店员。',
           methodOff: '此处不支持该支付方式，请选择其他方式。',

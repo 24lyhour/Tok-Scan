@@ -27,6 +27,8 @@ export type ReceiptData = {
      by: string
      /** Its orders' short numbers ("0147") */
      orders: string[]
+     /** Where its orders were placed, first one first: the guest's digital menu (qr), the POS */
+     sources: ('qr' | 'waiter')[]
      lines: BillLine[]
      subtotal: number
      discount: number
@@ -165,6 +167,7 @@ async function receiptOf(
           guestTag: (orders?.docs ?? []).find((o) => o.guestTag)?.guestTag ?? '',
           by: invoice.by,
           orders: billOrders.map((o) => o.number.slice(-4)),
+          sources: [...new Set((orders?.docs ?? []).map((o) => o.source))],
           lines: billLines(billOrders),
           subtotal: invoice.subtotal,
           discount: invoice.discount,

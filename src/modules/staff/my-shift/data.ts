@@ -6,6 +6,7 @@ import { getOrgContext } from '@/modules/tenancy'
 import { shiftsFor, timeOf } from '@/modules/tenancy/rules'
 import type { StaffShift } from '@/payload-types'
 import { APP_ROUTES } from '@/shared/config/app-routes'
+import { alertTarget, telegramBot } from '@/shared/lib/telegram'
 
 import type { MoneyTaken, TakenRow } from '../logic/money-taken'
 import { asShiftReport, type ShiftReport, type ShiftSales } from '../logic/shift-sales'
@@ -58,7 +59,7 @@ const pastShift = (doc: StaffShift, transactions: TakenRow[]): PastShift => ({
  * (not a staff member) is sent to Staff; a device with nobody signed in to the PIN pad.
  */
 export async function loadMyShift() {
-     const { payload, organization, outlet, member, staffMode } = await getOrgContext()
+     const { payload, organization, outlet, member, staffMode, can } = await getOrgContext()
      if (!staffMode) redirect(APP_ROUTES.staff)
      if (!member) redirect(APP_ROUTES.staffSignIn)
      const now = Date.now()
@@ -135,6 +136,11 @@ export async function loadMyShift() {
 
      return {
           drawerOpen,
+          /** "Send today's sales to Telegram": staff who take payments, once a group gets the daily summary */
+          canSendSummary:
+               can.processPayments &&
+               !!telegramBot() &&
+               !!alertTarget(organization.telegram, 'daily'),
           member: {
                id: doc.id,
                name: doc.name,

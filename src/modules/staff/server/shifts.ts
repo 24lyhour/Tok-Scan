@@ -11,11 +11,15 @@ import {
      shiftWindow,
 } from '@/modules/tenancy/rules'
 import type { Organization, Outlet, StaffMember, StaffShift } from '@/payload-types'
+import { isTranslatedText } from '@/shared/i18n/translated-text'
+import { inBackground } from '@/shared/lib/background'
 import { relationId } from '@/shared/lib/payload'
+import { splitByShare } from '@/shared/lib/split'
 
 import { EARLY_SIGN_IN_MINUTES, MAX_BREAKS } from '../collections/staff-shifts/constants'
 import { type MoneyTaken, moneyTaken, type TakenRow } from '../logic/money-taken'
-import { type ActivityOrder, shiftReport, shiftSales } from '../logic/shift-sales'
+import { shiftDrawer } from '../logic/shift-drawer'
+import { type ActivityOrder, type ShiftPlace, shiftReport, shiftSales } from '../logic/shift-sales'
 import {
      autoClockIn,
      endOf,
@@ -25,6 +29,7 @@ import {
      type Window,
 } from '../logic/shift-time'
 import type { StaffErrorCode } from '../validation/errors'
+import { alertShiftClosed } from './shift-alert'
 
 /**
  * Staff shifts on the server (Module 12 spec §5): open (auto or Clock in), breaks, close with the
@@ -105,6 +110,7 @@ export async function salesIn(payload: Payload, outletId: number, staffId: numbe
             })
           : { docs: [] }
      const labelOf = new Map(tables.docs.map((t) => [t.id, t.label]))
+     const billOf = await billSharesOf(payload, docs)
      const orders: ActivityOrder[] = docs.map((o) => ({
           id: o.id,
           number: o.number,
@@ -114,6 +120,17 @@ export async function salesIn(payload: Payload, outletId: number, staffId: numbe
           serviceCharge: o.serviceCharge,
           vat: o.vat,
           total: o.total,
+          ...billOf.get(o.id),
+          items: (o.items ?? []).map((item, index) => {
+               const name = isTranslatedText(item.name) ? item.name : null
+               const product = relationId(item.product)
+               return {
+                    key: product ? `p${product}` : name ? `n${name.en}` : `l${o.id}-${index}`,
+                    name,
+                    quantity: item.quantity,
+                    revenue: item.lineTotal,
+               }
+          }),
           activity: (o.activity ?? []).map((a) => ({
                at: Date.parse(a.at),
                status: a.status,
@@ -121,6 +138,132 @@ export async function salesIn(payload: Payload, outletId: number, staffId: numbe
           })),
      }))
      return shiftSales(orders, staffId, window)
+}
+
+/**
+ * A discounted bill's discount, service charge and VAT shared over its orders by their subtotals
+ * (as the Sales summary does): what each of these orders was really charged. Orders on bills
+ * without a discount keep their own amounts.
+ */
+async function billSharesOf(
+     payload: Payload,
+     orders: readonly { id: number; subtotal: number }[],
+): Promise<Map<number, Pick<ActivityOrder, 'discount' | 'serviceCharge' | 'vat' | 'total'>>> {
+     const shares = new Map<
+          number,
+          Pick<ActivityOrder, 'discount' | 'serviceCharge' | 'vat' | 'total'>
+     >()
+     if (!orders.length) return shares
+     const read = { pagination: false, depth: 0, overrideAccess: true } as const
+     const { docs: bills } = await payload.find({
+          collection: 'invoices',
+          where: {
+               orders: { in: orders.map((o) => o.id) },
+               discount: { greater_than: 0 },
+               status: { in: ['paid', 'partial', 'refunded'] },
+          },
+          select: { orders: true, discount: true, serviceCharge: true, vat: true },
+          ...read,
+     })
+     if (!bills.length) return shares
+     const subtotalOf = new Map(orders.map((o) => [o.id, o.subtotal]))
+     // A bill's orders served by someone else still weigh in its split
+     const missing = [
+          ...new Set(bills.flatMap((b) => (b.orders ?? []).flatMap((o) => relationId(o) ?? []))),
+     ].filter((id) => !subtotalOf.has(id))
+     if (missing.length) {
+          const { docs } = await payload.find({
+               collection: 'orders',
+               where: { id: { in: missing } },
+               select: { subtotal: true },
+               ...read,
+          })
+          for (const d of docs) subtotalOf.set(d.id, d.subtotal)
+     }
+     for (const bill of bills) {
+          const ids = (bill.orders ?? []).flatMap((o) => relationId(o) ?? []).sort((a, b) => a - b)
+          const weights = ids.map((id) => subtotalOf.get(id) ?? 0)
+          const discount = splitByShare(bill.discount, weights)
+          const service = splitByShare(bill.serviceCharge, weights)
+          const vat = splitByShare(bill.vat, weights)
+          ids.forEach((id, i) => {
+               const subtotal = subtotalOf.get(id) ?? 0
+               shares.set(id, {
+                    discount: discount[i]!,
+                    serviceCharge: service[i]!,
+                    vat: vat[i]!,
+                    total:
+                         Math.round((subtotal - discount[i]! + service[i]! + vat[i]!) * 100) / 100,
+               })
+          })
+     }
+     return shares
+}
+
+/**
+ * The cash drawer they closed during the shift (decided 2026-12-15): the last one, as counted —
+ * none when they closed no drawer.
+ */
+async function drawerClosedIn(payload: Payload, outletId: number, staffId: number, window: Window) {
+     const { docs } = await payload.find({
+          collection: 'cash-drawers',
+          where: {
+               outlet: { equals: outletId },
+               closedStaff: { equals: staffId },
+               status: { equals: 'closed' },
+               closedAt: {
+                    greater_than_equal: new Date(window.from).toISOString(),
+                    less_than_equal: new Date(window.to).toISOString(),
+               },
+          },
+          sort: '-closedAt',
+          limit: 1,
+          depth: 0,
+          overrideAccess: true,
+     })
+     return docs[0] ? shiftDrawer(docs[0]) : null
+}
+
+/** Who and where, kept in the report as they were at closing (null: one is gone) */
+async function placeOf(
+     payload: Payload,
+     doc: StaffShift,
+     outletId: number,
+     staffId: number,
+): Promise<{ place: ShiftPlace; organization: Organization; staffName: string } | null> {
+     const one = async <T>(read: Promise<{ docs: T[] }>) => (await read).docs[0] ?? null
+     const read = { limit: 1, depth: 0, overrideAccess: true } as const
+     const [organization, outlet, member] = await Promise.all([
+          one(
+               payload.find({
+                    collection: 'organizations',
+                    where: { id: { equals: relationId(doc.tenant) ?? 0 } },
+                    ...read,
+               }),
+          ),
+          one(
+               payload.find({
+                    collection: 'outlets',
+                    where: { id: { equals: outletId } },
+                    select: { name: true },
+                    ...read,
+               }),
+          ),
+          one(
+               payload.find({
+                    collection: 'staff-members',
+                    where: { id: { equals: staffId } },
+                    select: { name: true, role: true },
+                    ...read,
+               }),
+          ),
+     ])
+     if (!organization || !outlet || !member) return null
+     return {
+          place: { role: member.role ?? null, restaurant: organization.name, outlet: outlet.name },
+          organization,
+          staffName: member.name,
+     }
 }
 
 /**
@@ -262,11 +405,14 @@ export async function closeShift(
      const outletId = relationId(doc.outlet) ?? 0
      const staffId = relationId(doc.staff) ?? 0
      const window = { from: record.clockIn, to: clockOut }
-     const [sales, money] = await Promise.all([
+     const [sales, money, drawer, who] = await Promise.all([
           salesIn(payload, outletId, staffId, window),
           moneyIn(payload, outletId, staffId, window),
+          drawerClosedIn(payload, outletId, staffId, window),
+          placeOf(payload, doc, outletId, staffId),
      ])
-     return payload.update({
+     const report = shiftReport(closed, sales, now, money, { drawer, place: who?.place })
+     const saved = await payload.update({
           collection: 'staff-shifts',
           id: doc.id,
           data: {
@@ -275,11 +421,24 @@ export async function closeShift(
                status: 'closed',
                closedAt: new Date(now).toISOString(),
                closedBy,
-               report: shiftReport(closed, sales, now, money),
+               report,
           },
           depth: 0,
           overrideAccess: true,
      })
+     // The restaurant's Telegram group hears of it (never waited for)
+     if (who) {
+          inBackground(() =>
+               alertShiftClosed(payload, who.organization, {
+                    staffName: who.staffName,
+                    shiftName: doc.shift?.name ?? '',
+                    clockIn: record.clockIn,
+                    clockOut,
+                    report,
+               }),
+          )
+     }
+     return saved
 }
 
 /** Their open shift, after closing it if its time ran out (then null) */

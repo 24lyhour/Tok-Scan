@@ -36,6 +36,11 @@ test.afterAll(async () => {
                     payments: true,
                     refunds: true,
                     daily: true,
+                    shifts: true,
+                    refundsChatId: null,
+                    refundsTopicId: null,
+                    shiftsChatId: null,
+                    shiftsTopicId: null,
                },
           },
           depth: 0,
@@ -75,18 +80,24 @@ test('the owner saves the Telegram group (then locked) and flips the alerts at o
           )
           await expect(page.getByRole('button', { name: 'Send a test message' })).toBeDisabled()
      }
+     // "Send test" under each alert (its own group, else the main one); off without a bot
+     const alertTests = page.getByTestId('alert-test')
+     await expect(alertTests).toHaveCount(4)
+     if (!hasBot) for (const button of await alertTests.all()) await expect(button).toBeDisabled()
 
      const chat = page.getByLabel('Group chat ID')
      const topic = page.getByLabel('Topic ID (optional)')
      const payments = page.getByRole('switch', { name: 'Guest payments' })
      const refunds = page.getByRole('switch', { name: 'Refunds' })
      const daily = page.getByRole('switch', { name: 'Daily sales summary' })
+     const shifts = page.getByRole('switch', { name: 'Shift closed' })
      const summaryNow = page.getByRole('button', { name: 'Send today’s summary now' })
      const state = page.getByRole('status').filter({ hasText: /Not set up yet|Locked|Unlocked/ })
      await expect(state).toHaveText('Not set up yet')
      await expect(payments).toBeChecked()
      await expect(refunds).toBeChecked()
      await expect(daily).toBeChecked()
+     await expect(shifts).toBeChecked()
      // Nothing saved yet: no summary to send
      await expect(summaryNow).toHaveCount(0)
 
@@ -152,6 +163,18 @@ test('the owner saves the Telegram group (then locked) and flips the alerts at o
      // the switches as they are
      await page.getByRole('button', { name: 'Unlock to change' }).click()
      await topic.fill('8')
+     // Each alert to its own group (decided 2026-12-15): refunds to the owner's group; shift
+     // closed to a topic of the main group
+     const groups = page.getByTestId('alert-groups')
+     const refundsGroup = groups.locator('[data-alert="refunds"]')
+     const shiftsGroup = groups.locator('[data-alert="shifts"]')
+     await refundsGroup.getByLabel('Send to (chat ID)').fill('owner group')
+     await page.getByRole('button', { name: 'Save changes' }).click()
+     await expect(
+          refundsGroup.getByText('Enter the group’s chat ID, e.g. -1001234567890'),
+     ).toBeVisible()
+     await refundsGroup.getByLabel('Send to (chat ID)').fill('-1009998887776')
+     await shiftsGroup.getByLabel('Topic (optional)').fill('12')
      await refunds.click()
      await expect.poll(async () => (await telegram())?.refunds).toBe(false)
      await expect(state).toHaveText('Unlocked · changing')
@@ -160,7 +183,14 @@ test('the owner saves the Telegram group (then locked) and flips the alerts at o
      await expect(page.getByText('Changes saved')).toBeVisible()
      await expect(state).toHaveText('Locked')
      await expect(topic).toHaveValue('8')
+     await expect(refundsGroup.getByLabel('Send to (chat ID)')).toHaveValue('-1009998887776')
+     await expect(refundsGroup.getByLabel('Send to (chat ID)')).toBeDisabled()
      expect(await telegram()).toMatchObject({
+          refundsChatId: '-1009998887776',
+          refundsTopicId: null,
+          paymentsChatId: null,
+          shiftsChatId: null,
+          shiftsTopicId: 12,
           topicId: 8,
           payments: false,
           refunds: false,

@@ -54,6 +54,8 @@ export type BillingErrorCode =
      | 'onlineFailed'
      /** The owner switched this method off (Payments (sidebar)): guest chooser, or the POS */
      | 'methodOff'
+     /** Take payment: the counter's ABA QR couldn't be cancelled (ABA not reached) — it still waits */
+     | 'qrCancelFailed'
 
 /** Validate any billing form schema → `{ ok, data }` or `{ ok: false, fieldErrors }`. */
 export const validate = createValidator<BillingErrorCode>()

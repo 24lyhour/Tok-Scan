@@ -24,17 +24,19 @@ import { CountUp } from '@/shared/components/motion/count-up'
 import { Note } from '@/shared/components/ui/note'
 import { StatCard } from '@/shared/components/ui/stat-card'
 import { APP_ROUTES } from '@/shared/config/app-routes'
-import { formatMoney, interpolate, localizeDigits } from '@/shared/i18n/format'
+import { formatDate, formatMoney, interpolate, localizeDigits } from '@/shared/i18n/format'
 import { cn } from '@/shared/lib/utils'
 
 import { ActiveFilters, type ReportChip } from '../components/active-filters'
 import { DrawersReport } from '../components/drawers-report'
+import { ShiftBreakdown } from '../components/shift-breakdown'
 import { ReportCard } from '@/shared/components/ui/report-card'
 import { ReportsTabs, SECTION_HREF, type ReportSection } from '../components/reports-tabs'
 import { shiftHours } from '../components/shift-hours'
 import { daysBetween } from '../logic/day-range'
 import type { ExportSheetId } from '../logic/export-sheets'
 import { summaryQuery } from '../logic/summary-filters'
+import { shiftBreakdown } from '../logic/shift-breakdown'
 import { parseTransactionsQuery } from '../logic/transactions'
 import { loadDrawerReport } from '../server/cash-drawers'
 import { ExportDialog } from './components/export-dialog'
@@ -149,6 +151,15 @@ export async function SalesSummaryPage({
                  })
                : []
      const total = report.total
+     // Sales by shift: the same shift over the days chosen — for two shifts or more
+     const byShift = shiftBreakdown(report.shifts)
+     const dayOf = (day: string) => formatDate(`${day}T12:00:00+07:00`, locale)
+     const shiftsSubtitle = [
+          filters.from === filters.to
+               ? dayOf(filters.from)
+               : `${dayOf(filters.from)} – ${dayOf(filters.to)}`,
+          filters.scope === 'all' ? s.allBranches : outlets.map((o) => o.name).join(', '),
+     ].join(' · ')
 
      const kpis: { id: string; label: string; icon: LucideIcon; value: ReactNode; note: string }[] =
           [
@@ -411,6 +422,23 @@ export async function SalesSummaryPage({
                     <Note>{s.empty}</Note>
                ) : section === 'summary' ? (
                     <div className="space-y-4">
+                         {byShift.length > 1 && (
+                              <ShiftBreakdown
+                                   shifts={byShift}
+                                   total={total}
+                                   nameOf={shiftName}
+                                   hoursOf={(token) =>
+                                        shiftHours(token, shiftsByBranch, locale).replace(
+                                             /^ · /,
+                                             '',
+                                        )
+                                   }
+                                   subtitle={shiftsSubtitle}
+                                   copy={s.byShift}
+                                   columns={s.columns}
+                                   locale={locale}
+                              />
+                         )}
                          <ReportCard title={s.shifts}>
                               {sheet('summary') && (
                                    <SheetTable sheet={sheet('summary')!} label={s.shifts} />

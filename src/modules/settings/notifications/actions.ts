@@ -9,13 +9,17 @@ import type { Organization } from '@/payload-types'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { interpolate } from '@/shared/i18n/format'
 import { isLocale } from '@/shared/i18n/locales'
-import { sendTelegram, telegramText } from '@/shared/lib/telegram'
+import { alertTarget, sendTelegram, type TelegramRoutes, telegramText } from '@/shared/lib/telegram'
 import { formValues } from '@/shared/lib/validation'
 
 import { type SettingsFormState, validate } from '../validation/errors'
 import {
+     ALERT_SWITCHES,
      alertSwitchSchema,
+     alertTestSchema,
+     type AlertSwitch,
      type NotificationField,
+     type NotificationsInput,
      notificationsSchema,
      telegramTestSchema,
 } from '../validation/notifications.schema'
@@ -27,9 +31,21 @@ const telegramOf = (t: Organization['telegram']) => ({
      payments: t?.payments !== false,
      refunds: t?.refunds !== false,
      daily: t?.daily !== false,
+     shifts: t?.shifts !== false,
+     paymentsChatId: t?.paymentsChatId ?? null,
+     paymentsTopicId: t?.paymentsTopicId ?? null,
+     refundsChatId: t?.refundsChatId ?? null,
+     refundsTopicId: t?.refundsTopicId ?? null,
+     dailyChatId: t?.dailyChatId ?? null,
+     dailyTopicId: t?.dailyTopicId ?? null,
+     shiftsChatId: t?.shiftsChatId ?? null,
+     shiftsTopicId: t?.shiftsTopicId ?? null,
 })
 
-/** Save the Telegram group (chat ID, topic) — the alerts' switches save on their own. Owner / admin only. */
+/**
+ * Save where alerts go: the main group (chat ID, topic) and each alert's own group (empty = the
+ * main one) — the alerts' switches save on their own. Owner / admin only.
+ */
 export async function saveNotifications(
      _prev: SettingsFormState<NotificationField>,
      formData: FormData,
@@ -39,7 +55,7 @@ export async function saveNotifications(
 
      const result = validate(notificationsSchema, formValues(formData))
      if (!result.ok) return { status: 'error', fieldErrors: result.fieldErrors }
-     const { chatId, topicId } = result.data
+     const routes = result.data
      try {
           await payload.update({
                collection: 'organizations',
@@ -47,8 +63,12 @@ export async function saveNotifications(
                data: {
                     telegram: {
                          ...telegramOf(organization.telegram),
-                         chatId: chatId || null,
-                         topicId,
+                         ...routes,
+                         chatId: routes.chatId || null,
+                         paymentsChatId: routes.paymentsChatId || null,
+                         refundsChatId: routes.refundsChatId || null,
+                         dailyChatId: routes.dailyChatId || null,
+                         shiftsChatId: routes.shiftsChatId || null,
                     },
                },
                user,
@@ -63,7 +83,7 @@ export async function saveNotifications(
 }
 
 /**
- * One alert switch flipped (guest payments, refunds, daily summary): saved at once, even while
+ * One alert switch flipped (guest payments, refunds, daily summary, shift closed): saved at once, even while
  * the group is locked — it changes what is sent, never where. Owner / admin only.
  */
 export async function saveAlertSwitch(input: unknown): Promise<{ ok: boolean }> {
@@ -88,30 +108,90 @@ export async function saveAlertSwitch(input: unknown): Promise<{ ok: boolean }> 
 }
 
 export type TelegramTestResult =
-     | { ok: true }
+     | { ok: true; groups: number }
      | { ok: false; error: 'denied' | 'invalid' | 'noBot' }
-     | { ok: false; error: 'telegram'; message: string }
+     | { ok: false; error: 'telegram'; message: string; alerts: string }
 
 /**
- * "Send a test message" to the chat typed in the form (saved or not), in the restaurant's
- * language — Telegram's own error comes back (wrong chat ID, bot not in the group, no such topic).
+ * "Send a test message" to every group typed in the form (saved or not): the main one and each
+ * alert's own — one message per group (and topic), saying which alerts it will get, in the
+ * restaurant's language. Telegram's own error comes back (wrong chat ID, bot not in the group, no
+ * such topic) with the alerts of that group.
  */
-export async function sendTelegramTest(input: {
-     chatId: string
-     topicId: string
-}): Promise<TelegramTestResult> {
+export async function sendTelegramTest(input: NotificationsInput): Promise<TelegramTestResult> {
      const { organization, canSetUp } = await getOrgContext()
      if (!canSetUp) return { ok: false, error: 'denied' }
      const parsed = telegramTestSchema.safeParse(input)
      if (!parsed.success) return { ok: false, error: 'invalid' }
      const locale = isLocale(organization.menuLanguage) ? organization.menuLanguage : 'en'
-     const copy = getNamespace(locale, 'settings').notifications.message
+     const settings = getNamespace(locale, 'settings').notifications
+     const copy = settings.message
+     const routes = parsed.data satisfies TelegramRoutes
+     // Each group (and topic) once, with the alerts it gets
+     const groups = new Map<string, { chatId: string; topicId: number | null; alerts: string[] }>()
+     const main = alertTarget(routes, 'payments')!
+     groups.set(`${routes.chatId}|${routes.topicId ?? ''}`, {
+          chatId: routes.chatId,
+          topicId: routes.topicId,
+          alerts: [],
+     })
+     for (const alert of ALERT_SWITCHES) {
+          const to = alertTarget(routes, alert) ?? main
+          const key = `${to.chatId}|${to.topicId ?? ''}`
+          const group = groups.get(key) ?? { ...to, alerts: [] }
+          group.alerts.push(settings[alert])
+          groups.set(key, group)
+     }
+     for (const group of groups.values()) {
+          const alerts = group.alerts.join(', ')
+          const sent = await sendTelegram({
+               chatId: group.chatId,
+               topicId: group.topicId,
+               html: [
+                    `✅ <b>${telegramText(copy.testTitle)}</b>`,
+                    telegramText(interpolate(copy.test, { restaurant: organization.name })),
+                    ...(alerts ? [telegramText(interpolate(copy.testAlerts, { alerts }))] : []),
+               ].join('\n'),
+          })
+          if (!sent.ok) {
+               return sent.error === 'noBot'
+                    ? { ok: false, error: 'noBot' }
+                    : { ok: false, error: 'telegram', message: sent.message, alerts }
+          }
+     }
+     return { ok: true, groups: groups.size }
+}
+
+export type AlertTestResult =
+     | { ok: true }
+     | { ok: false; error: 'denied' | 'invalid' | 'noBot' | 'noGroup' }
+     | { ok: false; error: 'telegram'; message: string }
+
+/**
+ * "Send test" under one alert: a test message to the group (and topic) that alert goes to, as
+ * typed in the form (saved or not) — its own group, else the main one.
+ */
+export async function sendAlertTest(
+     input: NotificationsInput,
+     alert: AlertSwitch,
+): Promise<AlertTestResult> {
+     const { organization, canSetUp } = await getOrgContext()
+     if (!canSetUp) return { ok: false, error: 'denied' }
+     const parsed = alertTestSchema.safeParse({ alert, routes: input })
+     if (!parsed.success) return { ok: false, error: 'invalid' }
+     const to = alertTarget(parsed.data.routes satisfies TelegramRoutes, parsed.data.alert)
+     if (!to) return { ok: false, error: 'noGroup' }
+     const locale = isLocale(organization.menuLanguage) ? organization.menuLanguage : 'en'
+     const settings = getNamespace(locale, 'settings').notifications
+     const copy = settings.message
      const sent = await sendTelegram({
-          chatId: parsed.data.chatId,
-          topicId: parsed.data.topicId,
-          html: `✅ <b>${telegramText(copy.testTitle)}</b>\n${telegramText(
-               interpolate(copy.test, { restaurant: organization.name }),
-          )}`,
+          chatId: to.chatId,
+          topicId: to.topicId,
+          html: [
+               `✅ <b>${telegramText(copy.testTitle)}</b>`,
+               telegramText(interpolate(copy.test, { restaurant: organization.name })),
+               telegramText(interpolate(copy.testAlerts, { alerts: settings[parsed.data.alert] })),
+          ].join('\n'),
      })
      if (sent.ok) return { ok: true }
      return sent.error === 'noBot'
@@ -129,11 +209,12 @@ export type SummaryNowResult =
  * is over) to the SAVED group — the same message the daily summary sends after midnight.
  */
 export async function sendTodaysSummary(): Promise<SummaryNowResult> {
-     const { payload, organization, outlet, canSetUp } = await getOrgContext()
+     const { payload, user, organization, outlet, canSetUp } = await getOrgContext()
      if (!canSetUp || !outlet) return { ok: false, error: 'denied' }
-     if (!organization.telegram?.chatId) return { ok: false, error: 'noGroup' }
+     if (!alertTarget(organization.telegram, 'daily')) return { ok: false, error: 'noGroup' }
      try {
-          const sent = await sendSummaryNow(payload, organization, outlet)
+          const sentBy = user.name?.trim() || user.email
+          const sent = await sendSummaryNow(payload, organization, outlet, sentBy)
           if (sent.ok) return { ok: true }
           return sent.error === 'noBot'
                ? { ok: false, error: 'noBot' }

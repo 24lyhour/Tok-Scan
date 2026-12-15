@@ -19,3 +19,20 @@ Who: the owner / an admin manages staff from their own browser. Staff sign in wi
 device in staff mode (signed device pass — `tenancy/auth/server/device.ts`); what they may do is
 `permissionsOf(role)` in `core/staff-permissions.ts`.
 Entry points: `index.ts` (pages, `loadStaffShifts` for Reports) · `rules.ts` (browser-safe) · `payload.ts` (collections).
+
+End-of-shift report (redesigned 2026-12-15) — saved as json on the shift when it closes
+(`closeShift`): time; the orders they served, gross − their bills' discounts (shared over the
+bill's orders, as the Sales summary does) = net sales; the money they took per method with counts;
+the cash drawer they closed in the shift (float, cash in / out, expected, counted, short / over);
+the top 5 dishes; and who / where (role, restaurant, outlet) as at closing. Reports saved before
+then lack the new parts and still show (`asShiftReport`). The card: three key numbers, a ⚠️ banner
+when the drawer was short or over, then Time · Sales · Money taken · Cash drawer · Top items;
+"Print slip" prints an 80 mm slip with staff and manager signature lines. The restaurant's Telegram
+group gets a short "Shift closed" alert (`server/shift-alert.ts`, switch in Settings →
+Notifications).
+
+Decided 2026-12-15: the Staff page lists the CURRENT outlet's staff only (as the PIN pad: a PIN
+works in its own branch only); seats still count the whole restaurant. The PIN pad says so when the
+outlet has no active staff. On My shift, staff who take payments (cashier, manager, admin) can
+"Send today's sales to Telegram" once a group gets the daily summary — the owner's summary, signed
+with their name (`sendTodaysSalesAction`; reports is loaded inside it, as reports imports staff).

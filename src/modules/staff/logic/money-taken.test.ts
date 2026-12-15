@@ -15,9 +15,9 @@ describe('moneyTaken', () => {
                payments: 4,
                collected: 35.8,
                byMethod: [
-                    { method: 'cash', total: 25.6 },
-                    { method: 'khqr', total: 10 },
-                    { method: 'card', total: 0.2 },
+                    { method: 'cash', total: 25.6, count: 2 },
+                    { method: 'khqr', total: 10, count: 1 },
+                    { method: 'card', total: 0.2, count: 1 },
                ],
                refunds: 0,
                refunded: 0,

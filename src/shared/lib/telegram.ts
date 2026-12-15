@@ -12,6 +12,31 @@ export const TELEGRAM_LIMITS = { chatId: 40, topicId: 2_147_483_647 } as const
 
 export const isTelegramChatId = (value: string) => CHAT_ID.test(value.trim())
 
+/** The alerts a restaurant can get, each switched on or off and sent to its group */
+export const TELEGRAM_ALERTS = ['payments', 'refunds', 'daily', 'shifts'] as const
+export type TelegramAlert = (typeof TELEGRAM_ALERTS)[number]
+
+/** Where alerts go, as saved on the organization (`organizations.telegram`) */
+export type TelegramRoutes = { chatId?: string | null; topicId?: number | null } & {
+     [A in TelegramAlert as `${A}ChatId`]?: string | null
+} & { [A in TelegramAlert as `${A}TopicId`]?: number | null }
+
+/**
+ * Where one alert goes (decided 2026-12-15): its own group when it has one (with its own topic),
+ * else the main group — in its own topic when one is set for it, else the main group's topic.
+ * null: no group at all.
+ */
+export function alertTarget(
+     t: TelegramRoutes | null | undefined,
+     alert: TelegramAlert,
+): { chatId: string; topicId: number | null } | null {
+     const own = t?.[`${alert}ChatId`]?.trim()
+     const ownTopic = t?.[`${alert}TopicId`] ?? null
+     if (own) return { chatId: own, topicId: ownTopic }
+     const main = t?.chatId?.trim()
+     return main ? { chatId: main, topicId: ownTopic ?? t?.topicId ?? null } : null
+}
+
 /** The bot, when this server has one (else alerts are off and Settings says so) */
 export function telegramBot(): { token: string; username: string | null } | null {
      const token = process.env.TELEGRAM_BOT_TOKEN?.trim()

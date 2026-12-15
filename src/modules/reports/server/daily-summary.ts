@@ -4,12 +4,22 @@ import config from '@payload-config'
 import { getPayload, type Payload } from 'payload'
 
 import { getNamespace } from '@/i18n/messages'
-import { businessDayBounds, placeInShift, shiftsFor } from '@/modules/tenancy/rules'
+import { exchangeRateNow } from '@/modules/payment-methods'
+import {
+     addDays,
+     ALL_DAY,
+     businessDayBounds,
+     placeInShift,
+     shiftsFor,
+     timeOf,
+     type Shift,
+} from '@/modules/tenancy/rules'
 import type { Organization, Outlet, Payment } from '@/payload-types'
 import { fromCron } from '@/shared/lib/cron-auth'
-import { formatDate, formatMoney, interpolate } from '@/shared/i18n/format'
+import { formatDate, formatMoney, formatWeekday, interpolate } from '@/shared/i18n/format'
 import { isLocale, type Locale } from '@/shared/i18n/locales'
 import {
+     alertTarget,
      fitsCaption,
      sendTelegram,
      sendTelegramFile,
@@ -19,24 +29,39 @@ import {
 } from '@/shared/lib/telegram'
 
 import {
+     busiestHour,
      dailySummaryMessage,
      dayClosesAt,
+     type DayOrder,
+     drawersCheck,
      isQuietDay,
      lastClosedDay,
+     type Line,
+     orderMix,
+     percentChange,
+     salesUntil,
      SUMMARY_BEST_SELLERS,
      type DailySummary,
 } from '../logic/daily-summary'
 import { EXPORT_SHEETS, shiftLabel } from '../logic/export-sheets'
-import { exportFileName } from '../logic/summary-filters'
+import { SOLD_STATUSES } from '../logic/sales-report'
+import type { SummaryOrder } from '../logic/sales-summary'
+import { exportFileName, type SummaryFilters } from '../logic/summary-filters'
 import { summaryView } from '../sales-summary/data'
 import { headingOf } from '../sales-summary/export'
 import { writeWorkbook } from './excel'
+import { loadSalesSummary } from './sales-summary'
 
-type SummaryOutlet = Pick<Outlet, 'id' | 'name' | 'vatTin' | 'shiftMode' | 'shifts'> & {
+type SummaryOutlet = Pick<
+     Outlet,
+     'id' | 'name' | 'vatTin' | 'shiftMode' | 'shifts' | 'currency'
+> & {
      dailySummarySent?: string | null
 }
 
 const money = (n: number) => formatMoney(n, 'USD', { cents: true })
+/** "−$3.50" / "$2.00" */
+const signed = (n: number) => (n < 0 ? `−${money(-n)}` : money(n))
 
 /** The restaurant's language: its menu's (the summary goes to its own people) */
 const localeOf = (organization: Organization): Locale =>
@@ -45,32 +70,92 @@ const localeOf = (organization: Organization): Locale =>
 /** "14:05" at the restaurant (Phnom Penh, UTC+7 all year) */
 const clockOf = (ms: number) => new Date(ms + 7 * 3_600_000).toISOString().slice(11, 16)
 
-/** Money taken in the branch's business day, by payment method (refunded payments were taken too) */
-async function paymentsByMethod(
+/** "06:00–23:00": the branch's shifts; null for a day without shifts (all day) */
+function hoursOf(shifts: readonly Shift[]): string | null {
+     const first = shifts[0]
+     const last = shifts[shifts.length - 1]
+     if (!first || !last || first.key === ALL_DAY.key) return null
+     return `${timeOf(first.starts)}–${timeOf((last.starts + last.minutes) % (24 * 60))}`
+}
+
+const dayOrder = (o: SummaryOrder): DayOrder => ({
+     placedAt: o.placedAt,
+     sold: SOLD_STATUSES.includes(o.status),
+     cancelled: o.status === 'cancelled',
+     takeaway: o.takeaway,
+     eatIn: o.eatIn,
+     subtotal: o.subtotal,
+     discount: o.discount,
+     total: o.total,
+})
+
+/**
+ * What happened at the till in the branch's business day: money taken by payment method (count
+ * and amount; refunded payments were taken too), refunds given, the drawers closed (their check)
+ * and those still open. Read as tok-scan itself, kept to this restaurant and branch.
+ */
+async function tillOf(
      payload: Payload,
      organizationId: number,
      outletId: number,
      window: { from: number; to: number },
-): Promise<Map<Payment['method'], number>> {
-     const { docs } = await payload.find({
-          collection: 'payments',
-          where: {
-               tenant: { equals: organizationId },
-               outlet: { equals: outletId },
-               status: { in: ['paid', 'refunded'] },
-               at: {
-                    greater_than_equal: new Date(window.from).toISOString(),
-                    less_than: new Date(window.to).toISOString(),
-               },
-          },
-          select: { method: true, amount: true },
-          depth: 0,
-          pagination: false,
-          overrideAccess: true,
+) {
+     const scope = { tenant: { equals: organizationId }, outlet: { equals: outletId } }
+     const between = (from: number, to: number) => ({
+          greater_than_equal: new Date(from).toISOString(),
+          less_than: new Date(to).toISOString(),
      })
-     const byMethod = new Map<Payment['method'], number>()
-     for (const p of docs) byMethod.set(p.method, (byMethod.get(p.method) ?? 0) + p.amount)
-     return byMethod
+     const read = { depth: 0, pagination: false, overrideAccess: true } as const
+     const [payments, refunds, closed, open] = await Promise.all([
+          payload.find({
+               collection: 'payments',
+               where: {
+                    ...scope,
+                    status: { in: ['paid', 'refunded'] },
+                    at: between(window.from, window.to),
+               },
+               select: { method: true, amount: true },
+               ...read,
+          }),
+          payload.count({
+               collection: 'refunds',
+               where: { ...scope, at: between(window.from, window.to) },
+               overrideAccess: true,
+          }),
+          payload.find({
+               collection: 'cash-drawers',
+               where: {
+                    ...scope,
+                    status: { equals: 'closed' },
+                    closedAt: between(window.from, window.to),
+               },
+               select: { expected: true, counted: true, difference: true, differenceKhr: true },
+               ...read,
+          }),
+          payload.count({
+               collection: 'cash-drawers',
+               where: { ...scope, status: { equals: 'open' } },
+               overrideAccess: true,
+          }),
+     ])
+     const byMethod = new Map<Payment['method'], { count: number; amount: number }>()
+     for (const p of payments.docs) {
+          const sum = byMethod.get(p.method) ?? { count: 0, amount: 0 }
+          byMethod.set(p.method, { count: sum.count + 1, amount: sum.amount + p.amount })
+     }
+     return {
+          byMethod,
+          refunds: refunds.totalDocs,
+          drawer: drawersCheck(
+               closed.docs.map((d) => ({
+                    expected: d.expected ?? 0,
+                    counted: d.counted ?? 0,
+                    difference: d.difference ?? 0,
+                    differenceKhr: d.differenceKhr ?? 0,
+               })),
+          ),
+          openDrawers: open.totalDocs,
+     }
 }
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -79,9 +164,11 @@ const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 type DayReport = { summary: DailySummary; file: { bytes: Uint8Array; name: string } }
 
 /**
- * One branch's business day as the summary shows it: the Sales summary's totals, shifts and best
- * sellers (read as tok-scan itself, kept to this restaurant and branch), the payments by method —
- * and the day's Sales summary as an Excel file (every sheet, as Reports → Export).
+ * One branch's business day as the summary shows it (a POS end-of-day report): the Sales
+ * summary's numbers, shifts and best sellers, compared with the same day last week (up to the same
+ * time when sent early); the payments by method, the cash drawers' check, the order mix and the
+ * busiest hour — and the day's Sales summary as an Excel file (every sheet, as Reports → Export).
+ * Read as tok-scan itself, kept to this restaurant and branch.
  */
 async function summaryOf(
      payload: Payload,
@@ -89,20 +176,24 @@ async function summaryOf(
      outlet: SummaryOutlet,
      day: string,
      soFar: number | null,
+     /** Who sent it; null = the nightly run */
+     sentBy: string | null = null,
 ): Promise<DayReport> {
      const locale = localeOf(organization)
      const labels = getNamespace(locale, 'reports').sales.columns
-     const copy = getNamespace(locale, 'settings').notifications.message
+     const copy = getNamespace(locale, 'settings').notifications.message.daily
      const methods = getNamespace(locale, 'billing').methods
+     const fill = interpolate
      const shifts = shiftsFor(organization, outlet)
-     const filters = {
+     const filters: SummaryFilters = {
           from: day,
           to: day,
-          scope: 'outlet' as const,
+          scope: 'outlet',
           shifts: null,
           sheets: [...EXPORT_SHEETS],
      }
-     const [view, byMethod] = await Promise.all([
+     const lastWeek = addDays(day, -7)
+     const [view, before, till, rate] = await Promise.all([
           summaryView({
                payload,
                user: null,
@@ -113,7 +204,17 @@ async function summaryOf(
                locale,
                taker: '',
           }),
-          paymentsByMethod(payload, organization.id, outlet.id, businessDayBounds(day, shifts)),
+          loadSalesSummary({
+               payload,
+               user: null,
+               organization,
+               outlet,
+               branches: [outlet],
+               filters: { ...filters, from: lastWeek, to: lastWeek, sheets: [] },
+               locale,
+          }),
+          tillOf(payload, organization.id, outlet.id, businessDayBounds(day, shifts)),
+          exchangeRateNow(payload, outlet),
      ])
      const { report, texts } = view
      const total = report.total
@@ -123,45 +224,118 @@ async function summaryOf(
           sheets: view.sheets,
           creator: 'tok-scan',
      })
-     const nonZero = (list: { label: string; amount: number; minus?: boolean }[]) =>
-          list
-               .filter((s) => s.amount !== 0)
-               .map((s) => ({ label: s.label, value: `${s.minus ? '−' : ''}${money(s.amount)}` }))
+
+     // The same day last week: whole, or up to the same time when today's is sent early
+     const last =
+          soFar === null
+               ? { net: before.report.total.net, orders: before.report.total.orders }
+               : salesUntil(before.report.orders.map(dayOrder), soFar - 7 * 86_400_000)
+     const average = total.orders ? total.net / total.orders : null
+     const orders = report.orders.map(dayOrder)
+     const mix = orderMix(orders)
+     const busy = busiestHour(orders)
+     const counted = (label: string, count: number) => (count ? `${label} (${count})` : label)
+     const sales: Line[] = [
+          { label: labels.gross, value: money(total.gross) },
+          ...(total.discounts
+               ? [
+                      {
+                           label: counted(labels.discounts, mix.discounted),
+                           value: signed(-total.discounts),
+                      },
+                 ]
+               : []),
+          ...(total.refunds
+               ? [{ label: counted(labels.refunds, till.refunds), value: signed(-total.refunds) }]
+               : []),
+          { label: labels.net, value: money(total.net) },
+          ...(total.serviceCharge
+               ? [{ label: labels.serviceCharge, value: money(total.serviceCharge) }]
+               : []),
+          ...(total.vat ? [{ label: labels.vat, value: money(total.vat) }] : []),
+          { label: labels.total, value: money(total.total) },
+     ]
+     const drawer = till.drawer
+     const off = drawer && Math.abs(drawer.difference) >= 0.01 ? drawer.difference : 0
+     const offKhr = drawer?.differenceKhr ?? 0
+     const balance = [
+          off ? fill(off < 0 ? copy.short : copy.over, { amount: signed(off) }) : null,
+          offKhr ? `៛${offKhr < 0 ? '−' : ''}${Math.abs(offKhr).toLocaleString('en-US')}` : null,
+     ].filter(Boolean)
+
      const summary: DailySummary = {
           restaurant: organization.name,
           outlet: outlet.name,
-          day: formatDate(`${day}T12:00:00+07:00`, locale),
+          day: `${formatWeekday(`${day}T12:00:00+07:00`, locale)} ${formatDate(`${day}T12:00:00+07:00`, locale)}`,
+          hours: hoursOf(shifts),
           soFar: soFar === null ? null : clockOf(soFar),
+          sentBy,
+          net: money(total.net),
+          netChange: percentChange(total.net, last.net),
           total: money(total.total),
+          riel:
+               total.total > 0 && rate > 0
+                    ? `៛${(Math.round((total.total * rate) / 100) * 100).toLocaleString('en-US')}`
+                    : null,
           orders: total.orders,
-          average: total.orders ? money(total.total / total.orders) : null,
+          average: average === null ? null : money(average),
+          averageChange:
+               average === null || !last.orders
+                    ? null
+                    : percentChange(average, last.net / last.orders),
+          weekday: formatWeekday(`${lastWeek}T12:00:00+07:00`, locale),
+          cashAlert: off
+               ? fill(off < 0 ? copy.cashShort : copy.cashOver, { amount: signed(off) })
+               : null,
+          sales,
+          payments: [...till.byMethod]
+               .filter(([, sum]) => sum.amount > 0)
+               .sort((a, b) => b[1].amount - a[1].amount)
+               .map(([method, sum]) => ({
+                    label: counted(methods[method], sum.count),
+                    value: money(sum.amount),
+               })),
+          drawer: drawer
+               ? [
+                      fill(copy.drawerLine, {
+                           expected: money(drawer.expected),
+                           counted: money(drawer.counted),
+                      }),
+                      ...(balance.length ? balance : [copy.balanced]),
+                 ].join(' · ')
+               : null,
+          drawerOpen: till.openDrawers
+               ? fill(copy.drawerOpen, { count: String(till.openDrawers) })
+               : null,
+          orderMix:
+               total.orders || total.cancelled
+                    ? [
+                           fill(copy.dineIn, { count: String(mix.dineIn) }),
+                           fill(copy.takeaway, { count: String(mix.takeaway) }),
+                           ...(total.cancelled
+                                ? [
+                                       fill(copy.cancelled, {
+                                            count: String(total.cancelled),
+                                            amount: money(total.cancelledValue),
+                                       }),
+                                  ]
+                                : []),
+                      ].join(' · ')
+                    : null,
+          busiest: busy
+               ? fill(copy.busiest, {
+                      from: timeOf(busy.hour * 60),
+                      to: timeOf(((busy.hour + 1) % 24) * 60),
+                      amount: money(busy.total),
+                 })
+               : null,
           shifts:
                report.shifts.length > 1
                     ? report.shifts.map((row) => ({
-                           name: shiftLabel(row.shift, texts),
-                           total: money(row.total),
-                           orders: row.orders,
+                           label: counted(shiftLabel(row.shift, texts), row.orders),
+                           value: money(row.total),
                       }))
                     : [],
-          sums: nonZero([
-               { label: labels.gross, amount: total.gross },
-               { label: labels.discounts, amount: total.discounts, minus: true },
-               { label: labels.refunds, amount: total.refunds, minus: true },
-          ]),
-          taxes: nonZero([
-               { label: labels.serviceCharge, amount: total.serviceCharge },
-               { label: labels.vat, amount: total.vat },
-          ]),
-          cancelled: total.cancelled
-               ? interpolate(copy.cancelled, {
-                      count: String(total.cancelled),
-                      amount: money(total.cancelledValue),
-                 })
-               : null,
-          payments: [...byMethod]
-               .filter(([, amount]) => amount > 0)
-               .sort((a, b) => b[1] - a[1])
-               .map(([method, amount]) => ({ method: methods[method], amount: money(amount) })),
           bestSellers: report.items
                .slice(0, SUMMARY_BEST_SELLERS)
                .map((item) => ({ name: item.name, quantity: item.quantity })),
@@ -182,12 +356,11 @@ async function sendDay(
      organization: Organization,
      { summary, file }: DayReport,
 ): Promise<TelegramResult> {
-     const telegram = organization.telegram
-     if (!telegram?.chatId)
-          return { ok: false, error: 'telegram', status: null, message: 'No group' }
+     // The daily summary's own group, else the main one
+     const to = alertTarget(organization.telegram, 'daily')
+     if (!to) return { ok: false, error: 'telegram', status: null, message: 'No group' }
      const copy = getNamespace(localeOf(organization), 'settings').notifications.message.daily
      const html = dailySummaryMessage(summary, copy, interpolate)
-     const to = { chatId: telegram.chatId, topicId: telegram.topicId }
      const sendFile = (captionHtml: string) =>
           sendTelegramFile({
                ...to,
@@ -226,9 +399,11 @@ export async function sendSummaryNow(
      payload: Payload,
      organization: Organization,
      outlet: SummaryOutlet,
+     /** Who sends it (the owner, or a cashier from My shift): named at the bottom */
+     sentBy: string,
      now = Date.now(),
 ): Promise<TelegramResult> {
-     if (!organization.telegram?.chatId)
+     if (!alertTarget(organization.telegram, 'daily'))
           return { ok: false, error: 'telegram', status: null, message: 'No group' }
      const shifts = shiftsFor(organization, outlet)
      const day = placeInShift(now, shifts).businessDay
@@ -238,6 +413,7 @@ export async function sendSummaryNow(
           outlet,
           day,
           dayClosesAt(day, shifts) <= now ? null : now,
+          sentBy,
      )
      return sendDay(payload, organization, report)
 }
@@ -253,7 +429,10 @@ export async function sendDailySummaries(payload: Payload, now = Date.now()) {
      const { docs: organizations } = await payload.find({
           collection: 'organizations',
           where: {
-               'telegram.chatId': { exists: true },
+               or: [
+                    { 'telegram.chatId': { exists: true } },
+                    { 'telegram.dailyChatId': { exists: true } },
+               ],
                status: { not_in: ['suspended', 'closed'] },
           },
           depth: 0,
@@ -262,7 +441,7 @@ export async function sendDailySummaries(payload: Payload, now = Date.now()) {
      })
      for (const organization of organizations) {
           const telegram = organization.telegram
-          if (!telegram?.chatId || telegram.daily === false) continue
+          if (!alertTarget(telegram, 'daily') || telegram?.daily === false) continue
           const { docs: outlets } = await payload.find({
                collection: 'outlets',
                where: { tenant: { equals: organization.id }, status: { equals: 'active' } },
@@ -271,6 +450,7 @@ export async function sendDailySummaries(payload: Payload, now = Date.now()) {
                     vatTin: true,
                     shiftMode: true,
                     shifts: true,
+                    currency: true,
                     dailySummarySent: true,
                },
                depth: 0,

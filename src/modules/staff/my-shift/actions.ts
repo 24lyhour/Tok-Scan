@@ -7,6 +7,7 @@ import { getOrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 
 import { relationId } from '@/shared/lib/payload'
+import { alertTarget } from '@/shared/lib/telegram'
 
 import type { TakenRow } from '../logic/money-taken'
 import { clockIn, closeShift, openShiftOf, setBreak, takenIn } from '../server/shifts'
@@ -54,6 +55,29 @@ export async function breakAction(rawOn: unknown): Promise<StaffResult> {
      } catch (error) {
           ctx.payload.logger.error({ err: error, msg: 'Staff: break failed' })
           return { ok: false, error: 'generic' }
+     }
+}
+
+/**
+ * "Send today's sales to Telegram" (My shift): this branch's business day so far — the same
+ * message as the owner's "Send today's summary now", signed with the staff member's name. Staff
+ * who take payments only (cashier, manager, admin).
+ */
+export async function sendTodaysSalesAction(): Promise<StaffResult> {
+     const ctx = await me()
+     if (!ctx) return { ok: false, error: 'signedOut' }
+     const { payload, organization, outlet, member, can } = ctx
+     if (!can.processPayments) return { ok: false, error: 'generic' }
+     if (!alertTarget(organization.telegram, 'daily')) return { ok: false, error: 'summaryNoGroup' }
+     try {
+          // reports imports staff: loaded here, not at the top, so the two never import each other
+          const { sendSummaryNow } = await import('@/modules/reports')
+          const sent = await sendSummaryNow(payload, organization, outlet, member.name)
+          if (sent.ok) return { ok: true }
+          return { ok: false, error: sent.error === 'noBot' ? 'summaryNoGroup' : 'summaryFailed' }
+     } catch (error) {
+          payload.logger.error({ err: error, msg: 'Staff: daily summary not sent' })
+          return { ok: false, error: 'summaryFailed' }
      }
 }
 

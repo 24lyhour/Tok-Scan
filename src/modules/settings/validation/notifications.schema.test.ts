@@ -4,11 +4,16 @@ import { alertSwitchSchema, notificationsSchema, telegramTestSchema } from './no
 
 describe('notifications schema (Telegram)', () => {
      it('a group chat ID and a topic', () => {
-          expect(notificationsSchema.parse({ chatId: ' -1001234567890 ', topicId: '7' })).toEqual({
+          expect(
+               notificationsSchema.parse({ chatId: ' -1001234567890 ', topicId: '7' }),
+          ).toMatchObject({
                chatId: '-1001234567890',
                topicId: 7,
+               // No own group for an alert: the main one
+               refundsChatId: '',
+               refundsTopicId: null,
           })
-          expect(notificationsSchema.parse({ chatId: '@kiri_alerts', topicId: '' })).toEqual({
+          expect(notificationsSchema.parse({ chatId: '@kiri_alerts', topicId: '' })).toMatchObject({
                chatId: '@kiri_alerts',
                topicId: null,
           })
@@ -34,9 +39,33 @@ describe('notifications schema (Telegram)', () => {
 
      it('the test needs a chat', () => {
           expect(telegramTestSchema.safeParse({ chatId: '', topicId: '' }).success).toBe(false)
-          expect(telegramTestSchema.parse({ chatId: '-100123456', topicId: '' })).toEqual({
+          expect(telegramTestSchema.parse({ chatId: '-100123456', topicId: '' })).toMatchObject({
                chatId: '-100123456',
                topicId: null,
           })
+     })
+
+     it('each alert can have its own group and topic; a wrong one is refused on its own box', () => {
+          const parsed = notificationsSchema.parse({
+               chatId: '-1001234567890',
+               topicId: '',
+               refundsChatId: ' -1009998887776 ',
+               refundsTopicId: '3',
+               dailyTopicId: '9',
+          })
+          expect(parsed).toMatchObject({
+               refundsChatId: '-1009998887776',
+               refundsTopicId: 3,
+               dailyChatId: '',
+               dailyTopicId: 9,
+          })
+          const bad = notificationsSchema.safeParse({
+               chatId: '-1001234567890',
+               topicId: '',
+               shiftsChatId: 'owner group',
+          })
+          expect(bad.error!.issues.map((i) => [i.path[0], i.message])).toEqual([
+               ['shiftsChatId', 'telegramChatId'],
+          ])
      })
 })

@@ -2,7 +2,7 @@ import type { CollectionConfig } from 'payload'
 
 import { PLAN_PERIODS, PLAN_TIERS } from '@/modules/core'
 import { defaultLocale, localeCodes } from '@/shared/i18n/locales'
-import { isTelegramChatId, TELEGRAM_LIMITS } from '@/shared/lib/telegram'
+import { isTelegramChatId, TELEGRAM_ALERTS, TELEGRAM_LIMITS } from '@/shared/lib/telegram'
 import { guestPaymentsField, posPaymentsField } from '@/modules/payment-methods/payload'
 import { FREE_MENU_TEMPLATE, MENU_TEMPLATE_IDS } from '@/modules/templates/rules'
 import {
@@ -120,6 +120,25 @@ export const Organizations: CollectionConfig = {
                     { name: 'refunds', type: 'checkbox', defaultValue: true },
                     // Each branch's day once it is over: sales, payments, best sellers
                     { name: 'daily', type: 'checkbox', defaultValue: true },
+                    // Each staff shift when it closes: sales, money taken, the cash drawer
+                    { name: 'shifts', type: 'checkbox', defaultValue: true },
+                    // Each alert's own group (decided 2026-12-15): empty = the main group above;
+                    // a topic alone = that topic in the main group
+                    ...TELEGRAM_ALERTS.flatMap((alert) => [
+                         {
+                              name: `${alert}ChatId`,
+                              type: 'text' as const,
+                              maxLength: TELEGRAM_LIMITS.chatId,
+                              validate: (value: unknown) =>
+                                   !value || isTelegramChatId(String(value)) || 'telegramChatId',
+                         },
+                         {
+                              name: `${alert}TopicId`,
+                              type: 'number' as const,
+                              min: 1,
+                              max: TELEGRAM_LIMITS.topicId,
+                         },
+                    ]),
                ],
           },
           {

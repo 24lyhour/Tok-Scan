@@ -46,9 +46,11 @@ export async function loadStaffPage() {
 
      const [plan, members, open, seatsUsed, deviceDocs, signIns] = await Promise.all([
           limitsNow(payload, organization),
+          // Only the outlet the owner is working in (decided 2026-12-15): the staff who can sign in
+          // on its devices — another outlet's staff are on its own Staff page
           payload.find({
                collection: 'staff-members',
-               where: { tenant: { equals: organization.id } },
+               where: { tenant: { equals: organization.id }, outlet: { equals: outlet.id } },
                sort: 'name',
                pagination: false,
                depth: 0,
@@ -57,7 +59,11 @@ export async function loadStaffPage() {
           }),
           payload.find({
                collection: 'staff-shifts',
-               where: { tenant: { equals: organization.id }, status: { equals: 'open' } },
+               where: {
+                    tenant: { equals: organization.id },
+                    outlet: { equals: outlet.id },
+                    status: { equals: 'open' },
+               },
                pagination: false,
                depth: 0,
                user,
@@ -74,6 +80,7 @@ export async function loadStaffPage() {
                collection: 'staff-devices',
                where: {
                     tenant: { equals: organization.id },
+                    outlet: { equals: outlet.id },
                     endedAt: { exists: false },
                     startedAt: { greater_than: new Date(now - DEVICE_DAYS_MS).toISOString() },
                },

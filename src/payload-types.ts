@@ -311,6 +311,15 @@ export interface Organization {
     payments?: boolean | null;
     refunds?: boolean | null;
     daily?: boolean | null;
+    shifts?: boolean | null;
+    paymentsChatId?: string | null;
+    paymentsTopicId?: number | null;
+    refundsChatId?: string | null;
+    refundsTopicId?: number | null;
+    dailyChatId?: string | null;
+    dailyTopicId?: number | null;
+    shiftsChatId?: string | null;
+    shiftsTopicId?: number | null;
   };
   brand?: {
     primaryColor?: string | null;
@@ -1650,6 +1659,15 @@ export interface OrganizationsSelect<T extends boolean = true> {
         payments?: T;
         refunds?: T;
         daily?: T;
+        shifts?: T;
+        paymentsChatId?: T;
+        paymentsTopicId?: T;
+        refundsChatId?: T;
+        refundsTopicId?: T;
+        dailyChatId?: T;
+        dailyTopicId?: T;
+        shiftsChatId?: T;
+        shiftsTopicId?: T;
       };
   brand?:
     | T
