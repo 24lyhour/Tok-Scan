@@ -3,7 +3,12 @@ import { describe, expect, it } from 'vitest'
 import { settings } from '@/i18n/en/settings'
 import { interpolate } from '@/shared/i18n/format'
 
-import { type ShiftClosedAlert, shiftClosedMessage } from './shift-message'
+import {
+     type ClockedInAlert,
+     clockedInMessage,
+     type ShiftClosedAlert,
+     shiftClosedMessage,
+} from './shift-message'
 
 const copy = settings.notifications.message.shift
 
@@ -58,5 +63,68 @@ describe('shiftClosedMessage', () => {
                'Net sales $520.00 · Orders 18',
                'No cash drawer · no money taken',
           ])
+     })
+})
+
+describe('clockedInMessage', () => {
+     const inCopy = settings.notifications.message.clockIn
+     const dara: ClockedInAlert = {
+          staff: 'Dara <A>',
+          role: 'Cashier',
+          where: 'Kiri · Main · Morning',
+          time: '6:20 AM',
+          planned: { from: '6:00 AM', to: '2:00 PM' },
+          late: '20',
+          auto: false,
+          drawer: null,
+     }
+
+     it('late: said in bold, with their shift; text escaped', () => {
+          expect(clockedInMessage(dara, inCopy, interpolate).split('\n')).toEqual([
+               '🟢 <b>Clocked in — Dara &lt;A&gt; (Cashier)</b>',
+               'Kiri · Main · Morning',
+               '🕒 At 6:20 AM · Shift 6:00 AM–2:00 PM',
+               '⏰ <b>Late 20 min</b>',
+          ])
+     })
+
+     it('on time; automatic; no shift set', () => {
+          expect(clockedInMessage({ ...dara, late: null }, inCopy, interpolate)).toContain(
+               '✅ On time',
+          )
+          expect(
+               clockedInMessage({ ...dara, late: null, auto: true }, inCopy, interpolate),
+          ).toContain('🤖 Automatic (shift started)')
+          const free = clockedInMessage({ ...dara, late: null, planned: null }, inCopy, interpolate)
+          expect(free.split('\n')).toEqual([
+               '🟢 <b>Clocked in — Dara &lt;A&gt; (Cashier)</b>',
+               'Kiri · Main · Morning',
+               '🕒 At 6:20 AM',
+          ])
+     })
+
+     it('with the drawer opened: what is in it, from whom, added on top', () => {
+          const withDrawer = clockedInMessage(
+               {
+                    ...dara,
+                    late: null,
+                    drawer: {
+                         total: '$35.00',
+                         from: { name: 'Vanna', amount: '$25.00' },
+                         added: '$10.00',
+                    },
+               },
+               inCopy,
+               interpolate,
+          )
+          expect(withDrawer.split('\n').at(-1)).toBe(
+               '💵 Drawer $35.00 — from Vanna $25.00 + added $10.00',
+          )
+          const fresh = clockedInMessage(
+               { ...dara, late: null, drawer: { total: '$30.00', from: null, added: null } },
+               inCopy,
+               interpolate,
+          )
+          expect(fresh.split('\n').at(-1)).toBe('💵 Drawer $30.00')
      })
 })

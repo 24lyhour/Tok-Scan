@@ -360,6 +360,28 @@ export type BillingContent = {
           addUsd: string
           addKhr: string
           addedReason: string
+          /** Shift to shift (decided 2026-12-15): cash left for the next shift, taken out, today's drawers */
+          leftTitle: string
+          leftHint: string
+          leftUsd: string
+          leftKhr: string
+          takenOut: string
+          carryTitle: string
+          carryHint: string
+          carryDiff: string
+          startNew: string
+          fromLastShift: string
+          stale: string
+          todayTitle: string
+          todayHint: string
+          todayCashSales: string
+          todayOverShort: string
+          todayTakenOut: string
+          todayInDrawers: string
+          todayOpen: string
+          colLeft: string
+          colTaken: string
+          todayNone: string
           prefilled: string
           closedTitle: string
           /** POS drawer panel: link to the full Cash drawer page */
@@ -879,6 +901,29 @@ export const billing: BillingContent = {
           addUsd: 'Add dollars (USD)',
           addKhr: 'Add Riel (KHR)',
           addedReason: 'Added at handover',
+          leftTitle: 'Leave for the next shift',
+          leftHint:
+               'Cash that stays in the drawer for the next cashier. The rest is taken out (to the owner or the safe).',
+          leftUsd: 'Dollars left',
+          leftKhr: 'Riel left',
+          takenOut: 'Taken out {amount}',
+          carryTitle: '{name} left {amount} in the drawer',
+          carryHint: 'Count it. Change the amount if it is different.',
+          carryDiff: 'Different from what was left: {amount}',
+          startNew: 'Start a new drawer instead',
+          fromLastShift: 'Continue from the last shift',
+          stale: 'Open since {date}',
+          todayTitle: 'Today — all drawers',
+          todayHint:
+               'Every cashier’s drawer today: cash sales, counted, taken out and still in the drawers.',
+          todayCashSales: 'Cash sales',
+          todayOverShort: 'Over / short',
+          todayTakenOut: 'Taken out',
+          todayInDrawers: 'Still in drawers',
+          todayOpen: 'Open',
+          colLeft: 'Left for next',
+          colTaken: 'Taken out',
+          todayNone: 'No drawer opened today yet.',
           prefilled:
                'Filled in with what the drawer should hold. Change it if the cash you count is different.',
           closedTitle: 'Your cash drawer is closed',
@@ -1086,6 +1131,8 @@ export const billing: BillingContent = {
           drawerOpen: 'The cash drawer is already open.',
           notEnoughCash: 'There isn’t that much cash in the drawer.',
           notEnoughRiel: 'Not enough Riel in the drawer for this change: give it in dollars.',
+          leftTooMuch: 'You can’t leave more than you counted.',
+          carryTaken: 'Someone already took on that cash. Look again.',
           required: 'Required.',
           tooLong: 'Too long.',
           amountInvalid: 'Enter a valid amount, e.g. 12.50.',

@@ -65,6 +65,13 @@ export const CashDrawers: CollectionConfig = {
           { name: 'differenceKhr', type: 'number' },
           { name: 'note', type: 'textarea' },
           /**
+           * Shift to shift (decided 2026-12-15): of the cash counted at closing, what stays in the
+           * drawer for the next shift (the next "Open drawer" starts from it); the rest was taken
+           * out (to the owner / safe). Empty on drawers closed before: all of it taken out.
+           */
+          { name: 'leftUsd', type: 'number', min: 0 },
+          { name: 'leftKhr', type: 'number', min: 0 },
+          /**
            * Handover (decided 2026-12-04): the next cashier counted this drawer's cash and went on
            * with it — this one closed with their count, theirs opened with that cash as its float
            */

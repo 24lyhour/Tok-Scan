@@ -24,11 +24,15 @@ import { MovementButton } from './components/movement-button'
 import { OpenDrawerButton } from './components/open-drawer-button'
 import {
      type ClosedDrawer,
+     dayStartOf,
+     loadCarryOver,
      loadClosedDrawers,
      loadOpenDrawer,
      loadOtherOpenDrawers,
+     loadTodaysDrawers,
      type OpenDrawer,
 } from './data'
+import { TodayDrawersCard } from './components/today-drawers'
 
 export async function cashDrawerMetadata(): Promise<Metadata> {
      const { m } = await getTranslations('billing')
@@ -53,11 +57,15 @@ export async function CashDrawerPage() {
      }
      const { m, locale } = await getTranslations('billing')
      const copy = m.drawer
-     const [open, others, closed] = await Promise.all([
+     const [open, others, closed, carry, today] = await Promise.all([
           loadOpenDrawer(ctx),
           loadOtherOpenDrawers(ctx),
           loadClosedDrawers(ctx),
+          loadCarryOver(ctx),
+          // The owner's close-out: every cashier's drawer today, with the totals
+          ctx.can.viewReports ? loadTodaysDrawers(ctx) : null,
      ])
+     const dayStart = dayStartOf(ctx)
 
      return (
           <TranslationsProvider namespaces={['billing']}>
@@ -66,7 +74,12 @@ export async function CashDrawerPage() {
                     <BillingTabs active="drawer" />
                     <p className="max-w-3xl text-sm text-ink-2">{copy.intro}</p>
                     {open ? (
-                         <OpenDrawerCard drawer={open} locale={locale} copy={copy} />
+                         <OpenDrawerCard
+                              drawer={open}
+                              locale={locale}
+                              copy={copy}
+                              stale={Date.parse(open.openedAt) < dayStart}
+                         />
                     ) : (
                          <section
                               aria-labelledby="drawer-closed"
@@ -82,7 +95,7 @@ export async function CashDrawerPage() {
                                         </h2>
                                         <p className="text-sm text-ink-2">{copy.closedBody}</p>
                                    </div>
-                                   <OpenDrawerButton />
+                                   <OpenDrawerButton carry={carry} />
                               </div>
                               {/* A handover (decided 2026-12-04): go on with someone's open drawer */}
                               {others.length > 0 && (
@@ -114,8 +127,14 @@ export async function CashDrawerPage() {
                          </section>
                     )}
                     {ctx.can.viewReports && others.length > 0 && (
-                         <OtherDrawers drawers={others} locale={locale} copy={copy} />
+                         <OtherDrawers
+                              drawers={others}
+                              locale={locale}
+                              copy={copy}
+                              dayStart={dayStart}
+                         />
                     )}
+                    {today && <TodayDrawersCard today={today} locale={locale} copy={copy} />}
                     <History drawers={closed} locale={locale} copy={copy} />
                </div>
           </TranslationsProvider>
@@ -132,10 +151,13 @@ function OtherDrawers({
      drawers,
      locale,
      copy,
+     dayStart,
 }: {
      drawers: OpenDrawer[]
      locale: Locale
      copy: DrawerCopy
+     /** Opened before (still open from an earlier day): shown in red */
+     dayStart: number
 }) {
      return (
           <section
@@ -152,7 +174,16 @@ function OtherDrawers({
                     {drawers.map((d) => (
                          <li key={d.id} className="flex flex-wrap items-center gap-3 py-3">
                               <div className="min-w-0 flex-1">
-                                   <p className="font-semibold text-ink">{d.openedBy}</p>
+                                   <p className="flex flex-wrap items-center gap-2 font-semibold text-ink">
+                                        {d.openedBy}
+                                        {Date.parse(d.openedAt) < dayStart && (
+                                             <StaleChip
+                                                  openedAt={d.openedAt}
+                                                  locale={locale}
+                                                  copy={copy}
+                                             />
+                                        )}
+                                   </p>
                                    <p className="text-sm text-ink-2">
                                         {interpolate(copy.openSince, {
                                              time: timeOf(d.openedAt, locale),
@@ -169,6 +200,7 @@ function OtherDrawers({
                               <CloseDrawerButton
                                    drawerId={d.id}
                                    expected={{ usd: d.totals.expected, khr: d.totals.khr.expected }}
+                                   float={{ usd: d.totals.float, khr: d.totals.khr.float }}
                               />
                          </li>
                     ))}
@@ -182,10 +214,13 @@ function OpenDrawerCard({
      drawer,
      locale,
      copy,
+     stale,
 }: {
      drawer: OpenDrawer
      locale: Locale
      copy: DrawerCopy
+     /** Still open from an earlier day: count and close it */
+     stale: boolean
 }) {
      const { totals } = drawer
      return (
@@ -195,8 +230,18 @@ function OpenDrawerCard({
           >
                <div className="flex flex-wrap items-center gap-3">
                     <div className="min-w-0 flex-1">
-                         <h2 id="drawer-open" className="text-lg font-bold text-ink">
+                         <h2
+                              id="drawer-open"
+                              className="flex flex-wrap items-center gap-2 text-lg font-bold text-ink"
+                         >
                               {copy.metaTitle}
+                              {stale && (
+                                   <StaleChip
+                                        openedAt={drawer.openedAt}
+                                        locale={locale}
+                                        copy={copy}
+                                   />
+                              )}
                          </h2>
                          <p className="text-sm text-ink-2">
                               {interpolate(copy.openSince, {
@@ -213,6 +258,7 @@ function OpenDrawerCard({
                     <CloseDrawerButton
                          drawerId={drawer.id}
                          expected={{ usd: totals.expected, khr: totals.khr.expected }}
+                         float={{ usd: totals.float, khr: totals.khr.float }}
                     />
                </div>
 
@@ -481,4 +527,24 @@ function addedText(d: { handoverAdded?: number | null; handoverAddedKhr?: number
      ]
           .filter(Boolean)
           .join(' + ')
+}
+
+/** "Open since 4 Dec" in red: a drawer left open from an earlier day (decided 2026-12-15) */
+function StaleChip({
+     openedAt,
+     locale,
+     copy,
+}: {
+     openedAt: string
+     locale: Locale
+     copy: DrawerCopy
+}) {
+     return (
+          <span
+               data-testid="drawer-stale"
+               className="rounded-full bg-error/10 px-2 py-0.5 text-xs font-semibold text-error"
+          >
+               {interpolate(copy.stale, { date: formatDate(openedAt, locale) })}
+          </span>
+     )
 }

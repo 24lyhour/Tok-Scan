@@ -51,23 +51,56 @@ export const movementSchema = z
 export type MovementField = SchemaField<typeof movementSchema>
 export const MOVEMENT_FIELDS: readonly MovementField[] = ['kind', 'currency', 'amount', 'reason']
 
-/** Close drawer: the cash counted, in dollars and in Riel; a note (required when either doesn't match) */
-export const closeDrawerSchema = z.object({
+/** The cash counted, in dollars and in Riel; a note (required when either doesn't match) */
+const countSchema = z.object({
      countedUsd: usd(0),
      countedKhr: riel(0),
      note: optionalText(DRAWER_LIMITS.note),
 })
+const COUNT_FIELDS = ['countedUsd', 'countedKhr', 'note'] as const
+
+/**
+ * Close drawer: the count, and what stays in the drawer for the next shift (decided 2026-12-15 —
+ * never more than counted; the rest is taken out)
+ */
+export const closeDrawerSchema = countSchema
+     .extend({ leftUsd: usd(0), leftKhr: riel(0) })
+     .superRefine((c, ctx) => {
+          if (c.leftUsd > c.countedUsd + 1e-9)
+               ctx.addIssue({ code: 'custom', path: ['leftUsd'], message: 'leftTooMuch' })
+          if (c.leftKhr > c.countedKhr)
+               ctx.addIssue({ code: 'custom', path: ['leftKhr'], message: 'leftTooMuch' })
+     })
 export type CloseDrawerField = SchemaField<typeof closeDrawerSchema>
-export const CLOSE_DRAWER_FIELDS: readonly CloseDrawerField[] = ['countedUsd', 'countedKhr', 'note']
+export const CLOSE_DRAWER_FIELDS: readonly CloseDrawerField[] = [
+     ...COUNT_FIELDS,
+     'leftUsd',
+     'leftKhr',
+]
+
+/**
+ * Open drawer from the last shift's cash (decided 2026-12-15): the float is the count of what was
+ * left; cash added on top, optionally
+ */
+export const openFromSchema = openDrawerSchema.extend({ addUsd: usd(0), addKhr: riel(0) })
+export type OpenFromField = SchemaField<typeof openFromSchema>
+export const OPEN_FROM_FIELDS: readonly OpenFromField[] = [
+     ...OPEN_DRAWER_FIELDS,
+     'addUsd',
+     'addKhr',
+]
 
 /**
  * Continue someone's drawer (a handover): the count (filled in with what it should hold, fixed by
  * hand when different) and, optionally, cash the incoming cashier adds to it (a pay in)
  */
-export const continueDrawerSchema = closeDrawerSchema.extend({ addUsd: usd(0), addKhr: riel(0) })
+export const continueDrawerSchema = countSchema.extend({ addUsd: usd(0), addKhr: riel(0) })
 export type ContinueDrawerField = SchemaField<typeof continueDrawerSchema>
 export const CONTINUE_DRAWER_FIELDS: readonly ContinueDrawerField[] = [
-     ...CLOSE_DRAWER_FIELDS,
+     ...COUNT_FIELDS,
      'addUsd',
      'addKhr',
 ]
+
+/** Every field of the count modal (closing, or a handover) */
+export type DrawerCountField = CloseDrawerField | ContinueDrawerField

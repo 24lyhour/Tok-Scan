@@ -2,10 +2,17 @@ import 'server-only'
 
 import type { OrgContext } from '@/modules/tenancy'
 import type { CashDrawer } from '@/payload-types'
-
 import type { CashCurrency, MovementKind } from '../collections/cash-movements/constants'
 import type { DrawerTotals } from '../logic/drawer'
-import { findOpenDrawer, findOpenDrawers, holderOf, loadDrawerActivity } from '../server/drawer'
+import { businessDayStart, shiftsFor } from '@/modules/tenancy/rules'
+
+import {
+     findCarryOver,
+     findOpenDrawer,
+     findOpenDrawers,
+     holderOf,
+     loadDrawerActivity,
+} from '../server/drawer'
 
 /** The open drawer, as the Cash drawer page and the Billing page show it */
 export type OpenDrawer = {
@@ -187,4 +194,158 @@ export async function loadClosedDrawers(
           handoverAdded: d.handoverAdded,
           handoverAddedKhr: d.handoverAddedKhr,
      }))
+}
+
+type Cash = { usd: number; khr: number }
+
+/** The cash the last shift left in the drawer, for "Open drawer" to start from (null: none) */
+export type CarryOver = { id: number; by: string; closedAt: string; left: Cash }
+
+export async function loadCarryOver({
+     payload,
+     user,
+     organization,
+     outlet,
+}: Reader): Promise<CarryOver | null> {
+     const last = await findCarryOver(
+          payload,
+          { organizationId: organization.id, outletId: outlet.id },
+          { user, overrideAccess: false },
+     )
+     if (!last) return null
+     return {
+          id: last.id,
+          // Who counted it last (the one who closed it)
+          by: last.closedBy ?? last.openedBy,
+          closedAt: last.closedAt ?? last.openedAt,
+          left: { usd: last.leftUsd ?? 0, khr: last.leftKhr ?? 0 },
+     }
+}
+
+/** When the branch's business day running now started (a drawer opened before is "stale") */
+export const dayStartOf = ({ organization, outlet }: Pick<Reader, 'organization' | 'outlet'>) =>
+     businessDayStart(Date.now(), shiftsFor(organization, outlet))
+
+/** One drawer of today, for the owner's close-out (open: its totals so far) */
+export type TodayDrawer = {
+     id: number
+     by: string
+     openedAt: string
+     closedAt: string | null
+     open: boolean
+     /** Opened before today's business day and still open */
+     stale: boolean
+     float: Cash
+     cashSales: Cash
+     expected: Cash
+     counted: Cash | null
+     difference: Cash | null
+     left: Cash | null
+     taken: Cash | null
+     /** Its cash went on in another drawer (a handover, or the next shift started from it) */
+     carried: boolean
+}
+
+export type TodayDrawers = {
+     rows: TodayDrawer[]
+     totals: { cashSales: Cash; overShort: Cash; taken: Cash; inDrawers: Cash }
+}
+
+const sum = (cash: Cash[]): Cash =>
+     cash.reduce((a, b) => ({ usd: Math.round((a.usd + b.usd) * 100) / 100, khr: a.khr + b.khr }), {
+          usd: 0,
+          khr: 0,
+     })
+
+/**
+ * The owner's close-out (decided 2026-12-15): every drawer of the branch today — opened or closed
+ * in today's business day, or still open from before — with the cash sold, counted, over / short,
+ * left for the next shift and taken out, and the totals of all cashiers.
+ */
+export async function loadTodaysDrawers(reader: Reader): Promise<TodayDrawers> {
+     const { payload, user, organization, outlet } = reader
+     const start = dayStartOf(reader)
+     const since = new Date(start).toISOString()
+     const scope = { organizationId: organization.id, outletId: outlet.id }
+     const readAs = { user, overrideAccess: false } as const
+     const { docs } = await payload.find({
+          collection: 'cash-drawers',
+          where: {
+               tenant: { equals: organization.id },
+               outlet: { equals: outlet.id },
+               or: [
+                    { status: { equals: 'open' } },
+                    { openedAt: { greater_than_equal: since } },
+                    { closedAt: { greater_than_equal: since } },
+               ],
+          },
+          sort: 'openedAt',
+          pagination: false,
+          depth: 0,
+          ...readAs,
+     })
+     const continued = new Set(
+          docs.flatMap((d) =>
+               typeof d.continuedFrom === 'number'
+                    ? [d.continuedFrom]
+                    : d.continuedFrom
+                      ? [d.continuedFrom.id]
+                      : [],
+          ),
+     )
+     const rows = await Promise.all(
+          docs.map(async (d): Promise<TodayDrawer> => {
+               const open = d.status === 'open'
+               const live = open
+                    ? (await loadDrawerActivity(payload, scope, d, readAs)).totals
+                    : null
+               const counted = open
+                    ? null
+                    : { usd: d.countedUsd ?? d.counted ?? 0, khr: d.countedKhr ?? 0 }
+               // Closed before the next shift could start from it: all of it was taken out
+               const left = open ? null : { usd: d.leftUsd ?? 0, khr: d.leftKhr ?? 0 }
+               return {
+                    id: d.id,
+                    by: d.openedBy,
+                    openedAt: d.openedAt,
+                    closedAt: d.closedAt ?? null,
+                    open,
+                    stale: open && Date.parse(d.openedAt) < start,
+                    float: { usd: d.float, khr: d.floatKhr ?? 0 },
+                    cashSales: live
+                         ? { usd: live.cashSales, khr: live.khr.cashSales }
+                         : { usd: d.cashSales ?? 0, khr: d.cashSalesKhr ?? 0 },
+                    expected: live
+                         ? { usd: live.expected, khr: live.khr.expected }
+                         : { usd: d.expected ?? 0, khr: d.expectedKhr ?? 0 },
+                    counted,
+                    difference: open ? null : { usd: d.difference ?? 0, khr: d.differenceKhr ?? 0 },
+                    left,
+                    taken:
+                         counted && left
+                              ? {
+                                     usd: Math.max(
+                                          0,
+                                          Math.round((counted.usd - left.usd) * 100) / 100,
+                                     ),
+                                     khr: Math.max(0, counted.khr - left.khr),
+                                }
+                              : null,
+                    carried: continued.has(d.id) || !!d.handedTo,
+               }
+          }),
+     )
+     return {
+          rows,
+          totals: {
+               cashSales: sum(rows.map((r) => r.cashSales)),
+               overShort: sum(rows.flatMap((r) => (r.difference ? [r.difference] : []))),
+               taken: sum(rows.flatMap((r) => (r.taken ? [r.taken] : []))),
+               inDrawers: sum(
+                    rows.flatMap((r) =>
+                         r.open ? [r.expected] : r.left && !r.carried ? [r.left] : [],
+                    ),
+               ),
+          },
+     }
 }

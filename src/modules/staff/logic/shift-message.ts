@@ -99,3 +99,71 @@ export function shiftClosedMessage(alert: ShiftClosedAlert, copy: ShiftClosedCop
      if (!alert.taken && !d) lines.push(t(copy.nothing))
      return lines.join('\n')
 }
+
+/**
+ * The Telegram alert when a staff member clocks in (same switch and group as "Shift closed"):
+ *
+ *   🟢 Clocked in — Dara (Cashier)
+ *   Kiri · Main · Morning
+ *   🕒 At 6:20 AM · Shift 6:00 AM–2:00 PM
+ *   ⏰ Late 20 min          (or ✅ On time · 🤖 Automatic when Auto clock-in opened it)
+ *   💵 Drawer $35.00 — from Vanna $25.00 + added $10.00
+ */
+export type ClockedInAlert = {
+     staff: string
+     role: string
+     /** "Kiri · Main · Morning" */
+     where: string
+     time: string
+     /** Their assigned shift that day; null: none */
+     planned: { from: string; to: string } | null
+     /** Minutes late (localized digits); null: not late (on time when they have a shift) */
+     late: string | null
+     /** Opened by Auto clock-in */
+     auto: boolean
+     /** The cash drawer they opened with it: what is in it, from whom, added on top; null: none */
+     drawer: {
+          total: string
+          from: { name: string; amount: string } | null
+          added: string | null
+     } | null
+}
+
+export type ClockedInCopy = {
+     title: string
+     at: string
+     onTime: string
+     late: string
+     auto: string
+     planned: string
+     drawer: string
+     drawerFrom: string
+     drawerAdded: string
+}
+
+export function clockedInMessage(alert: ClockedInAlert, copy: ClockedInCopy, fill: Fill) {
+     const t = (text: string, values: Record<string, string> = {}) =>
+          telegramText(fill(text, values))
+     const who = alert.role ? `${alert.staff} (${alert.role})` : alert.staff
+     const lines = [`🟢 <b>${t(copy.title, { name: who })}</b>`, telegramText(alert.where)]
+     lines.push(
+          [
+               `🕒 ${t(copy.at, { time: alert.time })}`,
+               ...(alert.planned ? [t(copy.planned, alert.planned)] : []),
+          ].join(' · '),
+     )
+     if (alert.auto) lines.push(`🤖 ${t(copy.auto)}`)
+     else if (alert.late) lines.push(`⏰ <b>${t(copy.late, { minutes: alert.late })}</b>`)
+     else if (alert.planned) lines.push(`✅ ${t(copy.onTime)}`)
+     const d = alert.drawer
+     if (d) {
+          lines.push(
+               [
+                    `💵 ${t(copy.drawer, { amount: d.total })}`,
+                    ...(d.from ? [` — ${t(copy.drawerFrom, d.from)}`] : []),
+                    ...(d.added ? [` + ${t(copy.drawerAdded, { amount: d.added })}`] : []),
+               ].join(''),
+          )
+     }
+     return lines.join('\n')
+}

@@ -28,6 +28,11 @@ export const STAFF_ERROR_CODES = [
      'summaryNoGroup',
      /** Telegram refused the daily summary */
      'summaryFailed',
+     /** Clock out with their cash drawer still open: count and close it first */
+     'drawerStillOpen',
+     /** Clock in from the last shift's cash: someone took it on meanwhile */
+     'carryTaken',
+     'amountInvalid',
      'generic',
 ] as const
 export type StaffErrorCode = (typeof STAFF_ERROR_CODES)[number]

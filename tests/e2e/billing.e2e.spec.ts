@@ -338,8 +338,31 @@ test('Cash drawer: pay in and out, count and close — over or short needs a not
      await dialog.getByRole('button', { name: 'Close drawer' }).click()
      await expect(dialog.getByText('The count doesn’t match: say why in a note.')).toBeVisible()
      await dialog.getByLabel('Note').fill('Paid the ice twice')
+     // Leave for the next shift (decided 2026-12-15): the float by default; the rest is taken out
+     const left = dialog.getByTestId('drawer-left')
+     await expect(left.getByLabel('Dollars left')).toHaveValue('50.00')
+     await left.getByLabel('Dollars left').fill('70')
+     await dialog.getByRole('button', { name: 'Close drawer' }).click()
+     await expect(dialog.getByText('You can’t leave more than you counted.')).toBeVisible()
+     await left.getByLabel('Dollars left').fill('40')
+     await expect(left).toContainText(/Taken out \$20\.00 \+ KHR\s40,000/)
      await dialog.getByRole('button', { name: 'Close drawer' }).click()
      await expect(page.getByText('Cash drawer closed')).toBeVisible()
+
+     // The owner's close-out: every drawer today, with what was left and taken out
+     const today = page.getByTestId('drawer-today')
+     await expect(today).toContainText('Today — all drawers')
+     await expect(today.getByRole('table')).toContainText(/\$20\.00 \+ KHR\s40,000/)
+
+     // The next Open drawer starts from the cash the last shift left
+     await page.getByRole('button', { name: 'Open drawer' }).click()
+     const opening = page.getByRole('dialog', { name: 'Open the cash drawer' })
+     await expect(opening.getByTestId('carry-over')).toContainText('left $40.00 in the drawer')
+     await expect(opening.getByLabel('Starting cash (float, USD)')).toHaveValue('40.00')
+     await opening.getByLabel('Starting cash (float, USD)').fill('38')
+     await expect(opening).toContainText('Different from what was left: −$2.00')
+     await expect(opening.getByRole('button', { name: 'Start a new drawer instead' })).toBeVisible()
+     await opening.getByRole('button', { name: 'Cancel' }).click()
 
      // Closed: the history keeps the count; cash can't be taken until it opens again
      await expect(page.getByRole('heading', { name: 'Your cash drawer is closed' })).toBeVisible()

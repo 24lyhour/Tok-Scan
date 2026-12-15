@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
+import { getTranslations } from '@/i18n/server'
 import { getOrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 
@@ -25,11 +26,80 @@ const done = (error: StaffErrorCode | null): StaffResult => {
      return { ok: true }
 }
 
-/** Clock in by hand (now) */
-export async function clockInAction(): Promise<StaffResult> {
+/** Their own cash drawer at this branch is open */
+async function ownDrawerOpen({
+     payload,
+     organization,
+     outlet,
+     member,
+}: NonNullable<Awaited<ReturnType<typeof me>>>) {
+     const { totalDocs } = await payload.count({
+          collection: 'cash-drawers',
+          where: {
+               tenant: { equals: organization.id },
+               outlet: { equals: outlet.id },
+               status: { equals: 'open' },
+               openedStaff: { equals: member.id },
+          },
+          overrideAccess: true,
+     })
+     return totalDocs > 0
+}
+
+const cash = (max: number) => z.number().min(0).max(max)
+/**
+ * The cash drawer opened with the shift (decided 2026-12-15): from the cash the last shift left
+ * (counted, plus added on top), or a new one with a starting cash
+ */
+const drawerStartSchema = z.object({
+     start: z.enum(['carry', 'new']),
+     fromDrawerId: z.number().int().positive().nullable(),
+     usd: cash(100_000).refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6),
+     khr: cash(1_000_000_000).int(),
+     addUsd: cash(100_000).refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6),
+     addKhr: cash(1_000_000_000).int(),
+})
+export type DrawerStart = z.input<typeof drawerStartSchema>
+
+/**
+ * Clock in by hand (now). Staff who take cash open their cash drawer with it (decided 2026-12-15)
+ * — `drawer` says how — unless theirs is already open.
+ */
+export async function clockInAction(drawer?: DrawerStart): Promise<StaffResult> {
      const ctx = await me()
      if (!ctx) return { ok: false, error: 'signedOut' }
      const { payload, organization, outlet, member } = ctx
+     if (ctx.can.processPayments && !(await ownDrawerOpen(ctx))) {
+          const parsed = drawerStartSchema.safeParse(drawer)
+          if (!parsed.success) return { ok: false, error: 'amountInvalid' }
+          const d = parsed.data
+          try {
+               // billing imports staff: loaded here, so the two never import each other
+               const billing = await import('@/modules/billing')
+               const { m } = await getTranslations('billing')
+               const opened =
+                    d.start === 'carry' && d.fromDrawerId
+                         ? await billing.openFromLastShift(
+                                ctx,
+                                d.fromDrawerId,
+                                { usd: d.usd, khr: d.khr },
+                                { usd: d.addUsd, khr: d.addKhr, reason: m.drawer.addedReason },
+                           )
+                         : await billing.openDrawer(ctx, { float: d.usd, floatKhr: d.khr })
+               if (!opened.ok && opened.error !== 'drawerOpen') {
+                    return {
+                         ok: false,
+                         error: opened.error === 'carryTaken' ? 'carryTaken' : 'generic',
+                    }
+               }
+          } catch (error) {
+               payload.logger.error({
+                    err: error,
+                    msg: 'Staff: opening the drawer at clock in failed',
+               })
+               return { ok: false, error: 'generic' }
+          }
+     }
      try {
           const doc = await payload.findByID({
                collection: 'staff-members',
@@ -89,6 +159,10 @@ export async function closeMyShiftAction(): Promise<StaffResult> {
      try {
           const open = await openShiftOf(ctx.payload, ctx.member.id, now)
           if (!open) return { ok: false, error: 'notOnShift' }
+          // Their cash drawer is counted and closed first (decided 2026-12-15)
+          if (ctx.can.processPayments && (await ownDrawerOpen(ctx))) {
+               return { ok: false, error: 'drawerStillOpen' }
+          }
           await closeShift(ctx.payload, open, 'staff', now)
      } catch (error) {
           ctx.payload.logger.error({ err: error, msg: 'Staff: closing a shift failed' })

@@ -26,7 +26,7 @@ import { CloseDrawerButton } from '../drawer/components/close-drawer-button'
 import { DrawerLedger } from '../drawer/components/drawer-ledger'
 import { MovementButton } from '../drawer/components/movement-button'
 import { OpenDrawerButton } from '../drawer/components/open-drawer-button'
-import { loadOpenDrawer } from '../drawer/data'
+import { loadCarryOver, loadOpenDrawer } from '../drawer/data'
 import { loadReceipt } from '../receipt/data'
 import type { BillLine, BillTotals } from '../logic/bill'
 import { isStarted } from '../logic/edit-bill'
@@ -122,9 +122,11 @@ export async function PosPage({
           saleTypeOf(params.eat) ??
           saleTypeOf((await cookies()).get(SALE_TYPE_COOKIE)?.value) ??
           (tablesOn ? 'takeaway' : 'dine_in')
-     const [pos, drawer, paid, orderRows, abaOn] = await Promise.all([
+     const [pos, drawer, carry, paid, orderRows, abaOn] = await Promise.all([
           loadPos(ctx, { visit, table }, locale),
           loadOpenDrawer(ctx),
+          // The cash the last shift left: "Open drawer" starts from it
+          loadCarryOver(ctx),
           // Just paid: "Paid" with the change and Print receipt
           paidNumber ? loadReceipt(ctx, paidNumber, locale) : null,
           // Today's orders: only while their panel is open
@@ -311,6 +313,7 @@ export async function PosPage({
                     <CloseDrawerButton
                          drawerId={drawer.id}
                          expected={{ usd: drawer.totals.expected, khr: drawer.totals.khr.expected }}
+                         float={{ usd: drawer.totals.float, khr: drawer.totals.khr.float }}
                     />
                </div>
                <DrawerLedger
@@ -331,7 +334,7 @@ export async function PosPage({
      ) : (
           <>
                <Note>{dc.closedBody}</Note>
-               <OpenDrawerButton />
+               <OpenDrawerButton carry={carry} />
           </>
      )
 

@@ -63,6 +63,7 @@ import * as migration_20261215_040101_org_telegram_refunds from './20261215_0401
 import * as migration_20261215_061108_org_telegram_daily_summary from './20261215_061108_org_telegram_daily_summary';
 import * as migration_20261215_074227_org_telegram_shift_alert from './20261215_074227_org_telegram_shift_alert';
 import * as migration_20261215_081811_org_telegram_alert_groups from './20261215_081811_org_telegram_alert_groups';
+import * as migration_20261215_093551_drawer_left_for_next_shift from './20261215_093551_drawer_left_for_next_shift';
 
 export const migrations = [
   {
@@ -389,5 +390,10 @@ export const migrations = [
     up: migration_20261215_081811_org_telegram_alert_groups.up,
     down: migration_20261215_081811_org_telegram_alert_groups.down,
     name: '20261215_081811_org_telegram_alert_groups',
+  },
+  {
+    up: migration_20261215_093551_drawer_left_for_next_shift.up,
+    down: migration_20261215_093551_drawer_left_for_next_shift.down,
+    name: '20261215_093551_drawer_left_for_next_shift',
   },
 ];

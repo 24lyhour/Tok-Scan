@@ -90,7 +90,7 @@ test('the owner saves the Telegram group (then locked) and flips the alerts at o
      const payments = page.getByRole('switch', { name: 'Guest payments' })
      const refunds = page.getByRole('switch', { name: 'Refunds' })
      const daily = page.getByRole('switch', { name: 'Daily sales summary' })
-     const shifts = page.getByRole('switch', { name: 'Shift closed' })
+     const shifts = page.getByRole('switch', { name: 'Staff clock in & out' })
      const summaryNow = page.getByRole('button', { name: 'Send today’s summary now' })
      const state = page.getByRole('status').filter({ hasText: /Not set up yet|Locked|Unlocked/ })
      await expect(state).toHaveText('Not set up yet')

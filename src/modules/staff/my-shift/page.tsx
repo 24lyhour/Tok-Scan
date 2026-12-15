@@ -120,6 +120,28 @@ export async function MyShiftPage() {
                               />
                          </div>
 
+                         {/* On shift, taking cash, no drawer yet (decided 2026-12-15): open it first */}
+                         {current && view.takesCash && !view.drawerOpen && (
+                              <div
+                                   data-testid="open-drawer-first"
+                                   className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-brand-200 bg-brand-50 p-4"
+                              >
+                                   <Wallet aria-hidden className="size-6 shrink-0 text-brand-700" />
+                                   <div className="min-w-0 flex-1">
+                                        <p className="font-semibold text-ink">
+                                             {copy.openDrawerTitle}
+                                        </p>
+                                        <p className="text-sm text-ink-2">{copy.openDrawerBody}</p>
+                                   </div>
+                                   <Link
+                                        href={APP_ROUTES.cashDrawer}
+                                        className="inline-flex h-11 items-center rounded-xl bg-brand-700 px-5 text-sm font-semibold text-white hover:bg-brand-800"
+                                   >
+                                        {copy.openDrawerGo}
+                                   </Link>
+                              </div>
+                         )}
+
                          {current && view.drawerOpen && (
                               <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-saffron-50 px-3 py-2 text-sm text-ink">
                                    <span className="min-w-0 flex-1">{copy.drawerOpen}</span>
@@ -172,7 +194,12 @@ export async function MyShiftPage() {
                                    )}
                               </div>
                               <div className="flex flex-wrap items-center gap-2">
-                                   <ShiftButtons state={state} manual={manual} />
+                                   <ShiftButtons
+                                        state={state}
+                                        manual={manual}
+                                        drawerOpen={view.drawerOpen}
+                                        drawerStart={view.drawerStart}
+                                   />
                                    {view.canSendSummary && <SendSummaryButton />}
                                    <Link
                                         href={APP_ROUTES.orders}

@@ -201,6 +201,21 @@ invoice status (#25), rounding (#26), Served → Completed when the bill is paid
     The closed drawer shows who counted it (Closed by = the incoming cashier) and "Handed to …".
     A drawer **still open** shows its cash sales, pay in / out and expected cash **so far** in the
     report (no longer "totals come when it is closed"). Migration `20261207_093315_handover_added`.
+    **Shift to shift (decided 2026-12-15):** closing a drawer also asks what **stays in it for the
+    next shift** (`leftUsd` / `leftKhr`, the float by default, never more than counted); the rest is
+    **taken out** (to the owner / safe). The next **Open drawer** at the branch starts from it: "Dara
+    left $40.00 in the drawer" — filled in to be counted (a difference shows), **Add cash** on top
+    (pay ins), or "Start a new drawer instead" (`findCarryOver`, `openFromLastShift`). On My shift a
+    cashier on shift without a drawer sees "Open your cash drawer"; **Clock out** with the drawer
+    still open asks to count and close it first (refused by the server too). A drawer still open
+    from an earlier day shows "Open since 4 Dec" in red. The owner and managers get **Today — all
+    drawers**: every cashier's drawer today (cash sales, expected, counted, over / short, left,
+    taken out) with the totals — cash sales, over / short, taken out, still in drawers.
+    Migration `20261215_093551_drawer_left_for_next_shift`.
+    **Clock in opens the drawer (decided 2026-12-15):** staff who take cash are never clocked in
+    by Auto clock-in; **Clock in** on My shift asks for their drawer in the same step — from the
+    last shift's cash (counted, **Add on**) or a new starting cash — and the Telegram "Clocked in"
+    message shows it: "💵 Drawer $35.00 — from Vanna $25.00 + added $10.00".
 
 22. **Sales Reports with the real money (decided 2026-12-07):** the Summary reads the bills, not only
     the orders. A paid order carries its share of its bill's **discount** (split by the orders'

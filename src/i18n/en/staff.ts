@@ -216,6 +216,24 @@ export const staff = {
           drawerOpen:
                'Your cash drawer is still open. Count the cash and close it before you close your shift.',
           drawerOpenLink: 'Close my drawer',
+          openDrawerTitle: 'Open your cash drawer',
+          openDrawerBody: 'Open it, or continue from the last shift, before you take cash.',
+          openDrawerGo: 'Go to Cash drawer',
+          closeDrawerFirst:
+               'Your cash drawer is still open. Count and close it first, then clock out.',
+          countDrawer: 'Count drawer',
+          clockInTitle: 'Clock in and open your drawer',
+          clockInBody: 'Your cash drawer opens with your shift.',
+          carryLine: '{name} left {amount} in the drawer',
+          carryHint: 'Count it. Change the amount if it is different.',
+          carryDiff: 'Different from what was left: {amount}',
+          startNew: 'Start a new drawer instead',
+          fromLast: 'Continue from the last shift',
+          startUsd: 'Starting cash (USD)',
+          startKhr: 'Starting cash (Riel)',
+          addOn: 'Add on',
+          addUsd: 'Add dollars (USD)',
+          addKhr: 'Add Riel (KHR)',
           hello: 'Hello, {name}',
           noShift: 'No fixed shift',
           autoChip: 'Auto clock-in',
@@ -364,6 +382,10 @@ export const staff = {
           summaryNoGroup:
                'No Telegram group gets the daily summary yet. Ask the owner to set it up in Settings → Notifications.',
           summaryFailed: 'Telegram did not take the summary. Try again in a moment.',
+          drawerStillOpen:
+               'Your cash drawer is still open. Count and close it first, then clock out.',
+          carryTaken: 'Someone already took on that cash. Look again.',
+          amountInvalid: 'Enter an amount, e.g. 50 or 12.50.',
           generic: 'Something went wrong. Please try again.',
      } satisfies Record<StaffErrorCode, string>,
 }

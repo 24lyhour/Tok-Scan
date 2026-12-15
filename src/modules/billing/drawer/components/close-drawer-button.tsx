@@ -25,12 +25,12 @@ import {
      CLOSE_DRAWER_FIELDS,
      closeDrawerSchema,
      CONTINUE_DRAWER_FIELDS,
-     type ContinueDrawerField,
      continueDrawerSchema,
+     type DrawerCountField,
 } from '../../validation/drawer.schema'
 import { type BillingErrorCode, validate } from '../../validation/errors'
 import { closeCashDrawer, continueCashDrawer } from '../actions'
-import { DIFFERENCE_TONE, money, PRIMARY, SECONDARY, signedMoney } from './drawer-ui'
+import { cashPair, DIFFERENCE_TONE, money, PRIMARY, SECONDARY, signedMoney } from './drawer-ui'
 
 /**
  * "Close drawer": count the dollars and the Riel. Each is checked against what that currency
@@ -43,11 +43,14 @@ import { DIFFERENCE_TONE, money, PRIMARY, SECONDARY, signedMoney } from './drawe
 export function CloseDrawerButton({
      drawerId,
      expected,
+     float,
      handoverFrom,
 }: {
      drawerId: number
      /** What should be in it: dollars, Riel */
      expected: { usd: number; khr: number }
+     /** The cash it started with: what stays for the next shift unless changed */
+     float?: { usd: number; khr: number }
      /** Whose drawer this person goes on with (a handover), instead of closing their own */
      handoverFrom?: string
 }) {
@@ -56,7 +59,7 @@ export function CloseDrawerButton({
      const handover = handoverFrom !== undefined
      const name = { name: handoverFrom ?? '' }
      return (
-          <TokScanFormModal<ContinueDrawerField, BillingErrorCode>
+          <TokScanFormModal<DrawerCountField, BillingErrorCode>
                title={handover ? interpolate(copy.continueTitle, name) : copy.closeTitle}
                description={handover ? copy.continueBody : copy.closeBody}
                placement="center"
@@ -91,6 +94,7 @@ export function CloseDrawerButton({
                          form={form}
                          drawerId={drawerId}
                          expected={expected}
+                         float={float ?? { usd: 0, khr: 0 }}
                          handover={handover}
                     />
                )}
@@ -120,11 +124,13 @@ function CountFields({
      form,
      drawerId,
      expected,
+     float,
      handover,
 }: {
-     form: ModalForm<ContinueDrawerField, BillingErrorCode>
+     form: ModalForm<DrawerCountField, BillingErrorCode>
      drawerId: number
      expected: { usd: number; khr: number }
+     float: { usd: number; khr: number }
      handover: boolean
 }) {
      const copy = useTranslations('billing').m.drawer
@@ -153,6 +159,14 @@ function CountFields({
      const difference = cashDifference(amountOf(usd), expected.usd)
      const differenceKhr = cashDifference(amountOf(khr), expected.khr, 'KHR')
      const counting = usd.trim() !== '' || khr.trim() !== ''
+     // Closing (not a handover): what stays for the next shift — the float it started with, by
+     // default (decided 2026-12-15); the rest is taken out
+     const [left, setLeft] = useState<Record<CashCurrency, string>>({
+          USD: countText(float.usd, 'USD'),
+          KHR: countText(float.khr, 'KHR'),
+     })
+     const takenUsd = Math.max(0, amountOf(usd) - amountOf(left.USD))
+     const takenKhr = Math.max(0, amountOf(khr) - amountOf(left.KHR))
 
      const switchTo = (next: Mode) => {
           if (next === mode) return
@@ -294,6 +308,54 @@ function CountFields({
                          />
                     </tbody>
                </table>
+               {!handover && (
+                    <section
+                         data-testid="drawer-left"
+                         className="space-y-3 rounded-2xl border border-line bg-paper/60 p-4"
+                    >
+                         <div>
+                              <h3 className="text-sm font-semibold text-ink">{copy.leftTitle}</h3>
+                              <p className="text-xs text-ink-2">{copy.leftHint}</p>
+                         </div>
+                         <div className="grid gap-4 sm:grid-cols-2">
+                              {(['USD', 'KHR'] as const).map((currency) => {
+                                   const name = currency === 'USD' ? 'leftUsd' : 'leftKhr'
+                                   return (
+                                        <Field
+                                             key={name}
+                                             id={form.id(name)}
+                                             label={copy[name]}
+                                             error={form.error(name)}
+                                        >
+                                             <input
+                                                  {...form.fieldProps(name)}
+                                                  inputMode={
+                                                       currency === 'USD' ? 'decimal' : 'numeric'
+                                                  }
+                                                  autoComplete="off"
+                                                  value={left[currency]}
+                                                  onChange={(e) => {
+                                                       setLeft((l) => ({
+                                                            ...l,
+                                                            [currency]: e.target.value,
+                                                       }))
+                                                       form.clearError(name)
+                                                  }}
+                                                  className={cn(inputClass, 'tabular bg-white')}
+                                             />
+                                        </Field>
+                                   )
+                              })}
+                         </div>
+                         {counting && (
+                              <p aria-live="polite" className="text-sm font-semibold text-ink">
+                                   {interpolate(copy.takenOut, {
+                                        amount: cashPair(takenUsd, takenKhr),
+                                   })}
+                              </p>
+                         )}
+                    </section>
+               )}
                {handover && !addOn && (
                     <>
                          <input type="hidden" name="addUsd" value="0" />

@@ -28,8 +28,8 @@ the top 5 dishes; and who / where (role, restaurant, outlet) as at closing. Repo
 then lack the new parts and still show (`asShiftReport`). The card: three key numbers, a ⚠️ banner
 when the drawer was short or over, then Time · Sales · Money taken · Cash drawer · Top items;
 "Print slip" prints an 80 mm slip with staff and manager signature lines. The restaurant's Telegram
-group gets a short "Shift closed" alert (`server/shift-alert.ts`, switch in Settings →
-Notifications).
+group gets a short "Shift closed" alert, and a "Clocked in" one when a shift opens — late, on
+time, or Auto (`server/shift-alert.ts`, one switch in Settings → Notifications: "Staff clock in & out").
 
 Decided 2026-12-15: the Staff page lists the CURRENT outlet's staff only (as the PIN pad: a PIN
 works in its own branch only); seats still count the whole restaurant. The PIN pad says so when the

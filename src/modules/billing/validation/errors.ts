@@ -21,6 +21,10 @@ export type BillingErrorCode =
      | 'notEnoughCash'
      /** Change in Riel: the drawer hasn't that much Riel */
      | 'notEnoughRiel'
+     /** Close drawer: more left for the next shift than was counted */
+     | 'leftTooMuch'
+     /** Open from the last shift: someone took that cash on meanwhile (another device) */
+     | 'carryTaken'
      /** Forms */
      | 'required'
      | 'tooLong'

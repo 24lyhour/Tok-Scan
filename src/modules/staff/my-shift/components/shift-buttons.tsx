@@ -4,12 +4,16 @@ import { Coffee, LogIn, LogOut, Play } from 'lucide-react'
 import { useTransition } from 'react'
 import { Button } from 'react-aria-components'
 
+import Link from 'next/link'
+
 import { useTranslations } from '@/i18n/client'
+import { APP_ROUTES } from '@/shared/config/app-routes'
 import { TokScanConfirmModal } from '@/shared/components/tok-scan-modal'
 import { toast } from '@/shared/components/toast'
 
 import type { StaffResult } from '../../types'
 import { breakAction, clockInAction, closeMyShiftAction } from '../actions'
+import { type CarryOver, ClockInWithDrawer } from './clock-in-drawer'
 
 const big =
      'inline-flex h-12 min-w-40 cursor-pointer items-center justify-center gap-2 rounded-xl px-5 text-base font-semibold outline-none data-focus-visible:ring-3 data-focus-visible:ring-brand-300 focus-visible:ring-3 focus-visible:ring-brand-300 disabled:opacity-60'
@@ -20,10 +24,16 @@ const secondary = `${big} border border-line bg-white text-ink hover:bg-paper`
 export function ShiftButtons({
      state,
      manual,
+     drawerOpen = false,
+     drawerStart = null,
 }: {
      state: 'off' | 'on' | 'break'
      /** Clock in by hand: "Clock out"; Auto: "Close my shift" */
      manual: boolean
+     /** Their cash drawer is still open: counted and closed first (decided 2026-12-15) */
+     drawerOpen?: boolean
+     /** Clock in opens their drawer too: what the last shift left; null: no drawer step */
+     drawerStart?: { carry: CarryOver } | null
 }) {
      const { m } = useTranslations('staff')
      const common = useTranslations('common').m
@@ -40,6 +50,8 @@ export function ShiftButtons({
           })
 
      if (state === 'off') {
+          if (drawerStart)
+               return <ClockInWithDrawer carry={drawerStart.carry} className={primary} />
           return (
                <button
                     type="button"
@@ -79,7 +91,7 @@ export function ShiftButtons({
                )}
                <TokScanConfirmModal
                     title={copy.closeTitle}
-                    description={copy.closeBody}
+                    description={drawerOpen ? copy.closeDrawerFirst : copy.closeBody}
                     trigger={
                          <Button className={secondary}>
                               <LogOut aria-hidden className="size-5" />
@@ -95,14 +107,24 @@ export function ShiftButtons({
                               >
                                    {common.actions.cancel}
                               </button>
-                              <button
-                                   type="button"
-                                   disabled={pending}
-                                   onClick={() => run(closeMyShiftAction, copy.closed, close)}
-                                   className="h-11 rounded-xl bg-brand-700 px-5 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-60"
-                              >
-                                   {closeLabel}
-                              </button>
+                              {drawerOpen ? (
+                                   <Link
+                                        href={APP_ROUTES.cashDrawer}
+                                        data-testid="count-drawer"
+                                        className="inline-flex h-11 items-center rounded-xl bg-brand-700 px-5 text-sm font-semibold text-white hover:bg-brand-800"
+                                   >
+                                        {copy.countDrawer}
+                                   </Link>
+                              ) : (
+                                   <button
+                                        type="button"
+                                        disabled={pending}
+                                        onClick={() => run(closeMyShiftAction, copy.closed, close)}
+                                        className="h-11 rounded-xl bg-brand-700 px-5 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-60"
+                                   >
+                                        {closeLabel}
+                                   </button>
+                              )}
                          </>
                     )}
                />

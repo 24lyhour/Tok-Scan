@@ -12,6 +12,7 @@ import {
 } from '@/modules/tenancy/rules'
 import type { Organization, Outlet, StaffMember, StaffShift } from '@/payload-types'
 import { isTranslatedText } from '@/shared/i18n/translated-text'
+import { permissionsOf } from '@/modules/core'
 import { inBackground } from '@/shared/lib/background'
 import { relationId } from '@/shared/lib/payload'
 import { splitByShare } from '@/shared/lib/split'
@@ -29,7 +30,7 @@ import {
      type Window,
 } from '../logic/shift-time'
 import type { StaffErrorCode } from '../validation/errors'
-import { alertShiftClosed } from './shift-alert'
+import { alertClockedIn, alertShiftClosed } from './shift-alert'
 
 /**
  * Staff shifts on the server (Module 12 spec §5): open (auto or Clock in), breaks, close with the
@@ -491,7 +492,7 @@ async function openShift(
      const shifts = shiftsFor(organization, outlet)
      const plan = plannedNow(member, shifts, now)
      const moment = placeInShift(clockIn, shifts)
-     return payload.create({
+     const doc = await payload.create({
           collection: 'staff-shifts',
           data: {
                tenant: organization.id,
@@ -514,6 +515,17 @@ async function openShift(
           depth: 0,
           overrideAccess: true,
      })
+     // The restaurant's Telegram group hears of it (never waited for)
+     inBackground(() =>
+          alertClockedIn(payload, organization, {
+               member,
+               outletId: outlet.id,
+               outletName: outlet.name,
+               shiftName: doc.shift?.name ?? '',
+               record: recordOf(doc),
+          }),
+     )
+     return doc
 }
 
 /**
@@ -527,6 +539,8 @@ export async function openAutoShift(
      now: number,
 ) {
      if (member.autoClock === false) return null
+     // Staff who take cash clock in themselves, opening their drawer with it (decided 2026-12-15)
+     if (permissionsOf(member.role ?? null).processPayments) return null
      const open = await openShiftOf(payload, member.id, now)
      if (open) return open
      const plan = plannedNow(member, shiftsFor(branch.organization, branch.outlet), now)

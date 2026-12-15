@@ -8,7 +8,13 @@ import { getWritableOrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formValues } from '@/shared/lib/validation'
 
-import { addMovement, closeDrawer, continueDrawer, openDrawer } from '../server/drawer'
+import {
+     addMovement,
+     closeDrawer,
+     continueDrawer,
+     openDrawer,
+     openFromLastShift,
+} from '../server/drawer'
 import {
      type CloseDrawerField,
      closeDrawerSchema,
@@ -16,8 +22,9 @@ import {
      continueDrawerSchema,
      type MovementField,
      movementSchema,
-     type OpenDrawerField,
      openDrawerSchema,
+     type OpenFromField,
+     openFromSchema,
 } from '../validation/drawer.schema'
 import { type BillingFormState, validate } from '../validation/errors'
 
@@ -27,19 +34,42 @@ async function cashierContext() {
      return ctx.can.processPayments ? ctx : null
 }
 
+const drawerIdSchema = z.coerce.number().int().positive()
+
 function refresh() {
      revalidatePath(APP_ROUTES.cashDrawer)
      revalidatePath(APP_ROUTES.billing)
      revalidatePath(APP_ROUTES.pos)
 }
 
-/** "Open drawer" with the float, dollars and Riel (Module 3 spec §4) */
+/**
+ * "Open drawer" with the float, dollars and Riel (Module 3 spec §4) — or, with `fromDrawerId`,
+ * from the cash the last shift left (decided 2026-12-15): the float is its count, plus cash added
+ */
 export async function openCashDrawer(
-     _prev: BillingFormState<OpenDrawerField>,
+     _prev: BillingFormState<OpenFromField>,
      formData: FormData,
-): Promise<BillingFormState<OpenDrawerField>> {
+): Promise<BillingFormState<OpenFromField>> {
      const ctx = await cashierContext()
      if (!ctx) return { status: 'error', formError: 'generic' }
+     const fromId = formData.get('fromDrawerId')
+     if (fromId) {
+          const from = drawerIdSchema.safeParse(fromId)
+          const result = validate(openFromSchema, formValues(formData))
+          if (!from.success) return { status: 'error', formError: 'generic' }
+          if (!result.ok) return { status: 'error', fieldErrors: result.fieldErrors }
+          const { m } = await getTranslations('billing')
+          const { float, floatKhr, addUsd, addKhr } = result.data
+          const opened = await openFromLastShift(
+               ctx,
+               from.data,
+               { usd: float, khr: floatKhr },
+               { usd: addUsd, khr: addKhr, reason: m.drawer.addedReason },
+          )
+          if (!opened.ok) return { status: 'error', formError: opened.error }
+          refresh()
+          return { status: 'idle' }
+     }
      const result = validate(openDrawerSchema, formValues(formData))
      if (!result.ok) return { status: 'error', fieldErrors: result.fieldErrors }
 
@@ -69,8 +99,6 @@ export async function addCashMovement(
      return { status: 'idle' }
 }
 
-const drawerIdSchema = z.coerce.number().int().positive()
-
 /** "Close drawer" with the cash counted */
 export async function closeCashDrawer(
      _prev: BillingFormState<CloseDrawerField>,
@@ -83,9 +111,15 @@ export async function closeCashDrawer(
      if (!result.ok) return { status: 'error', fieldErrors: result.fieldErrors }
 
      // The owner and managers may close anyone's open drawer (a cashier who left without closing)
-     const closed = await closeDrawer(ctx, drawerId.data, result.data, {
-          anyDrawer: ctx.can.viewReports,
-     })
+     const { leftUsd, leftKhr, ...count } = result.data
+     const closed = await closeDrawer(
+          ctx,
+          drawerId.data,
+          { ...count, left: { usd: leftUsd, khr: leftKhr } },
+          {
+               anyDrawer: ctx.can.viewReports,
+          },
+     )
      if (!closed.ok) {
           return closed.field
                ? { status: 'error', fieldErrors: { [closed.field]: closed.error } }

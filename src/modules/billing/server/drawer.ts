@@ -293,7 +293,7 @@ export async function addMovement(
 
 export type CloseResult =
      | { ok: true; difference: number; differenceKhr: number }
-     | { ok: false; error: BillingErrorCode; field?: 'note' }
+     | { ok: false; error: BillingErrorCode; field?: 'note' | 'leftUsd' | 'leftKhr' }
 
 /**
  * "Close drawer": the dollars counted against the dollars expected, the Riel against the Riel
@@ -305,7 +305,7 @@ export type CloseResult =
 export async function closeDrawer(
      cashier: Cashier,
      drawerId: number,
-     count: DrawerCount,
+     count: DrawerCount & { left: CashPair },
      { anyDrawer = false }: { anyDrawer?: boolean } = {},
 ): Promise<CloseResult> {
      const { payload } = cashier
@@ -321,6 +321,7 @@ export async function closeDrawer(
 }
 
 type DrawerCount = { countedUsd: number; countedKhr: number; note: string }
+type CashPair = { usd: number; khr: number }
 
 /**
  * Close an open drawer with the cash counted. Only while it is still open: two devices closing it
@@ -329,9 +330,14 @@ type DrawerCount = { countedUsd: number; countedKhr: number; note: string }
 async function closeCounted(
      cashier: Cashier,
      drawer: CashDrawer,
-     count: DrawerCount,
+     count: DrawerCount & { left?: CashPair },
      handedTo?: { by: string; staff: number | null },
 ): Promise<CloseResult> {
+     // What stays for the next shift: never more than was counted (a handover: all of it)
+     const left = count.left ?? { usd: count.countedUsd, khr: count.countedKhr }
+     if (left.usd > count.countedUsd + 1e-9)
+          return { ok: false, error: 'leftTooMuch', field: 'leftUsd' }
+     if (left.khr > count.countedKhr) return { ok: false, error: 'leftTooMuch', field: 'leftKhr' }
      const { payload, outlet } = cashier
      const { totals } = await loadDrawerActivity(payload, scopeOf(cashier), drawer, {
           overrideAccess: true,
@@ -369,6 +375,8 @@ async function closeCounted(
                     expectedKhr: totals.khr.expected,
                     differenceKhr,
                     note: count.note || null,
+                    leftUsd: left.usd,
+                    leftKhr: left.khr,
                     ...(handedTo ? { handedTo: handedTo.by, handedToStaff: handedTo.staff } : {}),
                },
                depth: 0,
@@ -416,6 +424,12 @@ export async function continueDrawer(
           { id: from.id, by: from.openedBy, added: { usd: added.usd, khr: added.khr } },
      )
      if (!opened.ok) return opened
+     await addOnTop(cashier, added)
+     return closed
+}
+
+/** Cash put in on top when a drawer goes on from another: a pay in per currency */
+async function addOnTop(cashier: Cashier, added: CashPair & { reason: string }) {
      for (const [currency, amount] of [
           ['USD', added.usd],
           ['KHR', added.khr],
@@ -424,5 +438,61 @@ export async function continueDrawer(
                await addMovement(cashier, { kind: 'in', currency, amount, reason: added.reason })
           }
      }
-     return closed
+}
+
+/**
+ * The cash the last shift left in the drawer (decided 2026-12-15): the branch's latest closed
+ * drawer, when it left some and no drawer has gone on from it yet. The next "Open drawer" starts
+ * from it. null: nothing left (or already taken on).
+ */
+export async function findCarryOver(
+     payload: Payload,
+     scope: Scope,
+     readAs: ReadAs,
+): Promise<CashDrawer | null> {
+     const { docs } = await payload.find({
+          collection: 'cash-drawers',
+          where: {
+               tenant: { equals: scope.organizationId },
+               outlet: { equals: scope.outletId },
+               status: { equals: 'closed' },
+          },
+          sort: '-closedAt',
+          limit: 1,
+          pagination: false,
+          depth: 0,
+          ...readAs,
+     })
+     const last = docs[0]
+     if (!last || !((last.leftUsd ?? 0) > 0 || (last.leftKhr ?? 0) > 0)) return null
+     const { totalDocs } = await payload.count({
+          collection: 'cash-drawers',
+          where: { continuedFrom: { equals: last.id } },
+          ...readAs,
+     })
+     return totalDocs === 0 ? last : null
+}
+
+/**
+ * "Open drawer" from the last shift's cash (decided 2026-12-15): the incoming cashier counts what
+ * was left (filled in, fixed when different); their drawer opens with that count as its float,
+ * naming the drawer it went on from, plus any cash added on top (a pay in each). Refused when the
+ * cash was taken on meanwhile (another device) or their own drawer is open.
+ */
+export async function openFromLastShift(
+     cashier: Cashier,
+     fromDrawerId: number,
+     count: CashPair,
+     added: CashPair & { reason: string },
+): Promise<{ ok: true } | { ok: false; error: BillingErrorCode }> {
+     const from = await findCarryOver(cashier.payload, scopeOf(cashier), { overrideAccess: true })
+     if (!from || from.id !== fromDrawerId) return { ok: false, error: 'carryTaken' }
+     const opened = await openDrawer(
+          cashier,
+          { float: count.usd, floatKhr: count.khr },
+          { id: from.id, by: from.openedBy, added: { usd: added.usd, khr: added.khr } },
+     )
+     if (!opened.ok) return opened
+     await addOnTop(cashier, added)
+     return opened
 }

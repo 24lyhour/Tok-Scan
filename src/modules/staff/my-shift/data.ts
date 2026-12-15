@@ -119,6 +119,23 @@ export async function loadMyShift() {
           overrideAccess: true,
      })
 
+     /** The cash the last shift left in the branch's drawer (billing loaded here: it imports staff) */
+     const carryOver = async () => {
+          const { findCarryOver } = await import('@/modules/billing')
+          const last = await findCarryOver(
+               payload,
+               { organizationId: organization.id, outletId: outlet.id },
+               { overrideAccess: true },
+          )
+          return last
+               ? {
+                      id: last.id,
+                      by: last.closedBy ?? last.openedBy,
+                      left: { usd: last.leftUsd ?? 0, khr: last.leftKhr ?? 0 },
+                 }
+               : null
+     }
+
      // Their own cash drawer still open (a drawer per cashier): count and close it before leaving
      const drawerOpen =
           (
@@ -136,6 +153,13 @@ export async function loadMyShift() {
 
      return {
           drawerOpen,
+          /** Takes cash (cashier, manager, admin): a cash drawer of their own */
+          takesCash: can.processPayments,
+          /**
+           * Clock in opens their drawer too (decided 2026-12-15): what the last shift left, if any;
+           * null: no drawer step (they take no cash, or theirs is open)
+           */
+          drawerStart: can.processPayments && !drawerOpen ? { carry: await carryOver() } : null,
           /** "Send today's sales to Telegram": staff who take payments, once a group gets the daily summary */
           canSendSummary:
                can.processPayments &&
@@ -145,7 +169,8 @@ export async function loadMyShift() {
                id: doc.id,
                name: doc.name,
                role: doc.role,
-               autoClock: doc.autoClock !== false,
+               // Staff who take cash clock in themselves (with their drawer, decided 2026-12-15)
+               autoClock: doc.autoClock !== false && !can.processPayments,
           },
           organization: { name: organization.name },
           outlet: { name: outlet.name },

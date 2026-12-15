@@ -42,7 +42,8 @@ a day with no sales sends nothing). "Send today's summary now" sends this outlet
 saved group, and cashiers send it from My shift; the message ends with who sent it, or 🤖 when the
 cron sent it (decided 2026-12-15); **shift closed** — each staff shift when it closes (by them, the owner, or by itself):
 net sales, orders, the money they took, discounts, and the cash drawer they closed, ⚠️ when short
-or over (decided 2026-12-15; `staff/server/shift-alert.ts`, `organizations.telegram.shifts`). No bot on the server: the page says so and nothing is sent. Once a group is saved
+or over (decided 2026-12-15; `staff/server/shift-alert.ts`, `organizations.telegram.shifts`) — and,
+under the same switch ("Staff clock in & out"), each clock-in: who, when, late or on time, or 🤖 Auto. No bot on the server: the page says so and nothing is sent. Once a group is saved
 the Telegram card is **locked** (as the ABA keys, `shared/components/form/key-lock.tsx`): "Unlock to
 change" first, "Cancel and lock" puts the saved values back; "Send a test message" still tests the
 saved group while locked. The alert switches are never locked: each saves the moment it is flipped
