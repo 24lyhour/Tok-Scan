@@ -1,6 +1,9 @@
 import 'server-only'
 
+import type { Payload } from 'payload'
+
 import type { OrgContext } from '@/modules/tenancy'
+import type { Invoice, User } from '@/payload-types'
 import type { Locale } from '@/shared/i18n/locales'
 import { relationId } from '@/shared/lib/payload'
 
@@ -49,6 +52,13 @@ export type ReceiptData = {
 
 type Ctx = Pick<OrgContext, 'payload' | 'user' | 'organization' | 'outlet'>
 
+/** Which branch it is read in, and as whom (a signed-in person; none: full access) */
+type ReadIn = {
+     payload: Payload
+     scope: { tenant: { equals: number }; outlet: { equals: number } }
+     readAs: { user?: User | null; overrideAccess: boolean }
+}
+
 /**
  * A paid (or refunded) invoice of this branch by its number, with its dishes, totals and payment —
  * for the 80 mm receipt. Read as the signed-in person (access rules apply); null when it isn't
@@ -71,7 +81,37 @@ export async function loadReceipt(
           ...readAs,
      })
      const invoice = docs[0]
-     if (!invoice) return null
+     return invoice ? receiptOf({ payload, scope, readAs }, invoice, locale) : null
+}
+
+/**
+ * The receipt of an invoice just paid, read with full access in the invoice's own branch — for
+ * the restaurant's Telegram alert, sent in the background with nobody signed in.
+ */
+export function receiptForAlert(
+     payload: Payload,
+     invoice: Invoice,
+     organizationId: number,
+     outletId: number,
+     locale: Locale,
+): Promise<ReceiptData> {
+     return receiptOf(
+          {
+               payload,
+               scope: { tenant: { equals: organizationId }, outlet: { equals: outletId } },
+               readAs: { overrideAccess: true },
+          },
+          invoice,
+          locale,
+     )
+}
+
+/** The invoice's dishes, totals and payments, as the receipt shows them */
+async function receiptOf(
+     { payload, scope, readAs }: ReadIn,
+     invoice: Invoice,
+     locale: Locale,
+): Promise<ReceiptData> {
      const orderIds = (invoice.orders ?? []).flatMap((o) => {
           const id = relationId(o)
           return id ? [id] : []

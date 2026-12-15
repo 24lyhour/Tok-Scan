@@ -27,6 +27,11 @@ ordering's `voidOrder`. The paid receipt shows only on the phone
 that asked for the bill (signed `v` link, `server/visit-link.ts`).
 Telegram (decided 2026-12-14): once `saveInvoice` has committed a paid bill (counter or ABA
 online), `server/telegram-alert.ts` posts it to the restaurant's Telegram group in the background
-(Settings → Notifications; message built by `logic/telegram-message.ts`). A failed send is only
-logged, never the payment's problem.
+(Settings → Notifications; message built by `logic/telegram-message.ts`). Since 2026-12-15 the
+message is the bill's receipt (`receipt/data.ts` → `receiptForAlert`): the dishes (first 30, then
+"+N more"), subtotal / discount / service / VAT, total and ≈ Riel, each payment (cash: received and
+change), who took it, and a "View receipt" link (none on localhost: Telegram refuses it). A failed
+send is only logged, never the payment's problem. A refund (`server/adjust.ts` → `refundPayment`)
+sends `alertRefund` the same way (switch `telegram.refunds`): amount, method, reason and note, who
+and who approved it, refunded so far of what was paid (or "whole bill refunded").
 Entry points: `index.ts` (pages) · `rules.ts` (browser-safe) · `payload.ts` (collections).

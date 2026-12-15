@@ -1,13 +1,15 @@
 'use client'
 
-import { Send } from 'lucide-react'
-import { useTransition } from 'react'
+import { Lock, LockOpen, Send } from 'lucide-react'
+import { useState, useTransition } from 'react'
 
 import { useTranslations } from '@/i18n/client'
 import {
      Field,
+     FieldLock,
      FormAlert,
      inputClass,
+     LockState,
      SubmitButton,
      SwitchRow,
      useActionForm,
@@ -15,6 +17,7 @@ import {
 import { toast } from '@/shared/components/toast'
 import { interpolate } from '@/shared/i18n/format'
 import { TELEGRAM_LIMITS } from '@/shared/lib/telegram'
+import { cn } from '@/shared/lib/utils'
 import { formValues } from '@/shared/lib/validation'
 
 import { SettingsSection } from '../components/settings-section'
@@ -26,11 +29,17 @@ import {
 } from '../validation/notifications.schema'
 import { saveNotifications, sendTelegramTest } from './actions'
 
-type Values = { chatId: string; topicId: string; payments: boolean }
+type Values = { chatId: string; topicId: string; payments: boolean; refunds: boolean }
+
+const secondary =
+     'inline-flex h-10 items-center gap-1.5 rounded-xl border border-line bg-white px-4 text-sm font-semibold text-ink hover:bg-paper disabled:cursor-not-allowed disabled:opacity-60'
 
 /**
  * Re-mounts the form with the saved data after a save (keyed by the organization's `updatedAt`);
- * a "Changes saved" toast confirms it.
+ * a "Changes saved" toast confirms it. Once a group is saved the form is LOCKED (as the ABA keys,
+ * decided 2026-12-15): shown read-only, changed only after "Unlock to change" — a wrong chat ID
+ * would send the restaurant's alerts to another group. "Send a test message" still tests the
+ * saved group while locked.
  */
 export function NotificationsEditor({
      version,
@@ -61,6 +70,16 @@ function NotificationsForm({
      const common = useTranslations('common').m
      const copy = m.notifications
      const [testing, startTest] = useTransition()
+     // A group saved: locked until "Unlock to change"
+     const saved = values.chatId !== ''
+     const [editing, setEditing] = useState(!saved)
+     const locked = saved && !editing
+     // Locking again puts the saved values back (the form is re-drawn)
+     const [formKey, setFormKey] = useState(0)
+     const relock = () => {
+          setEditing(false)
+          setFormKey((k) => k + 1)
+     }
      const form = useActionForm({
           action: saveNotifications,
           validate: (data) => validate(notificationsSchema, formValues(data)),
@@ -72,19 +91,18 @@ function NotificationsForm({
           return code ? m.errors[code] : undefined
      }
 
-     // Tests what is typed now, saved or not
+     // Tests what is typed now, saved or not — locked: the saved group (its boxes are disabled)
      const test = (formElement: HTMLFormElement | null) => {
           const data = new FormData(formElement ?? undefined)
-          const chatId = String(data.get('chatId') ?? '').trim()
+          const typed = (name: keyof Values) => String(data.get(name) ?? '').trim()
+          const chatId = locked ? values.chatId : typed('chatId')
+          const topicId = locked ? values.topicId : typed('topicId')
           if (!chatId) {
                toast.error(copy.testNeedsChat)
                return
           }
           startTest(async () => {
-               const result = await sendTelegramTest({
-                    chatId,
-                    topicId: String(data.get('topicId') ?? ''),
-               })
+               const result = await sendTelegramTest({ chatId, topicId })
                if (result.ok) toast.success(copy.testSent)
                else if (result.error === 'telegram')
                     toast.error(interpolate(copy.testFailed, { message: result.message }))
@@ -95,7 +113,7 @@ function NotificationsForm({
      }
 
      return (
-          <form {...form.formProps} className="space-y-5">
+          <form key={formKey} {...form.formProps} className="space-y-5">
                <FormAlert
                     message={
                          !form.hasErrors && form.state.formError
@@ -111,17 +129,42 @@ function NotificationsForm({
                          {copy.notReady}
                     </p>
                )}
-               <fieldset disabled={!canEdit} className="space-y-5">
-                    <SettingsSection title={copy.telegram} note={copy.telegramNote}>
-                         <ol className="list-decimal space-y-1 ps-5 text-sm text-ink-2">
-                              <li>
-                                   {botName
-                                        ? interpolate(copy.steps.add, { bot: `@${botName}` })
-                                        : copy.steps.addNoName}
-                              </li>
-                              <li>{copy.steps.chatId}</li>
-                              <li>{copy.steps.test}</li>
-                         </ol>
+               <SettingsSection title={copy.telegram} note={copy.telegramNote}>
+                    {/* The lock: locked = the boxes and switches can't be changed */}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                         <LockState
+                              state={!saved ? 'new' : locked ? 'locked' : 'unlocked'}
+                              copy={copy}
+                         />
+                         {canEdit && saved && (
+                              <button
+                                   type="button"
+                                   onClick={() => (locked ? setEditing(true) : relock())}
+                                   aria-pressed={!locked}
+                                   className={secondary}
+                              >
+                                   {locked ? (
+                                        <LockOpen aria-hidden className="size-4" />
+                                   ) : (
+                                        <Lock aria-hidden className="size-4" />
+                                   )}
+                                   {locked ? copy.change : copy.cancel}
+                              </button>
+                         )}
+                    </div>
+                    <ol className="list-decimal space-y-1 ps-5 text-sm text-ink-2">
+                         <li>
+                              {botName
+                                   ? interpolate(copy.steps.add, { bot: `@${botName}` })
+                                   : copy.steps.addNoName}
+                         </li>
+                         <li>{copy.steps.chatId}</li>
+                         <li>{copy.steps.test}</li>
+                    </ol>
+                    <fieldset
+                         disabled={!canEdit || locked}
+                         className={cn('space-y-4', locked && 'opacity-70')}
+                    >
                          <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
                               <Field
                                    id={form.id('chatId')}
@@ -129,17 +172,20 @@ function NotificationsForm({
                                    hint={copy.chatIdHint}
                                    error={error('chatId')}
                               >
-                                   <input
-                                        {...form.fieldProps('chatId', { hint: true })}
-                                        defaultValue={values.chatId}
-                                        maxLength={TELEGRAM_LIMITS.chatId}
-                                        placeholder="-1001234567890"
-                                        inputMode="text"
-                                        autoCapitalize="none"
-                                        spellCheck={false}
-                                        onChange={() => form.clearError('chatId')}
-                                        className={inputClass}
-                                   />
+                                   <div className="relative">
+                                        <input
+                                             {...form.fieldProps('chatId', { hint: true })}
+                                             defaultValue={values.chatId}
+                                             maxLength={TELEGRAM_LIMITS.chatId}
+                                             placeholder="-1001234567890"
+                                             inputMode="text"
+                                             autoCapitalize="none"
+                                             spellCheck={false}
+                                             onChange={() => form.clearError('chatId')}
+                                             className={cn(inputClass, locked && 'pr-10')}
+                                        />
+                                        {locked && <FieldLock />}
+                                   </div>
                               </Field>
                               <Field
                                    id={form.id('topicId')}
@@ -147,50 +193,75 @@ function NotificationsForm({
                                    hint={copy.topicIdHint}
                                    error={error('topicId')}
                               >
-                                   <input
-                                        {...form.fieldProps('topicId', { hint: true })}
-                                        defaultValue={values.topicId}
-                                        inputMode="numeric"
-                                        maxLength={10}
-                                        onChange={() => form.clearError('topicId')}
-                                        className={inputClass}
-                                   />
+                                   <div className="relative">
+                                        <input
+                                             {...form.fieldProps('topicId', { hint: true })}
+                                             defaultValue={values.topicId}
+                                             inputMode="numeric"
+                                             maxLength={10}
+                                             onChange={() => form.clearError('topicId')}
+                                             className={cn(inputClass, locked && 'pr-10')}
+                                        />
+                                        {locked && <FieldLock />}
+                                   </div>
                               </Field>
                          </div>
-                         <button
-                              type="button"
-                              onClick={(event) => test(event.currentTarget.form)}
-                              disabled={!ready || testing}
-                              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-line bg-white px-4 text-sm font-semibold text-ink hover:bg-paper disabled:cursor-not-allowed disabled:opacity-60"
-                         >
-                              <Send aria-hidden className="size-4" />
-                              {testing ? copy.testing : copy.test}
-                         </button>
-                    </SettingsSection>
+                    </fieldset>
+                    <button
+                         type="button"
+                         onClick={(event) => test(event.currentTarget.form)}
+                         disabled={!ready || testing || !canEdit}
+                         className={secondary}
+                    >
+                         <Send aria-hidden className="size-4" />
+                         {testing ? copy.testing : copy.test}
+                    </button>
+               </SettingsSection>
 
-                    <SettingsSection title={copy.alerts}>
+               <SettingsSection title={copy.alerts}>
+                    <fieldset
+                         disabled={!canEdit || locked}
+                         className={cn('space-y-4', locked && 'opacity-70')}
+                    >
                          <SwitchRow
                               name="payments"
                               label={copy.payments}
                               hint={copy.paymentsHint}
                               initial={values.payments}
                          />
-                    </SettingsSection>
-               </fieldset>
+                         <SwitchRow
+                              name="refunds"
+                              label={copy.refunds}
+                              hint={copy.refundsHint}
+                              initial={values.refunds}
+                         />
+                    </fieldset>
+               </SettingsSection>
 
-               {canEdit ? (
-                    <div className="flex justify-end">
+               {!canEdit ? (
+                    <p className="text-sm text-ink-3">{m.readOnly}</p>
+               ) : locked ? (
+                    <p className="flex items-start gap-2 text-xs text-ink-3">
+                         <Lock aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                         {copy.lockedNote}
+                    </p>
+               ) : (
+                    <div className="flex flex-wrap items-center justify-end gap-3">
+                         {!saved && (
+                              <p className="flex flex-1 items-start gap-2 text-xs text-ink-3">
+                                   <Lock aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                                   {copy.lockAfterSave}
+                              </p>
+                         )}
                          <div className="w-full sm:w-48">
                               <SubmitButton
                                    pending={form.pending}
                                    disabled={false}
-                                   label={m.save}
+                                   label={saved ? m.save : copy.saveAndLock}
                                    pendingLabel={m.saving}
                               />
                          </div>
                     </div>
-               ) : (
-                    <p className="text-sm text-ink-3">{m.readOnly}</p>
                )}
           </form>
      )

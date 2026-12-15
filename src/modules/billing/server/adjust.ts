@@ -11,6 +11,8 @@ import {
 } from '@/modules/ordering'
 import { isActive } from '@/modules/ordering/rules'
 import type { OrgContext } from '@/modules/tenancy'
+import type { Invoice, Refund } from '@/payload-types'
+import { inBackground } from '@/shared/lib/background'
 import { relationId } from '@/shared/lib/payload'
 
 import type { RefundReason } from '../collections/refunds/constants'
@@ -24,6 +26,7 @@ import { onlinePaymentPending } from '../online/server/checkout'
 import { approve } from './approve'
 import { loadVisitBill } from './bill'
 import { findOpenDrawer, holderOf, loadDrawerActivity } from './drawer'
+import { alertRefund } from './telegram-alert'
 
 /** Someone at the counter: the caller checked they may take payments */
 export type Counter = Pick<
@@ -442,8 +445,9 @@ export async function refundPayment(
           }
      }
 
+     let saved: { refund: Refund; invoice: Invoice }
      try {
-          await payload.create({
+          const refund = await payload.create({
                collection: 'refunds',
                data: {
                     tenant: organization.id,
@@ -466,7 +470,7 @@ export async function refundPayment(
                overrideAccess: true,
           })
           const refunded = (invoice.refunded ?? 0) + input.amount
-          await payload.update({
+          const updated = await payload.update({
                collection: 'invoices',
                id: invoice.id,
                data: {
@@ -476,9 +480,12 @@ export async function refundPayment(
                depth: 0,
                overrideAccess: true,
           })
+          saved = { refund, invoice: updated }
      } catch (error) {
           payload.logger.error({ err: error, msg: 'Billing: recording a refund failed' })
           return { ok: false, error: 'generic' }
      }
+     // Money went back: the restaurant's Telegram group hears of it at once (never waited for)
+     inBackground(() => alertRefund(payload, organization, outlet, saved.refund, saved.invoice))
      return { ok: true }
 }

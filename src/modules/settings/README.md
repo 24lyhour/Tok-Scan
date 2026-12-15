@@ -22,10 +22,14 @@ Design reference: guide p.18–19 (the Settings sections; only _Tax & charges_ i
 (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`; `src/shared/lib/telegram.ts`); each restaurant adds
 it to its own group and saves the group's chat ID (+ a topic, optional) on `organizations.telegram`,
 for every outlet. "Send a test message" posts to what is typed, saved or not, and shows Telegram's
-own error. The only alert so far: **guest payments** — each bill paid (counter or ABA online), sent
+own error. Alerts: **guest payments** — each bill paid (counter or ABA online), sent
 by `billing/server/telegram-alert.ts` after the payment is committed, in the background, in the
-restaurant's language. No bot on the server: the page says so and nothing is sent. Alerts for
-tok-scan staff (super-admin) come later.
+restaurant's language, as the bill's receipt (decided 2026-12-15); **refunds** — each refund the
+moment money goes back (`refundPayment`), with why, who and who approved it (decided 2026-12-15). No bot on the server: the page
+says so and nothing is sent. Once a group is saved the form is **locked** (as the ABA keys,
+`shared/components/form/key-lock.tsx`): "Unlock to change" first, "Cancel and lock" puts the saved
+values back; "Send a test message" still tests the saved group while locked. Alerts for tok-scan
+staff (super-admin) come later.
 
 **Restaurant profile** = what is the same for the whole organization (every branch): logo, cover
 photo, description and social links. It lives on the `organizations` collection; guests see it on

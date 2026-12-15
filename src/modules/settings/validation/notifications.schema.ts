@@ -7,7 +7,7 @@ import { z } from 'zod'
 
 import { isTelegramChatId, TELEGRAM_LIMITS } from '@/shared/lib/telegram'
 
-export const NOTIFICATION_FIELDS = ['chatId', 'topicId', 'payments'] as const
+export const NOTIFICATION_FIELDS = ['chatId', 'topicId', 'payments', 'refunds'] as const
 export type NotificationField = (typeof NOTIFICATION_FIELDS)[number]
 
 const chatId = z
@@ -27,14 +27,18 @@ const topicId = z
      )
      .transform((v) => (v === '' ? null : Number(v)))
 
+/** A switch: on unless it posted "off" (missing = on, as the collection's default) */
+const onOff = z
+     .string()
+     .optional()
+     .transform((v) => v !== 'off')
+
 export const notificationsSchema = z.object({
      chatId,
      topicId,
-     // The switch posts "on" / "off"
-     payments: z
-          .string()
-          .optional()
-          .transform((v) => v !== 'off'),
+     // The switches post "on" / "off"
+     payments: onOff,
+     refunds: onOff,
 })
 
 /** "Send a test message": the chat typed in the form, saved or not */

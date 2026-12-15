@@ -309,6 +309,7 @@ export interface Organization {
     chatId?: string | null;
     topicId?: number | null;
     payments?: boolean | null;
+    refunds?: boolean | null;
   };
   brand?: {
     primaryColor?: string | null;
@@ -1645,6 +1646,7 @@ export interface OrganizationsSelect<T extends boolean = true> {
         chatId?: T;
         topicId?: T;
         payments?: T;
+        refunds?: T;
       };
   brand?:
     | T

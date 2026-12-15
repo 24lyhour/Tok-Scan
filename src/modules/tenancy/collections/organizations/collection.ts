@@ -114,8 +114,10 @@ export const Organizations: CollectionConfig = {
                               !value || isTelegramChatId(String(value)) || 'telegramChatId',
                     },
                     { name: 'topicId', type: 'number', min: 1, max: TELEGRAM_LIMITS.topicId },
-                    // Each bill paid (counter or ABA online): amount, how, table, who
+                    // Each bill paid (counter or ABA online): its receipt
                     { name: 'payments', type: 'checkbox', defaultValue: true },
+                    // Each refund (money given back): amount, how, why, who, who approved it
+                    { name: 'refunds', type: 'checkbox', defaultValue: true },
                ],
           },
           {

@@ -18,7 +18,7 @@ export async function notificationSettingsMetadata(): Promise<Metadata> {
 /**
  * /settings/notifications — Telegram alerts (decided 2026-12-14): the restaurant's own group
  * (chat ID, optional topic) that tok-scan's bot posts to, for every outlet, and which alerts it
- * gets (guest payments for now). "Send a test message" checks it before saving.
+ * gets (guest payments, refunds). "Send a test message" checks it before saving.
  */
 export async function NotificationSettingsPage() {
      const { organization, canSetUp: canEdit, staffMode } = await getOrgContext()
@@ -41,6 +41,7 @@ export async function NotificationSettingsPage() {
                               chatId: telegram?.chatId ?? '',
                               topicId: telegram?.topicId ? String(telegram.topicId) : '',
                               payments: telegram?.payments !== false,
+                              refunds: telegram?.refunds !== false,
                          }}
                          ready={bot !== null}
                          botName={bot?.username ?? null}

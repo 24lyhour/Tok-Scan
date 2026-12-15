@@ -3,20 +3,27 @@ import { describe, expect, it } from 'vitest'
 import { notificationsSchema, telegramTestSchema } from './notifications.schema'
 
 describe('notifications schema (Telegram)', () => {
-     it('a group chat ID, a topic, the payments switch', () => {
+     it('a group chat ID, a topic, the payments and refunds switches', () => {
           expect(
                notificationsSchema.parse({
                     chatId: ' -1001234567890 ',
                     topicId: '7',
                     payments: 'on',
+                    refunds: 'on',
                }),
-          ).toEqual({ chatId: '-1001234567890', topicId: 7, payments: true })
+          ).toEqual({ chatId: '-1001234567890', topicId: 7, payments: true, refunds: true })
           expect(
-               notificationsSchema.parse({ chatId: '@kiri_alerts', topicId: '', payments: 'off' }),
+               notificationsSchema.parse({
+                    chatId: '@kiri_alerts',
+                    topicId: '',
+                    payments: 'off',
+                    refunds: 'off',
+               }),
           ).toEqual({
                chatId: '@kiri_alerts',
                topicId: null,
                payments: false,
+               refunds: false,
           })
      })
 

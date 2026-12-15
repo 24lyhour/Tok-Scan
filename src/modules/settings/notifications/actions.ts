@@ -27,12 +27,12 @@ export async function saveNotifications(
 
      const result = validate(notificationsSchema, formValues(formData))
      if (!result.ok) return { status: 'error', fieldErrors: result.fieldErrors }
-     const { chatId, topicId, payments } = result.data
+     const { chatId, topicId, payments, refunds } = result.data
      try {
           await payload.update({
                collection: 'organizations',
                id: organization.id,
-               data: { telegram: { chatId: chatId || null, topicId, payments } },
+               data: { telegram: { chatId: chatId || null, topicId, payments, refunds } },
                user,
                overrideAccess: false,
           })
