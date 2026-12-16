@@ -216,6 +216,17 @@ export const Outlets: CollectionConfig = {
                defaultValue: false,
           },
           {
+               // The currencies this branch's cash drawer counts (decided 2026-12-16, Settings →
+               // Shifts & accounting). One off = hidden everywhere in the drawer (open, count, pay
+               // in / out); cash payments in it at the POS still work. At least one stays on.
+               name: 'cashDrawer',
+               type: 'group',
+               fields: [
+                    { name: 'usd', type: 'checkbox', defaultValue: true },
+                    { name: 'khr', type: 'checkbox', defaultValue: true },
+               ],
+          },
+          {
                // Staff mode (Module 12): raising the epoch signs out every staff device of the branch
                name: 'staffDevices',
                type: 'group',

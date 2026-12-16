@@ -4,12 +4,16 @@ import React from 'react'
 import { TranslationsProvider } from '@/i18n/provider'
 import { getTranslations } from '@/i18n/server'
 import { DevConsoleFilter } from '@/shared/components/dev-console-filter'
+import { OfflineBar } from '@/shared/components/pwa/offline-bar'
+import { ServiceWorkerRegistration } from '@/shared/components/pwa/service-worker-registration'
 import { Toaster } from '@/shared/components/toast'
 import { shareMetadata } from '@/modules/marketing'
 import { COLORS } from '@/shared/config/colors'
 import { fontClasses } from '@/shared/config/fonts'
 import { getServerURL } from '@/shared/config/server-url'
 import { getLocaleConfig } from '@/shared/i18n/locales'
+import { INSTALL_PROMPT_SCRIPT } from '@/shared/pwa/install-prompt-script'
+import { serviceWorkerEnabled, serviceWorkerVersion } from '@/shared/pwa/service-worker'
 
 import './styles.css'
 
@@ -51,6 +55,8 @@ export default async function FrontendLayout({ children }: { children: React.Rea
      return (
           <html lang={getLocaleConfig(locale).htmlLang} className={fontClasses}>
                <head>
+                    {/* Saves the browser's install offer before React starts (the "Install" button) */}
+                    <script dangerouslySetInnerHTML={{ __html: INSTALL_PROMPT_SCRIPT }} />
                     {/* Scroll-reveal content must stay visible when JavaScript is off */}
                     <noscript
                          dangerouslySetInnerHTML={{
@@ -66,7 +72,13 @@ export default async function FrontendLayout({ children }: { children: React.Rea
                     <TranslationsProvider namespaces={['common']}>
                          {children}
                          <Toaster />
+                         <OfflineBar />
                     </TranslationsProvider>
+                    {/* Offline page + saved app files (public/sw.js) */}
+                    <ServiceWorkerRegistration
+                         version={serviceWorkerVersion()}
+                         enabled={serviceWorkerEnabled()}
+                    />
                </body>
           </html>
      )

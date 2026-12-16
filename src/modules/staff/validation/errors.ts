@@ -35,6 +35,8 @@ export const STAFF_ERROR_CODES = [
      /** Clock in going on with a drawer left open: the count differs, say why */
      'noteRequired',
      'amountInvalid',
+     /** Clock in: a drawer amount left empty — type it, even 0 */
+     'amountRequired',
      'generic',
 ] as const
 export type StaffErrorCode = (typeof STAFF_ERROR_CODES)[number]

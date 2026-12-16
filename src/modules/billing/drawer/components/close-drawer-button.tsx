@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { Button } from 'react-aria-components'
 
 import { useTranslations } from '@/i18n/client'
+import { type DrawerCurrencies, shownCurrencies } from '@/modules/tenancy/rules'
 import { Field, inputClass } from '@/shared/components/form'
 import { type ModalForm, TokScanFormModal } from '@/shared/components/tok-scan-modal'
 import { formatMoney, interpolate } from '@/shared/i18n/format'
@@ -27,10 +28,13 @@ import {
      CONTINUE_DRAWER_FIELDS,
      continueDrawerSchema,
      type DrawerCountField,
+     requiredAmounts,
+     validateDrawer,
 } from '../../validation/drawer.schema'
-import { type BillingErrorCode, validate } from '../../validation/errors'
+import type { BillingErrorCode } from '../../validation/errors'
 import { closeCashDrawer, continueCashDrawer } from '../actions'
 import { cashPair, DIFFERENCE_TONE, money, PRIMARY, SECONDARY, signedMoney } from './drawer-ui'
+import { RequiredAlert } from './required-alert'
 
 /**
  * "Close drawer": count the dollars and the Riel. Each is checked against what that currency
@@ -38,13 +42,16 @@ import { cashPair, DIFFERENCE_TONE, money, PRIMARY, SECONDARY, signedMoney } fro
  * e.g. "Dollars short −$1.00 · Riel even". A difference in either needs a note. The count is done
  * by hand — by notes (the total adds itself up) or by typing the totals — never filled in.
  * `handoverFrom` (decided 2026-12-04): "Continue {name}'s drawer" — the same count closes that
- * person's drawer and opens the signed-in person's with the counted cash.
+ * person's drawer and opens the signed-in person's with the counted cash. Only the branch's drawer
+ * currencies show (decided 2026-12-16) — and one switched off that the drawer still holds — each
+ * count to be typed, even 0.
  */
 export function CloseDrawerButton({
      drawerId,
      expected,
      float,
      handoverFrom,
+     currencies,
 }: {
      drawerId: number
      /** What should be in it: dollars, Riel */
@@ -53,10 +60,13 @@ export function CloseDrawerButton({
      float?: { usd: number; khr: number }
      /** Whose drawer this person goes on with (a handover), instead of closing their own */
      handoverFrom?: string
+     /** The currencies this branch's drawer counts (Settings → Shifts & accounting) */
+     currencies: DrawerCurrencies
 }) {
      const { m } = useTranslations('billing')
      const copy = m.drawer
      const handover = handoverFrom !== undefined
+     const shown = shownCurrencies(currencies, expected)
      const name = { name: handoverFrom ?? '' }
      return (
           <TokScanFormModal<DrawerCountField, BillingErrorCode>
@@ -79,9 +89,11 @@ export function CloseDrawerButton({
                }
                action={handover ? continueCashDrawer : closeCashDrawer}
                validate={(data) =>
-                    handover
-                         ? validate(continueDrawerSchema, formValues(data))
-                         : validate(closeDrawerSchema, formValues(data))
+                    validateDrawer(
+                         handover ? continueDrawerSchema : closeDrawerSchema,
+                         formValues(data),
+                         requiredAmounts(handover ? 'continue' : 'close', shown),
+                    )
                }
                fields={handover ? CONTINUE_DRAWER_FIELDS : CLOSE_DRAWER_FIELDS}
                submitLabel={handover ? copy.continueSubmit : copy.close}
@@ -96,6 +108,7 @@ export function CloseDrawerButton({
                          expected={expected}
                          float={float ?? { usd: 0, khr: 0 }}
                          handover={handover}
+                         shown={shown}
                     />
                )}
           </TokScanFormModal>
@@ -106,6 +119,9 @@ const amountOf = (text: string) => {
      const n = Number(text.replace(/,/g, ''))
      return Number.isFinite(n) && n >= 0 ? n : 0
 }
+
+/** 'USD' → 'Usd': the end of a field name (countedUsd, leftKhr, addUsd) */
+const cap = (currency: CashCurrency) => (currency === 'USD' ? 'Usd' : 'Khr')
 
 /** "8900.30" / "110400": a total as the count field's text */
 const countText = (v: number, currency: CashCurrency) =>
@@ -126,14 +142,20 @@ function CountFields({
      expected,
      float,
      handover,
+     shown,
 }: {
      form: ModalForm<DrawerCountField, BillingErrorCode>
      drawerId: number
      expected: { usd: number; khr: number }
      float: { usd: number; khr: number }
      handover: boolean
+     shown: DrawerCurrencies
 }) {
      const copy = useTranslations('billing').m.drawer
+     // The currencies counted here; one not shown is sent as 0 (the drawer holds none of it)
+     const counted = (['USD', 'KHR'] as const).filter((c) => (c === 'USD' ? shown.usd : shown.khr))
+     const hidden = (['USD', 'KHR'] as const).filter((c) => !counted.includes(c))
+     const both = counted.length === 2
      const [mode, setMode] = useState<Mode>(handover ? 'totals' : 'notes')
      // Handover: "Add on" opens the cash-to-add fields (closed: nothing added)
      const [addOn, setAddOn] = useState(false)
@@ -190,17 +212,16 @@ function CountFields({
                     id={form.id(name)}
                     label={currency === 'USD' ? copy.countedUsd : copy.countedKhr}
                     error={form.error(name)}
-                    required={currency === 'USD'}
+                    required
                >
                     <input
                          {...form.fieldProps(name)}
                          inputMode={currency === 'USD' ? 'decimal' : 'numeric'}
                          autoComplete="off"
-                         required={currency === 'USD'}
+                         required
                          // Counting notes: the total is theirs to read, not to type
                          readOnly={fromNotes}
                          tabIndex={fromNotes ? -1 : undefined}
-                         placeholder="0"
                          value={currency === 'USD' ? usd : khr}
                          onChange={(e) => {
                               setTyped((t) => ({ ...t, [currency]: e.target.value }))
@@ -219,6 +240,18 @@ function CountFields({
      return (
           <div className="space-y-4">
                <input type="hidden" name="drawerId" value={drawerId} />
+               {hidden.map((currency) => (
+                    <span key={currency} hidden>
+                         <input type="hidden" name={`counted${cap(currency)}`} value="0" />
+                         {!handover && (
+                              <input type="hidden" name={`left${cap(currency)}`} value="0" />
+                         )}
+                         {handover && addOn && (
+                              <input type="hidden" name={`add${cap(currency)}`} value="0" />
+                         )}
+                    </span>
+               ))}
+               <RequiredAlert form={form} />
 
                <div
                     role="group"
@@ -252,7 +285,7 @@ function CountFields({
                {mode === 'notes' ? (
                     <>
                          <p className="text-sm text-ink-2">{copy.notesHint}</p>
-                         {(['USD', 'KHR'] as const).map((currency) => (
+                         {counted.map((currency) => (
                               <section
                                    key={currency}
                                    className="space-y-3 rounded-2xl border border-line p-4"
@@ -273,9 +306,10 @@ function CountFields({
                     </>
                ) : (
                     // Wide modal: dollars and Riel side by side (one column on phones)
-                    <div className="grid gap-4 sm:grid-cols-2">
-                         {countField('USD')}
-                         {countField('KHR')}
+                    <div className={cn('grid gap-4', both && 'sm:grid-cols-2')}>
+                         {counted.map((currency) => (
+                              <div key={currency}>{countField(currency)}</div>
+                         ))}
                     </div>
                )}
 
@@ -297,20 +331,24 @@ function CountFields({
                          </tr>
                     </thead>
                     <tbody aria-live="polite">
-                         <CountRow
-                              currency="USD"
-                              label={copy.dollars}
-                              expected={expected.usd}
-                              counted={amountOf(usd)}
-                              difference={difference}
-                         />
-                         <CountRow
-                              currency="KHR"
-                              label={copy.riel}
-                              expected={expected.khr}
-                              counted={amountOf(khr)}
-                              difference={differenceKhr}
-                         />
+                         {shown.usd && (
+                              <CountRow
+                                   currency="USD"
+                                   label={copy.dollars}
+                                   expected={expected.usd}
+                                   counted={amountOf(usd)}
+                                   difference={difference}
+                              />
+                         )}
+                         {shown.khr && (
+                              <CountRow
+                                   currency="KHR"
+                                   label={copy.riel}
+                                   expected={expected.khr}
+                                   counted={amountOf(khr)}
+                                   difference={differenceKhr}
+                              />
+                         )}
                     </tbody>
                </table>
                {!handover && (
@@ -322,8 +360,8 @@ function CountFields({
                               <h3 className="text-sm font-semibold text-ink">{copy.leftTitle}</h3>
                               <p className="text-xs text-ink-2">{copy.leftHint}</p>
                          </div>
-                         <div className="grid gap-4 sm:grid-cols-2">
-                              {(['USD', 'KHR'] as const).map((currency) => {
+                         <div className={cn('grid gap-4', both && 'sm:grid-cols-2')}>
+                              {counted.map((currency) => {
                                    const name = currency === 'USD' ? 'leftUsd' : 'leftKhr'
                                    return (
                                         <Field
@@ -331,6 +369,7 @@ function CountFields({
                                              id={form.id(name)}
                                              label={copy[name]}
                                              error={form.error(name)}
+                                             required
                                         >
                                              <input
                                                   {...form.fieldProps(name)}
@@ -338,6 +377,7 @@ function CountFields({
                                                        currency === 'USD' ? 'decimal' : 'numeric'
                                                   }
                                                   autoComplete="off"
+                                                  required
                                                   value={left[currency]}
                                                   onChange={(e) => {
                                                        setLeftTyped((l) => ({
@@ -397,24 +437,28 @@ function CountFields({
                                    <X aria-hidden className="size-4" />
                               </button>
                          </div>
-                         <div className="grid gap-4 sm:grid-cols-2">
-                              {(['addUsd', 'addKhr'] as const).map((name) => (
-                                   <Field
-                                        key={name}
-                                        id={form.id(name)}
-                                        label={copy[name]}
-                                        error={form.error(name)}
-                                   >
-                                        <input
-                                             {...form.fieldProps(name)}
-                                             inputMode={name === 'addUsd' ? 'decimal' : 'numeric'}
-                                             autoComplete="off"
-                                             placeholder="0"
-                                             onChange={() => form.clearError(name)}
-                                             className={cn(inputClass, 'tabular bg-white')}
-                                        />
-                                   </Field>
-                              ))}
+                         <div className={cn('grid gap-4', both && 'sm:grid-cols-2')}>
+                              {counted
+                                   .map((currency) => `add${cap(currency)}` as const)
+                                   .map((name) => (
+                                        <Field
+                                             key={name}
+                                             id={form.id(name)}
+                                             label={copy[name]}
+                                             error={form.error(name)}
+                                        >
+                                             <input
+                                                  {...form.fieldProps(name)}
+                                                  inputMode={
+                                                       name === 'addUsd' ? 'decimal' : 'numeric'
+                                                  }
+                                                  autoComplete="off"
+                                                  placeholder="0"
+                                                  onChange={() => form.clearError(name)}
+                                                  className={cn(inputClass, 'tabular bg-white')}
+                                             />
+                                        </Field>
+                                   ))}
                          </div>
                     </section>
                )}

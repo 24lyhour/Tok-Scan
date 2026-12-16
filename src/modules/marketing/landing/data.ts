@@ -28,6 +28,8 @@ export const navItems = [
      { id: 'features', href: '#features' },
      { id: 'how', href: '#how-it-works' },
      { id: 'pricing', href: '#pricing' },
+     // The "Any device" section: install steps, Install button, store apps (added 2026-12-16)
+     { id: 'devices', href: '#devices' },
      { id: 'chains', href: '#chains' },
      { id: 'faq', href: '#faq' },
 ] as const
@@ -45,8 +47,41 @@ export const footerHref = (href: string, home: string | undefined, locale: Local
           ? localizedPath(href, locale)
           : sectionHref(href, home)
 
+/** Why owners choose tok-scan: business results, right after the hero (added 2026-12-16) */
+export const benefitIds = ['cash', 'speed', 'numbers', 'money'] as const
+
 /** Made for: the kinds of shop tok-scan fits — not only restaurants (added 2026-12-09) */
 export const businessIds = ['restaurant', 'cafe', 'bakery', 'bar'] as const
+
+/** Telegram alerts: what tok-scan sends to the restaurant's group (added 2026-12-16) */
+export const alertIds = ['receipt', 'refund', 'summary', 'shifts'] as const
+
+/** Any device: the install steps per system (added 2026-12-16) */
+export const deviceIds = ['android', 'ios', 'windows', 'mac'] as const
+export type DeviceId = (typeof deviceIds)[number]
+/** Under the device cards: what the installed app does on its own (public/sw.js) */
+export const devicePointIds = ['offline', 'fast', 'updates'] as const
+
+type Env = Record<string, string | undefined>
+
+/**
+ * The store pages, once the apps are published (android/README.md, docs/windows-store.md):
+ * GOOGLE_PLAY_URL and MICROSOFT_STORE_URL. Unset → no store button. Server only (reads env).
+ */
+export function storeLinks(env: Env = process.env) {
+     const https = (value: string | undefined) => {
+          const url = value?.trim()
+          return url && url.startsWith('https://') ? url : null
+     }
+     return {
+          googlePlay: https(env.GOOGLE_PLAY_URL),
+          microsoftStore: https(env.MICROSOFT_STORE_URL),
+     }
+}
+export type StoreLinks = ReturnType<typeof storeLinks>
+
+/** Before / after: one row per everyday problem tok-scan removes (added 2026-12-16) */
+export const beforeAfterIds = ['orders', 'bills', 'cash', 'payments', 'reports'] as const
 
 /** How it works: a whole working day, from the first order to the day's report (updated 2026-12-05) */
 export const stepIds = ['scan', 'counter', 'cook', 'pay', 'close', 'report'] as const
@@ -121,6 +156,8 @@ export const footerColumns = [
                { id: 'digitalMenu', href: GUIDES.digitalMenu },
                { id: 'restaurantPos', href: GUIDES.restaurantPos },
                { id: 'cashDrawer', href: GUIDES.cashDrawer },
+               { id: 'install', href: '#devices' },
+               { id: 'alerts', href: '#alerts' },
           ],
      },
      {

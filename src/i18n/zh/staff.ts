@@ -216,6 +216,7 @@ export const staff: StaffContent = {
           carryLine: '{name} 在钱箱里留下了 {amount}',
           carryHint: '请清点。如有不同，请修改金额。',
           carryDiff: '与留下的金额不同：{amount}',
+          requiredAlert: '上班打卡前，请先填写钱箱里的现金。没有就输入 0。',
           startNew: '改为开新钱箱',
           fromLast: '接续上一班',
           startUsd: '起始现金（美元）',
@@ -374,6 +375,7 @@ export const staff: StaffContent = {
           carryTaken: '这笔现金已被他人接续。请重新查看。',
           noteRequired: '清点金额不符：请在备注中说明原因。',
           amountInvalid: '请输入金额，例如 50 或 12.50。',
+          amountRequired: '请输入钱箱里的现金，即使是 0。',
           generic: '出现问题，请重试。',
      },
 }

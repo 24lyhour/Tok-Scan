@@ -7,7 +7,12 @@ import { defaultSlotTimes, SHIFT_SLOTS, shiftsSchema } from './shifts.schema'
 
 /** What the form posts: every slot per group (times always set), switches as "on" / "off" */
 function form(over: Record<string, string> = {}) {
-     const values: Record<string, string> = { mode: 'restaurant', ...ACCOUNT_DEFAULTS }
+     const values: Record<string, string> = {
+          mode: 'restaurant',
+          drawerUsd: 'on',
+          drawerKhr: 'on',
+          ...ACCOUNT_DEFAULTS,
+     }
      for (const g of ['org', 'own']) {
           SHIFT_SLOTS.forEach((n, i) => {
                values[`${g}${n}Name`] = ''
@@ -24,8 +29,19 @@ describe('shiftsSchema', () => {
           const result = validate(shiftsSchema, form())
           expect(result.ok && result.data).toEqual({
                organization: { shifts: [], accounts: ACCOUNT_DEFAULTS },
-               outlet: { shiftMode: 'restaurant', shifts: undefined },
+               outlet: {
+                    shiftMode: 'restaurant',
+                    shifts: undefined,
+                    cashDrawer: { usd: true, khr: true },
+               },
           })
+     })
+
+     it('cash drawer: one currency may be off, never both', () => {
+          const dollars = validate(shiftsSchema, form({ drawerKhr: 'off' }))
+          expect(dollars.ok && dollars.data.outlet.cashDrawer).toEqual({ usd: true, khr: false })
+          const none = validate(shiftsSchema, form({ drawerUsd: 'off', drawerKhr: 'off' }))
+          expect(!none.ok && none.fieldErrors).toEqual({ drawerUsd: 'drawerCurrency' })
      })
 
      it('saves the named slots, on or off, keeping their ids', () => {
@@ -111,6 +127,7 @@ describe('shiftsSchema', () => {
           expect(own.ok && own.data.outlet).toEqual({
                shiftMode: 'own',
                shifts: [{ name: 'Lunch', starts: '06:00', ends: '14:00', active: true }],
+               cashDrawer: { usd: true, khr: true },
           })
      })
 

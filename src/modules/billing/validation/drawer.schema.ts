@@ -1,7 +1,15 @@
 /** The cash drawer forms (Module 3 spec §4) — shared by the forms and the server actions. */
 import { z } from 'zod'
 
-import { numberField, optionalText, requiredText, type SchemaField } from '@/shared/lib/validation'
+import type { DrawerCurrencies } from '@/modules/tenancy/rules'
+import {
+     type FieldErrors,
+     numberField,
+     optionalText,
+     requiredText,
+     type SchemaField,
+     type Validation,
+} from '@/shared/lib/validation'
 
 import { DRAWER_LIMITS } from '../collections/cash-drawers/constants'
 import {
@@ -9,6 +17,7 @@ import {
      MOVEMENT_KINDS,
      MOVEMENT_LIMITS,
 } from '../collections/cash-movements/constants'
+import { type BillingErrorCode, validate } from './errors'
 
 /** USD with at most 2 decimals */
 const usd = (min: number) =>
@@ -104,3 +113,38 @@ export const CONTINUE_DRAWER_FIELDS: readonly ContinueDrawerField[] = [
 
 /** Every field of the count modal (closing, or a handover) */
 export type DrawerCountField = CloseDrawerField | ContinueDrawerField
+
+/** Each drawer form's amount fields, per currency */
+const AMOUNT_FIELDS = {
+     open: { usd: ['float'], khr: ['floatKhr'] },
+     close: { usd: ['countedUsd', 'leftUsd'], khr: ['countedKhr', 'leftKhr'] },
+     continue: { usd: ['countedUsd'], khr: ['countedKhr'] },
+} as const
+export type DrawerForm = keyof typeof AMOUNT_FIELDS
+
+/**
+ * The amounts the cashier must type (decided 2026-12-16): every one of a currency shown — never
+ * left empty, even 0 is typed, so a forgotten field can't pass as 0
+ */
+export const requiredAmounts = (form: DrawerForm, on: DrawerCurrencies): string[] => [
+     ...(on.usd ? AMOUNT_FIELDS[form].usd : []),
+     ...(on.khr ? AMOUNT_FIELDS[form].khr : []),
+]
+
+const isBlank = (v: unknown) => v == null || (typeof v === 'string' && v.trim() === '')
+
+/** `validate`, and each required amount left empty → `amountRequired` (the form and the action) */
+export function validateDrawer<S extends z.ZodType>(
+     schema: S,
+     values: Record<string, unknown>,
+     required: readonly string[],
+): Validation<SchemaField<S>, BillingErrorCode, z.output<S>> {
+     const result = validate(schema, values)
+     const missing = required.filter((field) => isBlank(values[field])) as SchemaField<S>[]
+     if (missing.length === 0) return result
+     const fieldErrors: FieldErrors<SchemaField<S>, BillingErrorCode> = result.ok
+          ? {}
+          : { ...result.fieldErrors }
+     for (const field of missing) fieldErrors[field] = 'amountRequired'
+     return { ok: false, fieldErrors }
+}

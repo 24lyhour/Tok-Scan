@@ -91,6 +91,14 @@ export const common = {
           home: 'Go to tok-scan home',
           dashboard: 'Open my dashboard',
      },
+     /** No internet: the offline page (public/sw.js shows it) and the "You're offline" bar */
+     offline: {
+          title: 'You’re offline',
+          body: 'tok-scan needs the internet. Check the Wi-Fi or mobile data. This page opens again by itself when the internet is back.',
+          retry: 'Try again',
+          bar: 'You’re offline. Changes can’t be saved until the internet is back.',
+          back: 'Back online',
+     },
      states: {
           loading: 'Loading…',
           saving: 'Saving…',

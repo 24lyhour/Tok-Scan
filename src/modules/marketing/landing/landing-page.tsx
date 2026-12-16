@@ -4,8 +4,12 @@ import { AssistantWidget } from '@/modules/agents'
 import { getServerURL } from '@/shared/config/server-url'
 
 import { CookieBanner, getConsent } from '../consent'
-import { faqAnswer, featureGuides, featureIds, links, startingPrice } from './data'
+import { faqAnswer, featureGuides, featureIds, links, startingPrice, storeLinks } from './data'
 
+import { Alerts } from './components/alerts'
+import { BeforeAfter } from './components/before-after'
+import { Benefits } from './components/benefits'
+import { Devices } from './components/devices'
 import { Hero } from './components/hero'
 import { Pricing } from './components/pricing'
 import {
@@ -53,7 +57,9 @@ export async function LandingPage() {
                />
                <main id="main">
                     <Hero m={m.hero} />
+                    <Benefits m={m.benefits} />
                     <MadeFor m={m.businesses} />
+                    <BeforeAfter m={m.beforeAfter} />
                     <HowItWorks m={m.how} locale={locale} />
                     <Features
                          m={m.features}
@@ -62,8 +68,10 @@ export async function LandingPage() {
                               return guide ? guidePath(guide, locale) : null
                          }}
                     />
+                    <Alerts m={m.alerts} />
                     <Chains m={m.chains} />
                     <Pricing />
+                    <Devices m={m.devices} stores={storeLinks()} />
                     <QrMenuSection m={m.qrMenu} guideHref={guidePath('digitalMenu', locale)} />
                     <Faq m={m.faq} />
                     <FinalCta m={m.finalCta} />

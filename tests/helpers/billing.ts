@@ -5,7 +5,7 @@ import { getPayload } from 'payload'
 import { testRestaurant } from './test-owner'
 
 /**
- * Open the branch's cash drawer with `float` dollars (Billing → Cash drawer). Cash payments need an
+ * Open the branch's cash drawer with `float` dollars and no Riel (Billing → Cash drawer). Cash payments need an
  * open drawer (Module 3 spec §4).
  */
 export async function openCashDrawer(page: Page, float: string) {
@@ -14,6 +14,8 @@ export async function openCashDrawer(page: Page, float: string) {
      await page.getByRole('button', { name: 'Open drawer' }).click()
      const dialog = page.getByRole('dialog', { name: 'Open the cash drawer' })
      await dialog.getByLabel('Starting cash (float, USD)').fill(float)
+     // Every amount is typed, even 0 (decided 2026-12-16)
+     await dialog.getByLabel('Starting Riel (float, KHR)').fill('0')
      await dialog.getByRole('button', { name: 'Open drawer' }).click()
      await expect(page.getByText('Cash drawer opened')).toBeVisible()
 }

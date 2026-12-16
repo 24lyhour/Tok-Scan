@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { Button } from 'react-aria-components'
 
 import { useTranslations } from '@/i18n/client'
+import { type DrawerCurrencies, shownCurrencies } from '@/modules/tenancy/rules'
 import { Field, inputClass } from '@/shared/components/form'
 import { type ModalForm, TokScanFormModal } from '@/shared/components/tok-scan-modal'
 import { Note } from '@/shared/components/ui/note'
@@ -20,23 +21,36 @@ import {
      type OpenFromField,
      openDrawerSchema,
      openFromSchema,
+     requiredAmounts,
+     validateDrawer,
 } from '../../validation/drawer.schema'
-import { type BillingErrorCode, validate } from '../../validation/errors'
+import type { BillingErrorCode } from '../../validation/errors'
 import { openCashDrawer } from '../actions'
 import type { CarryOver } from '../data'
 import { cashPair, PRIMARY, signedMoney } from './drawer-ui'
+import { RequiredAlert } from './required-alert'
 
 /**
  * "Open drawer": the cash already in it (the float) — dollars and Riel, each kept on its own — then
  * cash payments can be taken. When the last shift left cash in the drawer (decided 2026-12-15) it
  * starts from that: the amounts are filled in to be counted (changed when different), cash can be
- * added on top, and "Start a new drawer instead" types a float by hand.
+ * added on top, and "Start a new drawer instead" types a float by hand. Only the branch's drawer
+ * currencies show (decided 2026-12-16), each to be typed — even 0.
  */
-export function OpenDrawerButton({ carry }: { carry?: CarryOver | null }) {
+export function OpenDrawerButton({
+     carry,
+     currencies,
+}: {
+     carry?: CarryOver | null
+     /** The currencies this branch's drawer counts (Settings → Shifts & accounting) */
+     currencies: DrawerCurrencies
+}) {
      const { m, locale } = useTranslations('billing')
      const copy = m.drawer
      const [fromLast, setFromLast] = useState(!!carry)
      const from = fromLast && carry ? carry : null
+     // A currency switched off still shows when the last shift left some of it
+     const shown = shownCurrencies(currencies, from?.left)
      return (
           <TokScanFormModal<OpenFromField, BillingErrorCode>
                title={copy.openTitle}
@@ -50,9 +64,11 @@ export function OpenDrawerButton({ carry }: { carry?: CarryOver | null }) {
                }
                action={openCashDrawer}
                validate={(data) =>
-                    from
-                         ? validate(openFromSchema, formValues(data))
-                         : validate(openDrawerSchema, formValues(data))
+                    validateDrawer(
+                         from ? openFromSchema : openDrawerSchema,
+                         formValues(data),
+                         requiredAmounts('open', shown),
+                    )
                }
                fields={OPEN_FROM_FIELDS}
                submitLabel={copy.open}
@@ -87,8 +103,9 @@ export function OpenDrawerButton({ carry }: { carry?: CarryOver | null }) {
                                    </div>
                               </div>
                               <input type="hidden" name="fromDrawerId" value={from.id} />
-                              <FloatFields form={form} start={from.left} />
-                              <AddOn form={form} />
+                              <RequiredAlert form={form} />
+                              <FloatFields form={form} start={from.left} shown={shown} />
+                              <AddOn form={form} shown={shown} />
                               <button
                                    type="button"
                                    onClick={() => setFromLast(false)}
@@ -99,7 +116,8 @@ export function OpenDrawerButton({ carry }: { carry?: CarryOver | null }) {
                          </div>
                     ) : (
                          <div className="space-y-4">
-                              <FloatFields form={form} />
+                              <RequiredAlert form={form} />
+                              <FloatFields form={form} shown={shown} />
                               {carry && (
                                    <button
                                         type="button"
@@ -122,63 +140,60 @@ const amountOf = (text: string) => {
 }
 
 /**
- * The float, inside the open modal: dollars and Riel. A big dollar amount gets a warning — Riel
- * typed in the dollar field would make every count of the day wrong. Starting from the last shift:
- * filled in with what it left, and a difference shows as it is typed.
+ * The float, inside the open modal: dollars and Riel — the branch's drawer currencies only, each
+ * starting empty and required (decided 2026-12-16: the cashier types it, even 0; a currency not
+ * shown is sent as 0). A big dollar amount gets a warning — Riel typed in the dollar field would
+ * make every count of the day wrong. Starting from the last shift: filled in with what it left,
+ * and a difference shows as it is typed.
  */
 function FloatFields({
      form,
      start,
+     shown,
 }: {
      form: ModalForm<OpenFromField, BillingErrorCode>
      start?: { usd: number; khr: number }
+     shown: DrawerCurrencies
 }) {
      const copy = useTranslations('billing').m.drawer
-     const [usd, setUsd] = useState(start ? start.usd.toFixed(2) : '0')
-     const [khr, setKhr] = useState(start ? String(Math.round(start.khr)) : '0')
-     const big = amountOf(usd) > DRAWER_LIMITS.floatWarn
-     const diffUsd = start ? cashDifference(amountOf(usd), start.usd) : 0
-     const diffKhr = start ? cashDifference(amountOf(khr), start.khr, 'KHR') : 0
+     const [usd, setUsd] = useState(start ? start.usd.toFixed(2) : '')
+     const [khr, setKhr] = useState(start ? String(Math.round(start.khr)) : '')
+     const big = shown.khr && amountOf(usd) > DRAWER_LIMITS.floatWarn
+     const diffUsd = start && shown.usd ? cashDifference(amountOf(usd), start.usd) : 0
+     const diffKhr = start && shown.khr ? cashDifference(amountOf(khr), start.khr, 'KHR') : 0
+     const field = (name: 'float' | 'floatKhr') => {
+          const dollars = name === 'float'
+          if (!(dollars ? shown.usd : shown.khr))
+               return <input type="hidden" name={name} value="0" />
+          return (
+               <Field
+                    id={form.id(name)}
+                    label={dollars ? copy.float : copy.floatKhr}
+                    hint={start || !dollars ? undefined : copy.floatHint}
+                    error={form.error(name)}
+                    required
+               >
+                    <input
+                         {...form.fieldProps(name)}
+                         inputMode={dollars ? 'decimal' : 'numeric'}
+                         autoComplete="off"
+                         required
+
+                         value={dollars ? usd : khr}
+                         onChange={(e) => {
+                              ;(dollars ? setUsd : setKhr)(e.target.value)
+                              form.clearError(name)
+                         }}
+                         className={`${inputClass} tabular`}
+                    />
+               </Field>
+          )
+     }
      return (
           <div className="space-y-4">
-               <div className="grid gap-4 sm:grid-cols-2">
-                    <Field
-                         id={form.id('float')}
-                         label={copy.float}
-                         hint={start ? undefined : copy.floatHint}
-                         error={form.error('float')}
-                         required
-                    >
-                         <input
-                              {...form.fieldProps('float')}
-                              inputMode="decimal"
-                              autoComplete="off"
-                              required
-                              value={usd}
-                              onChange={(e) => {
-                                   setUsd(e.target.value)
-                                   form.clearError('float')
-                              }}
-                              className={`${inputClass} tabular`}
-                         />
-                    </Field>
-                    <Field
-                         id={form.id('floatKhr')}
-                         label={copy.floatKhr}
-                         error={form.error('floatKhr')}
-                    >
-                         <input
-                              {...form.fieldProps('floatKhr')}
-                              inputMode="numeric"
-                              autoComplete="off"
-                              value={khr}
-                              onChange={(e) => {
-                                   setKhr(e.target.value)
-                                   form.clearError('floatKhr')
-                              }}
-                              className={`${inputClass} tabular`}
-                         />
-                    </Field>
+               <div className={cn('grid gap-4', shown.usd && shown.khr && 'sm:grid-cols-2')}>
+                    {field('float')}
+                    {field('floatKhr')}
                </div>
                {big && <Note>{copy.floatBig}</Note>}
                {(diffUsd !== 0 || diffKhr !== 0) && (
@@ -198,7 +213,13 @@ function FloatFields({
 }
 
 /** "Add cash" on top of what the last shift left: a pay in each (closed: nothing added) */
-function AddOn({ form }: { form: ModalForm<OpenFromField, BillingErrorCode> }) {
+function AddOn({
+     form,
+     shown,
+}: {
+     form: ModalForm<OpenFromField, BillingErrorCode>
+     shown: DrawerCurrencies
+}) {
      const copy = useTranslations('billing').m.drawer
      const [open, setOpen] = useState(false)
      if (!open) {
@@ -237,24 +258,28 @@ function AddOn({ form }: { form: ModalForm<OpenFromField, BillingErrorCode> }) {
                          <X aria-hidden className="size-4" />
                     </button>
                </div>
-               <div className="grid gap-4 sm:grid-cols-2">
-                    {(['addUsd', 'addKhr'] as const).map((name) => (
-                         <Field
-                              key={name}
-                              id={form.id(name)}
-                              label={copy[name]}
-                              error={form.error(name)}
-                         >
-                              <input
-                                   {...form.fieldProps(name)}
-                                   inputMode={name === 'addUsd' ? 'decimal' : 'numeric'}
-                                   autoComplete="off"
-                                   placeholder="0"
-                                   onChange={() => form.clearError(name)}
-                                   className={cn(inputClass, 'tabular bg-white')}
-                              />
-                         </Field>
-                    ))}
+               <div className={cn('grid gap-4', shown.usd && shown.khr && 'sm:grid-cols-2')}>
+                    {(['addUsd', 'addKhr'] as const).map((name) =>
+                         !(name === 'addUsd' ? shown.usd : shown.khr) ? (
+                              <input key={name} type="hidden" name={name} value="0" />
+                         ) : (
+                              <Field
+                                   key={name}
+                                   id={form.id(name)}
+                                   label={copy[name]}
+                                   error={form.error(name)}
+                              >
+                                   <input
+                                        {...form.fieldProps(name)}
+                                        inputMode={name === 'addUsd' ? 'decimal' : 'numeric'}
+                                        autoComplete="off"
+                                        placeholder="0"
+                                        onChange={() => form.clearError(name)}
+                                        className={cn(inputClass, 'tabular bg-white')}
+                                   />
+                              </Field>
+                         ),
+                    )}
                </div>
           </section>
      )

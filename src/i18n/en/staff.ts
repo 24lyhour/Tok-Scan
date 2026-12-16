@@ -230,6 +230,9 @@ export const staff = {
           carryLine: '{name} left {amount} in the drawer',
           carryHint: 'Count it. Change the amount if it is different.',
           carryDiff: 'Different from what was left: {amount}',
+          /** Clock in with a drawer amount left empty */
+          requiredAlert:
+               'Fill in the cash in the drawer before you clock in. Type 0 if there is none.',
           startNew: 'Start a new drawer instead',
           fromLast: 'Continue from the last shift',
           startUsd: 'Starting cash (USD)',
@@ -395,6 +398,7 @@ export const staff = {
           carryTaken: 'Someone already took on that cash. Look again.',
           noteRequired: 'The count doesn’t match: say why in a note.',
           amountInvalid: 'Enter an amount, e.g. 50 or 12.50.',
+          amountRequired: 'Type the cash in the drawer, even 0.',
           generic: 'Something went wrong. Please try again.',
      } satisfies Record<StaffErrorCode, string>,
 }

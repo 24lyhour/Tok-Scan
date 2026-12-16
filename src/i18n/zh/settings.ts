@@ -113,6 +113,11 @@ export const settings: SettingsContent = {
                serviceCharge: '服务费收入',
                vat: '应交增值税',
           },
+          drawer: '钱箱：{name}',
+          drawerHint:
+               '本分店钱箱清点的货币。员工开钱箱或清点时，必须填写显示的每个金额，即使是 0。关闭的货币不会在钱箱中显示；客人仍可用它付现金。',
+          drawerUsd: '美元 ($)',
+          drawerKhr: '瑞尔 (៛)',
      },
      notifications: {
           title: '通知',
@@ -254,6 +259,7 @@ export const settings: SettingsContent = {
           shiftOverlap: '班次重叠：每个班次必须在上一个班次结束后开始。',
           shiftTooLong: '所有班次加起来超过一天（24 小时）。',
           accountCode: '最多 20 个字母、数字、点或短横线。',
+          drawerCurrency: '请至少保留一种货币。',
           telegramChatId: '请输入群组的 chat ID，例如 -1001234567890（或频道的 @名称）。',
           telegramTopicId: '请输入话题编号，或留空。',
           generic: '出了点问题，请重试。',

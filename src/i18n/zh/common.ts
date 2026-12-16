@@ -81,6 +81,13 @@ export const common: CommonMessages = {
           home: '前往 tok-scan 首页',
           dashboard: '打开我的控制台',
      },
+     offline: {
+          title: '您已离线',
+          body: 'tok-scan 需要联网。请检查 Wi-Fi 或移动数据。网络恢复后，此页面会自动重新打开。',
+          retry: '重试',
+          bar: '您已离线。网络恢复前无法保存更改。',
+          back: '已重新联网',
+     },
      states: {
           loading: '加载中…',
           saving: '保存中…',

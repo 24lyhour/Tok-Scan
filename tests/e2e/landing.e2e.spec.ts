@@ -73,6 +73,8 @@ test('TOKSCAN full screen on a phone', async ({ browser }) => {
      await context.addCookies([{ name: 'tok-consent', value: 'all', url: 'http://localhost:3000' }])
      const page = await context.newPage()
      await page.goto('/')
+     // Development only: Next's dev tools badge can sit bottom-right, over the chat button
+     await page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' })
      await page.getByRole('button', { name: 'Chat with TOKSCAN' }).click()
      await page.getByRole('button', { name: 'Full screen' }).click()
      // Wait for the grow animation to finish before measuring
@@ -247,4 +249,233 @@ test('every guide shows a real screenshot of tok-scan, in the page’s language'
           'src',
           /restaurantPos\.km\.webp/,
      )
+})
+
+test('any device: install steps per system, this device marked, one-tap install', async ({
+     page,
+}) => {
+     await page.goto('/')
+     const section = page.locator('#devices')
+     await section.scrollIntoViewIfNeeded()
+     await expect(
+          section.getByRole('heading', {
+               name: 'Start today on the phones and laptops you already own',
+          }),
+     ).toBeVisible()
+     await expect(section.locator('[data-device]')).toHaveCount(4)
+     await expect(section.getByText('Tap “Install app”')).toBeVisible()
+     await expect(section.getByText('Safari: File → Add to Dock')).toBeVisible()
+
+     // Playwright's desktop Chrome says Windows → that card is "This device"
+     await expect(section.locator('[data-device="windows"]')).toContainText('This device')
+     await expect(section.locator('[data-device="android"]')).not.toContainText('This device')
+
+     // Store buttons only when their links are set (.env: GOOGLE_PLAY_URL, MICROSOFT_STORE_URL)
+     const storeLinks = [process.env.GOOGLE_PLAY_URL, process.env.MICROSOFT_STORE_URL].filter(
+          (url) => url?.trim().startsWith('https://'),
+     ).length
+     await expect(section.getByRole('link', { name: /Google Play|Microsoft Store/ })).toHaveCount(
+          storeLinks,
+     )
+     // No install offer yet → no Install button
+     const install = section.getByRole('button', { name: 'Install tok-scan' })
+     await expect(install).toHaveCount(0)
+
+     // The browser offers install → the button opens the browser's install window, once
+     await page.evaluate(() => {
+          const offer = Object.assign(new Event('beforeinstallprompt'), {
+               prompt: async () => {
+                    ;(window as unknown as { prompted: number }).prompted =
+                         ((window as unknown as { prompted?: number }).prompted ?? 0) + 1
+               },
+               userChoice: Promise.resolve({ outcome: 'accepted' }),
+          })
+          window.dispatchEvent(offer)
+     })
+     await install.click()
+     expect(await page.evaluate(() => (window as unknown as { prompted: number }).prompted)).toBe(1)
+     await expect(install).toHaveCount(0)
+
+     // What the installed app does on its own: no internet (honest: it needs the internet), speed, updates
+     await expect(section.locator('[data-device-point]')).toHaveCount(3)
+     await expect(
+          section.getByRole('heading', { name: 'Internet drops? No confusion' }),
+     ).toBeVisible()
+     await expect(
+          section.getByText(/clear “You’re offline” notice instead of an error/),
+     ).toBeVisible()
+     await expect(page.getByText('Does tok-scan work without internet?')).toBeVisible()
+
+     // Footer link and FAQ
+     await expect(page.getByRole('link', { name: 'Install the app' })).toHaveAttribute(
+          'href',
+          '#devices',
+     )
+     await expect(
+          page.getByText('Is there a tok-scan app for Android, iPhone, Windows or Mac?'),
+     ).toBeVisible()
+
+     // Khmer and Chinese
+     await page.goto('/km')
+     await expect(
+          page.getByRole('heading', { name: 'ចាប់ផ្តើមថ្ងៃនេះ លើទូរសព្ទ និងកុំព្យូទ័រដែលអ្នកមានស្រាប់' }),
+     ).toBeAttached()
+     await page.goto('/zh')
+     await expect(
+          page.getByRole('heading', { name: '今天就能用，用您现有的手机和电脑' }),
+     ).toBeAttached()
+     await page.goto('/')
+})
+
+test('Telegram alerts: receipts, refunds, daily report and shifts, with a sample chat', async ({
+     page,
+}) => {
+     await page.goto('/')
+     const section = page.locator('#alerts')
+     await section.scrollIntoViewIfNeeded()
+     await expect(
+          section.getByRole('heading', {
+               name: 'Know your sales from anywhere, without calling the shop',
+          }),
+     ).toBeVisible()
+     await expect(section.locator('[data-alert]')).toHaveCount(4)
+     await expect(
+          section.getByRole('heading', { name: 'Close the day without counting' }),
+     ).toBeVisible()
+     await expect(section.getByText('🧾 $15.00 paid · KHQR + Cash')).toBeVisible()
+     await expect(section.getByText('Sales summary.xlsx')).toBeVisible()
+     if (shots) await section.screenshot({ path: `${shots}/telegram-alerts.png` })
+
+     // The report step says it, the footer links to it, the FAQ answers it
+     await expect(
+          page.getByText('Export to Excel, or get it on Telegram every night.'),
+     ).toBeAttached()
+     await expect(page.getByRole('link', { name: 'Telegram alerts' })).toHaveAttribute(
+          'href',
+          '#alerts',
+     )
+     await expect(page.getByText('Can I get my sales and receipts on Telegram?')).toBeVisible()
+
+     await page.goto('/km')
+     await expect(
+          page.getByRole('heading', { name: 'ដឹងពីការលក់ពីគ្រប់ទីកន្លែង ដោយមិនចាំបាច់ទូរសព្ទទៅហាង' }),
+     ).toBeAttached()
+     await page.goto('/zh')
+     await expect(
+          page.getByRole('heading', { name: '随时随地掌握销售，不用打电话问店里' }),
+     ).toBeAttached()
+     await page.goto('/')
+})
+
+test('install button: the offer sent before the page has started still shows it', async ({
+     page,
+}) => {
+     // Chrome sends its install offer once, often before React starts: send it that early
+     await page.addInitScript(() => {
+          document.addEventListener('DOMContentLoaded', () => {
+               const offer = Object.assign(new Event('beforeinstallprompt'), {
+                    prompt: async () => {
+                         ;(window as unknown as { prompted: boolean }).prompted = true
+                    },
+                    userChoice: Promise.resolve({ outcome: 'accepted' }),
+               })
+               window.dispatchEvent(offer)
+          })
+     })
+     await page.goto('/')
+     const install = page.locator('#devices').getByRole('button', { name: 'Install tok-scan' })
+     await install.scrollIntoViewIfNeeded()
+     await install.click()
+     expect(await page.evaluate(() => (window as unknown as { prompted: boolean }).prompted)).toBe(
+          true,
+     )
+     await expect(install).toHaveCount(0)
+})
+
+test('header: "Get the app" goes to the install section; the menu stays on one line', async ({
+     browser,
+}) => {
+     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } })
+     await context.addCookies([{ name: 'tok-consent', value: 'all', url: 'http://localhost:3000' }])
+     const page = await context.newPage()
+     // Every language: no menu item, logo, language switch or button wraps onto 2 lines
+     for (const path of ['/km', '/zh', '/']) {
+          // /km and /zh remember their language: back to English for the home page
+          if (path === '/') {
+               await context.addCookies([
+                    { name: 'tok-locale', value: 'en', url: 'http://localhost:3000' },
+               ])
+          }
+          await page.goto(path)
+          const tallest = await page
+               .locator('header nav a, header a[href="/login"]')
+               .evaluateAll((items) =>
+                    Math.max(...items.map((a) => a.getBoundingClientRect().height)),
+               )
+          expect(tallest, path).toBeLessThan(40)
+     }
+     const link = page.getByRole('navigation', { name: 'Main' }).getByRole('link', {
+          name: 'Get the app',
+     })
+     await expect(link).toHaveAttribute('href', '#devices')
+     await link.click()
+     await expect(page).toHaveURL(/#devices$/)
+     await expect(page.locator('#devices').getByRole('heading', { level: 2 })).toBeInViewport()
+
+     // Smaller laptops, tablets and phones: in the ☰ menu
+     await page.setViewportSize({ width: 1024, height: 800 })
+     await page.goto('/')
+     await page.getByRole('button', { name: 'Open menu' }).click()
+     await expect(page.getByRole('dialog').getByRole('link', { name: 'Get the app' })).toBeVisible()
+     await context.close()
+})
+
+test('why owners choose tok-scan: 4 business results right after the hero', async ({ page }) => {
+     await page.goto('/')
+     const section = page.locator('#benefits')
+     await expect(
+          section.getByRole('heading', {
+               name: 'Less cash lost. Faster service. Clear numbers every night.',
+          }),
+     ).toBeAttached()
+     await expect(section.locator('[data-benefit]')).toHaveCount(4)
+     await expect(section.getByRole('heading', { name: 'Stop cash going missing' })).toBeAttached()
+     await expect(section.getByText('Cash drawer per cashier')).toBeAttached()
+     // Straight after the hero: the first section of the page after it
+     const order = await page
+          .locator('main > section')
+          .evaluateAll((sections) => sections.map((s) => s.id))
+     expect(order.indexOf('benefits')).toBe(1)
+
+     await page.goto('/km')
+     await expect(page.getByRole('heading', { name: 'បញ្ឈប់ការបាត់សាច់ប្រាក់' })).toBeAttached()
+     await page.goto('/zh')
+     await expect(page.getByRole('heading', { name: '杜绝现金流失' })).toBeAttached()
+     await page.goto('/')
+})
+
+test('before / after: 5 everyday problems next to tok-scan, after "Made for"', async ({ page }) => {
+     await page.goto('/')
+     const section = page.locator('#before-after')
+     await expect(
+          section.getByRole('heading', { name: 'From paper and guesswork to clear, live numbers' }),
+     ).toBeAttached()
+     await expect(section.locator('[data-row]')).toHaveCount(5)
+     const cash = section.locator('[data-row="cash"]')
+     await expect(cash).toContainText('Cash is counted at night, and nobody knows who is short.')
+     await expect(cash).toContainText('short or over shows at once')
+     const order = await page
+          .locator('main > section')
+          .evaluateAll((sections) => sections.map((s) => s.id))
+     expect(order.indexOf('before-after')).toBe(order.indexOf('made-for') + 1)
+
+     await page.goto('/km')
+     await expect(
+          page.getByRole('heading', { name: 'ពីក្រដាស និងការស្មាន ទៅជាលេខច្បាស់ និងផ្ទាល់' }),
+     ).toBeAttached()
+     await page.goto('/zh')
+     await expect(
+          page.getByRole('heading', { name: '从纸笔和猜测，到清楚的实时数字' }),
+     ).toBeAttached()
+     await page.goto('/')
 })

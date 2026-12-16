@@ -50,6 +50,9 @@ const ACCOUNT_CODE = new RegExp(`^[A-Za-z0-9.-]{1,${ACCOUNT_CODE_MAX}}$`)
 
 const shape = {
      mode: z.enum(SHIFT_MODES, 'generic'),
+     // The currencies this branch's cash drawer counts (at least one)
+     drawerUsd: switchField(),
+     drawerKhr: switchField(),
      orgShifts: z.unknown().optional(),
      ownShifts: z.unknown().optional(),
      ...(Object.fromEntries(
@@ -125,6 +128,8 @@ export const shiftsSchema = z
                if (problem)
                     ctx.addIssue({ code: 'custom', message: problem, path: [`${group}Shifts`] })
           }
+          if (!values.drawerUsd && !values.drawerKhr)
+               ctx.addIssue({ code: 'custom', message: 'drawerCurrency', path: ['drawerUsd'] })
      })
      .transform((values) => ({
           organization: {
@@ -138,6 +143,7 @@ export const shiftsSchema = z
                shiftMode: values.mode as ShiftMode,
                // The branch's own shifts are kept as typed only while they are in use
                shifts: values.mode === 'own' ? rowsOf(values, 'own') : undefined,
+               cashDrawer: { usd: values.drawerUsd, khr: values.drawerKhr },
           },
      }))
 
@@ -151,5 +157,6 @@ export const SHIFTS_FIELDS: readonly ShiftsField[] = [
      'mode',
      ...SHIFT_SLOTS.flatMap((n) => [shiftField('own', n, 'Name')]),
      'ownShifts',
+     'drawerUsd',
      ...ACCOUNT_IDS,
 ]

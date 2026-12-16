@@ -11,6 +11,7 @@ import { loadOrderPad, OrderPad } from '@/modules/ordering'
 import { usesKitchen, usesPosTables } from '@/modules/ordering/rules'
 import { abaFakeMode, abaIsOn, posAllows, posPaymentsOf } from '@/modules/payment-methods'
 import { getOrgContext } from '@/modules/tenancy'
+import { drawerCurrenciesOf, shownCurrencies } from '@/modules/tenancy/rules'
 import { LiveRefresh } from '@/shared/components/live-refresh'
 import { Note } from '@/shared/components/ui/note'
 import { APP_ROUTES } from '@/shared/config/app-routes'
@@ -297,6 +298,14 @@ export async function PosPage({
             ? { table: freeTable.tableId }
             : { eat }
      const dc = m.drawer
+     // The branch's drawer currencies; the open drawer shows one switched off that it still holds
+     const drawerOn = drawerCurrenciesOf(ctx.outlet)
+     const drawerShown = drawer
+          ? shownCurrencies(drawerOn, {
+                 usd: drawer.totals.expected,
+                 khr: drawer.totals.khr.expected,
+            })
+          : drawerOn
      const drawerPanel = drawer ? (
           <>
                <p className="text-sm text-ink-2">
@@ -309,20 +318,34 @@ export async function PosPage({
                     })}
                </p>
                <div className="flex flex-wrap gap-2">
-                    <MovementButton />
+                    <MovementButton currencies={drawerShown} />
                     <CloseDrawerButton
                          drawerId={drawer.id}
                          expected={{ usd: drawer.totals.expected, khr: drawer.totals.khr.expected }}
                          float={{ usd: drawer.totals.float, khr: drawer.totals.khr.float }}
+                         currencies={drawerOn}
                     />
                </div>
-               <DrawerLedger
-                    currency="USD"
-                    totals={drawer.totals}
-                    sub={plural(locale, drawer.sales, dc.salesCount)}
-                    copy={dc}
-               />
-               <DrawerLedger currency="KHR" totals={drawer.totals.khr} copy={dc} />
+               {drawerShown.usd && (
+                    <DrawerLedger
+                         currency="USD"
+                         totals={drawer.totals}
+                         sub={plural(locale, drawer.sales, dc.salesCount)}
+                         copy={dc}
+                    />
+               )}
+               {drawerShown.khr && (
+                    <DrawerLedger
+                         currency="KHR"
+                         totals={drawer.totals.khr}
+                         sub={
+                              drawerShown.usd
+                                   ? undefined
+                                   : plural(locale, drawer.sales, dc.salesCount)
+                         }
+                         copy={dc}
+                    />
+               )}
                <Link
                     href={APP_ROUTES.cashDrawer}
                     className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline"
@@ -334,7 +357,7 @@ export async function PosPage({
      ) : (
           <>
                <Note>{dc.closedBody}</Note>
-               <OpenDrawerButton carry={carry} />
+               <OpenDrawerButton carry={carry} currencies={drawerOn} />
           </>
      )
 

@@ -5,7 +5,7 @@ import { TranslationsProvider } from '@/i18n/provider'
 import { getTranslations } from '@/i18n/server'
 import { getOrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
-import { accountCodesOf, type ShiftSetting } from '@/modules/tenancy/rules'
+import { accountCodesOf, drawerCurrenciesOf, type ShiftSetting } from '@/modules/tenancy/rules'
 
 import { SettingsHeader } from '../components/settings-header'
 import { defaultSlotTimes, SHIFT_SLOTS } from '../validation/shifts.schema'
@@ -54,6 +54,7 @@ export async function ShiftsSettingsPage() {
                               own: slotsOf(outlet.shifts),
                               mode: outlet.shiftMode ?? 'restaurant',
                               accounts: accountCodesOf(organization.accounts),
+                              drawer: drawerCurrenciesOf(outlet),
                          }}
                          canEdit={canEdit}
                     />

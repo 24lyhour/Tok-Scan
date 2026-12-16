@@ -48,7 +48,7 @@ export function LanguageToggle({ className }: { className?: string }) {
                aria-label={t('language')}
                aria-busy={pending}
                className={cn(
-                    'inline-flex items-center rounded-full border border-line bg-white p-0.5 text-xs font-semibold',
+                    'inline-flex shrink-0 items-center rounded-full border border-line bg-white p-0.5 text-xs font-semibold whitespace-nowrap',
                     pending && 'opacity-70',
                     className,
                )}

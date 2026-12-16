@@ -5,7 +5,8 @@ import { useState, useTransition } from 'react'
 import { Button } from 'react-aria-components'
 
 import { useTranslations } from '@/i18n/client'
-import { Field, inputClass } from '@/shared/components/form'
+import { type DrawerCurrencies, shownCurrencies } from '@/modules/tenancy/rules'
+import { Field, FormAlert, inputClass } from '@/shared/components/form'
 import { TokScanConfirmModal } from '@/shared/components/tok-scan-modal'
 import { toast } from '@/shared/components/toast'
 import { Note } from '@/shared/components/ui/note'
@@ -19,8 +20,12 @@ type Cash = { usd: number; khr: number }
 export type CarryOver = { id: number; by: string; left: Cash } | null
 /** A drawer someone left open at the branch, and what it should hold */
 export type OpenDrawerLeft = { id: number; by: string; expected: Cash }
-/** Clock in opens their drawer too: how it can start */
-export type DrawerStart = { carry: CarryOver; open: OpenDrawerLeft[] }
+/** Clock in opens their drawer too: how it can start, and the currencies the branch's drawer counts */
+export type DrawerStart = {
+     carry: CarryOver
+     open: OpenDrawerLeft[]
+     currencies: DrawerCurrencies
+}
 
 /** One way to start: go on with an open drawer, from the last shift's cash, or new */
 type Option = {
@@ -39,6 +44,8 @@ const pair = (c: Cash) =>
           .filter(Boolean)
           .join(' + ')
 
+const isBlank = (text: string) => text.replace(/,/g, '').trim() === ''
+
 /** "12.50" → 12.5; '' → 0; not a number → null */
 const amountOf = (text: string) => {
      const t = text.replace(/,/g, '').trim()
@@ -52,9 +59,10 @@ const signed = (v: number, currency: 'USD' | 'KHR') => {
      return v > 0 ? `+${text}` : `−${text}`
 }
 
+/** Going on from cash: filled in to be counted; a new drawer: empty, to be typed (even 0) */
 const startText = (c: Cash | null) => ({
-     usd: c ? c.usd.toFixed(2) : '0',
-     khr: c ? String(Math.round(c.khr)) : '0',
+     usd: c ? c.usd.toFixed(2) : '',
+     khr: c ? String(Math.round(c.khr)) : '',
 })
 
 /**
@@ -65,7 +73,8 @@ const startText = (c: Cash | null) => ({
  *   handover, so the same cash is never in two drawers; a different count needs a note;
  * - the cash the last shift left in a closed drawer (counted, a difference shows);
  * - a new drawer with the starting cash typed.
- * Going on from someone's cash, "Add on" puts more in on top.
+ * Going on from someone's cash, "Add on" puts more in on top. Only the branch's drawer currencies
+ * show (decided 2026-12-16), each to be typed — an empty one is refused, even 0 is typed.
  */
 export function ClockInWithDrawer({ start, className }: { start: DrawerStart; className: string }) {
      const { m } = useTranslations('staff')
@@ -99,14 +108,23 @@ export function ClockInWithDrawer({ start, className }: { start: DrawerStart; cl
           addOn: false,
           added: { usd: '', khr: '' },
           note: '',
+          /** Clock in tapped with an amount left empty: the empty ones say so */
+          tried: false,
      })
      const [form, setForm] = useState(() => fresh(options[0]))
      const option = options.find((o) => o.key === form.key) ?? options[0]
      // The picked way is gone (another device took that drawer): start over with the first one
      const f = form.key === option.key ? form : fresh(option)
      const patch = (changes: Partial<typeof f>) => setForm({ ...f, ...changes })
-     const { amount, addOn, added, note } = f
+     const { amount, addOn, added, note, tried } = f
      const goesOn = option.kind !== 'new'
+     // A currency switched off still shows when the cash gone on from holds some of it
+     const shown = shownCurrencies(start.currencies, option.cash)
+     const both = shown.usd && shown.khr
+     const missing = {
+          usd: shown.usd && isBlank(amount.usd),
+          khr: shown.khr && isBlank(amount.khr),
+     }
      const choose = (next: Option) => setForm(fresh(next))
      const setAmount = (next: (a: typeof amount) => typeof amount) =>
           patch({ amount: next(amount) })
@@ -114,16 +132,21 @@ export function ClockInWithDrawer({ start, className }: { start: DrawerStart; cl
      const setAddOn = (on: boolean) => patch({ addOn: on, added: { usd: '', khr: '' } })
      const setNote = (text: string) => patch({ note: text })
 
-     const usd = amountOf(amount.usd)
-     const khr = amountOf(amount.khr)
+     const usd = shown.usd ? amountOf(amount.usd) : 0
+     const khr = shown.khr ? amountOf(amount.khr) : 0
      const diffUsd = goesOn && usd !== null ? Math.round((usd - option.cash.usd) * 100) / 100 : 0
      const diffKhr = goesOn && khr !== null ? Math.round(khr - option.cash.khr) : 0
      const different = diffUsd !== 0 || diffKhr !== 0
      const needsNote = option.kind === 'handover' && different
 
      const submit = (close: () => void) => {
-          const addUsd = goesOn && addOn ? amountOf(added.usd) : 0
-          const addKhr = goesOn && addOn ? amountOf(added.khr) : 0
+          if (missing.usd || missing.khr) {
+               patch({ tried: true })
+               document.getElementById(missing.usd ? 'clock-in-usd' : 'clock-in-khr')?.focus()
+               return
+          }
+          const addUsd = goesOn && addOn && shown.usd ? amountOf(added.usd) : 0
+          const addKhr = goesOn && addOn && shown.khr ? amountOf(added.khr) : 0
           if (usd === null || khr === null || addUsd === null || addKhr === null) {
                toast.error(m.errors.amountInvalid)
                return
@@ -136,8 +159,9 @@ export function ClockInWithDrawer({ start, className }: { start: DrawerStart; cl
                const result = await clockInAction({
                     start: option.kind,
                     fromDrawerId: option.id,
-                    usd,
-                    khr: Math.round(khr),
+                    // Not shown: none of it (sent as 0)
+                    usd: shown.usd ? usd : 0,
+                    khr: shown.khr ? Math.round(khr) : 0,
                     addUsd,
                     addKhr: Math.round(addKhr),
                     note: note.trim(),
@@ -153,19 +177,27 @@ export function ClockInWithDrawer({ start, className }: { start: DrawerStart; cl
           onChange: (v: string) => void,
           decimal: boolean,
           id: string,
-     ) => (
-          <Field id={id} label={label}>
-               <input
-                    id={id}
-                    inputMode={decimal ? 'decimal' : 'numeric'}
-                    autoComplete="off"
-                    placeholder="0"
-                    value={value}
-                    onChange={(e) => onChange(e.target.value)}
-                    className={cn(inputClass, 'tabular')}
-               />
-          </Field>
-     )
+          /** The starting cash: required — after a try, an empty one says so */
+          required = false,
+     ) => {
+          const error = required && tried && isBlank(value) ? m.errors.amountRequired : undefined
+          return (
+               <Field id={id} label={label} required={required} error={error}>
+                    <input
+                         id={id}
+                         inputMode={decimal ? 'decimal' : 'numeric'}
+                         autoComplete="off"
+                         // Required: no grey 0 that looks filled in
+                         placeholder={required ? undefined : '0'}
+                         required={required}
+                         aria-invalid={error ? true : undefined}
+                         value={value}
+                         onChange={(e) => onChange(e.target.value)}
+                         className={cn(inputClass, 'tabular')}
+                    />
+               </Field>
+          )
+     }
 
      const labelOf = (o: Option) =>
           o.kind === 'handover'
@@ -189,6 +221,11 @@ export function ClockInWithDrawer({ start, className }: { start: DrawerStart; cl
                }
                body={
                     <div className="space-y-4 pt-2">
+                         {tried && (missing.usd || missing.khr) ? (
+                              <FormAlert message={copy.requiredAlert} />
+                         ) : (
+                              (missing.usd || missing.khr) && <Note>{copy.requiredAlert}</Note>
+                         )}
                          {options.length > 1 && (
                               <div
                                    role="radiogroup"
@@ -233,21 +270,25 @@ export function ClockInWithDrawer({ start, className }: { start: DrawerStart; cl
                                    {option.kind === 'handover' ? copy.handoverHint : copy.carryHint}
                               </p>
                          )}
-                         <div className="grid gap-4 sm:grid-cols-2">
-                              {box(
-                                   copy.startUsd,
-                                   amount.usd,
-                                   (v) => setAmount((s) => ({ ...s, usd: v })),
-                                   true,
-                                   'clock-in-usd',
-                              )}
-                              {box(
-                                   copy.startKhr,
-                                   amount.khr,
-                                   (v) => setAmount((s) => ({ ...s, khr: v })),
-                                   false,
-                                   'clock-in-khr',
-                              )}
+                         <div className={cn('grid gap-4', both && 'sm:grid-cols-2')}>
+                              {shown.usd &&
+                                   box(
+                                        copy.startUsd,
+                                        amount.usd,
+                                        (v) => setAmount((s) => ({ ...s, usd: v })),
+                                        true,
+                                        'clock-in-usd',
+                                        true,
+                                   )}
+                              {shown.khr &&
+                                   box(
+                                        copy.startKhr,
+                                        amount.khr,
+                                        (v) => setAmount((s) => ({ ...s, khr: v })),
+                                        false,
+                                        'clock-in-khr',
+                                        true,
+                                   )}
                          </div>
                          {different && (
                               <Note>
@@ -291,21 +332,23 @@ export function ClockInWithDrawer({ start, className }: { start: DrawerStart; cl
                                                   <X aria-hidden className="size-4" />
                                              </button>
                                         </div>
-                                        <div className="grid gap-4 sm:grid-cols-2">
-                                             {box(
-                                                  copy.addUsd,
-                                                  added.usd,
-                                                  (v) => setAdded((a) => ({ ...a, usd: v })),
-                                                  true,
-                                                  'clock-in-add-usd',
-                                             )}
-                                             {box(
-                                                  copy.addKhr,
-                                                  added.khr,
-                                                  (v) => setAdded((a) => ({ ...a, khr: v })),
-                                                  false,
-                                                  'clock-in-add-khr',
-                                             )}
+                                        <div className={cn('grid gap-4', both && 'sm:grid-cols-2')}>
+                                             {shown.usd &&
+                                                  box(
+                                                       copy.addUsd,
+                                                       added.usd,
+                                                       (v) => setAdded((a) => ({ ...a, usd: v })),
+                                                       true,
+                                                       'clock-in-add-usd',
+                                                  )}
+                                             {shown.khr &&
+                                                  box(
+                                                       copy.addKhr,
+                                                       added.khr,
+                                                       (v) => setAdded((a) => ({ ...a, khr: v })),
+                                                       false,
+                                                       'clock-in-add-khr',
+                                                  )}
                                         </div>
                                    </section>
                               ) : (

@@ -485,6 +485,10 @@ export interface Outlet {
   kitchenDisplay?: boolean | null;
   posTables?: boolean | null;
   guestPayFirst?: boolean | null;
+  cashDrawer?: {
+    usd?: boolean | null;
+    khr?: boolean | null;
+  };
   /**
    * Staff devices (PIN sign-in) of this branch
    */
@@ -1789,6 +1793,12 @@ export interface OutletsSelect<T extends boolean = true> {
   kitchenDisplay?: T;
   posTables?: T;
   guestPayFirst?: T;
+  cashDrawer?:
+    | T
+    | {
+        usd?: T;
+        khr?: T;
+      };
   staffDevices?:
     | T
     | {

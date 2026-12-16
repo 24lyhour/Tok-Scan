@@ -29,6 +29,8 @@ export type BillingErrorCode =
      | 'required'
      | 'tooLong'
      | 'amountInvalid'
+     /** Cash drawer: an amount left empty — type it, even 0 */
+     | 'amountRequired'
      /** Closing with a difference: say why */
      | 'noteRequired'
      /** Approval (🛡): a PIN is needed / wrong / too many wrong tries / that person may not */

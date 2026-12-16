@@ -17,7 +17,18 @@ const canonicalHost = process.env.CANONICAL_HOST?.trim().toLowerCase()
 /** Other addresses that should permanently forward to the canonical one. */
 const aliasHosts = canonicalHost ? ['tok-scans.vercel.app', `www.${canonicalHost}`] : []
 
+/**
+ * This build's id, for the service worker's version (src/shared/pwa/service-worker.ts): the
+ * commit on Vercel, else the build time, so every deploy (Vercel or not) updates the worker.
+ */
+const buildId =
+     process.env.VERCEL_GIT_COMMIT_SHA?.trim() ||
+     process.env.VERCEL_DEPLOYMENT_ID?.trim() ||
+     `build-${Date.now().toString(36)}`
+
 const nextConfig: NextConfig = {
+     // Written into the code at build time (not a secret)
+     env: { TOK_BUILD_ID: buildId },
      // tok-scans.vercel.app/... and www.tok-scan.store/... → https://tok-scan.store/... (308, keeps the path)
      // Preview deployments have their own *.vercel.app addresses and are not affected.
      async redirects() {

@@ -394,6 +394,8 @@ export type BillingContent = {
           floatHint: string
           /** Open drawer: a dollar float over the warning amount */
           floatBig: string
+          /** A drawer form sent with an amount left empty */
+          requiredAlert: string
           opening: string
           opened: string
           /** `{time}` `{name}` */
@@ -936,6 +938,7 @@ export const billing: BillingContent = {
           floatKhr: 'Starting Riel (float, KHR)',
           floatHint: 'The cash in the drawer now, for change. 0 if it is empty.',
           floatBig: 'That’s a lot of dollars. If it is Riel, put it in the Riel field below.',
+          requiredAlert: 'Fill in every amount before you go on. Type 0 if there is none.',
           opening: 'Opening…',
           opened: 'Cash drawer opened',
           openSince: 'Open since {time} · {name}',
@@ -1136,6 +1139,7 @@ export const billing: BillingContent = {
           required: 'Required.',
           tooLong: 'Too long.',
           amountInvalid: 'Enter a valid amount, e.g. 12.50.',
+          amountRequired: 'Type the amount, even 0.',
           noteRequired: 'The count doesn’t match: say why in a note.',
           pinRequired: 'Enter the manager’s PIN.',
           pinWrong: 'Wrong PIN.',

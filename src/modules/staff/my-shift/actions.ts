@@ -5,6 +5,7 @@ import { z } from 'zod'
 
 import { getTranslations } from '@/i18n/server'
 import { getOrgContext } from '@/modules/tenancy'
+import { drawerCurrenciesOf } from '@/modules/tenancy/rules'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 
 import { relationId } from '@/shared/lib/payload'
@@ -49,14 +50,17 @@ async function ownDrawerOpen({
 const cash = (max: number) => z.number().min(0).max(max)
 /**
  * The cash drawer opened with the shift (decided 2026-12-15): from the cash the last shift left
- * (counted, plus added on top), or a new one with a starting cash
+ * (counted, plus added on top), or a new one with a starting cash. `usd` / `khr` null: left empty —
+ * refused for a currency the branch's drawer counts (decided 2026-12-16: typed, even 0)
  */
 const drawerStartSchema = z
      .object({
           start: z.enum(['handover', 'carry', 'new']),
           fromDrawerId: z.number().int().positive().nullable(),
-          usd: cash(100_000).refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6),
-          khr: cash(1_000_000_000).int(),
+          usd: cash(100_000)
+               .refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6)
+               .nullable(),
+          khr: cash(1_000_000_000).int().nullable(),
           addUsd: cash(100_000).refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6),
           addKhr: cash(1_000_000_000).int(),
           /** A handover whose count differs from what the drawer should hold: why */
@@ -76,7 +80,10 @@ export async function clockInAction(drawer?: DrawerStart): Promise<StaffResult> 
      if (ctx.can.processPayments && !(await ownDrawerOpen(ctx))) {
           const parsed = drawerStartSchema.safeParse(drawer)
           if (!parsed.success) return { ok: false, error: 'amountInvalid' }
-          const d = parsed.data
+          const on = drawerCurrenciesOf(outlet)
+          if ((on.usd && parsed.data.usd === null) || (on.khr && parsed.data.khr === null))
+               return { ok: false, error: 'amountRequired' }
+          const d = { ...parsed.data, usd: parsed.data.usd ?? 0, khr: parsed.data.khr ?? 0 }
           try {
                // billing imports staff: loaded here, so the two never import each other
                const billing = await import('@/modules/billing')

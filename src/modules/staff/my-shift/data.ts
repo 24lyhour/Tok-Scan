@@ -3,7 +3,7 @@ import 'server-only'
 import { redirect } from 'next/navigation'
 
 import { getOrgContext } from '@/modules/tenancy'
-import { shiftsFor, timeOf } from '@/modules/tenancy/rules'
+import { drawerCurrenciesOf, shiftsFor, timeOf } from '@/modules/tenancy/rules'
 import type { StaffShift } from '@/payload-types'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { relationId } from '@/shared/lib/payload'
@@ -227,7 +227,11 @@ export async function loadMyShift() {
            */
           drawerStart:
                can.processPayments && !drawerOpen
-                    ? { carry: await carryOver(), open: await othersOpen() }
+                    ? {
+                           carry: await carryOver(),
+                           open: await othersOpen(),
+                           currencies: drawerCurrenciesOf(outlet),
+                      }
                     : null,
           /** "Send today's sales to Telegram": staff who take payments, once a group gets the daily summary */
           canSendSummary:

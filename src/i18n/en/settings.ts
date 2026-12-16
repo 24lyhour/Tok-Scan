@@ -119,6 +119,11 @@ export const settings = {
                serviceCharge: 'Service charge income',
                vat: 'VAT payable',
           },
+          drawer: 'Cash drawer: {name}',
+          drawerHint:
+               'The money this branch counts in its cash drawer. Staff must type every amount shown when they open or count it, even 0. A currency turned off is hidden in the drawer; guests can still pay cash in it.',
+          drawerUsd: 'Dollars ($)',
+          drawerKhr: 'Riel (៛)',
      },
      /** Settings → Notifications: Telegram alerts */
      notifications: {
@@ -266,6 +271,7 @@ export const settings = {
           shiftOverlap: 'Shifts overlap: each one must start after the one before it ends.',
           shiftTooLong: 'Together the shifts run longer than one day (24 hours).',
           accountCode: 'Use up to 20 letters, digits, dots or dashes.',
+          drawerCurrency: 'Keep at least one currency on.',
           telegramChatId: 'Enter the group’s chat ID, e.g. -1001234567890 (or a channel’s @name).',
           telegramTopicId: 'Enter the topic’s number, or leave it empty.',
           generic: 'Something went wrong. Please try again.',

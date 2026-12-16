@@ -5,6 +5,7 @@ import { z } from 'zod'
 
 import { getTranslations } from '@/i18n/server'
 import { getWritableOrgContext } from '@/modules/tenancy'
+import { drawerCurrenciesOf } from '@/modules/tenancy/rules'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formValues } from '@/shared/lib/validation'
 
@@ -25,6 +26,8 @@ import {
      openDrawerSchema,
      type OpenFromField,
      openFromSchema,
+     requiredAmounts,
+     validateDrawer,
 } from '../validation/drawer.schema'
 import { type BillingFormState, validate } from '../validation/errors'
 
@@ -35,6 +38,12 @@ async function cashierContext() {
 }
 
 const drawerIdSchema = z.coerce.number().int().positive()
+
+/** The drawer amounts this branch requires (its drawer currencies): empty → amountRequired */
+const required = (
+     ctx: NonNullable<Awaited<ReturnType<typeof cashierContext>>>,
+     form: Parameters<typeof requiredAmounts>[0],
+) => requiredAmounts(form, drawerCurrenciesOf(ctx.outlet))
 
 function refresh() {
      revalidatePath(APP_ROUTES.cashDrawer)
@@ -55,7 +64,7 @@ export async function openCashDrawer(
      const fromId = formData.get('fromDrawerId')
      if (fromId) {
           const from = drawerIdSchema.safeParse(fromId)
-          const result = validate(openFromSchema, formValues(formData))
+          const result = validateDrawer(openFromSchema, formValues(formData), required(ctx, 'open'))
           if (!from.success) return { status: 'error', formError: 'generic' }
           if (!result.ok) return { status: 'error', fieldErrors: result.fieldErrors }
           const { m } = await getTranslations('billing')
@@ -70,7 +79,7 @@ export async function openCashDrawer(
           refresh()
           return { status: 'idle' }
      }
-     const result = validate(openDrawerSchema, formValues(formData))
+     const result = validateDrawer(openDrawerSchema, formValues(formData), required(ctx, 'open'))
      if (!result.ok) return { status: 'error', fieldErrors: result.fieldErrors }
 
      const opened = await openDrawer(ctx, result.data)
@@ -107,7 +116,7 @@ export async function closeCashDrawer(
      const ctx = await cashierContext()
      const drawerId = drawerIdSchema.safeParse(formData.get('drawerId'))
      if (!ctx || !drawerId.success) return { status: 'error', formError: 'generic' }
-     const result = validate(closeDrawerSchema, formValues(formData))
+     const result = validateDrawer(closeDrawerSchema, formValues(formData), required(ctx, 'close'))
      if (!result.ok) return { status: 'error', fieldErrors: result.fieldErrors }
 
      // The owner and managers may close anyone's open drawer (a cashier who left without closing)
@@ -140,7 +149,11 @@ export async function continueCashDrawer(
      const ctx = await cashierContext()
      const drawerId = drawerIdSchema.safeParse(formData.get('drawerId'))
      if (!ctx || !drawerId.success) return { status: 'error', formError: 'generic' }
-     const result = validate(continueDrawerSchema, formValues(formData))
+     const result = validateDrawer(
+          continueDrawerSchema,
+          formValues(formData),
+          required(ctx, 'continue'),
+     )
      if (!result.ok) return { status: 'error', fieldErrors: result.fieldErrors }
 
      const { addUsd, addKhr, ...count } = result.data

@@ -28,6 +28,12 @@ export {
      WEEKDAYS,
      type Weekday,
 } from './collections/outlets/constants'
+export {
+     BOTH_DRAWER_CURRENCIES,
+     type DrawerCurrencies,
+     drawerCurrenciesOf,
+     shownCurrencies,
+} from './collections/outlets/drawer-currencies'
 export { openingHoursFields, OUTLET_LIST_FIELDS } from './onboarding/outlet/schema'
 export type { OnboardingErrorCode } from './onboarding/errors'
 export {

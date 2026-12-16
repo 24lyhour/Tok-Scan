@@ -4,7 +4,12 @@
  */
 export { LandingPage } from './landing-page'
 export {
+     alertIds,
+     beforeAfterIds,
+     benefitIds,
      businessIds,
+     deviceIds,
+     devicePointIds,
      featureIds,
      footerColumns,
      LEGAL_PATHS,

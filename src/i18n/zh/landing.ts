@@ -13,6 +13,7 @@ export const landing: LandingContent = {
                features: '功能',
                how: '使用方式',
                pricing: '价格',
+               devices: '安装应用',
                chains: '连锁门店',
                faq: '常见问题',
           },
@@ -54,6 +55,33 @@ export const landing: LandingContent = {
                markReady: '标记完成',
           },
      },
+     benefits: {
+          eyebrow: '老板们为什么选择 tok-scan',
+          title: '少丢现金，出餐更快，每晚数字一清二楚。',
+          body: 'tok-scan 围绕让餐厅和咖啡店赚钱的关键来打造，而不只是接单。',
+          items: {
+               cash: {
+                    title: '杜绝现金流失',
+                    body: '每位收银员开启并清点自己的钱箱，美元和瑞尔分开计算。短款或长款立刻显示，每笔退款都写明操作人和批准人。',
+                    proof: '每位收银员独立钱箱',
+               },
+               speed: {
+                    title: '同样的人手，服务更多桌',
+                    body: '顾客用桌上的二维码点餐和付款，厨房几秒内就能看到订单。服务员花在点单和送账单上的时间更少。',
+                    proof: '扫码点餐 · 厨房显示屏',
+               },
+               numbers: {
+                    title: '每晚掌握经营数字',
+                    body: '净销售额、畅销菜品、每位收银员的收款以及现金短款或长款：在报表里、Excel 里，打烊后还会发到 Telegram。',
+                    proof: '报表 · Excel · Telegram',
+               },
+               money: {
+                    title: '钱直接到您手里',
+                    body: '顾客通过 ABA KHQR、银行卡或现金付款，直接付给您。tok-scan 从不经手您的钱：您只需支付月费套餐。',
+                    proof: 'ABA PAY · KHQR',
+               },
+          },
+     },
      businesses: {
           eyebrow: '适用于',
           title: '餐厅、咖啡店及各类门店',
@@ -78,6 +106,35 @@ export const landing: LandingContent = {
                     title: '酒吧与夜间场所',
                     body: '每桌账单保持开启，从 POS 或顾客手机加单，最后用现金、KHQR 或银行卡结账。',
                     tags: ['开放账单', '加单', '美元与瑞尔'],
+               },
+          },
+     },
+     beforeAfter: {
+          eyebrow: '使用前后',
+          title: '从纸笔和猜测，到清楚的实时数字',
+          body: '使用 tok-scan 的第一天就会改变的事情。',
+          without: '没有 tok-scan',
+          with: '使用 tok-scan',
+          rows: {
+               orders: {
+                    before: '纸质点单容易丢失或看错，菜品上错。',
+                    after: '订单几秒内送到厨房屏幕，备注一条不漏。',
+               },
+               bills: {
+                    before: '员工手工算账，每次算错都是您的损失。',
+                    after: '账单自动合计：可拆单、打折，并打印 80 毫米小票。',
+               },
+               cash: {
+                    before: '晚上才数现金，没人知道是谁短款。',
+                    after: '每位收银员清点自己的钱箱，美元和瑞尔分开：短款或长款立刻显示。',
+               },
+               payments: {
+                    before: '顾客等账单，您还要核对 KHQR 截图。',
+                    after: '顾客用手机通过 ABA 或 KHQR 付款，账单自动标记为已付。',
+               },
+               reports: {
+                    before: '您得打电话到店里问今天生意如何。',
+                    after: '打烊后，当天销售额连同 Excel 文件发到 Telegram。',
                },
           },
      },
@@ -108,7 +165,7 @@ export const landing: LandingContent = {
                },
                report: {
                     title: '掌握全天',
-                    body: '按营业日和班次的销售、畅销菜品、每位员工的收款、钱箱和日记账，单店或全部门店都能看。可导出 Excel。',
+                    body: '按营业日和班次的销售、畅销菜品、每位员工的收款、钱箱和日记账，单店或全部门店都能看。可导出 Excel，或每晚在 Telegram 上收到。',
                },
           },
      },
@@ -227,6 +284,102 @@ export const landing: LandingContent = {
                },
           },
      },
+     alerts: {
+          eyebrow: 'Telegram 通知',
+          title: '随时随地掌握销售，不用打电话问店里',
+          body: '每笔付款、退款和当天的营业总额，都会第一时间发到您的 Telegram 群组。即使不在店里，也能尽早发现现金短缺、异常退款和生意清淡的日子。',
+          items: {
+               receipt: {
+                    title: '每一笔进账都看得见',
+                    body: '来自 POS 或电子菜单的每笔付款都有收据：卖了什么、怎么付的、由哪位收银员收款。',
+               },
+               refund: {
+                    title: '杜绝违规退款',
+                    body: '每笔退款都会告诉您金额、原因、操作人和批准人，没有一笔会被忽略。',
+               },
+               summary: {
+                    title: '打烊不用再对账',
+                    body: '打烊后发送：净销售额与上周对比、现金短款或长款、畅销菜品，并附给会计的 Excel 文件。',
+               },
+               shifts: {
+                    title: '谁在上班，一清二楚',
+                    body: '谁准时或迟到打卡，以及每个班次结束时的销售额和钱箱。',
+               },
+          },
+          setup: '在“设置 → 通知”中 2 分钟即可连接您的 Telegram 群组。',
+          chat: {
+               group: '我的餐厅 · 通知',
+               bot: 'tok-scan bot',
+               receipt: [
+                    '🧾 已付款 $15.00 · KHQR + 现金',
+                    '📱 电子菜单 · 桌号 T03',
+                    '2× 鱼肉阿莫克 — $13.00',
+                    '1× 冰咖啡 — $2.00',
+                    '合计 $15.00',
+                    '👤 收款人 Dara',
+               ],
+               summary: [
+                    '📊 每日汇总',
+                    '💰 净销售额 $1,199.80 ▲ 8% 对比上周二',
+                    '订单 46 · 平均 $26.08',
+                    '⚠️ 现金短款 −$3.50',
+               ],
+               file: '销售汇总.xlsx',
+               clockIn: ['🟢 上班打卡 — Dara（收银员）', '准时 · 06:58'],
+          },
+     },
+     devices: {
+          eyebrow: '任何设备',
+          title: '今天就能用，用您现有的手机和电脑',
+          body: '无需新设备，也无需应用商店：直接从浏览器安装 tok-scan。员工手机、厨房平板和收银电脑看到的都是同样的实时订单。',
+          install: '安装 tok-scan',
+          yourDevice: '本设备',
+          items: {
+               android: {
+                    title: 'Android 手机或平板',
+                    steps: ['在 Chrome 中打开 tok-scan', '点按右上角的 ⋮', '点按“安装应用”'],
+               },
+               ios: {
+                    title: 'iPhone 和 iPad',
+                    steps: [
+                         '在 Safari 中打开 tok-scan',
+                         '点按“分享”（带箭头的方框）',
+                         '点按“添加到主屏幕”',
+                    ],
+               },
+               windows: {
+                    title: 'Windows',
+                    steps: [
+                         '在 Edge 或 Chrome 中打开 tok-scan',
+                         '点击地址栏右侧的安装图标',
+                         '点击“安装”',
+                    ],
+               },
+               mac: {
+                    title: 'Mac',
+                    steps: [
+                         'Chrome 或 Edge：点击地址栏中的安装图标',
+                         'Safari：文件 → 添加到程序坞',
+                    ],
+               },
+          },
+          googlePlay: '在 Google Play 下载',
+          microsoftStore: '从 Microsoft Store 获取',
+          points: {
+               offline: {
+                    title: '断网也不慌',
+                    body: '员工会看到清楚的“您已离线”提示，而不是错误页面；网络恢复后，tok-scan 会自动回来。',
+               },
+               fast: {
+                    title: '高峰时段也够快',
+                    body: '应用文件保存在每台设备上，即使店里 Wi-Fi 较慢，页面也能快速打开。',
+               },
+               updates: {
+                    title: '无需任何维护',
+                    body: '新功能会自动更新到每台设备。无需手动安装更新，也不需要 IT 人员。',
+               },
+          },
+     },
      qrMenu: {
           eyebrow: '柬埔寨餐厅与咖啡店的二维码菜单',
           title: '顾客扫码即可打开的电子菜单',
@@ -279,6 +432,18 @@ export const landing: LandingContent = {
                     a: '不需要。厨房显示屏可在任何平板上运行，收银界面可在任何笔记本电脑上运行。发票和 80 毫米小票可直接从浏览器打印到您现有的打印机。',
                },
                {
+                    q: '有适用于 Android、iPhone、Windows 或 Mac 的 tok-scan 应用吗？',
+                    a: '有。在 Android、iPhone、iPad、Windows 或 Mac 上通过浏览器安装 tok-scan：它会像应用一样在独立窗口中打开，并自动更新。',
+               },
+               {
+                    q: 'tok-scan 没有网络也能用吗？',
+                    a: 'tok-scan 需要联网才能接单和收款，这样所有手机、平板和厨房都能看到同样的实时订单和金额。网络断开时，它会显示清楚的“您已离线”提示而不是错误，保留当前打开的页面，并在网络恢复后自动重新打开。',
+               },
+               {
+                    q: '我可以在 Telegram 上收到销售额和收据吗？',
+                    a: '可以。在“设置 → 通知”中连接您的 Telegram 群组。tok-scan 会发送每笔付款的收据、退款、员工上下班打卡，并在打烊后发送附带 Excel 文件的每日销售报告。',
+               },
+               {
                     q: '14 天试用结束后会怎样？',
                     a: '选择一个方案即可继续使用——不会删除任何数据。',
                },
@@ -318,6 +483,8 @@ export const landing: LandingContent = {
                digitalMenu: '电子菜单',
                restaurantPos: '餐厅 POS',
                cashDrawer: '钱箱',
+               install: '安装应用',
+               alerts: 'Telegram 通知',
           },
           rights: '© {year} tok-scan · {owner}。保留所有权利。',
           tagline: '扫码 · 点餐 · 支付',

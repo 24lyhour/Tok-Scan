@@ -6,6 +6,7 @@ import type { BillingContent } from '@/i18n/en/billing'
 import { TranslationsProvider } from '@/i18n/provider'
 import { getTranslations } from '@/i18n/server'
 import { getOrgContext } from '@/modules/tenancy'
+import { type DrawerCurrencies, drawerCurrenciesOf, shownCurrencies } from '@/modules/tenancy/rules'
 import { LiveRefresh } from '@/shared/components/live-refresh'
 import { PagedTable } from '@/shared/components/tok-scan-table'
 import { APP_ROUTES } from '@/shared/config/app-routes'
@@ -66,6 +67,8 @@ export async function CashDrawerPage() {
           ctx.can.viewReports ? loadTodaysDrawers(ctx) : null,
      ])
      const dayStart = dayStartOf(ctx)
+     // The currencies this branch's drawer counts (Settings → Shifts & accounting)
+     const on = drawerCurrenciesOf(ctx.outlet)
 
      return (
           <TranslationsProvider namespaces={['billing']}>
@@ -79,6 +82,7 @@ export async function CashDrawerPage() {
                               locale={locale}
                               copy={copy}
                               stale={Date.parse(open.openedAt) < dayStart}
+                              on={on}
                          />
                     ) : (
                          <section
@@ -95,7 +99,7 @@ export async function CashDrawerPage() {
                                         </h2>
                                         <p className="text-sm text-ink-2">{copy.closedBody}</p>
                                    </div>
-                                   <OpenDrawerButton carry={carry} />
+                                   <OpenDrawerButton carry={carry} currencies={on} />
                               </div>
                               {/* A handover (decided 2026-12-04): go on with someone's open drawer */}
                               {others.length > 0 && (
@@ -118,6 +122,7 @@ export async function CashDrawerPage() {
                                                                  khr: d.totals.khr.expected,
                                                             }}
                                                             handoverFrom={d.openedBy}
+                                                            currencies={on}
                                                        />
                                                   </li>
                                              ))}
@@ -132,6 +137,7 @@ export async function CashDrawerPage() {
                               locale={locale}
                               copy={copy}
                               dayStart={dayStart}
+                              on={on}
                          />
                     )}
                     {today && <TodayDrawersCard today={today} locale={locale} copy={copy} />}
@@ -152,12 +158,14 @@ function OtherDrawers({
      locale,
      copy,
      dayStart,
+     on,
 }: {
      drawers: OpenDrawer[]
      locale: Locale
      copy: DrawerCopy
      /** Opened before (still open from an earlier day): shown in red */
      dayStart: number
+     on: DrawerCurrencies
 }) {
      return (
           <section
@@ -201,6 +209,7 @@ function OtherDrawers({
                                    drawerId={d.id}
                                    expected={{ usd: d.totals.expected, khr: d.totals.khr.expected }}
                                    float={{ usd: d.totals.float, khr: d.totals.khr.float }}
+                                   currencies={on}
                               />
                          </li>
                     ))}
@@ -215,14 +224,20 @@ function OpenDrawerCard({
      locale,
      copy,
      stale,
+     on,
 }: {
      drawer: OpenDrawer
      locale: Locale
      copy: DrawerCopy
      /** Still open from an earlier day: count and close it */
      stale: boolean
+     /** The branch's drawer currencies */
+     on: DrawerCurrencies
 }) {
      const { totals } = drawer
+     // One switched off still shows while this drawer holds some of it
+     const shown = shownCurrencies(on, { usd: totals.expected, khr: totals.khr.expected })
+     const sales = plural(locale, drawer.sales, copy.salesCount)
      return (
           <section
                aria-labelledby="drawer-open"
@@ -254,21 +269,26 @@ function OpenDrawerCard({
                                    ` · ${interpolate(copy.addedAtHandover, { amount: addedText(drawer) })}`}
                          </p>
                     </div>
-                    <MovementButton />
+                    <MovementButton currencies={shown} />
                     <CloseDrawerButton
                          drawerId={drawer.id}
                          expected={{ usd: totals.expected, khr: totals.khr.expected }}
                          float={{ usd: totals.float, khr: totals.khr.float }}
+                         currencies={on}
                     />
                </div>
 
-               <DrawerLedger
-                    currency="USD"
-                    totals={totals}
-                    sub={plural(locale, drawer.sales, copy.salesCount)}
-                    copy={copy}
-               />
-               <DrawerLedger currency="KHR" totals={totals.khr} copy={copy} />
+               {shown.usd && (
+                    <DrawerLedger currency="USD" totals={totals} sub={sales} copy={copy} />
+               )}
+               {shown.khr && (
+                    <DrawerLedger
+                         currency="KHR"
+                         totals={totals.khr}
+                         sub={shown.usd ? undefined : sales}
+                         copy={copy}
+                    />
+               )}
 
                <div>
                     <h3 className="mb-2 text-sm font-semibold text-ink">{copy.payments}</h3>

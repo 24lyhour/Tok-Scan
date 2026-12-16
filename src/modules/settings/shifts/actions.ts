@@ -11,7 +11,7 @@ import { type ShiftsField, shiftsSchema } from '../validation/shifts.schema'
 
 /**
  * Save Shifts & accounting: the restaurant's shifts and account codes (organization), this branch's
- * shift mode and own shifts (outlet). Owner / admin only, with the access rules on; the collections
+ * shift mode, own shifts and cash drawer currencies (outlet). Owner / admin only, with the access rules on; the collections
  * check the shifts again (shiftProblem). New orders are filed with these shifts from now on.
  */
 export async function saveShifts(
@@ -44,6 +44,7 @@ export async function saveShifts(
                id: outlet.id,
                data: {
                     shiftMode: branch.shiftMode,
+                    cashDrawer: branch.cashDrawer,
                     ...(branch.shifts ? { shifts: branch.shifts } : {}),
                },
                user,

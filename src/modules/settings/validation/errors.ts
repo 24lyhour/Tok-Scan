@@ -15,6 +15,8 @@ export const SETTINGS_ERROR_CODES = [
      'shiftOverlap',
      'shiftTooLong',
      'accountCode',
+     /** Cash drawer: both currencies off */
+     'drawerCurrency',
      // Notifications (Telegram)
      'telegramChatId',
      'telegramTopicId',

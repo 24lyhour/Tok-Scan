@@ -3,7 +3,12 @@
  * an item can't attach the wrong icon or link.
  */
 import type {
+     alertIds,
+     beforeAfterIds,
+     benefitIds,
      businessIds,
+     deviceIds,
+     devicePointIds,
      featureIds,
      footerColumns,
      navItems,
@@ -13,6 +18,11 @@ import type {
 
 type StepId = (typeof stepIds)[number]
 type BusinessId = (typeof businessIds)[number]
+type DeviceId = (typeof deviceIds)[number]
+type DevicePointId = (typeof devicePointIds)[number]
+type AlertId = (typeof alertIds)[number]
+type BenefitId = (typeof benefitIds)[number]
+type BeforeAfterId = (typeof beforeAfterIds)[number]
 type FeatureId = (typeof featureIds)[number]
 type NavId = (typeof navItems)[number]['id']
 type FooterColumnId = (typeof footerColumns)[number]['id']
@@ -63,6 +73,14 @@ export type LandingContent = {
                markReady: string
           }
      }
+     /** Why owners choose tok-scan: business results, each backed by a real feature (added 2026-12-16) */
+     benefits: {
+          eyebrow: string
+          title: string
+          body: string
+          /** `proof`: the features behind the result, as a short chip */
+          items: Record<BenefitId, TitleBody & { proof: string }>
+     }
      /** Who tok-scan is for: restaurants, cafés, bakeries, bars (added 2026-12-09) */
      businesses: {
           eyebrow: string
@@ -70,6 +88,16 @@ export type LandingContent = {
           body: string
           /** `tags`: the setup that fits, 2–3 short chips */
           items: Record<BusinessId, TitleBody & { tags: string[] }>
+     }
+     /** Before / after: the day without tok-scan next to the day with it (added 2026-12-16) */
+     beforeAfter: {
+          eyebrow: string
+          title: string
+          body: string
+          /** Column labels */
+          without: string
+          with: string
+          rows: Record<BeforeAfterId, { before: string; after: string }>
      }
      how: { eyebrow: string; title: string; body: string; steps: Record<StepId, TitleBody> }
      features: {
@@ -111,6 +139,38 @@ export type LandingContent = {
           note: string
           plans: Record<PlanId, PlanCopy>
      }
+     /** Telegram alerts: receipts, refunds, the daily sales report, staff shifts (added 2026-12-16) */
+     alerts: {
+          eyebrow: string
+          title: string
+          body: string
+          items: Record<AlertId, TitleBody>
+          setup: string
+          /** The sample Telegram chat (sample data; first line of each message is bold) */
+          chat: {
+               group: string
+               bot: string
+               receipt: string[]
+               summary: string[]
+               file: string
+               clockIn: string[]
+          }
+     }
+     /** Install tok-scan on any device: browser install steps, store links (added 2026-12-16) */
+     devices: {
+          eyebrow: string
+          title: string
+          body: string
+          /** The one-tap install button (only when the browser offers it) */
+          install: string
+          /** Chip on the card of the visitor's own device */
+          yourDevice: string
+          items: Record<DeviceId, { title: string; steps: string[] }>
+          googlePlay: string
+          microsoftStore: string
+          /** Under the cards: no internet (the offline page), fast loading, updates (public/sw.js) */
+          points: Record<DevicePointId, TitleBody>
+     }
      /** The SEO section: what a QR menu is, for restaurants in Cambodia's cities */
      qrMenu: {
           eyebrow: string
@@ -151,6 +211,7 @@ export const landing: LandingContent = {
                features: 'Features',
                how: 'How it works',
                pricing: 'Pricing',
+               devices: 'Get the app',
                chains: 'For chains',
                faq: 'FAQ',
           },
@@ -200,6 +261,33 @@ export const landing: LandingContent = {
                markReady: 'Mark ready',
           },
      },
+     benefits: {
+          eyebrow: 'Why owners choose tok-scan',
+          title: 'Less cash lost. Faster service. Clear numbers every night.',
+          body: 'tok-scan is built around what keeps a restaurant or café profitable, not only around taking orders.',
+          items: {
+               cash: {
+                    title: 'Stop cash going missing',
+                    body: 'Every cashier opens and counts their own drawer in dollars and riel. Short or over shows at once, and every refund names who did it and who approved it.',
+                    proof: 'Cash drawer per cashier',
+               },
+               speed: {
+                    title: 'Serve more tables with the same staff',
+                    body: 'Guests order and pay from the QR code on their table, and the kitchen sees each order in seconds. Waiters spend less time taking orders and carrying bills.',
+                    proof: 'QR ordering · Kitchen display',
+               },
+               numbers: {
+                    title: 'Know your numbers every night',
+                    body: 'Net sales, best sellers, each cashier’s payments and cash short or over: in Reports, in Excel, and on Telegram after closing.',
+                    proof: 'Reports · Excel · Telegram',
+               },
+               money: {
+                    title: 'Your money, straight to you',
+                    body: 'Guests pay by ABA KHQR, card or cash, straight to you. tok-scan never holds your money: you only pay the monthly plan.',
+                    proof: 'ABA PAY · KHQR',
+               },
+          },
+     },
      businesses: {
           eyebrow: 'Made for',
           title: 'Restaurants, cafés and everything in between',
@@ -224,6 +312,35 @@ export const landing: LandingContent = {
                     title: 'Bars & night spots',
                     body: 'Keep each table’s bill open, add rounds from the POS or the guest’s phone, and settle at the end by cash, KHQR or card.',
                     tags: ['Open bills', 'Order more', 'USD & riel'],
+               },
+          },
+     },
+     beforeAfter: {
+          eyebrow: 'Before and after',
+          title: 'From paper and guesswork to clear, live numbers',
+          body: 'What changes on your first day with tok-scan.',
+          without: 'Without tok-scan',
+          with: 'With tok-scan',
+          rows: {
+               orders: {
+                    before: 'Paper orders get lost or misread, and dishes come out wrong.',
+                    after: 'Orders reach the kitchen screen in seconds, with every note.',
+               },
+               bills: {
+                    before: 'Staff add up bills by hand, and every mistake costs you money.',
+                    after: 'The bill adds itself up: split it, discount it, print an 80 mm receipt.',
+               },
+               cash: {
+                    before: 'Cash is counted at night, and nobody knows who is short.',
+                    after: 'Each cashier counts their own drawer in dollars and riel: short or over shows at once.',
+               },
+               payments: {
+                    before: 'Guests wait for the bill, and you check KHQR screenshots.',
+                    after: 'Guests pay from their phone with ABA or KHQR, and the bill is marked paid by itself.',
+               },
+               reports: {
+                    before: 'You call the shop to ask how today went.',
+                    after: 'The day’s sales arrive on Telegram after closing, with the Excel file.',
                },
           },
      },
@@ -254,7 +371,7 @@ export const landing: LandingContent = {
                },
                report: {
                     title: 'See the whole day',
-                    body: 'Sales by day and shift, best sellers, what each staff member took, cash drawers and a journal, for one branch or all. Export to Excel.',
+                    body: 'Sales by day and shift, best sellers, what each staff member took, cash drawers and a journal, for one branch or all. Export to Excel, or get it on Telegram every night.',
                },
           },
      },
@@ -381,6 +498,106 @@ export const landing: LandingContent = {
                },
           },
      },
+     alerts: {
+          eyebrow: 'Telegram alerts',
+          title: 'Know your sales from anywhere, without calling the shop',
+          body: 'Every payment, refund and the day’s total arrive in your Telegram group as they happen. Spot missing cash, wrong refunds and slow days early, even when you’re not there.',
+          items: {
+               receipt: {
+                    title: 'See every dollar come in',
+                    body: 'A receipt for each payment from the POS or the digital menu: what was sold, how it was paid and which cashier took it.',
+               },
+               refund: {
+                    title: 'Stop refund abuse',
+                    body: 'Every refund tells you how much, why, who did it and who approved it. None goes unnoticed.',
+               },
+               summary: {
+                    title: 'Close the day without counting',
+                    body: 'After closing: net sales against last week, cash short or over and best sellers, with the Excel file for your accountant.',
+               },
+               shifts: {
+                    title: 'Know who works, and when',
+                    body: 'Who clocked in on time or late, and each shift’s sales and cash drawer when it ends.',
+               },
+          },
+          setup: 'Connect your Telegram group in Settings → Notifications in 2 minutes.',
+          chat: {
+               group: 'My restaurant · Alerts',
+               bot: 'tok-scan bot',
+               receipt: [
+                    '🧾 $15.00 paid · KHQR + Cash',
+                    '📱 Digital menu · Table T03',
+                    '2× Fish Amok — $13.00',
+                    '1× Iced Coffee — $2.00',
+                    'Total $15.00',
+                    '👤 By Dara',
+               ],
+               summary: [
+                    '📊 Daily summary',
+                    '💰 Net sales $1,199.80 ▲ 8% vs last Tue',
+                    'Orders 46 · average $26.08',
+                    '⚠️ Cash short −$3.50',
+               ],
+               file: 'Sales summary.xlsx',
+               clockIn: ['🟢 Clocked in — Dara (Cashier)', 'On time · 06:58'],
+          },
+     },
+     devices: {
+          eyebrow: 'Any device',
+          title: 'Start today on the phones and laptops you already own',
+          body: 'No new hardware and no app store: install tok-scan from the browser. Staff phones, the kitchen tablet and the cashier laptop all show the same live orders.',
+          install: 'Install tok-scan',
+          yourDevice: 'This device',
+          items: {
+               android: {
+                    title: 'Android phone or tablet',
+                    steps: [
+                         'Open tok-scan in Chrome',
+                         'Tap ⋮ at the top right',
+                         'Tap “Install app”',
+                    ],
+               },
+               ios: {
+                    title: 'iPhone & iPad',
+                    steps: [
+                         'Open tok-scan in Safari',
+                         'Tap Share (the square with an arrow)',
+                         'Tap “Add to Home Screen”',
+                    ],
+               },
+               windows: {
+                    title: 'Windows',
+                    steps: [
+                         'Open tok-scan in Edge or Chrome',
+                         'Click the install icon at the right of the address bar',
+                         'Click “Install”',
+                    ],
+               },
+               mac: {
+                    title: 'Mac',
+                    steps: [
+                         'Chrome or Edge: click the install icon in the address bar',
+                         'Safari: File → Add to Dock',
+                    ],
+               },
+          },
+          googlePlay: 'Get it on Google Play',
+          microsoftStore: 'Get it from Microsoft Store',
+          points: {
+               offline: {
+                    title: 'Internet drops? No confusion',
+                    body: 'Staff see a clear “You’re offline” notice instead of an error, and tok-scan comes back by itself when the internet returns.',
+               },
+               fast: {
+                    title: 'Fast at the busiest hour',
+                    body: 'The app’s files stay saved on each device, so screens open quickly even on slow shop Wi-Fi.',
+               },
+               updates: {
+                    title: 'Nothing to maintain',
+                    body: 'New features arrive by themselves on every device. No updates to install, no IT person needed.',
+               },
+          },
+     },
      qrMenu: {
           eyebrow: 'QR menu for restaurants & cafés in Cambodia',
           title: 'A digital menu your guests open by scanning a QR code',
@@ -433,6 +650,18 @@ export const landing: LandingContent = {
                     a: 'No. The kitchen display runs on any tablet and the cashier screen on any laptop. Invoices and 80 mm receipts print from the browser to the printer you already have.',
                },
                {
+                    q: 'Is there a tok-scan app for Android, iPhone, Windows or Mac?',
+                    a: 'Yes. Install tok-scan from the browser on Android, iPhone, iPad, Windows or Mac: it opens like an app in its own window, and updates arrive by themselves.',
+               },
+               {
+                    q: 'Does tok-scan work without internet?',
+                    a: 'tok-scan needs the internet to take orders and payments, so every phone, tablet and the kitchen see the same live orders and money. If the internet drops, it shows a clear “You’re offline” notice instead of an error, keeps the open screen, and opens again by itself when the internet is back.',
+               },
+               {
+                    q: 'Can I get my sales and receipts on Telegram?',
+                    a: 'Yes. Connect your Telegram group in Settings → Notifications. tok-scan sends a receipt for every payment, refunds, staff clock in and out, and a daily sales report with the Excel file after closing.',
+               },
+               {
                     q: 'What happens when the 14-day trial ends?',
                     a: 'Choose a plan to keep going — nothing is deleted.',
                },
@@ -472,6 +701,8 @@ export const landing: LandingContent = {
                digitalMenu: 'Digital menu',
                restaurantPos: 'Restaurant POS',
                cashDrawer: 'Cash drawer',
+               install: 'Install the app',
+               alerts: 'Telegram alerts',
           },
           rights: '© {year} tok-scan · {owner}. All rights reserved.',
           tagline: 'Scan · Order · Pay',

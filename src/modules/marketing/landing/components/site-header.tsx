@@ -82,18 +82,18 @@ export function SiteHeader({ home }: { home?: string } = {}) {
                          href={homePath}
                          onClick={goHome}
                          aria-label={common.home}
-                         className="rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-brand-300 focus-visible:ring-offset-4 focus-visible:ring-offset-paper"
+                         className="shrink-0 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-brand-300 focus-visible:ring-offset-4 focus-visible:ring-offset-paper"
                     >
                          <Logo />
                     </Link>
 
-                    <nav aria-label={m.mainNav} className="hidden lg:block">
-                         <ul className="flex items-center gap-1">
+                    <nav aria-label={m.mainNav} className="hidden xl:block">
+                         <ul className="flex items-center gap-0.5">
                               {nav.map((item) => (
                                    <li key={item.href}>
                                         <a
                                              href={item.href}
-                                             className="rounded-lg px-3 py-2 text-sm font-medium text-ink-2 transition-colors hover:bg-brand-50 hover:text-brand-700"
+                                             className="rounded-lg px-2.5 py-2 text-sm font-medium whitespace-nowrap text-ink-2 transition-colors hover:bg-brand-50 hover:text-brand-700"
                                         >
                                              {item.label}
                                         </a>
@@ -102,11 +102,11 @@ export function SiteHeader({ home }: { home?: string } = {}) {
                          </ul>
                     </nav>
 
-                    <div className="hidden items-center gap-3 lg:flex">
+                    <div className="hidden items-center gap-3 xl:flex">
                          <LanguageToggle />
                          <Link
                               href={links.login}
-                              className="px-2 text-sm font-semibold text-ink hover:text-brand-700"
+                              className="px-2 text-sm font-semibold whitespace-nowrap text-ink hover:text-brand-700"
                          >
                               {m.login}
                          </Link>
@@ -115,7 +115,7 @@ export function SiteHeader({ home }: { home?: string } = {}) {
                          </CtaLink>
                     </div>
 
-                    <div className="flex items-center gap-2 lg:hidden">
+                    <div className="flex items-center gap-2 xl:hidden">
                          <CtaLink href={links.signup} variant="saffron" size="sm">
                               {m.freeTrial}
                          </CtaLink>
@@ -140,7 +140,7 @@ export function SiteHeader({ home }: { home?: string } = {}) {
                     aria-modal="true"
                     aria-label={m.menu}
                     hidden={!open}
-                    className="fixed inset-0 z-50 flex flex-col bg-white lg:hidden"
+                    className="fixed inset-0 z-50 flex flex-col bg-white xl:hidden"
                >
                     <div className="flex h-16 items-center justify-between border-b border-line px-4">
                          <Logo size="sm" />

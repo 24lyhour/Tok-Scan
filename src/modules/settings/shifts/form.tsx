@@ -4,7 +4,12 @@ import { Moon, Plus } from 'lucide-react'
 import { useState } from 'react'
 
 import { useTranslations } from '@/i18n/client'
-import { ACCOUNT_IDS, type AccountId, type ShiftMode } from '@/modules/tenancy/rules'
+import {
+     ACCOUNT_IDS,
+     type AccountId,
+     type DrawerCurrencies,
+     type ShiftMode,
+} from '@/modules/tenancy/rules'
 import {
      ChoiceChips,
      Field,
@@ -46,6 +51,7 @@ export type ShiftsValues = {
      own: SlotValues[]
      mode: ShiftMode
      accounts: Record<AccountId, string>
+     drawer: DrawerCurrencies
 }
 
 /** Re-mounts the form with the saved data after a save (keyed by `version`); a toast confirms it. */
@@ -129,6 +135,18 @@ function ShiftsForm({
                          </div>
                     </SettingsSection>
 
+                    <SettingsSection
+                         title={interpolate(copy.drawer, { name: outletName })}
+                         note={copy.drawerHint}
+                    >
+                         <DrawerCurrencyToggles
+                              initial={values.drawer}
+                              errorId={form.id('drawerUsd')}
+                              error={error('drawerUsd')}
+                              onChange={() => form.clearError('drawerUsd')}
+                         />
+                    </SettingsSection>
+
                     <SettingsSection title={copy.accounts} note={copy.accountsHint}>
                          <div className="grid gap-4 sm:grid-cols-2">
                               {ACCOUNT_IDS.map((id) => (
@@ -167,6 +185,51 @@ function ShiftsForm({
                     <p className="text-sm text-ink-3">{m.readOnly}</p>
                )}
           </form>
+     )
+}
+
+/** Dollars · Riel, each on or off (at least one: the save says so) */
+function DrawerCurrencyToggles({
+     initial,
+     errorId,
+     error,
+     onChange,
+}: {
+     initial: DrawerCurrencies
+     errorId: string
+     error?: string
+     onChange: () => void
+}) {
+     const copy = useTranslations('settings').m.shifts
+     const [on, setOn] = useState(initial)
+     return (
+          <div className="space-y-2" data-testid="drawer-currencies">
+               {error && (
+                    <p role="alert" id={errorId} className="text-sm font-medium text-error">
+                         {error}
+                    </p>
+               )}
+               {(['usd', 'khr'] as const).map((currency) => {
+                    const label = currency === 'usd' ? copy.drawerUsd : copy.drawerKhr
+                    return (
+                         <label
+                              key={currency}
+                              className="flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-3 text-sm font-semibold text-ink"
+                         >
+                              {label}
+                              <Toggle
+                                   name={currency === 'usd' ? 'drawerUsd' : 'drawerKhr'}
+                                   checked={on[currency]}
+                                   onChange={(checked) => {
+                                        setOn((o) => ({ ...o, [currency]: checked }))
+                                        onChange()
+                                   }}
+                                   label={label}
+                              />
+                         </label>
+                    )
+               })}
+          </div>
      )
 }
 

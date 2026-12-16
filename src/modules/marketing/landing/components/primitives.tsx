@@ -76,6 +76,20 @@ const ctaSizes = {
 
 export type CtaVariant = keyof typeof ctaVariants
 
+/** The CTA look, for a <button> that must look like CtaLink */
+export function ctaClass(
+     variant: CtaVariant = 'primary',
+     size: keyof typeof ctaSizes = 'md',
+     className?: string,
+) {
+     return cn(
+          'inline-flex shrink-0 items-center justify-center gap-2 font-semibold whitespace-nowrap transition-colors duration-120 outline-none focus-visible:ring-3 [&_svg]:size-4 [&_svg]:shrink-0',
+          ctaVariants[variant],
+          ctaSizes[size],
+          className,
+     )
+}
+
 /** Link styled as a button. External links open in a new tab; in-page anchors use a plain <a>. */
 export function CtaLink({
      href,
@@ -91,12 +105,7 @@ export function CtaLink({
      className?: string
      children: ReactNode
 } & Omit<ComponentProps<'a'>, 'href' | 'className' | 'children'>) {
-     const classes = cn(
-          'inline-flex shrink-0 items-center justify-center gap-2 font-semibold whitespace-nowrap transition-colors duration-120 outline-none focus-visible:ring-3 [&_svg]:size-4 [&_svg]:shrink-0',
-          ctaVariants[variant],
-          ctaSizes[size],
-          className,
-     )
+     const classes = ctaClass(variant, size, className)
 
      if (href.startsWith('http')) {
           return (
