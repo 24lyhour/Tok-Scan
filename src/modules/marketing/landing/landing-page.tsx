@@ -12,6 +12,7 @@ import { Benefits } from './components/benefits'
 import { Devices } from './components/devices'
 import { Hero } from './components/hero'
 import { Pricing } from './components/pricing'
+import { Trust } from './components/trust'
 import {
      Chains,
      Faq,
@@ -71,6 +72,7 @@ export async function LandingPage() {
                     <Alerts m={m.alerts} />
                     <Chains m={m.chains} />
                     <Pricing />
+                    <Trust m={m.trust} />
                     <Devices m={m.devices} stores={storeLinks()} />
                     <QrMenuSection m={m.qrMenu} guideHref={guidePath('digitalMenu', locale)} />
                     <Faq m={m.faq} />

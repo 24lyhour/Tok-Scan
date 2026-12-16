@@ -14,6 +14,7 @@ import type {
      navItems,
      PlanId,
      stepIds,
+     trustIds,
 } from '@/modules/marketing'
 
 type StepId = (typeof stepIds)[number]
@@ -23,6 +24,7 @@ type DevicePointId = (typeof devicePointIds)[number]
 type AlertId = (typeof alertIds)[number]
 type BenefitId = (typeof benefitIds)[number]
 type BeforeAfterId = (typeof beforeAfterIds)[number]
+type TrustId = (typeof trustIds)[number]
 type FeatureId = (typeof featureIds)[number]
 type NavId = (typeof navItems)[number]['id']
 type FooterColumnId = (typeof footerColumns)[number]['id']
@@ -121,6 +123,15 @@ export type LandingContent = {
           /** What every branch has of its own (no sample branches: decided 2026-12-05) */
           branch: { title: string; items: string[] }
           note: string
+     }
+     /** Start with no risk: the trial, your data, no contract, help on Telegram (added 2026-12-16) */
+     trust: {
+          eyebrow: string
+          title: string
+          body: string
+          items: Record<TrustId, TitleBody>
+          /** The Telegram card: talk to the tok-scan team */
+          help: { title: string; body: string; cta: string }
      }
      pricing: {
           eyebrow: string
@@ -443,6 +454,34 @@ export const landing: LandingContent = {
                ],
           },
           note: 'A single restaurant or café is simply an organization with one outlet — no migration when you open a second branch.',
+     },
+     trust: {
+          eyebrow: 'Start with no risk',
+          title: 'Try it on your busiest night before you pay',
+          body: 'What owners ask before they switch, answered up front.',
+          items: {
+               trial: {
+                    title: 'Free for 14 days, no card',
+                    body: 'Set up your menu, tables and staff, and take real orders and payments. You pay nothing until you choose a plan.',
+               },
+               setup: {
+                    title: 'Ready in 15 minutes',
+                    body: 'Add your dishes, print the QR codes for your tables and give each staff member a PIN. No technician, no installation.',
+               },
+               data: {
+                    title: 'Your data stays yours',
+                    body: 'Nothing is deleted when the trial ends. Export your sales, payments and reports to Excel whenever you want.',
+               },
+               contract: {
+                    title: 'No long contract',
+                    body: 'Pay for the plan you use and cancel anytime. Add a branch only when you open one.',
+               },
+          },
+          help: {
+               title: 'Questions? Talk to the tok-scan team',
+               body: 'Message us on Telegram for a demo or help with your setup.',
+               cta: 'Message us on Telegram',
+          },
      },
      pricing: {
           eyebrow: 'Pricing',

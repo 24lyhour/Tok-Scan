@@ -479,3 +479,36 @@ test('before / after: 5 everyday problems next to tok-scan, after "Made for"', a
      ).toBeAttached()
      await page.goto('/')
 })
+
+test('start with no risk: trial, setup, data, contract and Telegram help, after Pricing', async ({
+     page,
+}) => {
+     await page.goto('/')
+     const section = page.locator('#start')
+     await expect(
+          section.getByRole('heading', { name: 'Try it on your busiest night before you pay' }),
+     ).toBeAttached()
+     await expect(section.locator('[data-trust]')).toHaveCount(4)
+     await expect(
+          section.getByRole('heading', { name: 'Free for 14 days, no card' }),
+     ).toBeAttached()
+     await expect(section.getByRole('heading', { name: 'Your data stays yours' })).toBeAttached()
+     // Help: the tok-scan team's Telegram, in a new tab
+     const help = section.getByRole('link', { name: 'Message us on Telegram' })
+     await expect(help).toHaveAttribute('href', /^https:\/\/t\.me\//)
+     await expect(help).toHaveAttribute('target', '_blank')
+     const order = await page
+          .locator('main > section')
+          .evaluateAll((sections) => sections.map((s) => s.id))
+     expect(order.indexOf('start')).toBe(order.indexOf('pricing') + 1)
+
+     await page.goto('/km')
+     await expect(
+          page.getByRole('heading', { name: 'សាកល្បងនៅយប់ដែលរវល់បំផុត មុននឹងបង់ប្រាក់' }),
+     ).toBeAttached()
+     await page.goto('/zh')
+     await expect(
+          page.getByRole('heading', { name: '先在最忙的晚上试用，再决定付费' }),
+     ).toBeAttached()
+     await page.goto('/')
+})

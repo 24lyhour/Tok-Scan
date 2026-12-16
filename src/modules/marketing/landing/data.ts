@@ -49,6 +49,8 @@ export const footerHref = (href: string, home: string | undefined, locale: Local
 
 /** Why owners choose tok-scan: business results, right after the hero (added 2026-12-16) */
 export const benefitIds = ['cash', 'speed', 'numbers', 'money'] as const
+/** Start with no risk (after Pricing): the owner's last worries before paying */
+export const trustIds = ['trial', 'setup', 'data', 'contract'] as const
 
 /** Made for: the kinds of shop tok-scan fits — not only restaurants (added 2026-12-09) */
 export const businessIds = ['restaurant', 'cafe', 'bakery', 'bar'] as const

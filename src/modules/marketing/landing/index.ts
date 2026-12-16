@@ -17,5 +17,6 @@ export {
      navItems,
      sectionHref,
      stepIds,
+     trustIds,
      type PlanId,
 } from './data'
