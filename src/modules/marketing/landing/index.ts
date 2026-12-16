@@ -16,6 +16,7 @@ export {
      links as landingLinks,
      navItems,
      sectionHref,
+     showcaseIds,
      stepIds,
      trustIds,
      type PlanId,

@@ -278,7 +278,9 @@ test('guide pictures: real screens of tok-scan in 3 languages', async ({ browser
                `/r/${demoRestaurant.slug}/t/${DEMO_TABLE.label}/bill?k=${DEMO_TABLE.qrKey}&lang=${l}`,
           )
           if (i === 0) {
-               await phone.getByRole('button', { name: /^ABA KHQR/ }).click()
+               // ABA KHQR (picked first), then Pay: the QR code opens
+               await phone.getByRole('radio', { name: /^ABA KHQR/ }).check()
+               await phone.getByRole('button', { name: /^Pay / }).click()
                await phone.getByText(T[l].billing.guest.waiting ?? '').waitFor()
           }
           // Down to the QR code and its "waiting" line

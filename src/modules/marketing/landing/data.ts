@@ -49,6 +49,18 @@ export const footerHref = (href: string, home: string | undefined, locale: Local
 
 /** Why owners choose tok-scan: business results, right after the hero (added 2026-12-16) */
 export const benefitIds = ['cash', 'speed', 'numbers', 'money'] as const
+/**
+ * See tok-scan in action: real screens (the guides' screenshots, `yarn screens:guides`), guest's
+ * phone first, then the team's screens, then the owner's numbers
+ */
+export const showcaseIds = [
+     'digitalMenu',
+     'restaurantPos',
+     'kitchenDisplay',
+     'cashDrawer',
+     'khqrPayments',
+     'salesReports',
+] as const satisfies readonly GuideId[]
 /** Start with no risk (after Pricing): the owner's last worries before paying */
 export const trustIds = ['trial', 'setup', 'data', 'contract'] as const
 

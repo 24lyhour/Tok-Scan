@@ -34,6 +34,7 @@ export function SectionHeading({
      title,
      body,
      align = 'center',
+     tone = 'light',
      className,
 }: {
      /** id for the <h2>, referenced by the section's aria-labelledby */
@@ -42,18 +43,33 @@ export function SectionHeading({
      title: string
      body?: string
      align?: 'center' | 'left'
+     /** `dark`: on a dark band (light text) */
+     tone?: 'light' | 'dark'
      className?: string
 }) {
+     const dark = tone === 'dark'
      return (
           <Reveal className={cn(align === 'center' && 'mx-auto max-w-2xl text-center', className)}>
-               <Eyebrow>{eyebrow}</Eyebrow>
+               <Eyebrow className={cn(dark && 'text-saffron-300')}>{eyebrow}</Eyebrow>
                <h2
                     id={id}
-                    className="mt-3 text-3xl font-bold tracking-tight text-balance text-ink sm:text-4xl"
+                    className={cn(
+                         'mt-3 text-3xl font-bold tracking-tight text-balance sm:text-4xl',
+                         dark ? 'text-white' : 'text-ink',
+                    )}
                >
                     {title}
                </h2>
-               {body && <p className="mt-4 text-base text-pretty text-ink-2 sm:text-lg">{body}</p>}
+               {body && (
+                    <p
+                         className={cn(
+                              'mt-4 text-base text-pretty sm:text-lg',
+                              dark ? 'text-white/75' : 'text-ink-2',
+                         )}
+                    >
+                         {body}
+                    </p>
+               )}
           </Reveal>
      )
 }

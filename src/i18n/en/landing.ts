@@ -13,6 +13,7 @@ import type {
      footerColumns,
      navItems,
      PlanId,
+     showcaseIds,
      stepIds,
      trustIds,
 } from '@/modules/marketing'
@@ -25,6 +26,7 @@ type AlertId = (typeof alertIds)[number]
 type BenefitId = (typeof benefitIds)[number]
 type BeforeAfterId = (typeof beforeAfterIds)[number]
 type TrustId = (typeof trustIds)[number]
+type ShowcaseId = (typeof showcaseIds)[number]
 type FeatureId = (typeof featureIds)[number]
 type NavId = (typeof navItems)[number]['id']
 type FooterColumnId = (typeof footerColumns)[number]['id']
@@ -100,6 +102,20 @@ export type LandingContent = {
           without: string
           with: string
           rows: Record<BeforeAfterId, { before: string; after: string }>
+     }
+     /** See tok-scan in action: real screens of the app, one tab each (added 2026-12-16) */
+     showcase: {
+          eyebrow: string
+          title: string
+          body: string
+          /** The tab list's name (screen readers) */
+          tabs: string
+          /** Link to the screen's guide page */
+          guide: string
+          /** Under the picture: the restaurant shown is a demo */
+          demo: string
+          /** `label`: the tab; `title` + `body`: beside the picture */
+          items: Record<ShowcaseId, { label: string; title: string; body: string }>
      }
      how: { eyebrow: string; title: string; body: string; steps: Record<StepId, TitleBody> }
      features: {
@@ -352,6 +368,46 @@ export const landing: LandingContent = {
                reports: {
                     before: 'You call the shop to ask how today went.',
                     after: 'The day’s sales arrive on Telegram after closing, with the Excel file.',
+               },
+          },
+     },
+     showcase: {
+          eyebrow: 'The real app',
+          title: 'See what your team uses every day',
+          body: 'Real screens from a demo restaurant, not drawings. Pick a screen to look closer.',
+          tabs: 'tok-scan screens',
+          guide: 'Read the guide',
+          demo: 'Real screenshots · Mekong Kitchen is a demo restaurant',
+          items: {
+               digitalMenu: {
+                    label: 'QR menu',
+                    title: 'The menu your guests open at the table',
+                    body: 'Guests scan the QR code, see photos and prices in Khmer, English or Chinese, and order without waiting for a waiter.',
+               },
+               restaurantPos: {
+                    label: 'POS',
+                    title: 'Ring up a table or a takeaway in seconds',
+                    body: 'Tap dishes, send them to the kitchen and see the bill with service charge, VAT and the total in riel.',
+               },
+               kitchenDisplay: {
+                    label: 'Kitchen',
+                    title: 'The kitchen sees every order at once',
+                    body: 'New, preparing and ready, with the table, notes like “no chilli” and a red alert when an order is late.',
+               },
+               cashDrawer: {
+                    label: 'Cash drawer',
+                    title: 'Every dollar and riel accounted for',
+                    body: 'Each cashier opens their own drawer and sees what should be in it now: the float, cash sales, pay ins and pay outs.',
+               },
+               khqrPayments: {
+                    label: 'KHQR',
+                    title: 'Guests pay the bill from their phone',
+                    body: 'An ABA KHQR code on the guest’s phone: the money goes straight to your ABA account, and the bill shows paid at once.',
+               },
+               salesReports: {
+                    label: 'Reports',
+                    title: 'Your numbers, ready every night',
+                    body: 'Sales by day and shift, best sellers and each cashier’s payments for the last 7 days, with an Excel export.',
                },
           },
      },

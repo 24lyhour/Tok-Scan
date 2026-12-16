@@ -1,6 +1,7 @@
 import Image from 'next/image'
 
 import type { Locale } from '@/shared/i18n/locales'
+import { cn } from '@/shared/lib/utils'
 
 import type { GuideId } from './data'
 
@@ -21,29 +22,68 @@ const SHOTS: Record<GuideId, { device: 'laptop' | 'phone'; width: number; height
      splitPayments: { device: 'laptop', width: 1600, height: 1224 },
 }
 
-/** The picture beside a guide's title: what that part of tok-scan really looks like */
-export function GuideScreenshot({ id, locale, alt }: { id: GuideId; locale: Locale; alt: string }) {
+/** How big the frame is: beside a guide's title, or the landing's "See tok-scan in action" */
+const SIZES = {
+     guide: {
+          phone: 'max-w-[280px]',
+          laptop: 'max-w-[560px]',
+          sizes: { phone: '280px', laptop: '(min-width: 1024px) 560px, 100vw' },
+     },
+     showcase: {
+          phone: 'max-w-[300px]',
+          laptop: 'max-w-[760px]',
+          sizes: { phone: '300px', laptop: '(min-width: 1024px) 760px, 100vw' },
+     },
+} as const
+
+/**
+ * A real screenshot in its device: a phone, or a laptop window. `priority` for the page's largest
+ * picture above the fold (a guide); the landing loads it lazily.
+ */
+export function ScreenshotFrame({
+     id,
+     locale,
+     alt,
+     size = 'guide',
+     priority = false,
+}: {
+     id: GuideId
+     locale: Locale
+     alt: string
+     size?: keyof typeof SIZES
+     priority?: boolean
+}) {
      const shot = SHOTS[id]
+     const frame = SIZES[size]
      const image = (
           <Image
                src={`/guides/${id}.${locale}.webp`}
                alt={alt}
                width={shot.width}
                height={shot.height}
-               // Above the fold: load it at once (it is the page's largest picture)
-               priority
-               sizes={shot.device === 'phone' ? '280px' : '(min-width: 1024px) 560px, 100vw'}
+               priority={priority}
+               sizes={frame.sizes[shot.device]}
                className="block h-auto w-full"
           />
      )
      if (shot.device === 'phone')
           return (
-               <div className="mx-auto w-full max-w-[280px] rounded-[2.4rem] bg-ink p-2 shadow-device ring-1 ring-white/10">
+               <div
+                    className={cn(
+                         'mx-auto w-full rounded-[2.4rem] bg-ink p-2 shadow-device ring-1 ring-white/10',
+                         frame.phone,
+                    )}
+               >
                     <div className="overflow-hidden rounded-[1.9rem] bg-white">{image}</div>
                </div>
           )
      return (
-          <div className="mx-auto w-full max-w-[560px] overflow-hidden rounded-2xl bg-white shadow-device ring-1 ring-white/10">
+          <div
+               className={cn(
+                    'mx-auto w-full overflow-hidden rounded-2xl bg-white shadow-device ring-1 ring-white/10',
+                    frame.laptop,
+               )}
+          >
                <div
                     aria-hidden
                     className="flex items-center gap-1.5 border-b border-line bg-paper px-3 py-2"
@@ -55,4 +95,10 @@ export function GuideScreenshot({ id, locale, alt }: { id: GuideId; locale: Loca
                {image}
           </div>
      )
+}
+
+/** The picture beside a guide's title: what that part of tok-scan really looks like */
+export function GuideScreenshot({ id, locale, alt }: { id: GuideId; locale: Locale; alt: string }) {
+     // Above the fold: load it at once (it is the page's largest picture)
+     return <ScreenshotFrame id={id} locale={locale} alt={alt} priority />
 }

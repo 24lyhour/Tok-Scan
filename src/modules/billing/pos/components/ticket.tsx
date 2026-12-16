@@ -37,7 +37,9 @@ export function TicketHeader({
      tone?: 'brand' | 'free'
 }) {
      return (
-          <header className="flex items-start gap-3">
+          // Narrow ticket (a laptop with the menu beside it): the name keeps its room and the bill's
+          // buttons go under it, never over it
+          <header className="flex flex-wrap items-start gap-3">
                <span
                     className={cn(
                          'flex size-11 shrink-0 items-center justify-center rounded-xl text-sm font-bold',
@@ -50,7 +52,7 @@ export function TicketHeader({
                >
                     {tag}
                </span>
-               <span className="min-w-0 flex-1">
+               <span className="min-w-32 flex-1">
                     <h2 id="pos-ticket" className="text-lg leading-tight font-bold text-ink">
                          {name}
                     </h2>
@@ -63,7 +65,9 @@ export function TicketHeader({
                     )}
                </span>
                {discount && (
-                    <span className="flex shrink-0 flex-wrap justify-end gap-2">{discount}</span>
+                    <span className="ml-auto flex shrink-0 flex-wrap justify-end gap-2">
+                         {discount}
+                    </span>
                )}
           </header>
      )

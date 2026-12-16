@@ -138,6 +138,46 @@ export const landing: LandingContent = {
                },
           },
      },
+     showcase: {
+          eyebrow: '真实界面',
+          title: '看看您的团队每天用的是什么',
+          body: '来自演示餐厅的真实界面，不是效果图。点选一个界面看清楚。',
+          tabs: 'tok-scan 界面',
+          guide: '阅读指南',
+          demo: '真实截图 · Mekong Kitchen 为演示餐厅',
+          items: {
+               digitalMenu: {
+                    label: '二维码菜单',
+                    title: '客人在餐桌上打开的菜单',
+                    body: '客人扫描二维码，用高棉语、英语或中文查看图片和价格，无需等服务员即可点餐。',
+               },
+               restaurantPos: {
+                    label: 'POS',
+                    title: '几秒钟完成堂食或外带下单',
+                    body: '点选菜品，发送到厨房，账单自动算好服务费、增值税和瑞尔总额。',
+               },
+               kitchenDisplay: {
+                    label: '厨房',
+                    title: '厨房即时看到每一张订单',
+                    body: '新订单、制作中、待上菜，附桌号和“不要辣”等备注，订单超时会变红提醒。',
+               },
+               cashDrawer: {
+                    label: '钱箱',
+                    title: '每一美元和瑞尔都清清楚楚',
+                    body: '每位收银员开自己的钱箱，随时看到现在应有的金额：备用金、现金销售、存入和取出。',
+               },
+               khqrPayments: {
+                    label: 'KHQR',
+                    title: '客人用手机付账单',
+                    body: '客人手机上显示 ABA KHQR 码：钱直接进入您的 ABA 账户，账单立即显示已付。',
+               },
+               salesReports: {
+                    label: '报表',
+                    title: '每晚都有清楚的数字',
+                    body: '最近 7 天按日期和班次的销售、畅销菜品和每位收银员的收款，并可导出 Excel。',
+               },
+          },
+     },
      how: {
           eyebrow: '使用方式',
           title: '从第一张订单到当天报表',

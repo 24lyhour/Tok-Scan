@@ -12,6 +12,7 @@ import { Benefits } from './components/benefits'
 import { Devices } from './components/devices'
 import { Hero } from './components/hero'
 import { Pricing } from './components/pricing'
+import { Showcase } from './components/showcase'
 import { Trust } from './components/trust'
 import {
      Chains,
@@ -62,6 +63,7 @@ export async function LandingPage() {
                     <MadeFor m={m.businesses} />
                     <BeforeAfter m={m.beforeAfter} />
                     <HowItWorks m={m.how} locale={locale} />
+                    <Showcase m={m.showcase} locale={locale} />
                     <Features
                          m={m.features}
                          guideHref={(id) => {

@@ -512,3 +512,51 @@ test('start with no risk: trial, setup, data, contract and Telegram help, after 
      ).toBeAttached()
      await page.goto('/')
 })
+
+test('see tok-scan in action: real screens in tabs, in the visitor’s language', async ({
+     page,
+}) => {
+     await page.goto('/')
+     const section = page.locator('#screens')
+     await expect(
+          section.getByRole('heading', { name: 'See what your team uses every day' }),
+     ).toBeAttached()
+     const tabs = section.getByRole('tab')
+     await expect(tabs).toHaveCount(6)
+     // The guest's menu first: its real screenshot, in English
+     await expect(section.getByRole('tab', { name: 'QR menu' })).toHaveAttribute(
+          'aria-selected',
+          'true',
+     )
+     const menu = section.getByRole('tabpanel', { name: 'QR menu' })
+     await expect(menu.getByRole('img')).toHaveAttribute('src', /digitalMenu\.en\.webp/)
+
+     // A click opens the POS; the arrow keys move on to the kitchen
+     await section.getByRole('tab', { name: 'POS' }).click()
+     const pos = section.getByRole('tabpanel', { name: 'POS' })
+     await pos.scrollIntoViewIfNeeded()
+     await expect(pos.getByRole('img')).toBeVisible()
+     await expect(pos.getByRole('img')).toHaveAttribute('src', /restaurantPos\.en\.webp/)
+     await expect(menu).toBeHidden()
+     await page.keyboard.press('ArrowRight')
+     await expect(section.getByRole('tab', { name: 'Kitchen' })).toBeFocused()
+     await expect(section.getByRole('tabpanel', { name: 'Kitchen' })).toBeVisible()
+     await expect(
+          section
+               .getByRole('tabpanel', { name: 'Kitchen' })
+               .getByRole('link', { name: 'Read the guide' }),
+     ).toHaveAttribute('href', '/kitchen-display-cambodia')
+     // Shown after How it works
+     const order = await page
+          .locator('main > section')
+          .evaluateAll((sections) => sections.map((s) => s.id))
+     expect(order.indexOf('screens')).toBe(order.indexOf('how-it-works') + 1)
+
+     // Khmer visitors see the Khmer screens
+     await page.goto('/km')
+     await expect(page.locator('#screens [data-screen="digitalMenu"] img')).toHaveAttribute(
+          'src',
+          /digitalMenu\.km\.webp/,
+     )
+     await page.goto('/')
+})
