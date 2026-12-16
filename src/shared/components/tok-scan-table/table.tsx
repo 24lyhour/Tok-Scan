@@ -241,7 +241,7 @@ export function TokScanTable<Row>({
           )
      }
      return (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
                <table className="w-full text-sm" style={{ minWidth }}>
                     {caption && <caption className="sr-only">{caption}</caption>}
                     {head}

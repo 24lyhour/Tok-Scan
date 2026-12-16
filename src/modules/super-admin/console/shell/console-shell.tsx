@@ -32,7 +32,7 @@ export async function ConsoleShell({ children }: { children: ReactNode }) {
                               header={
                                    <p className="flex items-center gap-2 rounded-xl border border-saffron-500/40 bg-saffron-500/10 px-3 py-2 text-xs font-semibold text-saffron-300">
                                         <ShieldCheck aria-hidden className="size-3.5 shrink-0" />
-                                        <span className="truncate">{m.nav.badge}</span>
+                                        <span className="min-w-0">{m.nav.badge}</span>
                                    </p>
                               }
                               footer={
@@ -55,7 +55,7 @@ export async function ConsoleShell({ children }: { children: ReactNode }) {
                                                   <span className="block truncate text-sm font-semibold text-white">
                                                        {name}
                                                   </span>
-                                                  <span className="block truncate text-white/60">
+                                                  <span className="block text-white/60">
                                                        {m.user.role}
                                                   </span>
                                              </span>

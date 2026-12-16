@@ -55,7 +55,7 @@ export function TableSearch({
                          defaultValue={defaultValue}
                          maxLength={maxLength}
                          placeholder={placeholder}
-                         className="h-10 w-full rounded-xl border border-line bg-white pr-3 pl-9 text-sm outline-none placeholder:text-ink-3 focus:border-brand-500 focus:ring-3 focus:ring-brand-500/15"
+                         className="h-10 w-full rounded-xl border border-line bg-white pr-3 pl-9 text-sm text-ellipsis outline-none placeholder:text-ink-3 focus:border-brand-500 focus:ring-3 focus:ring-brand-500/15"
                     />
                </label>
                {children}
@@ -78,7 +78,7 @@ export function TableToolButton({
                type="button"
                disabled={disabled}
                title={title}
-               className="flex h-10 items-center gap-1.5 rounded-xl border border-line px-3 text-sm font-medium text-ink-2 hover:bg-paper disabled:cursor-not-allowed disabled:hover:bg-transparent"
+               className="flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-line px-3 text-sm font-medium text-ink-2 hover:bg-paper disabled:cursor-not-allowed disabled:hover:bg-transparent"
           >
                {children}
           </button>

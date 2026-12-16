@@ -55,7 +55,12 @@ export default async function FrontendLayout({ children }: { children: React.Rea
      return (
           <html lang={getLocaleConfig(locale).htmlLang} className={fontClasses}>
                <head>
-                    {/* Saves the browser's install offer before React starts (the "Install" button) */}
+                    {/* Saves the browser's install offer before React starts (the "Install" button).
+                        A plain <script>: the browser runs it while reading the page, before the
+                        offer can come. next/script's beforeInteractive runs too late in the App
+                        Router (tested). React's dev warning "Encountered a script tag" only shows
+                        after the page is rebuilt in the browser (e.g. after a build error); a
+                        reload clears it. */}
                     <script dangerouslySetInnerHTML={{ __html: INSTALL_PROMPT_SCRIPT }} />
                     {/* Scroll-reveal content must stay visible when JavaScript is off */}
                     <noscript

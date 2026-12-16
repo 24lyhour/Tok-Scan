@@ -5,7 +5,9 @@ import { LanguageToggle } from '../i18n/language-toggle'
 
 /**
  * Top bar of an app page (guide p.8 / p.27): small eyebrow line, page title, search, extra
- * badges, the language (EN / ខ្មែរ / 中文 — every page of the app and the console), notifications. Search and notifications are placeholders until those features exist.
+ * badges, the language (EN / ខ្មែរ / 中文, on every page of the app and the console),
+ * notifications. Search and notifications are placeholders until those features exist, so the
+ * search only shows on wide screens (xl), leaving room for the title and the language.
  */
 export function ShellTopbar({
      eyebrow,
@@ -30,7 +32,7 @@ export function ShellTopbar({
                     <p className="text-xs text-ink-3">{eyebrow}</p>
                     <h1 className="truncate text-lg font-bold tracking-tight text-ink">{title}</h1>
                </div>
-               <label className="relative hidden w-72 md:block">
+               <label className="relative hidden w-72 xl:block">
                     <span className="sr-only">{searchPlaceholder}</span>
                     <Search
                          aria-hidden
@@ -41,7 +43,7 @@ export function ShellTopbar({
                          disabled
                          title={soonLabel}
                          placeholder={searchPlaceholder}
-                         className="h-10 w-full cursor-not-allowed rounded-xl border border-line bg-paper pr-12 pl-9 text-sm placeholder:text-ink-3"
+                         className="h-10 w-full cursor-not-allowed rounded-xl border border-line bg-paper pr-12 pl-9 text-sm text-ellipsis placeholder:text-ink-3"
                     />
                     <kbd className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 rounded-md border border-line bg-white px-1.5 py-0.5 text-[0.625rem] font-semibold text-ink-3">
                          ⌘K
