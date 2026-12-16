@@ -210,6 +210,8 @@ export const staff: StaffContent = {
           openDrawerGo: 'ទៅកាន់ថតប្រាក់',
           closeDrawerFirst: 'ថតប្រាក់របស់អ្នកនៅបើកនៅឡើយ។ សូមរាប់ និងបិទវាជាមុនសិន រួចចេញវេន។',
           countDrawer: 'រាប់ថតប្រាក់',
+          unpaidBills: 'វិក្កយបត្រមិនទាន់បង់ប្រាក់នៅសាខានេះ៖ {count}។ សូមទទួលការបង់ប្រាក់ ឬប្រាប់អ្នកគិតលុយបន្ទាប់។',
+          goPos: 'ទៅ POS',
           clockInTitle: 'ចូលវេន និងបើកថតប្រាក់',
           clockInBody: 'ថតប្រាក់របស់អ្នកបើកជាមួយវេនរបស់អ្នក។',
           carryLine: '{name} បានទុក {amount} ក្នុងថត',

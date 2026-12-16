@@ -30,6 +30,7 @@ import {
      settleBranchSafely,
      takenIn,
 } from '../server/shifts'
+import { unpaidBillsAt } from '../server/unpaid'
 
 /** A closed shift with its saved report (My shift → My last shifts) */
 export type PastShift = {
@@ -209,8 +210,15 @@ export async function loadMyShift() {
                })
           ).totalDocs > 0
 
+     // Bills still to pay at the branch: a warning at Clock out, never a block
+     const unpaidBills = can.processPayments
+          ? await unpaidBillsAt(payload, { organizationId: organization.id, outletId: outlet.id })
+          : 0
+
      return {
           drawerOpen,
+          /** Bills not paid yet at the branch (staff who take cash; 0 for the others) */
+          unpaidBills,
           /** Takes cash (cashier, manager, admin): a cash drawer of their own */
           takesCash: can.processPayments,
           /**

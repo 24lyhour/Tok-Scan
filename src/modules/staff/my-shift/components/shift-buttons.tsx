@@ -10,6 +10,7 @@ import { useTranslations } from '@/i18n/client'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { TokScanConfirmModal } from '@/shared/components/tok-scan-modal'
 import { toast } from '@/shared/components/toast'
+import { interpolate } from '@/shared/i18n/format'
 
 import type { StaffResult } from '../../types'
 import { breakAction, clockInAction, closeMyShiftAction } from '../actions'
@@ -26,6 +27,7 @@ export function ShiftButtons({
      manual,
      drawerOpen = false,
      drawerStart = null,
+     unpaidBills = 0,
 }: {
      state: 'off' | 'on' | 'break'
      /** Clock in by hand: "Clock out"; Auto: "Close my shift" */
@@ -34,6 +36,8 @@ export function ShiftButtons({
      drawerOpen?: boolean
      /** Clock in opens their drawer too: what the last shift left; null: no drawer step */
      drawerStart?: DrawerStart | null
+     /** Bills not paid yet at the branch: a warning at Clock out (they may still go) */
+     unpaidBills?: number
 }) {
      const { m } = useTranslations('staff')
      const common = useTranslations('common').m
@@ -91,6 +95,26 @@ export function ShiftButtons({
                <TokScanConfirmModal
                     title={copy.closeTitle}
                     description={drawerOpen ? copy.closeDrawerFirst : copy.closeBody}
+                    body={
+                         unpaidBills > 0 ? (
+                              <p
+                                   data-testid="unpaid-bills"
+                                   className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-warning/15 px-3 py-2 text-sm text-ink"
+                              >
+                                   <span>
+                                        {interpolate(copy.unpaidBills, {
+                                             count: String(unpaidBills),
+                                        })}
+                                   </span>
+                                   <Link
+                                        href={APP_ROUTES.pos}
+                                        className="font-semibold text-brand-700 underline"
+                                   >
+                                        {copy.goPos}
+                                   </Link>
+                              </p>
+                         ) : undefined
+                    }
                     trigger={
                          <Button className={secondary}>
                               <LogOut aria-hidden className="size-5" />

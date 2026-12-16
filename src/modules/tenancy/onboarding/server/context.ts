@@ -18,6 +18,7 @@ import type { Organization, Outlet, Table, User } from '@/payload-types'
 import { APP_ROUTES, CONSOLE_ROUTES } from '@/shared/config/app-routes'
 import { getServerURL } from '@/shared/config/server-url'
 
+import { authRoutes } from '../../auth/routes'
 import { getCurrentUser } from '../../auth/server/current-user'
 import { readSignedInStaffId, readStaffDevice, type StaffDevice } from '../../auth/server/device'
 import { ONBOARDING_STEPS, type OnboardingStep } from '../../collections/organizations/constants'
@@ -153,6 +154,17 @@ export const getStaffDevice = cache(async (): Promise<StaffDevice | null> => {
 export type SignedInStaff = { id: number; name: string; role: StaffRole }
 
 /**
+ * App pages (after onboarding), signed out with no staff device — a bookmark, the installed app
+ * (Play / Microsoft Store, opening /pos), an expired session: someone coming back, so Log in.
+ * Onboarding pages still send signed-out visitors to sign-up (decided 2026-12-16).
+ */
+export async function requireAppSignIn() {
+     if (await getStaffDevice()) return
+     const { user, staff } = await getCurrentUser()
+     if (!user && !staff) redirect(authRoutes.login)
+}
+
+/**
  * For app pages AFTER onboarding (menu, orders, reports…): the organization and outlet, who is
  * working and what they may do (`can`, guide p.17 matrix):
  * - the owner, signed in with their password → Admin, everything (`member` null);
@@ -166,6 +178,7 @@ export type SignedInStaff = { id: number; name: string; role: StaffRole }
 export const getOrgContext = cache(async () => {
      const device = await getStaffDevice()
      if (device) return deviceContext(device)
+     await requireAppSignIn()
 
      const { payload, user, organization, outlet } = await getOnboardingContext()
      if (!organization || !outlet) redirect(onboardingRoutes.resume)

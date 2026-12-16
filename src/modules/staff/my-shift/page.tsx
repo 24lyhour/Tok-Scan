@@ -199,6 +199,7 @@ export async function MyShiftPage() {
                                         manual={manual}
                                         drawerOpen={view.drawerOpen}
                                         drawerStart={view.drawerStart}
+                                        unpaidBills={view.unpaidBills}
                                    />
                                    {view.canSendSummary && <SendSummaryButton />}
                                    <Link

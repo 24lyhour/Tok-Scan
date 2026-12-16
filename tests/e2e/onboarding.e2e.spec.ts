@@ -137,10 +137,15 @@ test('a new owner sets up a restaurant', async ({ page, context }) => {
      })
 })
 
-test('signed-out visitors are sent to sign-up', async ({ browser }) => {
+test('signed-out visitors: onboarding → sign-up, app pages → log in', async ({ browser }) => {
      const page = await (await browser.newContext()).newPage()
-     for (const path of ['/onboarding', '/onboarding/tables', '/dashboard']) {
+     for (const path of ['/onboarding', '/onboarding/tables']) {
           await page.goto(path)
           await expect(page).toHaveURL(/\/signup$/)
+     }
+     // Someone coming back (a bookmark, the Play / Microsoft Store app opening /pos)
+     for (const path of ['/dashboard', '/pos']) {
+          await page.goto(path)
+          await expect(page).toHaveURL(/\/login$/)
      }
 })

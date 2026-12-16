@@ -222,6 +222,9 @@ export const staff = {
           closeDrawerFirst:
                'Your cash drawer is still open. Count and close it first, then clock out.',
           countDrawer: 'Count drawer',
+          unpaidBills:
+               'Bills not paid yet at this branch: {count}. Take the payment, or tell the next cashier.',
+          goPos: 'Go to POS',
           clockInTitle: 'Clock in and open your drawer',
           clockInBody: 'Your cash drawer opens with your shift.',
           carryLine: '{name} left {amount} in the drawer',

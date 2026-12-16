@@ -13,6 +13,7 @@ import {
      getStaffDevice,
      goLiveRows,
      onboardingRoutes,
+     requireAppSignIn,
 } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { relationId } from '@/shared/lib/payload'
@@ -27,6 +28,7 @@ import { organizationProfileOf } from '@/modules/tenancy/rules'
  */
 export const getWorkspaceContext = cache(async () => {
      if (await getStaffDevice()) return staffDeviceContext()
+     await requireAppSignIn()
      const ctx = await getOnboardingContext()
      const { payload, user, organization, outlet } = ctx
      if (ctx.step !== 'done' || !organization || !outlet) redirect(onboardingRoutes.resume)

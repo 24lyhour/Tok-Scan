@@ -26,6 +26,7 @@ export {
      getStaffDevice,
      getWritableOrgContext,
      type OrgContext,
+     requireAppSignIn,
      type SignedInStaff,
 } from './server/context'
 export { SignupPage, signupMetadata } from './signup/page'

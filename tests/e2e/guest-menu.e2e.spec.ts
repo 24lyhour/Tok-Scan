@@ -673,7 +673,7 @@ test('Close table only at $0: paying ends the visit, the next guests see none of
      await guest.close()
 })
 
-test('a visit is never over by itself while an order is in progress — only once abandoned for 4 hours', async ({
+test('a visit is never over by itself while an order is in progress — abandoned for 4 hours, new guests start their own', async ({
      page,
 }) => {
      const payload = await getPayload({ config })
@@ -719,7 +719,7 @@ test('a visit is never over by itself while an order is in progress — only onc
      const ageMs = Math.min(staleMs + 60 * 60_000, sinceDayStart - 5 * 60_000)
      /** Pretend the visit and its orders are that old, untouched since (the adapter keeps the
       *  times as given; Payload's own update would set updatedAt to now) */
-     const age = async (status: 'pending' | 'served') => {
+     const age = async (status: 'pending' | 'served' | 'cancelled') => {
           const longAgo = new Date(Date.now() - ageMs).toISOString()
           await payload.db.updateOne({
                collection: 'table-sessions',
@@ -745,7 +745,33 @@ test('a visit is never over by itself while an order is in progress — only onc
      await age('served')
      await page.goto(guestPage)
      await expect(page.getByText('No orders yet.')).toBeVisible()
-     // …and their first order closes it (its served order → Completed) and starts their own visit
+     // …and their first order starts their own visit. The old one still has a bill to pay: it
+     // stays open for the POS, its dish still Served — closing it would mark it paid (Completed)
+     await guestOrdersOne(page)
+     const kept = await payload.findByID({
+          collection: 'table-sessions',
+          id: visit.id,
+          overrideAccess: true,
+     })
+     expect(kept.status).not.toBe('closed')
+     const unpaid = await payload.findByID({
+          collection: 'orders',
+          id: orders[0]!.id,
+          overrideAccess: true,
+     })
+     expect(unpaid.status).toBe('served')
+     const { totalDocs: openNow } = await payload.count({
+          collection: 'table-sessions',
+          where: {
+               status: { not_equals: 'closed' },
+               'tenant.slug': { equals: testRestaurant.slug },
+          },
+          overrideAccess: true,
+     })
+     expect(openNow).toBe(2)
+
+     // Abandoned with nothing left to pay (its dish cancelled): the next order closes it by itself
+     await age('cancelled')
      await guestOrdersOne(page)
      const after = await payload.findByID({
           collection: 'table-sessions',
@@ -754,13 +780,6 @@ test('a visit is never over by itself while an order is in progress — only onc
      })
      expect(after.status).toBe('closed')
      expect(after.closedAt).toBeTruthy()
-     const old = await payload.findByID({
-          collection: 'orders',
-          id: orders[0]!.id,
-          overrideAccess: true,
-     })
-     expect(old.status).toBe('completed')
-     expect(old.activity?.at(-1)?.by).toMatch(/^Auto · /)
 })
 
 test('an old or wrong code gets a friendly message, not a 404', async ({ page }) => {

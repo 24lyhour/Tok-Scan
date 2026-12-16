@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 
 import { getNamespace } from '@/i18n/messages'
 import { sendSummaryNow } from '@/modules/reports'
-import { getOrgContext, getWritableOrgContext } from '@/modules/tenancy'
+import { getWritableOrgContext } from '@/modules/tenancy'
 import type { Organization } from '@/payload-types'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { interpolate } from '@/shared/i18n/format'
@@ -119,7 +119,7 @@ export type TelegramTestResult =
  * such topic) with the alerts of that group.
  */
 export async function sendTelegramTest(input: NotificationsInput): Promise<TelegramTestResult> {
-     const { organization, canSetUp } = await getOrgContext()
+     const { organization, canSetUp } = await getWritableOrgContext()
      if (!canSetUp) return { ok: false, error: 'denied' }
      const parsed = telegramTestSchema.safeParse(input)
      if (!parsed.success) return { ok: false, error: 'invalid' }
@@ -175,7 +175,7 @@ export async function sendAlertTest(
      input: NotificationsInput,
      alert: AlertSwitch,
 ): Promise<AlertTestResult> {
-     const { organization, canSetUp } = await getOrgContext()
+     const { organization, canSetUp } = await getWritableOrgContext()
      if (!canSetUp) return { ok: false, error: 'denied' }
      const parsed = alertTestSchema.safeParse({ alert, routes: input })
      if (!parsed.success) return { ok: false, error: 'invalid' }
@@ -209,7 +209,7 @@ export type SummaryNowResult =
  * is over) to the SAVED group — the same message the daily summary sends after midnight.
  */
 export async function sendTodaysSummary(): Promise<SummaryNowResult> {
-     const { payload, user, organization, outlet, canSetUp } = await getOrgContext()
+     const { payload, user, organization, outlet, canSetUp } = await getWritableOrgContext()
      if (!canSetUp || !outlet) return { ok: false, error: 'denied' }
      if (!alertTarget(organization.telegram, 'daily')) return { ok: false, error: 'noGroup' }
      try {

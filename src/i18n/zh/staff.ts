@@ -209,6 +209,8 @@ export const staff: StaffContent = {
           openDrawerGo: '前往钱箱',
           closeDrawerFirst: '您的钱箱仍在开启中。请先清点并关闭，再下班打卡。',
           countDrawer: '清点钱箱',
+          unpaidBills: '本分店尚未付款的账单：{count} 张。请先收款，或告知下一位收银员。',
+          goPos: '前往 POS',
           clockInTitle: '上班打卡并开启钱箱',
           clockInBody: '您的钱箱随班次一起开启。',
           carryLine: '{name} 在钱箱里留下了 {amount}',
