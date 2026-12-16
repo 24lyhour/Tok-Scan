@@ -83,7 +83,7 @@ export function Showcase({ m, locale }: { m: LandingContent['showcase']; locale:
                          role="tablist"
                          aria-label={m.tabs}
                          onKeyDown={onKeyDown}
-                         className="-mx-4 mt-10 flex gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:justify-center sm:px-0"
+                         className="-mx-4 mt-10 flex gap-2 overflow-x-auto px-4 pb-2 scrollbar-none sm:mx-0 sm:flex-wrap sm:justify-center sm:px-0"
                     >
                          {showcaseIds.map((id) => {
                               const Icon = tabIcon[id]

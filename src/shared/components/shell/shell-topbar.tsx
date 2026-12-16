@@ -1,9 +1,11 @@
 import { Bell, Search } from 'lucide-react'
 import type { ReactNode } from 'react'
 
+import { LanguageToggle } from '../i18n/language-toggle'
+
 /**
  * Top bar of an app page (guide p.8 / p.27): small eyebrow line, page title, search, extra
- * badges, notifications. Search and notifications are placeholders until those features exist.
+ * badges, the language (EN / ខ្មែរ / 中文 — every page of the app and the console), notifications. Search and notifications are placeholders until those features exist.
  */
 export function ShellTopbar({
      eyebrow,
@@ -46,6 +48,7 @@ export function ShellTopbar({
                     </kbd>
                </label>
                {children}
+               <LanguageToggle />
                <button
                     type="button"
                     disabled
