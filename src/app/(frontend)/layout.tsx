@@ -37,6 +37,9 @@ const staticMetadata: Metadata = {
           apple: { url: '/apple-touch-icon.png', sizes: '180x180' },
      },
      manifest: '/manifest.webmanifest',
+     // Safari's own install (Mac: File → Add to Dock; iPhone / iPad: Add to Home Screen): its name
+     // and its own window, like the manifest gives Chrome and Edge
+     appleWebApp: { capable: true, title: 'tok·scan', statusBarStyle: 'default' },
 }
 
 export const viewport: Viewport = {
