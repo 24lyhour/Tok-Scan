@@ -10,6 +10,7 @@ import { Logo } from '@/shared/components/brand/logo'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { interpolate } from '@/shared/i18n/format'
 
+import { settleBranchSafely } from '../server/shifts'
 import { ExitStaffMode } from './components/exit-staff-mode'
 import { PinPad } from './components/pin-pad'
 import { StartDevice } from './components/start-device'
@@ -18,6 +19,8 @@ import { RestaurantClock } from '@/shared/components/restaurant-clock'
 /** The branch, the time the pad opened, and how many of its staff can sign in */
 async function padData() {
      const { payload, organization, outlet } = await getOrgContext()
+     // Shifts forgotten here close now (Telegram hears of it while the next person signs in)
+     await settleBranchSafely(payload, outlet.id, Date.now())
      const { totalDocs: staff } = await payload.count({
           collection: 'staff-members',
           where: { outlet: { equals: outlet.id }, active: { not_equals: false } },

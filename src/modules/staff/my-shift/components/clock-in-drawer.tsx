@@ -1,6 +1,6 @@
 'use client'
 
-import { History, LogIn, Plus, X } from 'lucide-react'
+import { ArrowRightLeft, History, LogIn, Plus, Wallet, X } from 'lucide-react'
 import { useState, useTransition } from 'react'
 import { Button } from 'react-aria-components'
 
@@ -17,6 +17,19 @@ import { clockInAction } from '../actions'
 type Cash = { usd: number; khr: number }
 /** What the last shift left in the drawer (null: nothing to go on from) */
 export type CarryOver = { id: number; by: string; left: Cash } | null
+/** A drawer someone left open at the branch, and what it should hold */
+export type OpenDrawerLeft = { id: number; by: string; expected: Cash }
+/** Clock in opens their drawer too: how it can start */
+export type DrawerStart = { carry: CarryOver; open: OpenDrawerLeft[] }
+
+/** One way to start: go on with an open drawer, from the last shift's cash, or new */
+type Option = {
+     key: string
+     kind: 'handover' | 'carry' | 'new'
+     id: number | null
+     by: string
+     cash: Cash
+}
 
 const pair = (c: Cash) =>
      [
@@ -39,54 +52,95 @@ const signed = (v: number, currency: 'USD' | 'KHR') => {
      return v > 0 ? `+${text}` : `−${text}`
 }
 
+const startText = (c: Cash | null) => ({
+     usd: c ? c.usd.toFixed(2) : '0',
+     khr: c ? String(Math.round(c.khr)) : '0',
+})
+
 /**
  * "Clock in" for staff who take cash (decided 2026-12-15): never automatic — they tap it, and their
- * cash drawer opens with the shift. When the last shift left cash it starts from that (filled in
- * to be counted, a difference shows), with "Add on" for cash put in on top; else, or after "Start a
- * new drawer instead", the starting cash is typed.
+ * cash drawer opens with the shift. The ways to start, first one picked:
+ * - a drawer someone left open ("Vanna's drawer is still open — $120 expected"): counted (filled
+ *   in with what it should hold), it closes with that count and theirs opens with the cash — a
+ *   handover, so the same cash is never in two drawers; a different count needs a note;
+ * - the cash the last shift left in a closed drawer (counted, a difference shows);
+ * - a new drawer with the starting cash typed.
+ * Going on from someone's cash, "Add on" puts more in on top.
  */
-export function ClockInWithDrawer({ carry, className }: { carry: CarryOver; className: string }) {
+export function ClockInWithDrawer({ start, className }: { start: DrawerStart; className: string }) {
      const { m } = useTranslations('staff')
      const common = useTranslations('common').m
      const copy = m.myShift
      const [pending, startTransition] = useTransition()
-     const [fromLast, setFromLast] = useState(!!carry)
-     const from = fromLast ? carry : null
-     const startText = (c: Cash | undefined) => ({
-          usd: c ? c.usd.toFixed(2) : '0',
-          khr: c ? String(Math.round(c.khr)) : '0',
+     const options: Option[] = [
+          ...start.open.map((d) => ({
+               key: `open-${d.id}`,
+               kind: 'handover' as const,
+               id: d.id,
+               by: d.by,
+               cash: d.expected,
+          })),
+          ...(start.carry
+               ? [
+                      {
+                           key: 'carry',
+                           kind: 'carry' as const,
+                           id: start.carry.id,
+                           by: start.carry.by,
+                           cash: start.carry.left,
+                      },
+                 ]
+               : []),
+          { key: 'new', kind: 'new', id: null, by: '', cash: { usd: 0, khr: 0 } },
+     ]
+     const fresh = (o: Option) => ({
+          key: o.key,
+          amount: startText(o.kind === 'new' ? null : o.cash),
+          addOn: false,
+          added: { usd: '', khr: '' },
+          note: '',
      })
-     const [start, setStart] = useState(startText(carry?.left))
-     const [addOn, setAddOn] = useState(false)
-     const [added, setAdded] = useState({ usd: '', khr: '' })
+     const [form, setForm] = useState(() => fresh(options[0]))
+     const option = options.find((o) => o.key === form.key) ?? options[0]
+     // The picked way is gone (another device took that drawer): start over with the first one
+     const f = form.key === option.key ? form : fresh(option)
+     const patch = (changes: Partial<typeof f>) => setForm({ ...f, ...changes })
+     const { amount, addOn, added, note } = f
+     const goesOn = option.kind !== 'new'
+     const choose = (next: Option) => setForm(fresh(next))
+     const setAmount = (next: (a: typeof amount) => typeof amount) =>
+          patch({ amount: next(amount) })
+     const setAdded = (next: (a: typeof added) => typeof added) => patch({ added: next(added) })
+     const setAddOn = (on: boolean) => patch({ addOn: on, added: { usd: '', khr: '' } })
+     const setNote = (text: string) => patch({ note: text })
 
-     const choose = (next: boolean) => {
-          setFromLast(next)
-          setStart(startText(next ? carry?.left : undefined))
-          setAddOn(false)
-          setAdded({ usd: '', khr: '' })
-     }
-
-     const usd = amountOf(start.usd)
-     const khr = amountOf(start.khr)
-     const diffUsd = from && usd !== null ? Math.round((usd - from.left.usd) * 100) / 100 : 0
-     const diffKhr = from && khr !== null ? Math.round(khr - from.left.khr) : 0
+     const usd = amountOf(amount.usd)
+     const khr = amountOf(amount.khr)
+     const diffUsd = goesOn && usd !== null ? Math.round((usd - option.cash.usd) * 100) / 100 : 0
+     const diffKhr = goesOn && khr !== null ? Math.round(khr - option.cash.khr) : 0
+     const different = diffUsd !== 0 || diffKhr !== 0
+     const needsNote = option.kind === 'handover' && different
 
      const submit = (close: () => void) => {
-          const addUsd = addOn ? amountOf(added.usd) : 0
-          const addKhr = addOn ? amountOf(added.khr) : 0
+          const addUsd = goesOn && addOn ? amountOf(added.usd) : 0
+          const addKhr = goesOn && addOn ? amountOf(added.khr) : 0
           if (usd === null || khr === null || addUsd === null || addKhr === null) {
                toast.error(m.errors.amountInvalid)
                return
           }
+          if (needsNote && !note.trim()) {
+               toast.error(m.errors.noteRequired)
+               return
+          }
           startTransition(async () => {
                const result = await clockInAction({
-                    start: from ? 'carry' : 'new',
-                    fromDrawerId: from?.id ?? null,
+                    start: option.kind,
+                    fromDrawerId: option.id,
                     usd,
                     khr: Math.round(khr),
-                    addUsd: from ? addUsd : 0,
-                    addKhr: from ? Math.round(addKhr) : 0,
+                    addUsd,
+                    addKhr: Math.round(addKhr),
+                    note: note.trim(),
                })
                if (result.ok) close()
                else toast.error(m.errors[result.error])
@@ -113,6 +167,15 @@ export function ClockInWithDrawer({ carry, className }: { carry: CarryOver; clas
           </Field>
      )
 
+     const labelOf = (o: Option) =>
+          o.kind === 'handover'
+               ? interpolate(copy.openLine, { name: o.by, amount: pair(o.cash) })
+               : o.kind === 'carry'
+                 ? interpolate(copy.carryLine, { name: o.by, amount: pair(o.cash) })
+                 : copy.newDrawer
+     const iconOf = (o: Option) =>
+          o.kind === 'handover' ? ArrowRightLeft : o.kind === 'carry' ? History : Wallet
+
      return (
           <TokScanConfirmModal
                title={copy.clockInTitle}
@@ -126,40 +189,67 @@ export function ClockInWithDrawer({ carry, className }: { carry: CarryOver; clas
                }
                body={
                     <div className="space-y-4 pt-2">
-                         {from && (
+                         {options.length > 1 && (
                               <div
-                                   data-testid="clock-in-carry"
-                                   className="flex items-start gap-3 rounded-2xl bg-brand-50 p-4"
+                                   role="radiogroup"
+                                   aria-label={copy.clockInTitle}
+                                   className="space-y-2"
                               >
-                                   <History aria-hidden className="mt-0.5 size-5 text-brand-700" />
-                                   <div className="min-w-0">
-                                        <p className="font-semibold text-ink">
-                                             {interpolate(copy.carryLine, {
-                                                  name: from.by,
-                                                  amount: pair(from.left),
-                                             })}
-                                        </p>
-                                        <p className="text-sm text-ink-2">{copy.carryHint}</p>
-                                   </div>
+                                   {options.map((o) => {
+                                        const Icon = iconOf(o)
+                                        const on = o.key === option.key
+                                        return (
+                                             <button
+                                                  key={o.key}
+                                                  type="button"
+                                                  role="radio"
+                                                  aria-checked={on}
+                                                  data-option={o.kind}
+                                                  onClick={() => choose(o)}
+                                                  className={cn(
+                                                       'flex w-full items-start gap-3 rounded-2xl border p-3 text-left',
+                                                       on
+                                                            ? 'border-brand-500 bg-brand-50'
+                                                            : 'border-line bg-white hover:bg-paper',
+                                                  )}
+                                             >
+                                                  <Icon
+                                                       aria-hidden
+                                                       className={cn(
+                                                            'mt-0.5 size-5 shrink-0',
+                                                            on ? 'text-brand-700' : 'text-ink-3',
+                                                       )}
+                                                  />
+                                                  <span className="min-w-0 text-sm font-semibold text-ink">
+                                                       {labelOf(o)}
+                                                  </span>
+                                             </button>
+                                        )
+                                   })}
                               </div>
+                         )}
+                         {goesOn && (
+                              <p data-testid="clock-in-hint" className="text-sm text-ink-2">
+                                   {option.kind === 'handover' ? copy.handoverHint : copy.carryHint}
+                              </p>
                          )}
                          <div className="grid gap-4 sm:grid-cols-2">
                               {box(
                                    copy.startUsd,
-                                   start.usd,
-                                   (v) => setStart((s) => ({ ...s, usd: v })),
+                                   amount.usd,
+                                   (v) => setAmount((s) => ({ ...s, usd: v })),
                                    true,
                                    'clock-in-usd',
                               )}
                               {box(
                                    copy.startKhr,
-                                   start.khr,
-                                   (v) => setStart((s) => ({ ...s, khr: v })),
+                                   amount.khr,
+                                   (v) => setAmount((s) => ({ ...s, khr: v })),
                                    false,
                                    'clock-in-khr',
                               )}
                          </div>
-                         {(diffUsd !== 0 || diffKhr !== 0) && (
+                         {different && (
                               <Note>
                                    {interpolate(copy.carryDiff, {
                                         amount: [
@@ -171,7 +261,19 @@ export function ClockInWithDrawer({ carry, className }: { carry: CarryOver; clas
                                    })}
                               </Note>
                          )}
-                         {from &&
+                         {option.kind === 'handover' && (
+                              <Field id="clock-in-note" label={copy.note} required={needsNote}>
+                                   <textarea
+                                        id="clock-in-note"
+                                        rows={2}
+                                        maxLength={200}
+                                        value={note}
+                                        onChange={(e) => setNote(e.target.value)}
+                                        className={cn(inputClass, 'h-auto py-2.5')}
+                                   />
+                              </Field>
+                         )}
+                         {goesOn &&
                               (addOn ? (
                                    <section className="space-y-3 rounded-2xl border border-line bg-paper/60 p-4">
                                         <div className="flex items-center justify-between gap-2">
@@ -182,7 +284,6 @@ export function ClockInWithDrawer({ carry, className }: { carry: CarryOver; clas
                                                   type="button"
                                                   onClick={() => {
                                                        setAddOn(false)
-                                                       setAdded({ usd: '', khr: '' })
                                                   }}
                                                   aria-label={common.actions.cancel}
                                                   className="flex size-8 items-center justify-center rounded-lg text-ink-2 hover:bg-white hover:text-ink"
@@ -217,15 +318,6 @@ export function ClockInWithDrawer({ carry, className }: { carry: CarryOver; clas
                                         {copy.addOn}
                                    </button>
                               ))}
-                         {carry && (
-                              <button
-                                   type="button"
-                                   onClick={() => choose(!fromLast)}
-                                   className="block text-sm font-semibold text-brand-700 underline"
-                              >
-                                   {fromLast ? copy.startNew : copy.fromLast}
-                              </button>
-                         )}
                     </div>
                }
                actions={(close) => (

@@ -51,14 +51,18 @@ const cash = (max: number) => z.number().min(0).max(max)
  * The cash drawer opened with the shift (decided 2026-12-15): from the cash the last shift left
  * (counted, plus added on top), or a new one with a starting cash
  */
-const drawerStartSchema = z.object({
-     start: z.enum(['carry', 'new']),
-     fromDrawerId: z.number().int().positive().nullable(),
-     usd: cash(100_000).refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6),
-     khr: cash(1_000_000_000).int(),
-     addUsd: cash(100_000).refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6),
-     addKhr: cash(1_000_000_000).int(),
-})
+const drawerStartSchema = z
+     .object({
+          start: z.enum(['handover', 'carry', 'new']),
+          fromDrawerId: z.number().int().positive().nullable(),
+          usd: cash(100_000).refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6),
+          khr: cash(1_000_000_000).int(),
+          addUsd: cash(100_000).refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6),
+          addKhr: cash(1_000_000_000).int(),
+          /** A handover whose count differs from what the drawer should hold: why */
+          note: z.string().trim().max(200).default(''),
+     })
+     .refine((d) => d.start === 'new' || d.fromDrawerId !== null)
 export type DrawerStart = z.input<typeof drawerStartSchema>
 
 /**
@@ -77,15 +81,36 @@ export async function clockInAction(drawer?: DrawerStart): Promise<StaffResult> 
                // billing imports staff: loaded here, so the two never import each other
                const billing = await import('@/modules/billing')
                const { m } = await getTranslations('billing')
+               const added = { usd: d.addUsd, khr: d.addKhr, reason: m.drawer.addedReason }
+               // Someone's drawer left open: counted, closed with that count, theirs goes on with it
+               if (d.start === 'handover' && d.fromDrawerId) {
+                    const taken = await billing.continueDrawer(
+                         ctx,
+                         d.fromDrawerId,
+                         { countedUsd: d.usd, countedKhr: d.khr, note: d.note },
+                         added,
+                    )
+                    if (!taken.ok && taken.error !== 'drawerOpen') {
+                         const error =
+                              taken.error === 'noteRequired'
+                                   ? 'noteRequired'
+                                   : taken.error === 'drawerClosed'
+                                     ? 'carryTaken'
+                                     : 'generic'
+                         return { ok: false, error }
+                    }
+               }
                const opened =
-                    d.start === 'carry' && d.fromDrawerId
-                         ? await billing.openFromLastShift(
-                                ctx,
-                                d.fromDrawerId,
-                                { usd: d.usd, khr: d.khr },
-                                { usd: d.addUsd, khr: d.addKhr, reason: m.drawer.addedReason },
-                           )
-                         : await billing.openDrawer(ctx, { float: d.usd, floatKhr: d.khr })
+                    d.start === 'handover'
+                         ? ({ ok: true } as const)
+                         : d.start === 'carry' && d.fromDrawerId !== null
+                           ? await billing.openFromLastShift(
+                                  ctx,
+                                  d.fromDrawerId,
+                                  { usd: d.usd, khr: d.khr },
+                                  added,
+                             )
+                           : await billing.openDrawer(ctx, { float: d.usd, floatKhr: d.khr })
                if (!opened.ok && opened.error !== 'drawerOpen') {
                     return {
                          ok: false,

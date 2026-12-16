@@ -32,6 +32,8 @@ export const STAFF_ERROR_CODES = [
      'drawerStillOpen',
      /** Clock in from the last shift's cash: someone took it on meanwhile */
      'carryTaken',
+     /** Clock in going on with a drawer left open: the count differs, say why */
+     'noteRequired',
      'amountInvalid',
      'generic',
 ] as const

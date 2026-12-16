@@ -11,6 +11,8 @@
  *   Counted $303.00 · expected $305.00
  *
  * Someone who took no money and closed no drawer (a waiter): "No cash drawer · no money taken".
+ * Forgotten (decided 2026-12-15): "⚠️ Cash drawer still open · expected $120.00" and "⚠️ Didn't clock
+ * out — closed at the end of the shift".
  */
 import { telegramText } from '@/shared/lib/telegram'
 
@@ -28,6 +30,10 @@ export type ShiftClosedAlert = {
      discounts: { count: string; amount: string } | null
      /** Cancelled orders, null: none */
      cancelled: string | null
+     /** They didn't clock out: the server closed it at the end of the shift (decided 2026-12-15) */
+     forgotten: boolean
+     /** Their cash drawer still open as it closed: what it should hold; null: closed / none */
+     drawerOpen: string | null
      /** The drawer they closed; null: none */
      drawer: {
           /** short (−), over (+), or null when it was right */
@@ -51,6 +57,8 @@ export type ShiftClosedCopy = {
      balanced: string
      counted: string
      nothing: string
+     forgotten: string
+     drawerOpen: string
 }
 
 type Fill = (text: string, values: Record<string, string>) => string
@@ -96,7 +104,10 @@ export function shiftClosedMessage(alert: ShiftClosedAlert, copy: ShiftClosedCop
                lines.push(`✅ ${t(copy.balanced)} · ${counted}`)
           }
      }
-     if (!alert.taken && !d) lines.push(t(copy.nothing))
+     if (alert.drawerOpen)
+          lines.push(`⚠️ <b>${t(copy.drawerOpen, { amount: alert.drawerOpen })}</b>`)
+     else if (!alert.taken && !d) lines.push(t(copy.nothing))
+     if (alert.forgotten) lines.push(`⚠️ <b>${t(copy.forgotten)}</b>`)
      return lines.join('\n')
 }
 

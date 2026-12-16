@@ -223,6 +223,8 @@ export const settings: SettingsContent = {
                     balanced: '钱箱无差额',
                     counted: '清点 {counted} · 应有 {expected}',
                     nothing: '无钱箱 · 未收款',
+                    forgotten: '未下班打卡 — 班次结束时自动关闭',
+                    drawerOpen: '钱箱仍未关闭 · 应有 {amount}',
                },
                clockIn: {
                     title: '上班打卡 — {name}',

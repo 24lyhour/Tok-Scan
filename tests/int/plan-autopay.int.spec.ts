@@ -14,11 +14,7 @@ import config from '@/payload.config'
 import type { Organization, PlanAutopay, TokscanBilling, User } from '@/payload-types'
 
 vi.mock('server-only', () => ({}))
-vi.mock(
-     'next/font/google',
-     () => new Proxy({}, { get: () => () => ({ className: '', variable: '', style: {} }) }),
-)
-vi.mock('next/font/local', () => ({ default: () => ({ className: '', variable: '', style: {} }) }))
+// Next.js font loaders: mocked for every int test in vitest.setup.ts
 
 // The real ABA client (its fetch is faked below), and a public address without a request
 process.env.ABA_FAKE = '0'

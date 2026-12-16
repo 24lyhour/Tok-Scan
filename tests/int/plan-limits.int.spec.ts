@@ -11,11 +11,7 @@ import config from '@/payload.config'
 import type { Organization, Outlet, PlanInvoice, User } from '@/payload-types'
 
 vi.mock('server-only', () => ({}))
-vi.mock(
-     'next/font/google',
-     () => new Proxy({}, { get: () => () => ({ className: '', variable: '', style: {} }) }),
-)
-vi.mock('next/font/local', () => ({ default: () => ({ className: '', variable: '', style: {} }) }))
+// Next.js font loaders: mocked for every int test in vitest.setup.ts
 
 const { limitsNow } = await import('@/modules/core/payload')
 const { PLAN_LIMITS } = await import('@/modules/core')

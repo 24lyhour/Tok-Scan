@@ -5,6 +5,7 @@ import {
      breakMs,
      earlyMinutes,
      endOf,
+     forgottenClockOut,
      hasRunOut,
      lateMinutes,
      presenceOf,
@@ -43,9 +44,14 @@ describe('time worked', () => {
           expect(hasRunOut(auto, at('14:00'))).toBe(true)
      })
 
-     it('a forgotten manual shift runs out after 16 h', () => {
-          expect(hasRunOut(manual(), at('06:10') + 15 * H)).toBe(false)
-          expect(hasRunOut(manual(), at('06:10') + 16 * H)).toBe(true)
+     it('a forgotten manual shift runs out an hour after its planned end (else after 16 h)', () => {
+          expect(hasRunOut(manual(), at('14:59'))).toBe(false)
+          expect(hasRunOut(manual(), at('15:00'))).toBe(true)
+          expect(forgottenClockOut(manual())).toBe(at('14:00'))
+          const free = manual({ planned: null })
+          expect(hasRunOut(free, at('06:10') + 15 * H)).toBe(false)
+          expect(hasRunOut(free, at('06:10') + 16 * H)).toBe(true)
+          expect(forgottenClockOut(free)).toBe(at('06:10') + 16 * H)
           expect(hasRunOut(manual({ clockOut: at('14:00') }), at('06:10') + 20 * H)).toBe(false)
      })
 

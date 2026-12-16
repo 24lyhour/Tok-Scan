@@ -393,3 +393,14 @@ export const tokenDetailsHashText = (f: {
 /** A link request's id: 5–24 letters / digits, unique on our side */
 export const linkRequestId = (organizationId: number, now: Date) =>
      `tsl${organizationId}x${now.getTime().toString(36)}`.slice(0, 24)
+
+/** deeplink format   OS  */
+export const deeplink_format = (url: string, type: 'ios' | 'android') => {
+     const data: Record<string, string> = {}
+     if (type === 'ios') {
+          data.ios_scheme = url
+     } else {
+          data.android_scheme = url
+     }
+     return b64(JSON.stringify(data))
+}

@@ -13,12 +13,9 @@ import type { CheckoutPayment, Organization, Outlet, Table, User } from '@/paylo
 
 // Server modules guard themselves with `import 'server-only'` (Next.js); a test runs them directly
 vi.mock('server-only', () => ({}))
-// Pulled in through the modules' page exports: a font loader is a Next.js build step
-vi.mock(
-     'next/font/google',
-     () => new Proxy({}, { get: () => () => ({ className: '', variable: '', style: {} }) }),
-)
-vi.mock('next/font/local', () => ({ default: () => ({ className: '', variable: '', style: {} }) }))
+// Next.js font loaders: mocked for every int test in vitest.setup.ts
+// The real ABA client (its fetch is faked below), not the local fake mode .env may switch on
+process.env.ABA_FAKE = '0'
 
 const { abaCallback } = await import('@/modules/billing/online/callback')
 const { settleCheckout, settleLeftCheckouts } =
@@ -390,7 +387,8 @@ describe('Telegram alert (Settings → Notifications)', () => {
           })
           const text = String(sent.text)
           expect(text).toContain('<b>$13.00 paid</b>')
-          expect(text).toContain(`Table T01 · ${invoice!.number}`)
+          expect(text).toContain('📱 Digital menu · Table T01')
+          expect(text).toContain(`🔖 ${invoice!.number}`)
           expect(text).toContain('ABA KHQR $13.00')
           expect(text).toContain('By ABA PayWay')
      })

@@ -341,6 +341,11 @@ test('Cash drawer: pay in and out, count and close — over or short needs a not
      // Leave for the next shift (decided 2026-12-15): the float by default; the rest is taken out
      const left = dialog.getByTestId('drawer-left')
      await expect(left.getByLabel('Dollars left')).toHaveValue('50.00')
+     // Counted less than the float (change given out of it): never more than counted by default
+     await dialog.getByLabel('Counted dollars (USD)').fill('45')
+     await expect(left.getByLabel('Dollars left')).toHaveValue('45.00')
+     await dialog.getByLabel('Counted dollars (USD)').fill('60')
+     await expect(left.getByLabel('Dollars left')).toHaveValue('50.00')
      await left.getByLabel('Dollars left').fill('70')
      await dialog.getByRole('button', { name: 'Close drawer' }).click()
      await expect(dialog.getByText('You can’t leave more than you counted.')).toBeVisible()

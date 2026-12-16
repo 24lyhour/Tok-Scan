@@ -6,6 +6,7 @@ import { getOrgContext } from '@/modules/tenancy'
 import { shiftsFor, timeOf } from '@/modules/tenancy/rules'
 import type { StaffShift } from '@/payload-types'
 import { APP_ROUTES } from '@/shared/config/app-routes'
+import { relationId } from '@/shared/lib/payload'
 import { alertTarget, telegramBot } from '@/shared/lib/telegram'
 
 import type { MoneyTaken, TakenRow } from '../logic/money-taken'
@@ -26,6 +27,7 @@ import {
      plannedNow,
      recordOf,
      salesIn,
+     settleBranchSafely,
      takenIn,
 } from '../server/shifts'
 
@@ -70,6 +72,8 @@ export async function loadMyShift() {
           depth: 0,
           overrideAccess: true,
      })
+     // Forgotten shifts at the branch close first (so a drawer left open shows for handover)
+     await settleBranchSafely(payload, outlet.id, now)
      await openAutoShift(payload, { organization, outlet }, doc, now)
      const open = await openShiftOf(payload, member.id, now)
 
@@ -136,6 +140,60 @@ export async function loadMyShift() {
                : null
      }
 
+     /**
+      * Drawers someone left open at the branch (decided 2026-12-15): Clock in offers to count one and
+      * go on with it, so the same cash is never in two drawers. What each should hold.
+      */
+     const othersOpen = async () => {
+          const { docs } = await payload.find({
+               collection: 'cash-drawers',
+               where: {
+                    tenant: { equals: organization.id },
+                    outlet: { equals: outlet.id },
+                    status: { equals: 'open' },
+               },
+               sort: 'openedAt',
+               pagination: false,
+               depth: 0,
+               overrideAccess: true,
+          })
+          // Someone still on shift keeps their drawer; the owner's is the owner's to close
+          const holders = [...new Set(docs.flatMap((d) => relationId(d.openedStaff) ?? []))].filter(
+               (id) => id !== member.id,
+          )
+          const working = holders.length
+               ? (
+                      await payload.find({
+                           collection: 'staff-shifts',
+                           where: { staff: { in: holders }, status: { equals: 'open' } },
+                           select: { staff: true },
+                           pagination: false,
+                           depth: 0,
+                           overrideAccess: true,
+                      })
+                 ).docs.map((s) => relationId(s.staff))
+               : []
+          const others = docs.filter((d) => {
+               const holder = relationId(d.openedStaff)
+               return holder !== null && holder !== member.id && !working.includes(holder)
+          })
+          if (!others.length) return []
+          const { loadDrawerActivity } = await import('@/modules/billing')
+          const scope = { organizationId: organization.id, outletId: outlet.id }
+          return Promise.all(
+               others.map(async (d) => {
+                    const { totals } = await loadDrawerActivity(payload, scope, d, {
+                         overrideAccess: true,
+                    })
+                    return {
+                         id: d.id,
+                         by: d.openedBy,
+                         expected: { usd: totals.expected, khr: totals.khr.expected },
+                    }
+               }),
+          )
+     }
+
      // Their own cash drawer still open (a drawer per cashier): count and close it before leaving
      const drawerOpen =
           (
@@ -159,7 +217,10 @@ export async function loadMyShift() {
            * Clock in opens their drawer too (decided 2026-12-15): what the last shift left, if any;
            * null: no drawer step (they take no cash, or theirs is open)
            */
-          drawerStart: can.processPayments && !drawerOpen ? { carry: await carryOver() } : null,
+          drawerStart:
+               can.processPayments && !drawerOpen
+                    ? { carry: await carryOver(), open: await othersOpen() }
+                    : null,
           /** "Send today's sales to Telegram": staff who take payments, once a group gets the daily summary */
           canSendSummary:
                can.processPayments &&

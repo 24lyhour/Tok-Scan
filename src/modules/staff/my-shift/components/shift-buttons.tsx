@@ -13,7 +13,7 @@ import { toast } from '@/shared/components/toast'
 
 import type { StaffResult } from '../../types'
 import { breakAction, clockInAction, closeMyShiftAction } from '../actions'
-import { type CarryOver, ClockInWithDrawer } from './clock-in-drawer'
+import { ClockInWithDrawer, type DrawerStart } from './clock-in-drawer'
 
 const big =
      'inline-flex h-12 min-w-40 cursor-pointer items-center justify-center gap-2 rounded-xl px-5 text-base font-semibold outline-none data-focus-visible:ring-3 data-focus-visible:ring-brand-300 focus-visible:ring-3 focus-visible:ring-brand-300 disabled:opacity-60'
@@ -33,7 +33,7 @@ export function ShiftButtons({
      /** Their cash drawer is still open: counted and closed first (decided 2026-12-15) */
      drawerOpen?: boolean
      /** Clock in opens their drawer too: what the last shift left; null: no drawer step */
-     drawerStart?: { carry: CarryOver } | null
+     drawerStart?: DrawerStart | null
 }) {
      const { m } = useTranslations('staff')
      const common = useTranslations('common').m
@@ -50,8 +50,7 @@ export function ShiftButtons({
           })
 
      if (state === 'off') {
-          if (drawerStart)
-               return <ClockInWithDrawer carry={drawerStart.carry} className={primary} />
+          if (drawerStart) return <ClockInWithDrawer start={drawerStart} className={primary} />
           return (
                <button
                     type="button"

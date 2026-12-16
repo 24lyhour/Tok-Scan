@@ -22,6 +22,8 @@ const cashier: ShiftClosedAlert = {
      discounts: { count: '3', amount: '−$20.00' },
      cancelled: '1',
      drawer: { off: 'short', difference: '−$2.00', counted: '$303.00', expected: '$305.00' },
+     forgotten: false,
+     drawerOpen: null,
 }
 
 describe('shiftClosedMessage', () => {
@@ -63,6 +65,21 @@ describe('shiftClosedMessage', () => {
                'Net sales $520.00 · Orders 18',
                'No cash drawer · no money taken',
           ])
+     })
+})
+
+describe('shiftClosedMessage — forgotten', () => {
+     it('not clocked out, drawer still open: both said, no "no cash drawer" line', () => {
+          const lines = shiftClosedMessage(
+               { ...cashier, drawer: null, taken: null, forgotten: true, drawerOpen: '$120.00' },
+               copy,
+               interpolate,
+          ).split('\n')
+          expect(lines.slice(-2)).toEqual([
+               '⚠️ <b>Cash drawer still open · expected $120.00</b>',
+               '⚠️ <b>Didn’t clock out — closed at the end of the shift</b>',
+          ])
+          expect(lines).not.toContain('No cash drawer · no money taken')
      })
 })
 

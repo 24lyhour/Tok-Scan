@@ -1,0 +1,13 @@
+# The upload key and its password — never in git. Back both up somewhere safe (password manager).
+*.jks
+*.keystore
+keystore.properties
+
+# Build output
+.gradle/
+build/
+app/build/
+local.properties
+*.aab
+*.apk
+*.idsig

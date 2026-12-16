@@ -234,6 +234,8 @@ export const settings = {
                     balanced: 'Cash drawer balanced',
                     counted: 'Counted {counted} · expected {expected}',
                     nothing: 'No cash drawer · no money taken',
+                    forgotten: 'Didn’t clock out — closed at the end of the shift',
+                    drawerOpen: 'Cash drawer still open · expected {amount}',
                },
                clockIn: {
                     title: 'Clocked in — {name}',

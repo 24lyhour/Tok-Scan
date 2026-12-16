@@ -10,5 +10,10 @@ export type ShiftCloser = (typeof SHIFT_CLOSERS)[number]
 export const EARLY_SIGN_IN_MINUTES = 30
 /** A manual shift still open after this long was forgotten: the server closes it */
 export const FORGOTTEN_AFTER_HOURS = 16
+/**
+ * A manual shift with a planned end still open this long after it was forgotten (decided
+ * 2026-12-15): the server closes it, clocked out at the planned end
+ */
+export const FORGOTTEN_AFTER_END_MINUTES = 60
 /** Breaks in one shift */
 export const MAX_BREAKS = 20

@@ -63,6 +63,7 @@ export async function findOpenDrawer(
      scope: Scope,
      readAs: ReadAs,
      holder: DrawerHolder,
+     tx: Tx = {},
 ): Promise<CashDrawer | null> {
      const { docs } = await payload.find({
           collection: 'cash-drawers',
@@ -87,6 +88,7 @@ export async function findOpenDrawer(
           pagination: false,
           depth: 0,
           ...readAs,
+          ...tx,
      })
      return docs[0] ?? null
 }
@@ -118,6 +120,7 @@ export async function loadDrawerActivity(
      scope: Scope,
      drawer: CashDrawer,
      readAs: ReadAs,
+     tx: Tx = {},
 ): Promise<{
      movements: CashMovement[]
      /** Its cash payments, oldest first: what was handed over and given back, per currency */
@@ -148,6 +151,7 @@ export async function loadDrawerActivity(
                pagination: false,
                depth: 0,
                ...readAs,
+               ...tx,
           }),
           payload.find({
                collection: 'cash-movements',
@@ -156,6 +160,7 @@ export async function loadDrawerActivity(
                pagination: false,
                depth: 0,
                ...readAs,
+               ...tx,
           }),
           payload.find({
                collection: 'refunds',
@@ -164,6 +169,7 @@ export async function loadDrawerActivity(
                pagination: false,
                depth: 0,
                ...readAs,
+               ...tx,
           }),
      ])
      return {
@@ -195,6 +201,31 @@ const scopeOf = ({ organization, outlet }: Pick<Cashier, 'organization' | 'outle
      outletId: outlet.id,
 })
 
+/** The database transaction a step runs in ({} = none: each write saves on its own) */
+type Tx = { req?: { transactionID: TransactionID } }
+type TransactionID = NonNullable<Awaited<ReturnType<Payload['db']['beginTransaction']>>>
+
+/**
+ * Several drawer writes as one: they all save when `run` returns ok, none when it fails or
+ * throws — a handover never closes one drawer without opening the next.
+ */
+async function inTransaction<T extends { ok: boolean }>(
+     payload: Payload,
+     run: (tx: Tx) => Promise<T>,
+): Promise<T> {
+     const transactionID = await payload.db.beginTransaction()
+     if (transactionID == null) return run({})
+     try {
+          const result = await run({ req: { transactionID } })
+          if (result.ok) await payload.db.commitTransaction(transactionID)
+          else await payload.db.rollbackTransaction(transactionID)
+          return result
+     } catch (error) {
+          await payload.db.rollbackTransaction(transactionID)
+          throw error
+     }
+}
+
 /**
  * "Open drawer" with its float, in dollars and in Riel — the person's own drawer. Refused when
  * theirs is already open — also when two devices tap at once (`openKey` is unique while open).
@@ -204,10 +235,11 @@ export async function openDrawer(
      float: { float: number; floatKhr: number },
      /** A handover: the drawer this one goes on from, and cash added on top (0 = none) */
      from?: { id: number; by: string; added?: { usd: number; khr: number } },
+     tx: Tx = {},
 ): Promise<{ ok: true } | { ok: false; error: BillingErrorCode }> {
      const { payload, organization, outlet } = cashier
      const holder = holderOf(cashier)
-     if (await findOpenDrawer(payload, scopeOf(cashier), { overrideAccess: true }, holder)) {
+     if (await findOpenDrawer(payload, scopeOf(cashier), { overrideAccess: true }, holder, tx)) {
           return { ok: false, error: 'drawerOpen' }
      }
      const { by, staff } = whoIs(cashier)
@@ -234,8 +266,10 @@ export async function openDrawer(
                },
                depth: 0,
                overrideAccess: true,
+               ...tx,
           })
      } catch (error) {
+          // Outside the transaction (a failed write ends it): the other device's drawer, saved
           if (await findOpenDrawer(payload, scopeOf(cashier), { overrideAccess: true }, holder)) {
                return { ok: false, error: 'drawerOpen' }
           }
@@ -249,6 +283,7 @@ export async function openDrawer(
 export async function addMovement(
      cashier: Cashier,
      movement: { kind: MovementKind; currency: CashCurrency; amount: number; reason: string },
+     tx: Tx = {},
 ): Promise<{ ok: true } | { ok: false; error: BillingErrorCode }> {
      const { payload, organization, outlet } = cashier
      const scope = scopeOf(cashier)
@@ -257,12 +292,17 @@ export async function addMovement(
           scope,
           { overrideAccess: true },
           holderOf(cashier),
+          tx,
      )
      if (!drawer) return { ok: false, error: 'drawerClosed' }
      if (movement.kind === 'out') {
-          const { totals } = await loadDrawerActivity(payload, scope, drawer, {
-               overrideAccess: true,
-          })
+          const { totals } = await loadDrawerActivity(
+               payload,
+               scope,
+               drawer,
+               { overrideAccess: true },
+               tx,
+          )
           const held = movement.currency === 'KHR' ? totals.khr.expected : totals.expected
           if (!canPayOut(movement.amount, held)) {
                return { ok: false, error: 'notEnoughCash' }
@@ -283,6 +323,7 @@ export async function addMovement(
                },
                depth: 0,
                overrideAccess: true,
+               ...tx,
           })
      } catch (error) {
           payload.logger.error({ err: error, msg: 'Billing: recording a pay in / out failed' })
@@ -332,6 +373,7 @@ async function closeCounted(
      drawer: CashDrawer,
      count: DrawerCount & { left?: CashPair },
      handedTo?: { by: string; staff: number | null },
+     tx: Tx = {},
 ): Promise<CloseResult> {
      // What stays for the next shift: never more than was counted (a handover: all of it)
      const left = count.left ?? { usd: count.countedUsd, khr: count.countedKhr }
@@ -339,9 +381,13 @@ async function closeCounted(
           return { ok: false, error: 'leftTooMuch', field: 'leftUsd' }
      if (left.khr > count.countedKhr) return { ok: false, error: 'leftTooMuch', field: 'leftKhr' }
      const { payload, outlet } = cashier
-     const { totals } = await loadDrawerActivity(payload, scopeOf(cashier), drawer, {
-          overrideAccess: true,
-     })
+     const { totals } = await loadDrawerActivity(
+          payload,
+          scopeOf(cashier),
+          drawer,
+          { overrideAccess: true },
+          tx,
+     )
      const rate = await exchangeRateNow(payload, outlet)
      const difference = cashDifference(count.countedUsd, totals.expected)
      const differenceKhr = cashDifference(count.countedKhr, totals.khr.expected, 'KHR')
@@ -381,6 +427,7 @@ async function closeCounted(
                },
                depth: 0,
                overrideAccess: true,
+               ...tx,
           })
           if (errors.length) throw errors[0]
           if (docs.length === 0) return { ok: false, error: 'drawerClosed' }
@@ -397,7 +444,8 @@ async function closeCounted(
  * the count (closed by them, "handed to" them — over / short shows on it, with a note), and theirs
  * opens with the counted cash as its float, naming the drawer it went on from; cash they add goes
  * in as a pay in ("Added at handover"). Both stay in
- * Sales Reports → Cash drawers. Refused while their own drawer is open.
+ * Sales Reports → Cash drawers. Refused while their own drawer is open. One transaction: the
+ * drawer never closes without theirs opening (nor opens without the cash added).
  */
 export async function continueDrawer(
      cashier: Cashier,
@@ -416,28 +464,41 @@ export async function continueDrawer(
           (d) => d.id === fromDrawerId,
      )
      if (!from) return { ok: false, error: 'drawerClosed' }
-     const closed = await closeCounted(cashier, from, count, whoIs(cashier))
-     if (!closed.ok) return closed
-     const opened = await openDrawer(
-          cashier,
-          { float: count.countedUsd, floatKhr: count.countedKhr },
-          { id: from.id, by: from.openedBy, added: { usd: added.usd, khr: added.khr } },
-     )
-     if (!opened.ok) return opened
-     await addOnTop(cashier, added)
-     return closed
+     return inTransaction(payload, async (tx): Promise<CloseResult> => {
+          const closed = await closeCounted(cashier, from, count, whoIs(cashier), tx)
+          if (!closed.ok) return closed
+          const opened = await openDrawer(
+               cashier,
+               { float: count.countedUsd, floatKhr: count.countedKhr },
+               { id: from.id, by: from.openedBy, added: { usd: added.usd, khr: added.khr } },
+               tx,
+          )
+          if (!opened.ok) return opened
+          const paid = await addOnTop(cashier, added, tx)
+          return paid.ok ? closed : paid
+     })
 }
 
 /** Cash put in on top when a drawer goes on from another: a pay in per currency */
-async function addOnTop(cashier: Cashier, added: CashPair & { reason: string }) {
+async function addOnTop(
+     cashier: Cashier,
+     added: CashPair & { reason: string },
+     tx: Tx,
+): Promise<{ ok: true } | { ok: false; error: BillingErrorCode }> {
      for (const [currency, amount] of [
           ['USD', added.usd],
           ['KHR', added.khr],
      ] as const) {
           if (amount > 0) {
-               await addMovement(cashier, { kind: 'in', currency, amount, reason: added.reason })
+               const saved = await addMovement(
+                    cashier,
+                    { kind: 'in', currency, amount, reason: added.reason },
+                    tx,
+               )
+               if (!saved.ok) return saved
           }
      }
+     return { ok: true }
 }
 
 /**
@@ -476,8 +537,9 @@ export async function findCarryOver(
 /**
  * "Open drawer" from the last shift's cash (decided 2026-12-15): the incoming cashier counts what
  * was left (filled in, fixed when different); their drawer opens with that count as its float,
- * naming the drawer it went on from, plus any cash added on top (a pay in each). Refused when the
- * cash was taken on meanwhile (another device) or their own drawer is open.
+ * naming the drawer it went on from, plus any cash added on top (a pay in each), in one
+ * transaction. Refused when the cash was taken on meanwhile (another device) or their own drawer
+ * is open.
  */
 export async function openFromLastShift(
      cashier: Cashier,
@@ -487,12 +549,14 @@ export async function openFromLastShift(
 ): Promise<{ ok: true } | { ok: false; error: BillingErrorCode }> {
      const from = await findCarryOver(cashier.payload, scopeOf(cashier), { overrideAccess: true })
      if (!from || from.id !== fromDrawerId) return { ok: false, error: 'carryTaken' }
-     const opened = await openDrawer(
-          cashier,
-          { float: count.usd, floatKhr: count.khr },
-          { id: from.id, by: from.openedBy, added: { usd: added.usd, khr: added.khr } },
-     )
-     if (!opened.ok) return opened
-     await addOnTop(cashier, added)
-     return opened
+     return inTransaction(cashier.payload, async (tx) => {
+          const opened = await openDrawer(
+               cashier,
+               { float: count.usd, floatKhr: count.khr },
+               { id: from.id, by: from.openedBy, added: { usd: added.usd, khr: added.khr } },
+               tx,
+          )
+          if (!opened.ok) return opened
+          return addOnTop(cashier, added, tx)
+     })
 }

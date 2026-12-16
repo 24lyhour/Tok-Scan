@@ -6,6 +6,7 @@ import { getNamespace } from '@/i18n/messages'
 import type { Organization, StaffMember } from '@/payload-types'
 import { formatMoney, interpolate, localizeDigits } from '@/shared/i18n/format'
 import { isLocale, type Locale } from '@/shared/i18n/locales'
+import { relationId } from '@/shared/lib/payload'
 import { alertTarget, sendTelegram, telegramBot } from '@/shared/lib/telegram'
 
 import { clockLabel } from '../components/staff-ui'
@@ -26,6 +27,10 @@ export async function alertShiftClosed(
      payload: Payload,
      organization: Organization,
      shift: {
+          staffId: number
+          outletId: number
+          /** Not clocked out: the server closed it */
+          forgotten: boolean
           staffName: string
           shiftName: string
           clockIn: number
@@ -47,6 +52,7 @@ export async function alertShiftClosed(
           const count = (n: number) => localizeDigits(n, locale)
           const cash = r.money?.byMethod.find((x) => x.method === 'cash')
           const d = r.drawer
+          const stillOpen = await openDrawerExpected(payload, shift.outletId, shift.staffId)
           const html = shiftClosedMessage(
                {
                     staff: shift.staffName,
@@ -69,6 +75,8 @@ export async function alertShiftClosed(
                          ? { count: count(r.discounts), amount: `−${money(r.discounted ?? 0)}` }
                          : null,
                     cancelled: r.cancelled > 0 ? count(r.cancelled) : null,
+                    forgotten: shift.forgotten,
+                    drawerOpen: stillOpen,
                     drawer: d
                          ? {
                                 off: drawerOff(d) ? (drawerGap(d).short ? 'short' : 'over') : null,
@@ -191,4 +199,36 @@ export async function alertClockedIn(
      } catch (error) {
           payload.logger.error({ err: error, msg: 'Telegram: clock-in alert failed' })
      }
+}
+
+/**
+ * Their own cash drawer still open at the branch: what it should hold ("$120.00 + KHR 40,000"), or
+ * null (closed, or none). billing is loaded here: it imports staff.
+ */
+async function openDrawerExpected(payload: Payload, outletId: number, staffId: number) {
+     const { docs } = await payload.find({
+          collection: 'cash-drawers',
+          where: {
+               outlet: { equals: outletId },
+               status: { equals: 'open' },
+               openedStaff: { equals: staffId },
+          },
+          sort: '-openedAt',
+          limit: 1,
+          depth: 0,
+          overrideAccess: true,
+     })
+     const drawer = docs[0]
+     if (!drawer) return null
+     const { loadDrawerActivity } = await import('@/modules/billing')
+     const organizationId = relationId(drawer.tenant) ?? 0
+     const { totals } = await loadDrawerActivity(payload, { organizationId, outletId }, drawer, {
+          overrideAccess: true,
+     })
+     return [
+          totals.expected || !totals.khr.expected ? money(totals.expected) : '',
+          totals.khr.expected ? formatMoney(totals.khr.expected, 'KHR') : '',
+     ]
+          .filter(Boolean)
+          .join(' + ')
 }

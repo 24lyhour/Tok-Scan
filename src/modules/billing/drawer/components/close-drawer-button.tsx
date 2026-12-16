@@ -160,11 +160,16 @@ function CountFields({
      const differenceKhr = cashDifference(amountOf(khr), expected.khr, 'KHR')
      const counting = usd.trim() !== '' || khr.trim() !== ''
      // Closing (not a handover): what stays for the next shift — the float it started with, by
-     // default (decided 2026-12-15); the rest is taken out
-     const [left, setLeft] = useState<Record<CashCurrency, string>>({
-          USD: countText(float.usd, 'USD'),
-          KHR: countText(float.khr, 'KHR'),
+     // default (decided 2026-12-15), but never more than counted (change given out of the drawer
+     // can leave less than the float); the rest is taken out. Once typed, theirs.
+     const [leftTyped, setLeftTyped] = useState<Record<CashCurrency, string | null>>({
+          USD: null,
+          KHR: null,
      })
+     const leftOf = (currency: CashCurrency, counted: string, start: number) =>
+          leftTyped[currency] ??
+          countText(counted.trim() === '' ? start : Math.min(start, amountOf(counted)), currency)
+     const left = { USD: leftOf('USD', usd, float.usd), KHR: leftOf('KHR', khr, float.khr) }
      const takenUsd = Math.max(0, amountOf(usd) - amountOf(left.USD))
      const takenKhr = Math.max(0, amountOf(khr) - amountOf(left.KHR))
 
@@ -335,7 +340,7 @@ function CountFields({
                                                   autoComplete="off"
                                                   value={left[currency]}
                                                   onChange={(e) => {
-                                                       setLeft((l) => ({
+                                                       setLeftTyped((l) => ({
                                                             ...l,
                                                             [currency]: e.target.value,
                                                        }))

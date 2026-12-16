@@ -216,6 +216,14 @@ invoice status (#25), rounding (#26), Served → Completed when the bill is paid
     by Auto clock-in; **Clock in** on My shift asks for their drawer in the same step — from the
     last shift's cash (counted, **Add on**) or a new starting cash — and the Telegram "Clocked in"
     message shows it: "💵 Drawer $35.00 — from Vanna $25.00 + added $10.00".
+    **When a cashier forgets (decided 2026-12-16):** a drawer left open by a cashier who is **off
+    shift** is offered first at the next Clock in — "take over": count it, a note when it differs,
+    Add on (`continueDrawer`, a handover — closing one drawer, opening the next and the cash added
+    save in **one transaction**: all or nothing). A shift with a planned time that nobody clocks out is
+    closed **1 hour after its planned end**, with the clock-out at the planned end — unless the
+    person still took a payment or touched an order after it (then the 16 h rule). The Telegram
+    "Shift closed" then warns "⚠️ Didn’t clock out — closed at the end of the shift", and
+    "⚠️ Cash drawer still open · expected …" when the drawer wasn't counted.
 
 22. **Sales Reports with the real money (decided 2026-12-07):** the Summary reads the bills, not only
     the orders. A paid order carries its share of its bill's **discount** (split by the orders'

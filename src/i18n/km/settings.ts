@@ -223,6 +223,8 @@ export const settings: SettingsContent = {
                     balanced: 'ថតប្រាក់ត្រឹមត្រូវ',
                     counted: 'រាប់បាន {counted} · ត្រូវមាន {expected}',
                     nothing: 'គ្មានថតប្រាក់ · មិនបានទទួលប្រាក់',
+                    forgotten: 'មិនបានចេញវេន — បិទដោយខ្លួនឯងនៅចុងវេន',
+                    drawerOpen: 'ថតប្រាក់នៅបើកនៅឡើយ · គួរមាន {amount}',
                },
                clockIn: {
                     title: 'ចូលវេន — {name}',

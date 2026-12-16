@@ -234,6 +234,11 @@ export const staff = {
           addOn: 'Add on',
           addUsd: 'Add dollars (USD)',
           addKhr: 'Add Riel (KHR)',
+          openLine: '{name}’s drawer is still open — {amount} expected',
+          handoverHint:
+               'Count it. Their drawer closes with your count, and yours opens with that cash.',
+          newDrawer: 'New drawer',
+          note: 'Note (why it is different)',
           hello: 'Hello, {name}',
           noShift: 'No fixed shift',
           autoChip: 'Auto clock-in',
@@ -385,6 +390,7 @@ export const staff = {
           drawerStillOpen:
                'Your cash drawer is still open. Count and close it first, then clock out.',
           carryTaken: 'Someone already took on that cash. Look again.',
+          noteRequired: 'The count doesn’t match: say why in a note.',
           amountInvalid: 'Enter an amount, e.g. 50 or 12.50.',
           generic: 'Something went wrong. Please try again.',
      } satisfies Record<StaffErrorCode, string>,

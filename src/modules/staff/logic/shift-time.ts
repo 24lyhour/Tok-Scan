@@ -2,7 +2,11 @@
  * A staff shift's time, pure (Module 12 spec §5): when it ends, breaks, time worked, late / early,
  * and when the server opens (auto) or closes (time ran out) it. Times in ms since 1970.
  */
-import { EARLY_SIGN_IN_MINUTES, FORGOTTEN_AFTER_HOURS } from '../collections/staff-shifts/constants'
+import {
+     EARLY_SIGN_IN_MINUTES,
+     FORGOTTEN_AFTER_END_MINUTES,
+     FORGOTTEN_AFTER_HOURS,
+} from '../collections/staff-shifts/constants'
 import type { ClockMode, StaffPresence } from '../collections/staff-members/constants'
 
 const MIN_MS = 60_000
@@ -57,12 +61,25 @@ export const earlyMinutes = (record: TimeRecord) =>
           ? Math.max(0, Math.round((record.planned.to - record.clockOut) / MIN_MS))
           : 0
 
-/** An open shift that should be closed: its auto window ended, or a manual one was forgotten */
+/**
+ * An open shift that should be closed: its auto window ended, or a manual one was forgotten — an
+ * hour after its planned end (decided 2026-12-15), or 16 h after clocking in when none is planned
+ */
 export function hasRunOut(record: TimeRecord, now: number): boolean {
      if (record.clockOut !== null) return false
      if (record.mode === 'auto' && record.planned) return now >= record.planned.to
+     if (record.planned) return now >= record.planned.to + FORGOTTEN_AFTER_END_MINUTES * MIN_MS
      return now - record.clockIn >= FORGOTTEN_AFTER_HOURS * 3600_000
 }
+
+/**
+ * The clock-out of a forgotten manual shift the server closes: its planned end (never before the
+ * clock-in), else 16 h after clocking in — never the late moment someone noticed it
+ */
+export const forgottenClockOut = (record: TimeRecord) =>
+     record.planned
+          ? Math.max(record.clockIn, record.planned.to)
+          : record.clockIn + FORGOTTEN_AFTER_HOURS * 3600_000
 
 /**
  * Auto: may the shift open now? From 30 min before its start until its end; the clock-in is then

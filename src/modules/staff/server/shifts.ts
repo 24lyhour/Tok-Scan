@@ -24,6 +24,7 @@ import { type ActivityOrder, type ShiftPlace, shiftReport, shiftSales } from '..
 import {
      autoClockIn,
      endOf,
+     forgottenClockOut,
      hasRunOut,
      runningBreak,
      type TimeRecord,
@@ -397,7 +398,10 @@ export async function closeShift(
      now: number,
 ): Promise<StaffShift> {
      const record = recordOf(doc)
-     const clockOut = endOf(record, now)
+     // Forgotten (a manual shift that ran out, the server closes it): clocked out at its planned
+     // end, not now — an older duplicate closed by the server is not "forgotten"
+     const forgotten = closedBy === 'auto' && record.mode === 'manual' && hasRunOut(record, now)
+     const clockOut = forgotten ? Math.min(now, forgottenClockOut(record)) : endOf(record, now)
      const closed: TimeRecord = {
           ...record,
           clockOut,
@@ -405,7 +409,8 @@ export async function closeShift(
      }
      const outletId = relationId(doc.outlet) ?? 0
      const staffId = relationId(doc.staff) ?? 0
-     const window = { from: record.clockIn, to: clockOut }
+     // A forgotten shift's report still counts what they did until now
+     const window = { from: record.clockIn, to: forgotten ? now : clockOut }
      const [sales, money, drawer, who] = await Promise.all([
           salesIn(payload, outletId, staffId, window),
           moneyIn(payload, outletId, staffId, window),
@@ -413,9 +418,10 @@ export async function closeShift(
           placeOf(payload, doc, outletId, staffId),
      ])
      const report = shiftReport(closed, sales, now, money, { drawer, place: who?.place })
-     const saved = await payload.update({
+     // Only while still open: two devices settling at once close it (and tell Telegram) once
+     const { docs: updated } = await payload.update({
           collection: 'staff-shifts',
-          id: doc.id,
+          where: { id: { equals: doc.id }, status: { equals: 'open' } },
           data: {
                clockOut: new Date(clockOut).toISOString(),
                breaks: breaksData(closed),
@@ -427,10 +433,15 @@ export async function closeShift(
           depth: 0,
           overrideAccess: true,
      })
+     const saved = updated[0]
+     if (!saved) return doc
      // The restaurant's Telegram group hears of it (never waited for)
      if (who) {
           inBackground(() =>
                alertShiftClosed(payload, who.organization, {
+                    staffId,
+                    outletId,
+                    forgotten,
                     staffName: who.staffName,
                     shiftName: doc.shift?.name ?? '',
                     clockIn: record.clockIn,
@@ -459,10 +470,38 @@ export async function openShiftOf(
      let open: StaffShift | null = null
      for (const doc of docs) {
           // Only one may stay open: the newest; older ones (and any that ran out) are closed
-          if (!open && !hasRunOut(recordOf(doc), now)) open = doc
+          if (!open && !(await ranOut(payload, doc, now))) open = doc
           else await closeShift(payload, doc, 'auto', now)
      }
      return open
+}
+
+/**
+ * Has this open shift run out? A manual one an hour past its planned end is forgotten — unless
+ * they are still working (took a payment or served an order since the planned end: overtime);
+ * then only the 16 h rule closes it.
+ */
+async function ranOut(payload: Payload, doc: StaffShift, now: number) {
+     const record = recordOf(doc)
+     if (!hasRunOut(record, now)) return false
+     if (record.mode !== 'manual' || !record.planned) return true
+     if (hasRunOut({ ...record, planned: null }, now)) return true
+     const outletId = relationId(doc.outlet) ?? 0
+     const staffId = relationId(doc.staff) ?? 0
+     const since = { from: record.planned.to, to: now }
+     const [{ rows }, { totalDocs }] = await Promise.all([
+          takenIn(payload, outletId, staffId, since),
+          payload.count({
+               collection: 'orders',
+               where: {
+                    outlet: { equals: outletId },
+                    'activity.staff': { equals: staffId },
+                    updatedAt: { greater_than_equal: new Date(since.from).toISOString() },
+               },
+               overrideAccess: true,
+          }),
+     ])
+     return rows.length === 0 && totalDocs === 0
 }
 
 /** Close every open shift of a branch whose time ran out (pages call it before they read) */
@@ -474,11 +513,18 @@ export async function settleBranch(payload: Payload, outletId: number, now: numb
           depth: 0,
           overrideAccess: true,
      })
-     await Promise.all(
-          docs
-               .filter((doc) => hasRunOut(recordOf(doc), now))
-               .map((doc) => closeShift(payload, doc, 'auto', now)),
-     )
+     for (const doc of docs) {
+          if (await ranOut(payload, doc, now)) await closeShift(payload, doc, 'auto', now)
+     }
+}
+
+/** settleBranch for pages: a failure is logged, never stops the page (sign-in must keep working) */
+export async function settleBranchSafely(payload: Payload, outletId: number, now: number) {
+     try {
+          await settleBranch(payload, outletId, now)
+     } catch (error) {
+          payload.logger.error({ err: error, msg: 'Staff: settling forgotten shifts failed' })
+     }
 }
 
 async function openShift(
