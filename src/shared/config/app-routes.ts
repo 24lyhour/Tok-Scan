@@ -37,6 +37,9 @@ export const APP_ROUTES = {
      /** Cashier POS (Module 7, guide p.14): tables · bill · take payment; staff orders
       *  (`?visit=` a visit, `?table=` a free table, none = a new sale with no table; `&pay=1` opens Take payment) */
      pos: '/pos',
+     /** The POS with no internet: new sales paid in cash, saved on the device (billing offline/).
+      *  Opened by the service worker when /pos can't load; full page, no sign-in needed */
+     posOffline: '/pos-offline',
      /** Billing (Module 3): today's paid invoices (refunds) */
      billing: '/billing',
      cashDrawer: '/billing/drawer',

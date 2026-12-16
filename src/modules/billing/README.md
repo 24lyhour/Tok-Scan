@@ -19,6 +19,7 @@ Layout: docs/ARCHITECTURE.md. Depends on `ordering` (visits, orders); ordering o
 | `pos/`                        | `/pos` (Module 7): tables · bill · take payment, New order (table / takeaway); `/orders` with tabs |
 | `desk/`                       | `/billing` = Paid today (refund); the bill, payment panel (keypad), discount, void used by the POS |
 | `guest/`                      | `/r/{org}/t/{label}/bill?k=`: the guest's bill, Request bill, the receipt once paid                |
+| `offline/`                    | `/pos-offline`: the POS with no internet (new sales, cash), the device's copy, sending them later  |
 
 Who: invoices and payments are written only by tok-scan's server (`overrideAccess`) after the
 `processPayments` check; staff read them as themselves. Big discounts, voids and refunds on a staff
@@ -34,4 +35,17 @@ change), who took it, and a "View receipt" link (none on localhost: Telegram ref
 send is only logged, never the payment's problem. A refund (`server/adjust.ts` → `refundPayment`)
 sends `alertRefund` the same way (switch `telegram.refunds`): amount, method, reason and note, who
 and who approved it, refunded so far of what was paid (or "whole bill refunded").
+Offline sales (decided 2026-12-16): each time `/pos` loads online, `offline/components/offline-keeper.tsx`
+saves on the device what selling needs (`logic/offline-sale.ts` → `OfflineSnapshot`: the branch,
+the dishes without photos, taxes, Riel rate, whether the seller's drawer is open). With no
+internet the service worker (`public/sw.js`) opens `/pos-offline` for any `/pos…` address: one
+page for everyone, kept with all its files, every language inside. It sells only new sales (no
+table: Takeaway or Dine-in), cash only, with the drawer open and a copy under 7 days old; each
+sale prints a kitchen ticket (branches with the Kitchen Display) and an "offline receipt"
+(`OFF-<device>-0001`) and waits in the device's storage (`offline/store.ts`). Back online the POS
+sends them one by one (`offline/actions.ts` → `sendOfflineSale`): ordering's `placeOfflineOrder`
+saves the order as Served at the time sold, with the POS's prices and taxes (a price that differs
+from today's menu is written in its activity), then `payBill` takes the cash into the seller's
+open drawer at that time. `orders.offlineId` is unique: sending twice saves once. Not sent yet
+(drawer closed, other branch, signed out): the POS says why and tries again every 30 s.
 Entry points: `index.ts` (pages) · `rules.ts` (browser-safe) · `payload.ts` (collections).

@@ -45,6 +45,9 @@ export const takePaymentSchema = z.discriminatedUnion('method', [
      }),
 ])
 
+/** What the payment panel sends to Take payment */
+export type TakePaymentInput = z.input<typeof takePaymentSchema>
+
 /** The guest's "Request bill": the table from its QR link */
 export const requestBillSchema = z.object({
      org: z.string().min(1).max(80),

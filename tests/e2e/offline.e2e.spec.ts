@@ -42,9 +42,10 @@ test('offline: bar on an open page, offline page in every language, back when on
      await expect(bar).toHaveText('Back online')
      await expect(bar).toBeHidden({ timeout: 10_000 })
 
-     // Opening a page with no internet → the offline page (English by default)
+     // Opening a page with no internet → the offline page (English by default). Not the POS:
+     // it opens offline sales instead (offline-pos.e2e.spec.ts)
      await context.setOffline(true)
-     await page.goto('/pos')
+     await page.goto('/orders')
      await expect(page.getByRole('heading', { name: 'You’re offline' })).toBeVisible()
      await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
      await expect(page.locator('html')).toHaveAttribute('lang', 'en')
@@ -59,13 +60,13 @@ test('offline: bar on an open page, offline page in every language, back when on
      await page.reload()
      await expect(page.getByRole('heading', { name: '您已离线' })).toBeVisible()
      // The address's language wins over the cookie, like the app (/km/… → Khmer). Its own tab:
-     // navigating this one while its offline page still settles can race back to /pos
+     // navigating this one while its offline page still settles can race back to /orders
      const khmerTab = await context.newPage()
      await khmerTab.goto('/km/digital-menu-cambodia')
      await expect(khmerTab.getByRole('heading', { name: 'គ្មានអ៊ីនធឺណិត' })).toBeVisible()
      await khmerTab.close()
 
-     // The internet is back → the page opens again by itself (/pos → log in: not signed in)
+     // The internet is back → the page opens again by itself (/orders → log in: not signed in)
      await context.addCookies([{ name: 'tok-locale', value: 'en', domain: host, path: '/' }])
      await context.setOffline(false)
      await expect(page).toHaveURL(/\/login/, { timeout: 20_000 })

@@ -561,6 +561,32 @@ export type BillingContent = {
           copy: string
           copied: string
      }
+     /** POS with no internet: new sales paid in cash, saved on the device, sent later */
+     offline: {
+          /** Written in the order's activity (the restaurant's records) */
+          activity: string
+          metaTitle: string
+          title: string
+          subtitle: string
+          sellOffline: string
+          offlineNow: string
+          backOnline: string
+          openPos: string
+          notReady: { none: string; old: string; drawerClosed: string; cashOff: string }
+          savedAt: string
+          payTitle: string
+          paidTitle: string
+          paidBody: string
+          printAgain: string
+          nextSale: string
+          waiting: PluralForms
+          sendNow: string
+          sent: PluralForms
+          problems: { drawerClosed: string; wrongBranch: string; signedOut: string; failed: string }
+          full: string
+          receiptNote: string
+          kitchenTicket: string
+     }
      methods: { cash: string; khqr: string; aba: string; card: string; other: string }
      errors: Record<BillingErrorCode, string>
 }
@@ -1119,6 +1145,45 @@ export const billing: BillingContent = {
           till: 'This till: {code}',
           copy: 'Copy link',
           copied: 'Link copied',
+     },
+     offline: {
+          activity: 'Offline sale',
+          metaTitle: 'Offline sales',
+          title: 'Offline sales',
+          subtitle: 'No internet · new sales, paid in cash',
+          sellOffline: 'Sell offline',
+          offlineNow: 'No internet. You can keep selling: new sales, paid in cash.',
+          backOnline: 'The internet is back. Open the POS to send your offline sales.',
+          openPos: 'Open the POS',
+          notReady: {
+               none: 'Offline sales aren’t ready on this device. Open the POS once with the internet on.',
+               old: 'The menu saved on this device is more than 7 days old. Open the POS with the internet on to update it.',
+               drawerClosed:
+                    'Your cash drawer was closed. Open it on the POS while the internet works, then you can sell offline.',
+               cashOff: 'Cash is switched off for the POS, so offline sales are off too.',
+          },
+          savedAt: 'Menu saved {time}',
+          payTitle: 'Take cash · {name}',
+          paidTitle: 'Paid · offline',
+          paidBody: 'Saved on this device as {receipt}. It is sent when the internet is back.',
+          printAgain: 'Print again',
+          nextSale: 'Next sale',
+          waiting: {
+               one: '{count} offline sale waiting to send',
+               other: '{count} offline sales waiting to send',
+          },
+          sendNow: 'Send now',
+          sent: { one: '{count} offline sale sent', other: '{count} offline sales sent' },
+          problems: {
+               drawerClosed: 'Open your cash drawer to send the offline sales.',
+               wrongBranch:
+                    'These offline sales are from another branch: sign in there to send them.',
+               signedOut: 'Sign in with your PIN to send the offline sales.',
+               failed: 'Some offline sales couldn’t be sent. Trying again soon.',
+          },
+          full: 'Too many sales are waiting on this device. Connect to the internet to send them first.',
+          receiptNote: 'Offline receipt. The invoice number comes when the internet is back.',
+          kitchenTicket: 'Kitchen ticket',
      },
      methods: { cash: 'Cash', khqr: 'KHQR', aba: 'ABA KHQR', card: 'Card', other: 'Other' },
      errors: {

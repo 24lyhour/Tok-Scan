@@ -28,5 +28,12 @@ export { markOrdersPaid } from './server/paid'
 // For the POS (billing, Module 7): staff take an order for a table
 export { OrderPad } from './staff-order/components/order-pad'
 export { loadOrderPad, type OrderPadData } from './staff-order/data'
+// …a sale the POS made with no internet, sent once it is back (billing offline/)
+export {
+     findOfflineOrder,
+     type OfflineLine,
+     type OfflineOrder,
+     placeOfflineOrder,
+} from './server/offline-order'
 // …and today's orders, in the POS Orders panel
 export { loadOutletOrders, type StaffOrder } from './orders/data'

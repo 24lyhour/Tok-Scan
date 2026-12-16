@@ -28,5 +28,6 @@ export {
 } from './server/drawer'
 export { GuestBillPage, guestBillMetadata } from './guest/page'
 export { ReceiptPage, receiptMetadata } from './receipt/page'
+export { OfflinePosPage, offlinePosMetadata } from './offline/page'
 /** POST /payway/callback — ABA PayWay confirms a guest's payment (Module 4) */
 export { abaCallback, abaCallbackAlive } from './online/callback'

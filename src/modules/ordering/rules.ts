@@ -12,3 +12,6 @@ export { lineTotal, orderTotals, taxesFor, type TaxSettings, type Totals } from 
 export { isLate, LATE_AFTER_MINUTES, needsStaff } from './logic/urgency'
 export { isEarlierVisit, isSettled, isStaleVisit, lastActivity } from './logic/visits'
 export { ORDERING_ERROR_CODES, type OrderingErrorCode } from './validation/errors'
+
+export { taxSettingsOf } from './logic/totals'
+export type { OrderPadData } from './staff-order/data'

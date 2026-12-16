@@ -34,6 +34,15 @@ export const Orders: CollectionConfig = {
      fields: [
           { name: 'number', type: 'text', required: true, index: true, access: serverOnly },
           {
+               // A sale made on the POS with no internet (billing offline/): the device's own id
+               // for it, so sending it again (a retry, a second tab) never saves it twice
+               name: 'offlineId',
+               type: 'text',
+               unique: true,
+               access: serverOnly,
+               admin: { readOnly: true, position: 'sidebar' },
+          },
+          {
                name: 'outlet',
                type: 'relationship',
                relationTo: 'outlets',

@@ -16,12 +16,19 @@ import { cn } from '@/shared/lib/utils'
 
 import { ORDER_LIMITS, type OrderType } from '../../collections/orders/constants'
 import { orderTotals } from '../../logic/totals'
-import { CartProvider, useCart } from '../../guest/components/cart'
+import { type CartLine, CartProvider, useCart } from '../../guest/components/cart'
 import { DishSheet } from '../../guest/components/dish-sheet'
 import { placeStaffOrder } from '../actions'
 import type { OrderPadData } from '../data'
 
 const money = (v: number) => formatMoney(v, 'USD', { cents: true })
+
+/** What is on the ticket when it is sent: the new items, who it is for, the order's note */
+export type PadTicket = {
+     lines: CartLine[]
+     guestTag: string
+     note: string
+}
 
 /**
  * The POS register (guide p.14, decision #43): the menu on the left — category chips, search, the
@@ -45,6 +52,7 @@ export function OrderPad({
      askGuestTag = false,
      locked,
      doneHref,
+     onSend,
 }: {
      pad: OrderPadData
      /** One cart per ticket: 'new' (a new sale), or the table */
@@ -66,6 +74,11 @@ export function OrderPad({
      locked?: string
      /** Where to go once sent: `{visit}` is replaced by the order's visit */
      doneHref: string
+     /**
+      * Instead of sending to the server (the POS with no internet): takes the ticket, true once
+      * it is done (paid) — the ticket is then cleared; false keeps it
+      */
+     onSend?: (ticket: PadTicket) => Promise<boolean>
 }) {
      return (
           <CartProvider storageKey={`tok-scan:pos:${cartKey}`}>
@@ -81,6 +94,7 @@ export function OrderPad({
                     askGuestTag={askGuestTag}
                     locked={locked}
                     doneHref={doneHref}
+                    onSend={onSend}
                />
           </CartProvider>
      )
@@ -98,6 +112,7 @@ function Pad({
      askGuestTag,
      locked,
      doneHref,
+     onSend,
 }: Parameters<typeof OrderPad>[0]) {
      const { m, locale } = useTranslations('ordering')
      const copy = m.pad
@@ -160,6 +175,18 @@ function Pad({
 
      const send = () =>
           startTransition(async () => {
+               if (onSend) {
+                    const done = await onSend({
+                         lines,
+                         guestTag: askGuestTag ? guestTag.trim() : '',
+                         note: cart.note.trim(),
+                    })
+                    if (done) {
+                         cart.clear()
+                         clearGuestTag()
+                    }
+                    return
+               }
                const result = await placeStaffOrder({
                     tableId,
                     type: orderType,

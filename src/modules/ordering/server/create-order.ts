@@ -9,7 +9,7 @@ import { SERVER_WRITE } from '../collections/server-write'
 import { SESSION_STALE_HOURS } from '../collections/table-sessions/constants'
 import { nextSequence, orderDay, orderNumber, orderPrefix } from '../logic/numbers'
 import type { PricedLine } from '../logic/price-lines'
-import { orderTotals, taxesFor, taxSettingsOf } from '../logic/totals'
+import { orderTotals, type TaxSettings, taxesFor, taxSettingsOf } from '../logic/totals'
 import { closeVisit, findCurrentVisit, openTakeaway, openVisit, type TableRef } from './visits'
 
 /** Ends an abandoned visit (best effort: a failure here must not stop the new order) */
@@ -104,12 +104,21 @@ export async function createOrder(
           type?: OrderType
           /** No table: the guest's name or number ("Dara", "No. 12") */
           guestTag?: string
+          /** The service charge and VAT to charge, instead of the branch's (an offline sale:
+           * what the POS charged) */
+          taxes?: TaxSettings
+          /** A sale made with no internet (POS offline): when it was made, and its device id */
+          offline?: { id: string; at: Date; note: string }
      },
 ): Promise<{ id: number; number: string; sessionId: number }> {
      const { organization, outlet, table } = where
      const type: OrderType = table ? 'dine_in' : (order.type ?? 'takeaway')
-     const totals = orderTotals(order.lines, taxesFor(taxSettingsOf(outlet.taxes), type))
-     const now = new Date()
+     const totals = orderTotals(
+          order.lines,
+          order.taxes ?? taxesFor(taxSettingsOf(outlet.taxes), type),
+     )
+     // An offline sale keeps its own time: its day, shift and order number are when it was made
+     const now = order.offline?.at ?? new Date()
      const ref = table
           ? { organizationId: organization.id, outletId: outlet.id, tableId: table.id }
           : null
@@ -160,6 +169,7 @@ export async function createOrder(
                          guestTag: order.guestTag || null,
                          session: session.id,
                          number,
+                         offlineId: order.offline?.id ?? null,
                          status: order.servedAtOnce ? 'served' : 'pending',
                          source: order.source,
                          payFirst: order.payFirst === true,
@@ -176,6 +186,7 @@ export async function createOrder(
                               status,
                               by: order.by,
                               staff: order.staff ?? null,
+                              note: order.offline?.note ?? null,
                          })),
                     },
                     // Written by tok-scan's server: the caller checked the QR key or the staff

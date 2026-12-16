@@ -28,6 +28,8 @@ import { DrawerLedger } from '../drawer/components/drawer-ledger'
 import { MovementButton } from '../drawer/components/movement-button'
 import { OpenDrawerButton } from '../drawer/components/open-drawer-button'
 import { loadCarryOver, loadOpenDrawer } from '../drawer/data'
+import { OfflineKeeper } from '../offline/components/offline-keeper'
+import { offlineSnapshotOf } from '../offline/data'
 import { loadReceipt } from '../receipt/data'
 import type { BillLine, BillTotals } from '../logic/bill'
 import { isStarted } from '../logic/edit-bill'
@@ -381,7 +383,22 @@ export async function PosPage({
                     }}
                />
                <PosFrame
-                    tabs={<BillingTabs active="pos" />}
+                    tabs={
+                         <>
+                              <BillingTabs active="pos" />
+                              {/* Ready to sell with no internet; sends what was sold offline */}
+                              <OfflineKeeper
+                                   snapshot={offlineSnapshotOf(ctx, {
+                                        pad,
+                                        rate,
+                                        drawer: drawer
+                                             ? { rielHeld: drawer.totals.khr.expected }
+                                             : null,
+                                        locale,
+                                   })}
+                              />
+                         </>
+                    }
                     summary={
                          <TablesSummary
                               tables={tables}

@@ -10,7 +10,8 @@ import type { OrderLineInput } from '../validation/order.schema'
 import { lineTotal } from './totals'
 
 export type PricedLine = {
-     product: number
+     /** The dish (null: an offline sale's dish deleted since — kept by name) */
+     product: number | null
      name: MenuDish['name']
      options: { group: MenuDish['name']; choice: MenuDish['name']; priceDelta: number }[]
      unitPrice: number

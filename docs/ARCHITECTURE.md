@@ -55,6 +55,7 @@ src/modules/<module>/                    e.g. src/modules/catalog/
 ├─ payload.ts              BACKEND entry: collections, tenant-scoped slugs → imported ONLY by src/modules/index.ts
 ├─ index.ts                PUBLIC entry: pages + helpers → what src/app and other modules import
 ├─ rules.ts                BROWSER-SAFE entry: constants + validation for client forms in OTHER modules
+├─ client.ts               (only when needed) CLIENT COMPONENTS for other modules' client components
 │
 ├─ collections/            DATA (Payload) — the database rules, protect every way of saving
 │  └─ <name>/              e.g. categories/, products/
@@ -159,7 +160,7 @@ Server actions write with `overrideAccess: true` **after** checking the user the
 
 ## Rules
 
-0. **Entry points.** Other modules import `@/modules/<module>` (public: pages, components, helpers), `@/modules/<module>/payload` (backend: collections, access rules) or `@/modules/<module>/rules` (browser-safe: validation rules and constants for a client form — `index.ts` can pull server-only code into the browser). _Enforced by ESLint._
+0. **Entry points.** Other modules import `@/modules/<module>` (public: pages, components, helpers), `@/modules/<module>/payload` (backend: collections, access rules) or `@/modules/<module>/rules` (browser-safe: validation rules and constants for a client form — `index.ts` can pull server-only code into the browser) or `@/modules/<module>/client` (client components that another module's **client** component renders, e.g. the POS order pad in billing's offline register; server pages keep importing components from `index.ts`). _Enforced by ESLint._
 1. **Routes are thin.** A file in `src/app/` only imports from a module entry point, e.g. `@/modules/tenancy`.
 2. **Import modules through their entry point** (`@/modules/<module>`), relative paths inside a module. _Enforced by ESLint._
 3. **`src/shared/` never imports `src/modules/`.** _Enforced by ESLint._

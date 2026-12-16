@@ -35,9 +35,10 @@ export default defineConfig([
                               {
                                    // Allowed: @/modules/<module> (public), @/modules/<module>/payload (backend:
                                    // collections, access rules), @/modules/<module>/rules (browser-safe
-                                   // validation rules + constants for client forms)
-                                   regex: '^@/modules/[^/]+/(?!(payload|rules)$).+',
-                                   message: 'Import another module through an entry point: @/modules/<module> (public), @/modules/<module>/payload (backend) or @/modules/<module>/rules (browser-safe rules). Inside a module, use relative imports.',
+                                   // validation rules + constants for client forms), @/modules/<module>/client
+                                   // (client components for another module's client component)
+                                   regex: '^@/modules/[^/]+/(?!(payload|rules|client)$).+',
+                                   message: 'Import another module through an entry point: @/modules/<module> (public), @/modules/<module>/payload (backend), @/modules/<module>/rules (browser-safe rules) or @/modules/<module>/client (client components). Inside a module, use relative imports.',
                               },
                          ],
                     },

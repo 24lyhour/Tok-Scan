@@ -4,6 +4,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { getNamespace } from '@/i18n/messages'
+import { APP_ROUTES } from '@/shared/config/app-routes'
 import { localeCodes, type Locale } from '@/shared/i18n/locales'
 
 import { offlinePageHtml, type OfflineCopy } from './offline-page'
@@ -71,5 +72,7 @@ describe('service worker settings', () => {
           expect(worker).toContain(`const OFFLINE_PATH = '${OFFLINE_PATH}'`)
           expect(worker).toContain(`const CACHE_PREFIX = '${SERVICE_WORKER_CACHE_PREFIX}'`)
           expect(fs.existsSync(path.join(root, 'src/app', OFFLINE_PATH, 'route.ts'))).toBe(true)
+          // The POS with no internet: the same address as the app's route
+          expect(worker).toContain(`const OFFLINE_POS_PATH = '${APP_ROUTES.posOffline}'`)
      })
 })

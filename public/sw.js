@@ -5,6 +5,9 @@
  *   Pages themselves are never saved: staff always see live orders, tables and money.
  * - The app's files (/_next/static: JavaScript, CSS, fonts) are saved on first use, so screens
  *   open faster. Their names change with every build, so a saved file is never out of date.
+ * - The POS with no internet (/pos-offline: new sales paid in cash, saved on the device) is saved
+ *   with every file it needs, so the POS (/pos…) opens it when the server can't be reached.
+ *   In development its files are kept too (only for this: taken from the server while it answers).
  * - Everything else (data, server actions, /api, payments) goes to the server as usual.
  *
  * Version: /sw.js?v=<build id>. A deploy registers a new address → this file installs again and
@@ -14,6 +17,7 @@ const VERSION = new URL(self.location.href).searchParams.get('v') || 'dev'
 // These two must match src/shared/pwa/service-worker.ts (checked by offline-page.test.ts)
 const CACHE_PREFIX = 'tok-scan-'
 const OFFLINE_PATH = '/offline'
+const OFFLINE_POS_PATH = '/pos-offline'
 const CACHE = CACHE_PREFIX + VERSION
 const PRECACHE = [OFFLINE_PATH, '/favicon.svg']
 const SAVE_APP_FILES = VERSION !== 'dev'
@@ -24,7 +28,10 @@ self.addEventListener('install', (event) => {
                .open(CACHE)
                // A fresh copy, not the browser's HTTP cache
                .then((cache) =>
-                    cache.addAll(PRECACHE.map((path) => new Request(path, { cache: 'reload' }))),
+                    cache
+                         .addAll(PRECACHE.map((path) => new Request(path, { cache: 'reload' })))
+                         // Best effort: the offline POS never stops the worker installing
+                         .then(() => saveOfflinePos(cache).catch(() => {})),
                )
                .then(() => self.skipWaiting()),
      )
@@ -62,6 +69,9 @@ self.addEventListener('fetch', (event) => {
           (SAVE_APP_FILES && url.pathname.startsWith('/_next/static/'))
      ) {
           event.respondWith(savedOrFetch(request))
+     } else if (url.pathname.startsWith('/_next/static/')) {
+          // Development: the server's files (they change with each edit), the saved ones offline
+          event.respondWith(fetchOrSaved(request))
      }
      // Anything else: not handled here, the browser asks the server as usual
 })
@@ -73,15 +83,82 @@ async function pageOrOffline(event) {
           if (preloaded) return preloaded
           return await fetch(event.request)
      } catch {
+          // The POS (or the offline POS itself): sell offline; anything else: the offline page
+          const path = new URL(event.request.url).pathname
+          const pos = path === '/pos' || path.startsWith('/pos/') || path === OFFLINE_POS_PATH
+          const saved = pos && (await caches.match(OFFLINE_POS_PATH, { cacheName: CACHE }))
+          if (saved) return saved
           const offline = await caches.match(OFFLINE_PATH, { cacheName: CACHE })
           return offline || Response.error()
+     }
+}
+
+/**
+ * Saves the offline POS page and every file it loads — the scripts and styles its page names,
+ * and the fonts its styles name — so it opens with no internet
+ */
+async function saveOfflinePos(cache) {
+     const page = await fetch(new Request(OFFLINE_POS_PATH, { cache: 'reload' }))
+     if (!page.ok) return
+     const html = await page.clone().text()
+     await cache.put(OFFLINE_POS_PATH, page)
+     // Each file on its own: one that fails doesn't stop the others
+     await Promise.allSettled(
+          [...filesIn(html)].map(async (file) => {
+               const response = await fetch(new Request(file, { cache: 'reload' }))
+               if (!response.ok) return
+               if (file.endsWith('.css')) {
+                    const fonts = filesIn(await response.clone().text())
+                    await Promise.allSettled(
+                         [...fonts].map((font) =>
+                              cache.add(new Request(font, { cache: 'reload' })),
+                         ),
+                    )
+               }
+               await cache.put(file, response)
+          }),
+     )
+}
+
+/** The app files a page or a style sheet names (/_next/static/…), as the browser asks for them */
+function filesIn(text) {
+     const files = new Set()
+     for (const [found] of text.matchAll(
+          /(?:\/_next\/)?static\/(?:chunks|css|media)\/[^"'\\\s)<>]+/g,
+     )) {
+          const path = found.startsWith('/_next/') ? found : '/_next/' + found
+          // The page writes some names with [ ] as is, others as %5B %5D: the browser asks for both
+          files.add(new URL(path, self.location.origin).href)
+          files.add(
+               new URL(path.replace(/\[/g, '%5B').replace(/\]/g, '%5D'), self.location.origin).href,
+          )
+     }
+     return files
+}
+
+/** Development: the server's copy while it answers (kept for later), else the saved one */
+async function fetchOrSaved(request) {
+     try {
+          const response = await fetch(request)
+          if (response.ok && response.type === 'basic') {
+               const copy = response.clone()
+               caches
+                    .open(CACHE)
+                    .then((cache) => cache.put(request, copy))
+                    .catch(() => {})
+          }
+          return response
+     } catch {
+          // The page's requests can carry headers the saved copy's didn't (Vary): same file
+          const saved = await caches.match(request, { cacheName: CACHE, ignoreVary: true })
+          return saved || Response.error()
      }
 }
 
 /** App files: the saved copy, else the server's (then saved for next time) */
 async function savedOrFetch(request) {
      const cache = await caches.open(CACHE)
-     const saved = await cache.match(request)
+     const saved = await cache.match(request, { ignoreVary: true })
      if (saved) return saved
      const response = await fetch(request)
      if (response.ok && response.type === 'basic') {

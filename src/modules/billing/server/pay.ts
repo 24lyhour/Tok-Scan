@@ -58,6 +58,12 @@ export async function payBill(
      session: TableSession,
      payment: CounterPayment,
      locale: Locale,
+     /**
+      * A sale the POS made with no internet, sent now: paid at the time it was sold, and the
+      * Riel change was handed over already (not checked against the drawer), at the exchange
+      * rate the POS used
+      */
+     offline?: { at: Date; rate: number },
 ): Promise<PayResult> {
      const { payload, user, organization, outlet, member } = payer
      // An ABA QR paid at the last second but never confirmed: billed first, so never paid twice
@@ -80,7 +86,7 @@ export async function payBill(
      const parts = payment.parts ?? []
      const last = parts.length ? splitRemaining(totals.total, parts) : totals.total
      if (last === null) return { ok: false, error: 'amountInvalid' }
-     const rate = await exchangeRateNow(payload, outlet)
+     const rate = offline?.rate ?? (await exchangeRateNow(payload, outlet))
      const cash = payment.method === 'cash'
      // No rate set: Riel can't be taken
      if (cash && payment.receivedKhr > 0 && rate <= 0) return { ok: false, error: 'amountInvalid' }
@@ -100,7 +106,7 @@ export async function payBill(
           : null
      if (cash && !drawer) return { ok: false, error: 'drawerClosed' }
      // Change in Riel: only the Riel the drawer holds (with what the guest just handed over)
-     if (drawer && change.khr > 0 && cash) {
+     if (drawer && change.khr > 0 && cash && !offline) {
           const { totals: held } = await loadDrawerActivity(payload, scope, drawer, {
                overrideAccess: true,
           })
@@ -113,7 +119,7 @@ export async function payBill(
      if (await onlinePaymentPending(payload, session.id))
           return { ok: false, error: 'onlinePending' }
 
-     const now = new Date()
+     const now = offline?.at ?? new Date()
      const at = now.toISOString()
      const by = member?.name ?? (user.name?.trim() || user.email)
      const staff = member?.id ?? null

@@ -42,7 +42,8 @@ import {
      splitRemaining,
 } from '../../logic/bill'
 import { KEYPAD_KEYS, pressKey, pressRielKey } from '../../logic/keypad'
-import type { SplitPart } from '../../validation/billing.schema'
+import type { PayResult } from '../../server/pay'
+import type { SplitPart, TakePaymentInput } from '../../validation/billing.schema'
 import { takePayment } from '../actions'
 
 /** One row of method buttons, however many are switched on */
@@ -142,6 +143,7 @@ export function PaymentPanel({
      onPaid,
      abaQr = null,
      methods = COUNTER_METHODS,
+     submit,
 }: {
      sessionId: number
      total: number
@@ -157,6 +159,11 @@ export function PaymentPanel({
      abaQr?: { payee: string; fake: boolean } | null
      /** The methods switched on for the POS (Payments (sidebar)); Other is always there */
      methods?: readonly CounterMethod[]
+     /**
+      * Instead of the server's Take payment (the POS with no internet: saved on the device);
+      * the page isn't reloaded after it
+      */
+     submit?: (input: TakePaymentInput) => Promise<PayResult>
 }) {
      const { m } = useTranslations('billing')
      const copy = m.desk
@@ -273,7 +280,7 @@ export function PaymentPanel({
 
      const confirm = () =>
           startTransition(async () => {
-               const result = await takePayment(
+               const result = await (submit ?? takePayment)(
                     cash
                          ? {
                                 sessionId,
@@ -306,7 +313,7 @@ export function PaymentPanel({
                                    : undefined,
                     })
                }
-               router.refresh()
+               if (!submit) router.refresh()
           })
 
      // Paid through ABA's QR: the same as a confirmed payment

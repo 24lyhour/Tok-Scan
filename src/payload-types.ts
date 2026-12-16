@@ -707,6 +707,7 @@ export interface Order {
   id: number;
   tenant?: (number | null) | Organization;
   number: string;
+  offlineId?: string | null;
   outlet: number | Outlet;
   table?: (number | null) | Table;
   type?: ('dine_in' | 'takeaway') | null;
@@ -1999,6 +2000,7 @@ export interface TableSessionsSelect<T extends boolean = true> {
 export interface OrdersSelect<T extends boolean = true> {
   tenant?: T;
   number?: T;
+  offlineId?: T;
   outlet?: T;
   table?: T;
   type?: T;
