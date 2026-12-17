@@ -548,10 +548,11 @@ test('offline My shift: a cashier clocks in, sells, breaks and clocks out with n
      await expect(page.getByTestId('offline-shift-status')).toHaveText('You are off shift.')
      await expect(page.getByTestId('offline-waiting')).toHaveText('5 offline sales waiting to send')
 
-     // Back online: the POS sends them in the order they happened
+     // Back online: My shift sends them too, in the order they happened
      await context.setOffline(false)
-     await page.getByRole('link', { name: 'Open the POS' }).click()
+     await page.goto('/my-shift')
      await expect(page.getByText('5 offline sales sent')).toBeVisible({ timeout: 60_000 })
+     await expect(page.getByText('You are off shift.')).toBeVisible()
 
      const payload = await getPayload({ config })
      const { docs: members } = await payload.find({

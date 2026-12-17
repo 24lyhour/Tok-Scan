@@ -29,5 +29,7 @@ export {
 export { GuestBillPage, guestBillMetadata } from './guest/page'
 export { ReceiptPage, receiptMetadata } from './receipt/page'
 export { OfflinePosPage, offlinePosMetadata } from './offline/page'
+/** Sends what the POS did offline from another page (staff's My shift) */
+export { OfflineSync } from './offline/sync'
 /** POST /payway/callback — ABA PayWay confirms a guest's payment (Module 4) */
 export { abaCallback, abaCallbackAlive } from './online/callback'

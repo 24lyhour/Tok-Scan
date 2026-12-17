@@ -36,7 +36,8 @@ export async function myShiftMetadata(): Promise<Metadata> {
 /**
  * /my-shift — the staff member's own page (Module 12 spec §6): are they on shift, Clock in / out
  * and breaks, their sales this shift (orders they served), and their last end-of-shift reports.
- * Refreshes every minute so the time and sales stay current.
+ * Staff who take cash: what the offline POS kept on this device is sent from here too, once the
+ * internet is back. Refreshes every minute so the time and sales stay current.
  */
 export async function MyShiftPage() {
      const view = await loadMyShift()
@@ -47,6 +48,9 @@ export async function MyShiftPage() {
      const state = !current ? 'off' : current.onBreakSince !== null ? 'break' : 'on'
      const manual = !member.autoClock || !assigned || current?.record.mode === 'manual'
      const money = (v: number) => formatMoney(v, 'USD', { cents: true })
+     // Staff who take cash: what the POS did offline (sales, My shift taps) is sent from here too.
+     // billing imports staff: loaded here, so the two never import each other
+     const OfflineSync = view.takesCash ? (await import('@/modules/billing')).OfflineSync : null
 
      let statusLine: string
      if (state === 'off') statusLine = copy.off
@@ -73,6 +77,7 @@ export async function MyShiftPage() {
           <TranslationsProvider namespaces={['staff']}>
                <LiveRefresh seconds={60} />
                <div className="space-y-6">
+                    {OfflineSync && <OfflineSync />}
                     <section
                          aria-labelledby="my-shift-title"
                          className="rounded-2xl border border-line bg-white p-5"

@@ -57,7 +57,8 @@ My shift. Cash only, with the drawer open and a copy under 7 days old:
   (`OfflineShiftEvent`). `offlineShiftNow` gives the shift and the drawer's expected cash now (the
   snapshot, then each tap and cash payment in time order); a closed drawer stops only Sell.
 Everything waits in the device's IndexedDB (`offline/store.ts`, stores `sales`, `tabs`, `shift`;
-persistent storage is asked for, so the browser keeps it). Back online the POS sends it all in the
+persistent storage is asked for, so the browser keeps it). Back online the POS (and staff's My
+shift, through `OfflineSync`) sends it all in the
 order it happened (a clock in before the sales in its drawer, a clock out after), one by one
 (`offline/actions.ts`); a shift tap not sent stops the rest:
 - `sendOfflineShift`: the drawer opened (`openFromLastShift`, else `openDrawer`) or counted and
