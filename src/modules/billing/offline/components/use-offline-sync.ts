@@ -62,6 +62,22 @@ function timeline(
      ].sort((a, b) => a.at.localeCompare(b.at))
 }
 
+/** Everything waiting to be sent, in order (a table settled by hand, Done, never again) */
+async function readWaiting(): Promise<Waiting[]> {
+     const [sales, tabs, events, moves] = await Promise.all([
+          readSales().catch(() => []),
+          readTabs().catch(() => []),
+          readShiftEvents().catch(() => []),
+          readMoves().catch(() => []),
+     ])
+     return timeline(
+          sales,
+          tabs.filter((t) => t.problem !== 'billChanged'),
+          events,
+          moves,
+     )
+}
+
 /** Sends one, and keeps the answer on the device: sent (off the list) or why not */
 async function sendOne(item: Waiting): Promise<OfflineSendProblem | null> {
      if ('event' in item) {
@@ -95,12 +111,22 @@ async function sendOne(item: Waiting): Promise<OfflineSendProblem | null> {
  * clock out back (it would close the drawer first); a table not sent holds its later guests.
  * A popup says it is sending, then how many were sent; when the cashier must do something (sign
  * in again, open the drawer, the other branch, a table's bill changed) `alert` says what, once.
+ *
+ * Settings → POS → auto send off (`auto: false`, decided 2026-12-17): nothing is sent by itself;
+ * when the page opens online or the internet comes back, `ask` says how many wait, for a popup
+ * with Send now / Later. `auto: null`: the setting isn't known yet (read from the device), so
+ * nothing happens until it is.
  */
-export function useOfflineSync({ onSent }: { onSent?: () => void } = {}) {
+export function useOfflineSync({
+     onSent,
+     auto = true,
+}: { onSent?: () => void; auto?: boolean | null } = {}) {
      const { m, locale } = useTranslations('billing')
      const copy = m.offline
      const [sending, setSending] = useState(false)
      const [alert, setAlert] = useState<OfflineSendProblem | null>(null)
+     // Auto send off: how many wait, to ask the cashier (null: not asking)
+     const [ask, setAsk] = useState<number | null>(null)
      const busy = useRef(false)
      // Said once: the same problem again (every 30 s) isn't shown again
      const told = useRef<OfflineSendProblem | null>(null)
@@ -108,19 +134,7 @@ export function useOfflineSync({ onSent }: { onSent?: () => void } = {}) {
      const sendAll = useCallback(async () => {
           if (busy.current || !navigator.onLine) return
           busy.current = true
-          const [sales, tabs, events, moves] = await Promise.all([
-               readSales().catch(() => []),
-               readTabs().catch(() => []),
-               readShiftEvents().catch(() => []),
-               readMoves().catch(() => []),
-          ])
-          // Settled by hand on the POS (Done): never sent again
-          const toSend = timeline(
-               sales,
-               tabs.filter((t) => t.problem !== 'billChanged'),
-               events,
-               moves,
-          )
+          const toSend = await readWaiting()
           if (!toSend.length) {
                busy.current = false
                return
@@ -171,7 +185,22 @@ export function useOfflineSync({ onSent }: { onSent?: () => void } = {}) {
           if (!problem) told.current = null
      }, [copy.sent, copy.syncing, locale, onSent])
 
+     const askIfWaiting = useCallback(async () => {
+          if (busy.current || !navigator.onLine) return
+          const count = (await readWaiting()).length
+          setAsk(count > 0 ? count : null)
+     }, [])
+
      useEffect(() => {
+          if (auto === null) return
+          if (!auto) {
+               const first = window.setTimeout(() => void askIfWaiting(), 0)
+               window.addEventListener('online', askIfWaiting)
+               return () => {
+                    window.clearTimeout(first)
+                    window.removeEventListener('online', askIfWaiting)
+               }
+          }
           // Right after the page shows (not while React is still rendering it)
           const first = window.setTimeout(() => void sendAll(), 0)
           window.addEventListener('online', sendAll)
@@ -181,7 +210,20 @@ export function useOfflineSync({ onSent }: { onSent?: () => void } = {}) {
                window.removeEventListener('online', sendAll)
                window.clearInterval(timer)
           }
-     }, [sendAll])
+     }, [auto, askIfWaiting, sendAll])
 
-     return { sendAll, sending, alert, closeAlert: () => setAlert(null) }
+     return {
+          sendAll,
+          sending,
+          alert,
+          closeAlert: () => setAlert(null),
+          ask,
+          /** Send now from the popup: closes it and sends */
+          sendAsked: () => {
+               setAsk(null)
+               void sendAll()
+          },
+          /** Later: not asked again until the internet comes back */
+          closeAsk: () => setAsk(null),
+     }
 }

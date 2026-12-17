@@ -2,15 +2,15 @@
 
 import { CircleAlert, CloudUpload, WifiOff } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 
 import { useTranslations } from '@/i18n/client'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formatMoney, interpolate, plural } from '@/shared/i18n/format'
 
 import type { OfflineSnapshot } from '../../logic/offline-sale'
-import { saveSnapshot, updateTab, useOfflineQueue, waitingCount } from '../store'
-import { SyncAlert } from './sync-alert'
+import { readSnapshot, saveSnapshot, updateTab, useOfflineQueue, waitingCount } from '../store'
+import { SyncAlert, SyncAsk } from './sync-alert'
 import { useOfflineSync } from './use-offline-sync'
 
 function subscribeOnline(onChange: () => void) {
@@ -28,9 +28,17 @@ function subscribeOnline(onChange: () => void) {
  * (`snapshot`) each time it loads — and sends what was done offline by itself as soon as the
  * internet is back (`useOfflineSync`: in the order it happened, a popup while sending). Shows how
  * many wait and why one can't be sent; a table whose bill changed online is named, to charge it
- * on the POS by hand (Done takes it off); with no internet, "Sell offline".
+ * on the POS by hand (Done takes it off); with no internet, "Sell offline". Settings → POS → auto
+ * send off (`autoSync`; on My shift: the one saved on this device): a popup asks instead.
  */
-export function OfflineKeeper({ snapshot }: { snapshot: OfflineSnapshot | null }) {
+export function OfflineKeeper({
+     snapshot,
+     autoSync,
+}: {
+     snapshot: OfflineSnapshot | null
+     /** Settings → POS: send by themselves (undefined: as saved on this device) */
+     autoSync?: boolean
+}) {
      const { m, locale } = useTranslations('billing')
      const copy = m.offline
      const router = useRouter()
@@ -40,8 +48,17 @@ export function OfflineKeeper({ snapshot }: { snapshot: OfflineSnapshot | null }
           () => navigator.onLine,
           () => true,
      )
-     const { sendAll, sending, alert, closeAlert } = useOfflineSync({
+     // My shift: the setting saved with the POS's snapshot on this device (none saved: on)
+     const [saved, setSaved] = useState<boolean | null>(null)
+     useEffect(() => {
+          if (autoSync !== undefined) return
+          void readSnapshot()
+               .catch(() => null)
+               .then((s) => setSaved(s?.autoSync !== false))
+     }, [autoSync])
+     const { sendAll, sending, alert, closeAlert, ask, sendAsked, closeAsk } = useOfflineSync({
           onSent: router.refresh,
+          auto: autoSync ?? saved,
      })
 
      useEffect(() => {
@@ -50,7 +67,14 @@ export function OfflineKeeper({ snapshot }: { snapshot: OfflineSnapshot | null }
 
      const changed = queue.tabs.filter((t) => t.problem === 'billChanged')
      const waiting = waitingCount(queue) - changed.length
-     const syncAlert = alert ? <SyncAlert problem={alert} onClose={closeAlert} /> : null
+     const syncAlert = (
+          <>
+               {alert && <SyncAlert problem={alert} onClose={closeAlert} />}
+               {ask !== null && !alert && (
+                    <SyncAsk count={ask} onSend={sendAsked} onLater={closeAsk} />
+               )}
+          </>
+     )
      if (online && waitingCount(queue) === 0) return syncAlert
      const problem = [...queue.shift, ...queue.moves, ...queue.sales, ...queue.tabs].find(
           (s) => s.problem && s.problem !== 'billChanged',

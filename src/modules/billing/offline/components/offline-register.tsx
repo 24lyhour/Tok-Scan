@@ -77,7 +77,7 @@ import {
      TableTicketTop,
 } from './offline-tables'
 import { removedJob, roundJob, saleJob, tabReceiptJob } from './print-jobs'
-import { SyncAlert } from './sync-alert'
+import { SyncAlert, SyncAsk } from './sync-alert'
 import { useOfflineSync } from './use-offline-sync'
 
 type RegisterMessages = Pick<Messages, 'common' | 'billing' | 'ordering' | 'staff'>
@@ -114,16 +114,21 @@ export function OfflineRegister({ messages }: { messages: Record<Locale, Registe
      const [state, setState] = useState<{ snapshot: OfflineSnapshot | null; locale: Locale }>()
      useEffect(() => {
           // Opened for /pos with no internet: its own address, so sending what waits (whose answer
-          // refreshes the page) never swaps the online POS in under it
-          if (window.location.pathname !== APP_ROUTES.posOffline) {
-               window.history.replaceState(null, '', APP_ROUTES.posOffline)
-          }
+          // refreshes the page) never swaps the online POS in under it. A moment later: Next's
+          // router listens to the address only once its own effects ran (after this child's);
+          // changed before that, the router still thinks it is /pos and refreshes into the POS
+          const move = window.setTimeout(() => {
+               if (window.location.pathname !== APP_ROUTES.posOffline) {
+                    window.history.replaceState(null, '', APP_ROUTES.posOffline)
+               }
+          }, 0)
           let live = true
           void readSnapshot().then((snapshot) => {
                if (live) setState({ snapshot, locale: deviceLocale(snapshot) })
           })
           return () => {
                live = false
+               window.clearTimeout(move)
           }
      }, [])
      const locale = state?.locale ?? defaultLocale
@@ -140,7 +145,14 @@ type Charging =
      | { kind: 'tab'; title: string; tab: OfflineTab; lines: BillLine[]; total: number }
 
 /** Just paid: what the Paid window shows */
-type Paid = { receipt: string; total: number; change: { usd: number; khr: number } }
+type Paid = {
+     receipt: string
+     total: number
+     change: { usd: number; khr: number }
+     /** The guest's receipt on paper: printed already (Settings → POS → auto print), or on a tap */
+     print: PrintJob | null
+     printed: boolean
+}
 
 function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
      const { m, locale } = useTranslations('billing')
@@ -175,7 +187,8 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
      // A % discount given while charging (null: none / the visit's own)
      const [discount, setDiscount] = useState<OfflineDiscount | null>(null)
      // Back online: sent from here too, by itself (a popup while sending)
-     const sync = useOfflineSync()
+     // Settings → POS: by themselves, or ask (not known until the snapshot is read)
+     const sync = useOfflineSync({ auto: snapshot ? snapshot.autoSync !== false : null })
 
      // My shift and the drawer now: the snapshot, then this device's offline taps and sales
      const now = useMemo(
@@ -336,6 +349,9 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
           const cash = { received: received.usd, receivedKhr: received.khr, changeIn, change }
           const at = new Date().toISOString()
           const receipt = await nextReceiptNumber()
+          // Settings → POS (a snapshot saved before it: on, as then)
+          const autoPrint = snapshot.autoPrint !== false
+          let receiptJob: PrintJob | null
 
           if (charging.kind === 'sale') {
                const { sale: draft, ticket } = charging
@@ -361,8 +377,16 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
                     toast.error(copy.full)
                     return { ok: false, error: 'generic' }
                }
-               // The kitchen ticket and the receipt at once
-               setJob(saleJob(sale, m, locale, { kitchen: snapshot.kitchen, receipt: true }))
+               // The kitchen ticket and the receipt at once (Settings → POS: the receipt by itself,
+               // or on a tap: Print receipt)
+               if (snapshot.kitchen || autoPrint)
+                    setJob(
+                         saleJob(sale, m, locale, {
+                              kitchen: snapshot.kitchen,
+                              receipt: autoPrint,
+                         }),
+                    )
+               receiptJob = saleJob(sale, m, locale, { kitchen: false, receipt: true })
           } else {
                const { tab } = charging
                const done: OfflineTab = {
@@ -379,9 +403,11 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
                     toast.error(copy.full)
                     return { ok: false, error: 'generic' }
                }
-               setJob(tabReceiptJob(done, m, locale))
+               receiptJob = tabReceiptJob(done, m, locale)
+               // Settings → POS: the receipt by itself, or on a tap: Print receipt
+               if (autoPrint) setJob(receiptJob)
           }
-          setPaid({ receipt, total, change })
+          setPaid({ receipt, total, change, print: receiptJob, printed: autoPrint })
           return { ok: true, invoice: receipt, change }
      }
 
@@ -506,7 +532,21 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
                          className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-success/40 bg-white px-4 py-3 text-sm text-ink"
                     >
                          <Wifi aria-hidden className="size-4 shrink-0 text-success" />
-                         <span className="min-w-0 flex-1">{copy.backOnline}</span>
+                         <span className="min-w-0 flex-1">
+                              {snapshot?.autoSync === false && waiting > 0
+                                   ? copy.backOnlineManual
+                                   : copy.backOnline}
+                         </span>
+                         {snapshot?.autoSync === false && waiting > 0 && (
+                              <button
+                                   type="button"
+                                   onClick={() => void sync.sendAll()}
+                                   disabled={sync.sending}
+                                   className="h-9 rounded-xl border border-line bg-white px-3 font-semibold text-ink hover:bg-paper disabled:opacity-50"
+                              >
+                                   {copy.sendNow}
+                              </button>
+                         )}
                          <a
                               href={APP_ROUTES.pos}
                               className="inline-flex h-9 items-center gap-1 rounded-xl bg-brand-700 px-3 font-semibold text-white hover:bg-brand-800"
@@ -687,9 +727,18 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
                     </TokScanModal>
                )}
 
-               {paid && <PaidOffline paid={paid} onNext={() => setPaid(null)} />}
+               {paid && (
+                    <PaidOffline
+                         paid={paid}
+                         onPrint={() => setJob(paid.print)}
+                         onNext={() => setPaid(null)}
+                    />
+               )}
 
                {sync.alert && <SyncAlert problem={sync.alert} onClose={sync.closeAlert} />}
+               {sync.ask !== null && !sync.alert && (
+                    <SyncAsk count={sync.ask} onSend={sync.sendAsked} onLater={sync.closeAsk} />
+               )}
 
                {snapshot &&
                     job &&
@@ -712,8 +761,16 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
 /** The sale being charged: its lines from the saved menu, taxes and totals */
 type Draft = Pick<OfflineSale, 'lines' | 'taxes' | 'totals'>
 
-/** Paid offline: the total, the change to give back, Print again, Next sale */
-function PaidOffline({ paid, onNext }: { paid: Paid; onNext: () => void }) {
+/** Paid offline: the total, the change to give back, Print receipt (again), Next sale */
+function PaidOffline({
+     paid,
+     onPrint,
+     onNext,
+}: {
+     paid: Paid
+     onPrint: () => void
+     onNext: () => void
+}) {
      const { m } = useTranslations('billing')
      const copy = m.offline
      const { change } = paid
@@ -748,11 +805,11 @@ function PaidOffline({ paid, onNext }: { paid: Paid; onNext: () => void }) {
                     <div className="grid gap-2 sm:grid-cols-2">
                          <button
                               type="button"
-                              onClick={() => window.print()}
+                              onClick={onPrint}
                               className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-line px-4 text-sm font-semibold text-ink hover:bg-paper"
                          >
                               <Printer aria-hidden className="size-4" />
-                              {copy.printAgain}
+                              {paid.printed ? copy.printAgain : m.pos.paid.print}
                          </button>
                          <button
                               type="button"

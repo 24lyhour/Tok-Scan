@@ -17,6 +17,7 @@ import {
      type OfflineTable,
      withoutPhotos,
 } from '../logic/offline-sale'
+import { autoPrintsReceipt, autoSendsOffline } from '../logic/pos-settings'
 import { loadVisitBills, toBillOrder } from '../server/bill'
 
 type Ctx = Pick<
@@ -171,5 +172,7 @@ export async function loadOfflineSnapshot(
                bigDiscount: ctx.can.applyBigDiscount,
                removeDish: ctx.can.voidPaidOrders,
           },
+          autoPrint: autoPrintsReceipt(outlet),
+          autoSync: autoSendsOffline(outlet),
      }
 }

@@ -33,6 +33,7 @@ import { loadOfflineSnapshot } from '../offline/data'
 import { loadReceipt } from '../receipt/data'
 import type { BillLine, BillTotals } from '../logic/bill'
 import { isStarted } from '../logic/edit-bill'
+import { autoPrintsReceipt, autoSendsOffline } from '../logic/pos-settings'
 import { CloseVisitButton } from './components/close-visit-button'
 import { PosDisplayFeed } from './components/display-feed'
 import { CancelBill } from './components/edit-bill'
@@ -397,7 +398,10 @@ export async function PosPage({
                          <>
                               <BillingTabs active="pos" />
                               {/* Ready to sell with no internet; sends what was sold offline */}
-                              <OfflineKeeper snapshot={offline} />
+                              <OfflineKeeper
+                                   snapshot={offline}
+                                   autoSync={autoSendsOffline(ctx.outlet)}
+                              />
                          </>
                     }
                     summary={
@@ -489,6 +493,7 @@ export async function PosPage({
                {paid && (
                     <PaidSheet
                          invoice={paid.number}
+                         autoPrint={autoPrintsReceipt(ctx.outlet)}
                          total={paid.total}
                          methods={paid.payments.map((x) => x.method)}
                          change={{

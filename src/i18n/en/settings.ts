@@ -6,6 +6,7 @@ export const settings = {
           profile: 'Restaurant profile',
           menu: 'Guest menu',
           service: 'Kitchen & service',
+          pos: 'POS & printer',
           shifts: 'Shifts & accounting',
           notifications: 'Notifications',
      },
@@ -14,6 +15,7 @@ export const settings = {
           profile: 'Profile',
           menu: 'Guest menu',
           service: 'Service',
+          pos: 'POS',
           shifts: 'Shifts',
           payments: 'Payments',
           rates: 'Rates & taxes',
@@ -87,6 +89,23 @@ export const settings = {
                'On (café, fast food): a guest’s QR order is a checkout. They pay by KHQR or ABA Pay, and the kitchen gets it once the bank confirms. Cash or card: it waits on the POS until you take the money.',
           guestPayOff:
                'Off: guests order, eat, then pay once at the end. All their orders join one bill.',
+     },
+     pos: {
+          title: 'POS & printer',
+          subtitle: 'The receipt printer and selling with no internet at this branch.',
+          printer: 'Receipt printer',
+          printerLabel: 'Print the receipt after each payment',
+          printerOn:
+               'On: the receipt prints by itself as soon as a bill is paid, on the POS and offline.',
+          printerOff: 'Off: after a payment, tap Print receipt when the guest wants one.',
+          printerTip:
+               'Tip: the browser still shows its print window. To print straight away, make the receipt printer the computer’s default printer and turn on silent printing in Chrome (start it with --kiosk-printing).',
+          offline: 'Offline sales',
+          offlineLabel: 'Send offline sales by themselves',
+          offlineOn:
+               'On: when the internet is back, sales made offline are sent to tok-scan by themselves.',
+          offlineOff:
+               'Off: when the internet is back, the cashier sees how many are waiting and taps Send now.',
      },
      shifts: {
           title: 'Shifts & accounting',

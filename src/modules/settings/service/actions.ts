@@ -9,7 +9,7 @@ import { serviceSwitchSchema } from '../validation/service.schema'
 export type ServiceSwitchResult = { ok: true } | { ok: false }
 
 /**
- * Saves one of this branch's Kitchen & service switches the moment it is flipped (decided
+ * Saves one of this branch's switches (Kitchen & service, POS) the moment it is flipped (decided
  * 2026-12-04): only that field, so a page left open elsewhere can never put the other one back.
  * Owner / admin only, with the access rules on.
  */
@@ -28,11 +28,12 @@ export async function saveServiceSwitch(input: unknown): Promise<ServiceSwitchRe
                overrideAccess: false,
           })
      } catch (error) {
-          payload.logger.error({ err: error, msg: 'Kitchen & service settings: saving failed' })
+          payload.logger.error({ err: error, msg: 'Branch switch: saving failed' })
           return { ok: false }
      }
 
-     // The sidebar (Kitchen display item), the POS (tables, buttons) and the kitchen board follow it
+     // The sidebar (Kitchen display item), the POS (tables, buttons, printing, offline) and the
+     // kitchen board follow it
      revalidatePath('/', 'layout')
      return { ok: true }
 }

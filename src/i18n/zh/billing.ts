@@ -539,6 +539,7 @@ export const billing: BillingContent = {
           sellOffline: '离线销售',
           offlineNow: '没有网络。您仍可继续销售：新销售和桌台，现金支付。',
           backOnline: '网络已恢复。正在发送您的离线销售。',
+          backOnlineManual: '网络已恢复。点“立即发送”发送您的离线销售。',
           openPos: '打开 POS',
           notReady: {
                none: '此设备尚未准备好离线销售。请在有网络时打开一次 POS。',
@@ -622,6 +623,9 @@ export const billing: BillingContent = {
           syncing: '正在发送 {count} 项离线记录…',
           syncAlertTitle: '离线销售尚未发送',
           syncAlertOk: '确定',
+          askTitle: '网络已恢复',
+          askBody: '现在发送到 tok-scan 吗？',
+          later: '稍后',
           removedTicket: '已移除',
           discount: {
                add: '添加折扣',

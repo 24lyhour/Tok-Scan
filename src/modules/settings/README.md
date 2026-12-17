@@ -17,6 +17,8 @@ Design reference: guide p.18–19 (the Settings sections; only _Tax & charges_ i
 | `service/`                       | `/settings/service` page (Kitchen & service), inline form and `saveService`       |
 | `validation/notifications…`      | Zod schema: Telegram group chat ID, topic, the alerts' switches                   |
 | `notifications/`                 | page, form, `saveNotifications` · `sendTelegramTest` · `sendTodaysSummary`        |
+| `pos/`                           | `/settings/pos` (POS & printer): auto print the receipt, send offline sales alone |
+| `components/switch-cards.tsx`    | `SwitchCards`: a branch's switches, one card each, saved when flipped             |
 
 **Notifications** (decided 2026-12-14, like Thalias) = Telegram alerts. tok-scan has ONE bot
 (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`; `src/shared/lib/telegram.ts`); each restaurant adds
@@ -87,3 +89,11 @@ default; `usesPosTables`, decision 2026-12-04): off = guests sit where they like
 no tables and every sale is a New sale (Dine-in or Takeaway), paid first. Both switches **save the
 moment they are flipped** (`saveServiceSwitch`, one field at a time; decision 2026-12-04): no Save
 button, so a page left open can't put an old value back.
+
+**POS & printer** (decided 2026-12-17, per branch, `outlets.autoPrintReceipt` / `offlineAutoSync`,
+saved by `saveServiceSwitch` like Kitchen & service): **Print the receipt after each payment** (off
+by default) — the POS prints the paid invoice's receipt by itself in a hidden frame
+(`printReceipt`, once per invoice), the offline POS too (the kitchen ticket always prints offline);
+off = Print receipt on a tap. **Send offline sales by themselves** (on by default) — off = back
+online, the POS, My shift and the offline page ask first (popup: Send now / Later). The offline
+snapshot carries both (`autoPrint`, `autoSync`; missing = on, as before).

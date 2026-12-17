@@ -8,7 +8,9 @@
  * changed online meanwhile (a guest's phone ordered): then the POS says so. The Kitchen tab moves
  * offline orders through the kitchen; Orders prints them again. A cashier signed in on the device
  * clocks in (opening the drawer), breaks and clocks out (counting it) on My shift with no
- * internet; back online each is saved at its time, in order with the sales.
+ * internet; back online each is saved at its time, in order with the sales. Settings → POS with
+ * auto print and auto send off: the receipt prints on a tap, and back online a popup asks before
+ * anything is sent.
  * The service worker only runs in production; localStorage 'tok-sw' = '1' turns it on here.
  *
  * Needs a production build: on the dev server (`yarn dev`) a page opened with no internet never
@@ -30,6 +32,7 @@ import {
 } from '../helpers/test-owner'
 
 let orgId = 0
+let outletId = 0
 /** The tables' ids by label */
 const tableIds: Record<string, number> = {}
 
@@ -141,6 +144,14 @@ test.beforeEach(async ({ request }) => {
           })
      ).docs[0]!
      tableIds.T01 = t01.id
+     outletId = Number(t01.outlet)
+     // These tests print the receipt by itself (Settings → POS); the last one turns it off
+     await payload.update({
+          collection: 'outlets',
+          id: outletId,
+          data: { autoPrintReceipt: true },
+          overrideAccess: true,
+     })
      for (const n of [2, 3]) {
           const table = await payload.create({
                collection: 'tables',
@@ -704,4 +715,70 @@ test('offline extras: pay out, remove a dish, a discount, sent by the offline pa
           overrideAccess: true,
      })
      expect(discounts[0]).toMatchObject({ percent: 20, reason: 'Regular' })
+})
+
+test('offline POS, auto print and auto send off: the receipt on a tap, Send now when asked', async ({
+     page,
+     context,
+}) => {
+     test.setTimeout(180_000)
+     const payload = await getPayload({ config })
+     await payload.update({
+          collection: 'outlets',
+          id: outletId,
+          data: { autoPrintReceipt: false, offlineAutoSync: false },
+          overrideAccess: true,
+     })
+     await countPrints(page)
+     await apiLogin(page, testOwner)
+     await openCashDrawer(page, '50')
+     await readyOffline(page)
+
+     await context.setOffline(true)
+     await page.getByTestId('offline-keeper').getByRole('link', { name: 'Sell offline' }).click()
+     await expect(page.getByRole('heading', { name: 'Offline sales' })).toBeVisible({
+          timeout: 30_000,
+     })
+     await page.getByRole('button', { name: 'Add Fish Amok' }).click()
+     await page.getByRole('button', { name: 'Send & charge' }).click()
+     const pay = page.getByRole('dialog', { name: 'Take cash · Takeaway' })
+     await pay.getByRole('textbox', { name: 'Received (USD)' }).fill('20')
+     await pay.getByRole('button', { name: 'Confirm cash · $11.00' }).click()
+
+     // Only the kitchen ticket prints by itself; the receipt on a tap
+     const paid = page.getByRole('dialog', { name: 'Paid · offline' })
+     await expect(paid).toContainText('Give back $9.00')
+     await expect.poll(() => printed(page)).toBe(1)
+     const print = page.getByTestId('offline-print')
+     await expect(print).toContainText('Kitchen ticket')
+     await expect(print).not.toContainText('Offline receipt.')
+     await paid.getByRole('button', { name: 'Print receipt' }).click()
+     await expect.poll(() => printed(page)).toBe(2)
+     await expect(print).toContainText('Offline receipt.')
+     await paid.getByRole('button', { name: 'Next sale' }).click()
+
+     // Back online: nothing is sent by itself; a popup asks
+     await context.setOffline(false)
+     await expect(page.getByText('Tap Send now to send your offline sales.')).toBeVisible()
+     const ask = page.getByRole('dialog', { name: 'The internet is back' })
+     await expect(ask.getByTestId('sync-ask')).toContainText('1 offline sale waiting to send')
+     // Later: it keeps waiting (Send now stays on the page)
+     await ask.getByRole('button', { name: 'Later' }).click()
+     await expect(ask).toHaveCount(0)
+     await page.waitForTimeout(2_000)
+     await expect(page.getByTestId('offline-waiting')).toHaveText('1 offline sale waiting to send')
+     expect(await readStore(page, 'sales')).toHaveLength(1)
+
+     // The POS asks again on opening; Send now sends it
+     await page.goto('/pos')
+     const again = page.getByRole('dialog', { name: 'The internet is back' })
+     await again.getByRole('button', { name: 'Send now' }).click()
+     await expect(page.getByText('1 offline sale sent')).toBeVisible({ timeout: 30_000 })
+     const { docs: orders } = await payload.find({
+          collection: 'orders',
+          where: { tenant: { equals: orgId }, offlineId: { exists: true } },
+          depth: 0,
+          overrideAccess: true,
+     })
+     expect(orders).toHaveLength(1)
 })

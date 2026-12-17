@@ -31,6 +31,16 @@ export type PadTicket = {
 }
 
 /**
+ * Computer: the menu and the ticket are two panels as tall as the screen under the POS header
+ * (`--register-top`; `--register-above`: the app's top bar and padding above it; 2.5 rem: the gap
+ * above the panels and the page's bottom padding), so the page itself doesn't scroll: the
+ * dishes scroll in the menu, the items in the ticket, and Charge stays in sight. A short screen
+ * keeps a minimum height (then the page scrolls, as on a phone).
+ */
+const PANEL =
+     'lg:sticky lg:top-(--register-top,0px) lg:h-[calc(100dvh-var(--register-above,0px)-var(--register-top,0px)-2.5rem)] lg:min-h-[26rem]'
+
+/**
  * The POS register (guide p.14, decision #43): the menu on the left — category chips, search, the
  * dishes (a dish with options opens its sheet first) — and the ticket on the right: what the POS
  * puts on top (`ticketTop`: which table, what was sent already), the new items with quantities and
@@ -232,10 +242,16 @@ function Pad({
           <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] 2xl:grid-cols-[minmax(0,1fr)_25rem]">
                <section
                     aria-label={copy.menu}
-                    className="min-w-0 space-y-3 rounded-3xl border border-line bg-white p-4"
+                    className={cn(
+                         'min-w-0 space-y-3 rounded-3xl border border-line bg-white p-4',
+                         PANEL,
+                         'lg:overflow-y-auto lg:overscroll-contain',
+                    )}
                >
-                    {/* Stays under the POS header (`--register-top`) while the dishes scroll */}
-                    <div className="sticky top-[calc(3.5rem+var(--register-top,0px))] z-20 -mx-4 -mt-4 space-y-3 rounded-t-3xl bg-white px-4 pt-4 pb-2 lg:top-(--register-top,0px)">
+                    {/* Phone: stays under the POS header (`--register-top`) while the page scrolls;
+                        computer: at the very top of the menu panel, which scrolls on its own (-1 rem: sticky
+                        counts from inside the panel's padding) */}
+                    <div className="sticky top-[calc(3.5rem+var(--register-top,0px))] z-20 -mx-4 -mt-4 space-y-3 rounded-t-3xl bg-white px-4 pt-4 pb-2 lg:-top-4 lg:rounded-none">
                          <div className="relative">
                               <Search
                                    aria-hidden
@@ -367,118 +383,147 @@ function Pad({
 
                <section
                     aria-label={ticketLabel}
-                    className="space-y-4 rounded-3xl border border-line bg-white p-4 lg:sticky lg:top-[calc(var(--register-top,0px)+0.75rem)] lg:max-h-[calc(100dvh-var(--register-top,0px)-1.5rem)] lg:overflow-y-auto"
+                    className={cn(
+                         'flex flex-col gap-4 rounded-3xl border border-line bg-white p-4',
+                         PANEL,
+                         'lg:overflow-y-auto',
+                    )}
                >
-                    {ticketTop}
-                    {lines.length > 0 && (
-                         <div className="space-y-3">
-                              {ticketTop && (
-                                   <h3 className="text-xs font-semibold tracking-wide text-ink-3 uppercase">
-                                        {copy.newItems}
-                                   </h3>
-                              )}
-                              <ul aria-label={copy.cart} className="divide-y divide-line">
-                                   {lines.map((line) => {
-                                        const name = pickText(line.name, locale)
-                                        return (
-                                             <li
-                                                  key={line.id}
-                                                  className="flex items-center gap-2 py-2"
-                                             >
-                                                  <span className="min-w-0 flex-1 text-sm">
-                                                       <span className="block font-medium text-ink">
-                                                            {name}
-                                                       </span>
-                                                       {(line.optionNames.length > 0 ||
-                                                            line.note) && (
-                                                            <span className="block text-xs text-ink-2">
-                                                                 {[
-                                                                      ...line.optionNames.map((o) =>
-                                                                           pickText(o, locale),
-                                                                      ),
-                                                                      line.note,
-                                                                 ]
-                                                                      .filter(Boolean)
-                                                                      .join(' · ')}
+                    {/* What is on the ticket: scrolls on its own on a computer */}
+                    <div className="space-y-4 lg:-mx-4 lg:min-h-32 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:px-4">
+                         {ticketTop}
+                         {lines.length > 0 && (
+                              <div className="space-y-3">
+                                   {ticketTop && (
+                                        <h3 className="text-xs font-semibold tracking-wide text-ink-3 uppercase">
+                                             {copy.newItems}
+                                        </h3>
+                                   )}
+                                   <ul aria-label={copy.cart} className="divide-y divide-line">
+                                        {lines.map((line) => {
+                                             const name = pickText(line.name, locale)
+                                             return (
+                                                  <li
+                                                       key={line.id}
+                                                       className="flex items-center gap-2 py-2"
+                                                  >
+                                                       <span className="min-w-0 flex-1 text-sm">
+                                                            <span className="block font-medium text-ink">
+                                                                 {name}
                                                             </span>
-                                                       )}
-                                                  </span>
-                                                  <span className="flex items-center rounded-xl border border-line">
-                                                       <button
-                                                            type="button"
-                                                            aria-label={interpolate(copy.fewer, {
-                                                                 name,
-                                                            })}
-                                                            onClick={() =>
-                                                                 cart.setQuantity(
-                                                                      line.id,
-                                                                      line.quantity - 1,
-                                                                 )
-                                                            }
-                                                            className={qtyButton}
-                                                       >
-                                                            <Minus
-                                                                 aria-hidden
-                                                                 className="size-3.5"
-                                                            />
-                                                       </button>
-                                                       <span className="tabular w-6 text-center text-sm font-semibold">
-                                                            {line.quantity}
+                                                            {(line.optionNames.length > 0 ||
+                                                                 line.note) && (
+                                                                 <span className="block text-xs text-ink-2">
+                                                                      {[
+                                                                           ...line.optionNames.map(
+                                                                                (o) =>
+                                                                                     pickText(
+                                                                                          o,
+                                                                                          locale,
+                                                                                     ),
+                                                                           ),
+                                                                           line.note,
+                                                                      ]
+                                                                           .filter(Boolean)
+                                                                           .join(' · ')}
+                                                                 </span>
+                                                            )}
                                                        </span>
-                                                       <button
-                                                            type="button"
-                                                            aria-label={interpolate(copy.more, {
-                                                                 name,
-                                                            })}
-                                                            disabled={
-                                                                 line.quantity >=
-                                                                 ORDER_LIMITS.quantity
-                                                            }
-                                                            onClick={() =>
-                                                                 cart.setQuantity(
-                                                                      line.id,
-                                                                      line.quantity + 1,
-                                                                 )
-                                                            }
-                                                            className={qtyButton}
-                                                       >
-                                                            <Plus
-                                                                 aria-hidden
-                                                                 className="size-3.5"
-                                                            />
-                                                       </button>
-                                                  </span>
-                                                  <span className="tabular w-16 text-right text-sm">
-                                                       {money(line.unitPrice * line.quantity)}
-                                                  </span>
-                                             </li>
-                                        )
-                                   })}
-                              </ul>
-                              {askGuestTag && (
+                                                       <span className="flex items-center rounded-xl border border-line">
+                                                            <button
+                                                                 type="button"
+                                                                 aria-label={interpolate(
+                                                                      copy.fewer,
+                                                                      {
+                                                                           name,
+                                                                      },
+                                                                 )}
+                                                                 onClick={() =>
+                                                                      cart.setQuantity(
+                                                                           line.id,
+                                                                           line.quantity - 1,
+                                                                      )
+                                                                 }
+                                                                 className={qtyButton}
+                                                            >
+                                                                 <Minus
+                                                                      aria-hidden
+                                                                      className="size-3.5"
+                                                                 />
+                                                            </button>
+                                                            <span className="tabular w-6 text-center text-sm font-semibold">
+                                                                 {line.quantity}
+                                                            </span>
+                                                            <button
+                                                                 type="button"
+                                                                 aria-label={interpolate(
+                                                                      copy.more,
+                                                                      {
+                                                                           name,
+                                                                      },
+                                                                 )}
+                                                                 disabled={
+                                                                      line.quantity >=
+                                                                      ORDER_LIMITS.quantity
+                                                                 }
+                                                                 onClick={() =>
+                                                                      cart.setQuantity(
+                                                                           line.id,
+                                                                           line.quantity + 1,
+                                                                      )
+                                                                 }
+                                                                 className={qtyButton}
+                                                            >
+                                                                 <Plus
+                                                                      aria-hidden
+                                                                      className="size-3.5"
+                                                                 />
+                                                            </button>
+                                                       </span>
+                                                       <span className="tabular w-16 text-right text-sm">
+                                                            {money(line.unitPrice * line.quantity)}
+                                                       </span>
+                                                  </li>
+                                             )
+                                        })}
+                                   </ul>
+                                   {askGuestTag && (
+                                        <label className="block text-sm font-medium text-ink">
+                                             {copy.guestTag}
+                                             <input
+                                                  value={guestTag}
+                                                  onChange={(e) => setGuestTag(e.target.value)}
+                                                  maxLength={ORDER_LIMITS.guestTag}
+                                                  placeholder={copy.guestTagPlaceholder}
+                                                  autoComplete="off"
+                                                  className={cn(inputClass, 'mt-1.5 font-normal')}
+                                             />
+                                        </label>
+                                   )}
                                    <label className="block text-sm font-medium text-ink">
-                                        {copy.guestTag}
-                                        <input
-                                             value={guestTag}
-                                             onChange={(e) => setGuestTag(e.target.value)}
-                                             maxLength={ORDER_LIMITS.guestTag}
-                                             placeholder={copy.guestTagPlaceholder}
-                                             autoComplete="off"
-                                             className={cn(inputClass, 'mt-1.5 font-normal')}
+                                        {pad.kitchen ? copy.note : copy.noteNoKitchen}
+                                        <textarea
+                                             value={cart.note}
+                                             onChange={(e) => cart.setNote(e.target.value)}
+                                             maxLength={ORDER_LIMITS.orderNote}
+                                             rows={2}
+                                             placeholder={copy.notePlaceholder}
+                                             className={cn(
+                                                  inputClass,
+                                                  'mt-1.5 h-auto py-2 font-normal',
+                                             )}
                                         />
                                    </label>
-                              )}
-                              <label className="block text-sm font-medium text-ink">
-                                   {pad.kitchen ? copy.note : copy.noteNoKitchen}
-                                   <textarea
-                                        value={cart.note}
-                                        onChange={(e) => cart.setNote(e.target.value)}
-                                        maxLength={ORDER_LIMITS.orderNote}
-                                        rows={2}
-                                        placeholder={copy.notePlaceholder}
-                                        className={cn(inputClass, 'mt-1.5 h-auto py-2 font-normal')}
-                                   />
-                              </label>
+                              </div>
+                         )}
+                         {lines.length === 0 && !ticketIdle && (
+                              <p className="text-sm text-ink-2">{copy.cartEmpty}</p>
+                         )}
+                    </div>
+                    {/* The totals and the button: always in sight at the bottom (name and note scroll with
+                        the items, so the items keep the room) */}
+                    {lines.length > 0 ? (
+                         <div className="shrink-0 space-y-3">
                               <dl className="tabular space-y-1 border-t border-line pt-3 text-sm">
                                    <div className="flex justify-between text-ink-2">
                                         <dt>{copy.subtotal}</dt>
@@ -523,9 +568,9 @@ function Pad({
                                             : copy.addToBill}
                               </button>
                          </div>
+                    ) : (
+                         ticketIdle && <div className="shrink-0">{ticketIdle}</div>
                     )}
-                    {lines.length === 0 &&
-                         (ticketIdle ?? <p className="text-sm text-ink-2">{copy.cartEmpty}</p>)}
                </section>
 
                {sheet && (

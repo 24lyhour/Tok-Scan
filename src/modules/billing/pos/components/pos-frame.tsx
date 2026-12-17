@@ -47,7 +47,9 @@ const TOOL =
  * from the right (Open bill, Receipt). **Hide tables** folds the panel
  * away to give the dishes the room (remembered on this device); **Full screen** hides the
  * browser's own bars. The top's height is shared as `--register-top`, so the register's search,
- * categories and ticket stick just under it (it changes as tables open and close, or fold away).
+ * categories and ticket stick just under it (it changes as tables open and close, or fold away);
+ * `--register-above` is how far down the page it starts, so on a computer the menu and the ticket
+ * fill the rest of the screen exactly and the page itself doesn't scroll.
  */
 export function PosFrame({
      tabs,
@@ -71,6 +73,8 @@ export function PosFrame({
      const copy = useTranslations('billing').m.pos
      const ref = useRef<HTMLDivElement>(null)
      const [height, setHeight] = useState(0)
+     // How far down the page the frame starts (the app's top bar, the page padding)
+     const [above, setAbove] = useState(0)
      // The server can't know this device's choice or the browser: shown, no full screen, at first
      const hidden = useSyncExternalStore(
           subscribeHidden,
@@ -91,9 +95,18 @@ export function PosFrame({
      useEffect(() => {
           const el = ref.current
           if (!el) return
-          const observer = new ResizeObserver(() => setHeight(el.offsetHeight))
+          const measure = () => {
+               setHeight(el.offsetHeight)
+               const frame = el.parentElement
+               if (frame) setAbove(frame.getBoundingClientRect().top + window.scrollY)
+          }
+          const observer = new ResizeObserver(measure)
           observer.observe(el)
-          return () => observer.disconnect()
+          window.addEventListener('resize', measure)
+          return () => {
+               observer.disconnect()
+               window.removeEventListener('resize', measure)
+          }
      }, [])
 
      const toggleHidden = () => setTablesHidden(!hidden)
@@ -103,7 +116,15 @@ export function PosFrame({
      }
 
      return (
-          <div style={{ '--register-top': `${height}px` } as CSSProperties} className="space-y-4">
+          <div
+               style={
+                    {
+                         '--register-top': `${height}px`,
+                         '--register-above': `${above}px`,
+                    } as CSSProperties
+               }
+               className="space-y-4"
+          >
                <div
                     ref={ref}
                     // Under the phone header (3.5 rem); at the very top on a desktop

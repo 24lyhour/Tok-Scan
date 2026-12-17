@@ -5,6 +5,7 @@ export const settings: SettingsContent = {
           profile: '餐厅资料',
           menu: '顾客菜单',
           service: '厨房与服务',
+          pos: '收银与打印机',
           shifts: '班次与会计',
           notifications: '通知',
      },
@@ -13,6 +14,7 @@ export const settings: SettingsContent = {
           profile: '资料',
           menu: '顾客菜单',
           service: '服务',
+          pos: '收银',
           shifts: '班次',
           payments: '支付',
           rates: '汇率与税费',
@@ -81,6 +83,20 @@ export const settings: SettingsContent = {
           guestPayOn:
                '开启（咖啡店、快餐）：顾客的扫码订单即为结账。用 KHQR 或 ABA Pay 付款，银行确认后厨房才收到订单。现金或银行卡：订单在 POS 上等待，直到您收款。',
           guestPayOff: '关闭：顾客点餐、用餐，最后统一付款。所有订单合并为一张账单。',
+     },
+     pos: {
+          title: '收银与打印机',
+          subtitle: '本分店的收据打印机和断网销售。',
+          printer: '收据打印机',
+          printerLabel: '每次付款后打印收据',
+          printerOn: '开启：账单一付款，收据就会自动打印，收银台和离线时都一样。',
+          printerOff: '关闭：付款后，客人需要时点“打印收据”。',
+          printerTip:
+               '提示：浏览器仍会显示打印窗口。要直接打印，请把收据打印机设为电脑的默认打印机，并在 Chrome 中开启静默打印（用 --kiosk-printing 启动）。',
+          offline: '离线销售',
+          offlineLabel: '自动发送离线销售',
+          offlineOn: '开启：网络恢复后，离线时的销售会自动发送到 tok-scan。',
+          offlineOff: '关闭：网络恢复后，收银员会看到等待发送的数量，然后点“立即发送”。',
      },
      shifts: {
           title: '班次与会计',

@@ -485,6 +485,8 @@ export interface Outlet {
   kitchenDisplay?: boolean | null;
   posTables?: boolean | null;
   guestPayFirst?: boolean | null;
+  autoPrintReceipt?: boolean | null;
+  offlineAutoSync?: boolean | null;
   cashDrawer?: {
     usd?: boolean | null;
     khr?: boolean | null;
@@ -1795,6 +1797,8 @@ export interface OutletsSelect<T extends boolean = true> {
   kitchenDisplay?: T;
   posTables?: T;
   guestPayFirst?: T;
+  autoPrintReceipt?: T;
+  offlineAutoSync?: T;
   cashDrawer?:
     | T
     | {

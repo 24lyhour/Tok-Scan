@@ -571,6 +571,7 @@ export type BillingContent = {
           sellOffline: string
           offlineNow: string
           backOnline: string
+          backOnlineManual: string
           openPos: string
           notReady: {
                none: string
@@ -661,6 +662,9 @@ export type BillingContent = {
           /** The dialog when it can't all be sent and the cashier must do something */
           syncAlertTitle: string
           syncAlertOk: string
+          askTitle: string
+          askBody: string
+          later: string
           /** The kitchen ticket of dishes taken off */
           removedTicket: string
           /** "% Discount" while charging offline */
@@ -1263,6 +1267,7 @@ export const billing: BillingContent = {
           sellOffline: 'Sell offline',
           offlineNow: 'No internet. You can keep selling: new sales and tables, paid in cash.',
           backOnline: 'The internet is back. Your offline sales are being sent.',
+          backOnlineManual: 'The internet is back. Tap Send now to send your offline sales.',
           openPos: 'Open the POS',
           notReady: {
                none: 'Offline sales aren’t ready on this device. Open the POS once with the internet on.',
@@ -1352,6 +1357,10 @@ export const billing: BillingContent = {
           syncing: 'Sending {count} offline items…',
           syncAlertTitle: 'Offline sales not sent yet',
           syncAlertOk: 'OK',
+          /** Settings → POS → auto send off: the cashier is asked when the internet is back */
+          askTitle: 'The internet is back',
+          askBody: 'Send them to tok-scan now?',
+          later: 'Later',
           removedTicket: 'Removed',
           discount: {
                add: 'Add discount',

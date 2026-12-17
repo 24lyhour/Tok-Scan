@@ -112,6 +112,13 @@ export type OfflineSnapshot = {
       * offline): a discount up to 10 %, a bigger one, remove a dish sent to the kitchen
       */
      can: { discount: boolean; bigDiscount: boolean; removeDish: boolean }
+     /**
+      * Settings → POS (decided 2026-12-17): print the receipt by itself after each sale, send the
+      * sales by themselves once the internet is back. Missing in a snapshot saved before: both on
+      * (what the offline POS did then)
+      */
+     autoPrint?: boolean
+     autoSync?: boolean
 }
 
 /** A % discount given with no internet, and why */
