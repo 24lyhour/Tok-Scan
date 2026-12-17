@@ -179,6 +179,11 @@ export type OrderingContent = {
           back: { orders: string; myShift: string }
           /** Toast + flash on a new ticket: `{table}` */
           newTicket: string
+          /** The 80 mm paper ticket (Settings → Printer) */
+          paperTitle: string
+          /** `{table}` */
+          paperTable: string
+          paperNone: string
           /** `{number}` — "#0007" */
           newTakeaway: string
           newDining: string
@@ -410,6 +415,9 @@ export const ordering: OrderingContent = {
           newTakeaway: 'New takeaway · {number}',
           newDining: 'New dine-in · {number}',
           newTicket: 'New order · Table {table}',
+          paperTitle: 'Kitchen ticket',
+          paperTable: 'Table {table}',
+          paperNone: 'No orders to print.',
      },
      pad: {
           menu: 'Menu',

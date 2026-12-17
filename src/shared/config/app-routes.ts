@@ -31,6 +31,8 @@ export const APP_ROUTES = {
      orders: '/orders',
      /** Kitchen display (Module 6): the dark 3-column ticket board, full screen (no sidebar) */
      kitchen: '/kitchen',
+     /** Kitchen tickets on 80 mm paper (`?ids=1,2`; `&print=1` prints them at once) */
+     kitchenTickets: '/kitchen/tickets',
      /** Customer display (ABA's POS flow): a second monitor at the counter — the ABA QR the cashier
       *  shows, big, then "Thank you"; full screen (no sidebar) */
      customerDisplay: '/display',

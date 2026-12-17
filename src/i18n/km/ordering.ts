@@ -175,6 +175,9 @@ export const ordering: OrderingContent = {
           newTakeaway: 'ខ្ចប់យកទៅថ្មី · {number}',
           newDining: 'ញ៉ាំនៅហាងថ្មី · {number}',
           newTicket: 'ការកុម្ម៉ង់ថ្មី · តុ {table}',
+          paperTitle: 'សំបុត្រផ្ទះបាយ',
+          paperTable: 'តុ {table}',
+          paperNone: 'គ្មានការកុម្ម៉ង់ត្រូវបោះពុម្ពទេ។',
      },
      pad: {
           menu: 'ម៉ឺនុយ',

@@ -7,6 +7,8 @@ import { getOrgContext } from '@/modules/tenancy'
 import { LiveRefresh } from '@/shared/components/live-refresh'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 
+import { autoPrintsKitchen } from '../logic/kitchen'
+import { KitchenAutoPrint } from './components/kitchen-auto-print'
 import { KitchenBoard } from './components/kitchen-board'
 import { loadKitchen } from './data'
 
@@ -35,6 +37,8 @@ export async function KitchenPage() {
      return (
           <TranslationsProvider namespaces={['ordering']}>
                <LiveRefresh seconds={5} />
+               {/* Settings → Printer: a paper ticket for each new order (on a device that prints) */}
+               <KitchenAutoPrint ids={tickets.map((t) => t.id)} on={autoPrintsKitchen(outlet)} />
                <KitchenBoard
                     tickets={tickets}
                     syncedAt={syncedAt}

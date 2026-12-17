@@ -66,6 +66,23 @@ export function ticketClock(ms: number): string {
  * off: a counter-service branch (coffee shop, bakery) has staff orders served at once, so they are
  * charged straight away and never wait on a kitchen screen nobody watches.
  */
+/**
+ * Settings → Printer (decided 2026-12-17): a kitchen ticket prints by itself for each new order,
+ * on the Kitchen display and Orders pages (of a device that prints). Off by default.
+ */
+export const autoPrintsKitchen = (outlet: { autoPrintKitchen?: boolean | null }) =>
+     outlet.autoPrintKitchen === true
+
+/**
+ * The orders the kitchen gets, for its paper ticket: not cancelled, and one paid first only once
+ * paid (as the kitchen display)
+ */
+export const forKitchenTicket = (order: {
+     status: string
+     payFirst: boolean
+     paidAt: string | null
+}) => order.status !== 'cancelled' && (!order.payFirst || order.paidAt !== null)
+
 export const usesKitchen = (outlet: { kitchenDisplay?: boolean | null }) =>
      outlet.kitchenDisplay !== false
 

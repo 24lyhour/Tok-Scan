@@ -12,6 +12,7 @@ export { GuestTablePage, guestTableMetadata } from './guest/page'
 export { GuestOrdersPage, guestOrdersMetadata } from './guest/orders-page'
 export { OrdersPage, ordersMetadata } from './orders/page'
 export { KitchenPage, kitchenMetadata } from './kitchen/page'
+export { KitchenTicketsPage, kitchenTicketsMetadata } from './kitchen/tickets-page'
 
 // For billing (Module 3): the guest page frame (table from the QR link, language bar, notices)
 // and the table's visit (find the current one, close it once paid)

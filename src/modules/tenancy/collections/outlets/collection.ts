@@ -223,6 +223,14 @@ export const Outlets: CollectionConfig = {
                defaultValue: false,
           },
           {
+               // A kitchen ticket prints by itself for each new order, on the Kitchen display and
+               // Orders pages of a device that prints. Off (default): none (decided 2026-12-17,
+               // Settings → Printer)
+               name: 'autoPrintKitchen',
+               type: 'checkbox',
+               defaultValue: false,
+          },
+          {
                // Sales made with no internet are sent by themselves once it is back (default). Off:
                // the cashier is asked, and taps Send now (decided 2026-12-17, Settings → Offline)
                name: 'offlineAutoSync',

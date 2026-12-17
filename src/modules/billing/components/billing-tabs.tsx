@@ -15,8 +15,11 @@ import { loadCounterCounts } from '../server/counter-counts'
  */
 export async function BillingTabs({
      active,
+     className,
 }: {
      active: 'pos' | 'orders' | 'pay' | 'transactions' | 'drawer'
+     /** The POS puts them in its own sticky row, beside its tools */
+     className?: string
 }) {
      const [{ m, locale }, counts] = await Promise.all([
           getTranslations('billing'),
@@ -27,6 +30,7 @@ export async function BillingTabs({
           <PageTabs
                label={m.tabs.label}
                active={active}
+               className={className}
                tabs={[
                     {
                          id: 'pos',

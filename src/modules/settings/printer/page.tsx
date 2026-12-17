@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import { TranslationsProvider } from '@/i18n/provider'
 import { getTranslations } from '@/i18n/server'
 import { autoPrintsReceipt } from '@/modules/billing/rules'
+import { autoPrintsKitchen } from '@/modules/ordering/rules'
 import { getOrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 
@@ -37,6 +38,7 @@ export async function PrinterSettingsPage() {
                     <PrinterSettingsEditor
                          key={outlet.updatedAt}
                          autoPrintReceipt={autoPrintsReceipt(outlet)}
+                         autoPrintKitchen={autoPrintsKitchen(outlet)}
                          branch={outlet.name}
                          canEdit={canEdit}
                     />

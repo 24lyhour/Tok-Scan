@@ -41,10 +41,13 @@ const never = () => () => undefined
 
 const TOOL =
      'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-line bg-white px-2.5 text-xs font-semibold text-ink hover:bg-paper'
+/** A tool's name: read aloud always, shown once the tools' row is wide enough (80 rem) */
+const TOOL_LABEL = 'sr-only @min-[80rem]:not-sr-only'
 
 /**
- * The POS page frame: the top (`tabs`, a line with `summary` and the tools, then `panel`: cash
- * drawer + tables strip) stays at the top while the dishes scroll. **Orders** opens today's orders
+ * The POS page frame: the top (one row with `tabs` and the tools — `summary` there too while the
+ * tables are folded away — then `notice` and `panel`: cash drawer + tables strip) stays at the top
+ * while the dishes scroll (decided 2026-12-17: tools beside the tabs, to give the ticket the room). **Orders** opens today's orders
  * from the right (Open bill, Receipt). **Printer**: print on this device or not, a test page.
  * **Hide tables** folds the panel
  * away to give the dishes the room (remembered on this device); **Full screen** hides the
@@ -55,6 +58,7 @@ const TOOL =
  */
 export function PosFrame({
      tabs,
+     notice,
      summary,
      panel,
      ordersHref,
@@ -62,6 +66,8 @@ export function PosFrame({
      children,
 }: {
      tabs: ReactNode
+     /** Under the tabs: the offline keeper (no internet, sales waiting to be sent) */
+     notice?: ReactNode
      /** Opens today's orders from the right (`panel=orders`) */
      ordersHref: string
      /** Tables off (Settings → Kitchen & service): "Hide open sales", not "Hide tables" */
@@ -112,6 +118,13 @@ export function PosFrame({
      }, [])
 
      const toggleHidden = () => setTablesHidden(!hidden)
+     const foldLabel = tablesOn
+          ? hidden
+               ? copy.showTables
+               : copy.hideTables
+          : hidden
+            ? copy.showSales
+            : copy.hideSales
      const toggleFull = () => {
           if (document.fullscreenElement) void document.exitFullscreen()
           else void document.documentElement.requestFullscreen().catch(() => undefined)
@@ -132,51 +145,64 @@ export function PosFrame({
                     // Under the phone header (3.5 rem); at the very top on a desktop
                     className="sticky top-14 z-30 -mx-4 space-y-3 bg-paper px-4 pb-3 sm:-mx-6 sm:px-6 lg:top-0"
                >
-                    {tabs}
-                    <div className="flex items-center gap-2">
-                         <div className="min-w-0 flex-1 truncate">{summary}</div>
-                         <Link href={ordersHref} scroll={false} className={TOOL}>
-                              <ClipboardList aria-hidden className="size-4" />
-                              {copy.orders.button}
-                         </Link>
-                         <button
-                              type="button"
-                              aria-expanded={!hidden}
-                              aria-controls="pos-panel"
-                              onClick={toggleHidden}
-                              className={TOOL}
-                         >
-                              {hidden ? (
-                                   <ChevronDown aria-hidden className="size-4" />
-                              ) : (
-                                   <ChevronUp aria-hidden className="size-4" />
+                    {/* One row: the counter's tabs, then the tools (their names show when the
+                        row is wide enough; icons alone otherwise, named on hover) */}
+                    <div className="@container flex items-end gap-2 border-b border-line">
+                         <div className="min-w-0 flex-1">{tabs}</div>
+                         <div className="flex shrink-0 items-center gap-1.5 pb-1.5">
+                              {hidden && (
+                                   // Tables folded away: how many are open, still in sight
+                                   <div className="mr-1 hidden max-w-56 truncate @min-[60rem]:block">
+                                        {summary}
+                                   </div>
                               )}
-                              {tablesOn
-                                   ? hidden
-                                        ? copy.showTables
-                                        : copy.hideTables
-                                   : hidden
-                                     ? copy.showSales
-                                     : copy.hideSales}
-                         </button>
-                         <PrinterButton className={TOOL} />
-                         <CustomerDisplayButton className={TOOL} />
-                         {canFull && (
-                              <button
-                                   type="button"
-                                   aria-pressed={full}
-                                   onClick={toggleFull}
+                              <Link
+                                   href={ordersHref}
+                                   scroll={false}
+                                   title={copy.orders.button}
                                    className={TOOL}
                               >
-                                   {full ? (
-                                        <Minimize2 aria-hidden className="size-4" />
+                                   <ClipboardList aria-hidden className="size-4" />
+                                   <span className={TOOL_LABEL}>{copy.orders.button}</span>
+                              </Link>
+                              <button
+                                   type="button"
+                                   aria-expanded={!hidden}
+                                   aria-controls="pos-panel"
+                                   onClick={toggleHidden}
+                                   title={foldLabel}
+                                   className={TOOL}
+                              >
+                                   {hidden ? (
+                                        <ChevronDown aria-hidden className="size-4" />
                                    ) : (
-                                        <Maximize2 aria-hidden className="size-4" />
+                                        <ChevronUp aria-hidden className="size-4" />
                                    )}
-                                   {full ? copy.exitFullScreen : copy.fullScreen}
+                                   <span className={TOOL_LABEL}>{foldLabel}</span>
                               </button>
-                         )}
+                              <PrinterButton className={TOOL} labelClassName={TOOL_LABEL} />
+                              <CustomerDisplayButton className={TOOL} labelClassName={TOOL_LABEL} />
+                              {canFull && (
+                                   <button
+                                        type="button"
+                                        aria-pressed={full}
+                                        onClick={toggleFull}
+                                        title={full ? copy.exitFullScreen : copy.fullScreen}
+                                        className={TOOL}
+                                   >
+                                        {full ? (
+                                             <Minimize2 aria-hidden className="size-4" />
+                                        ) : (
+                                             <Maximize2 aria-hidden className="size-4" />
+                                        )}
+                                        <span className={TOOL_LABEL}>
+                                             {full ? copy.exitFullScreen : copy.fullScreen}
+                                        </span>
+                                   </button>
+                              )}
+                         </div>
                     </div>
+                    {notice}
                     <div id="pos-panel" hidden={hidden} className="space-y-3">
                          {panel}
                     </div>

@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 
 import { ORDER_STATUSES } from '../collections/orders/constants'
 import {
+     autoPrintsKitchen,
      columnOf,
+     forKitchenTicket,
      isOverdue,
      kitchenSteps,
      ticketClock,
@@ -105,5 +107,22 @@ describe('guestsPayFirst', () => {
           expect(guestsPayFirst({ guestPayFirst: null })).toBe(false)
           expect(guestsPayFirst({ guestPayFirst: false })).toBe(false)
           expect(guestsPayFirst({ guestPayFirst: true })).toBe(true)
+     })
+})
+
+describe('kitchen tickets on paper', () => {
+     it('prints by itself only when switched on', () => {
+          expect(autoPrintsKitchen({})).toBe(false)
+          expect(autoPrintsKitchen({ autoPrintKitchen: true })).toBe(true)
+     })
+
+     it('prints the orders the kitchen gets: not cancelled, paid first only once paid', () => {
+          const order = { status: 'pending', payFirst: false, paidAt: null }
+          expect(forKitchenTicket(order)).toBe(true)
+          expect(forKitchenTicket({ ...order, status: 'cancelled' })).toBe(false)
+          expect(forKitchenTicket({ ...order, payFirst: true })).toBe(false)
+          expect(
+               forKitchenTicket({ ...order, payFirst: true, paidAt: '2026-12-17T08:00:00Z' }),
+          ).toBe(true)
      })
 })

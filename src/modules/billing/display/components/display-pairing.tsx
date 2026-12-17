@@ -17,7 +17,14 @@ import { customerDisplayPath, openCustomerDisplay } from '../open-display'
  * the second screen of this computer (opens there), or a tablet facing the customer (scan the
  * code with it, signed in as the owner or a cashier; or open the link). Each till has its code.
  */
-export function CustomerDisplayButton({ className }: { className: string }) {
+export function CustomerDisplayButton({
+     className,
+     labelClassName,
+}: {
+     className: string
+     /** The name beside the icon (the POS shows icons alone when short of room) */
+     labelClassName?: string
+}) {
      const { m } = useTranslations('billing')
      const copy = m.displayPair
      const [open, setOpen] = useState(false)
@@ -26,9 +33,14 @@ export function CustomerDisplayButton({ className }: { className: string }) {
 
      return (
           <>
-               <button type="button" onClick={() => setOpen(true)} className={className}>
+               <button
+                    type="button"
+                    onClick={() => setOpen(true)}
+                    title={m.pos.customerDisplay}
+                    className={className}
+               >
                     <MonitorSmartphone aria-hidden className="size-4" />
-                    {m.pos.customerDisplay}
+                    <span className={labelClassName}>{m.pos.customerDisplay}</span>
                </button>
                <TokScanModal
                     title={m.pos.customerDisplay}

@@ -5,7 +5,7 @@ import { Printer } from 'lucide-react'
 import { useTranslations } from '@/i18n/client'
 import { Toggle } from '@/shared/components/form'
 
-import { setDevicePrints, useDevicePrints } from '../device-printer'
+import { setDevicePrints, useDevicePrints } from '@/shared/lib/print/device-printer'
 import { printTestPage } from './print-controls'
 
 /**

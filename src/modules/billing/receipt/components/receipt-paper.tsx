@@ -2,9 +2,6 @@ import type { ReactNode } from 'react'
 
 import { cn } from '@/shared/lib/utils'
 
-/** The 80 mm roll: its size for the printer (any length) */
-export const PAPER_STYLE = '@page { size: 80mm auto; margin: 3mm; }'
-
 /** One line of the receipt: label left, amount right */
 export function Row({
      label,

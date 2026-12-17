@@ -174,6 +174,9 @@ export const ordering: OrderingContent = {
           newTakeaway: '新外带订单 · {number}',
           newDining: '新堂食订单 · {number}',
           newTicket: '新订单 · 桌台 {table}',
+          paperTitle: '厨房单',
+          paperTable: '桌台 {table}',
+          paperNone: '没有要打印的订单。',
      },
      pad: {
           menu: '菜单',

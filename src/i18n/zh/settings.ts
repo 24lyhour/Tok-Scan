@@ -94,6 +94,11 @@ export const settings: SettingsContent = {
           autoOn: '开启：账单一付款，收据就会自动打印，收银台和离线时都一样；只在开启了“在本设备上打印”的设备上打印。',
           autoOff: '关闭：付款后，客人需要时点“打印收据”。',
           autoTip: '提示：浏览器仍会显示打印窗口。要直接打印，请把收据打印机设为电脑的默认打印机，并在 Chrome 中开启静默打印（用 --kiosk-printing 启动）。',
+          kitchen: '厨房单',
+          kitchenLabel: '每个新订单打印一张厨房单',
+          kitchenOn:
+               '开启：有新订单时，厨房显示屏或订单页面会自动打印厨房单。请在厨房打印机旁的电脑上保持其中一个页面打开，并开启“在本设备上打印”。',
+          kitchenOff: '关闭：不打印纸质厨房单。',
      },
      offline: {
           title: '离线销售',

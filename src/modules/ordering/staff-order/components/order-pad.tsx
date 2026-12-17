@@ -55,6 +55,7 @@ export function OrderPad({
      cartKey,
      sentTo,
      ticketLabel,
+     ticketHead,
      ticketTop,
      ticketIdle,
      charge = false,
@@ -71,6 +72,9 @@ export function OrderPad({
      sentTo: string
      /** Accessible name of the ticket */
      ticketLabel: string
+     /** The ticket's header (which sale or table, Takeaway / Dine-in): stays at its top */
+     ticketHead?: ReactNode
+     /** Under the header, scrolling with the items: what was sent already */
      ticketTop?: ReactNode
      /** Shown while nothing new is on the ticket */
      ticketIdle?: ReactNode
@@ -97,6 +101,7 @@ export function OrderPad({
                     pad={pad}
                     sentTo={sentTo}
                     ticketLabel={ticketLabel}
+                    ticketHead={ticketHead}
                     ticketTop={ticketTop}
                     ticketIdle={ticketIdle}
                     charge={charge}
@@ -115,6 +120,7 @@ function Pad({
      pad,
      sentTo,
      ticketLabel,
+     ticketHead,
      ticketTop,
      ticketIdle,
      charge,
@@ -235,6 +241,9 @@ function Pad({
                     ? 'border-brand-700 bg-brand-50 text-brand-700'
                     : 'border-line bg-white text-ink hover:bg-paper',
           )
+
+     // Something above the new items (a header, what was sent): they are "New items"
+     const hasTop = Boolean(ticketHead) || Boolean(ticketTop)
 
      const qtyButton = 'flex size-9 items-center justify-center text-ink disabled:opacity-40'
 
@@ -389,12 +398,14 @@ function Pad({
                          'lg:overflow-y-auto',
                     )}
                >
+                    {/* Which sale or table, Takeaway / Dine-in: always at the top */}
+                    {ticketHead && <div className="shrink-0 space-y-4">{ticketHead}</div>}
                     {/* What is on the ticket: scrolls on its own on a computer */}
                     <div className="space-y-4 lg:-mx-4 lg:min-h-32 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:px-4">
                          {ticketTop}
                          {lines.length > 0 && (
                               <div className="space-y-3">
-                                   {ticketTop && (
+                                   {hasTop && (
                                         <h3 className="text-xs font-semibold tracking-wide text-ink-3 uppercase">
                                              {copy.newItems}
                                         </h3>
@@ -542,7 +553,7 @@ function Pad({
                                         </div>
                                    )}
                                    <div className="mt-2 flex items-baseline justify-between rounded-xl bg-brand-50 px-3 py-2 font-bold text-ink">
-                                        <dt>{ticketTop ? copy.totalNew : copy.total}</dt>
+                                        <dt>{hasTop ? copy.totalNew : copy.total}</dt>
                                         <dd className="text-lg">{money(totals.total)}</dd>
                                    </div>
                               </dl>

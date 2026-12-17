@@ -8,11 +8,11 @@ import { useTranslations } from '@/i18n/client'
 import { ModalBody, TokScanModal } from '@/shared/components/tok-scan-modal'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formatMoney, interpolate } from '@/shared/i18n/format'
+import { devicePrints } from '@/shared/lib/print/device-printer'
 
 import type { PaymentMethod } from '../../collections/payments/constants'
 import { cashPair } from '../../drawer/components/drawer-ui'
 import { openReceipt, printReceipt } from '../../receipt/components/print-controls'
-import { devicePrints } from '../../receipt/device-printer'
 import { posHref } from '../href'
 
 /**

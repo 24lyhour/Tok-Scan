@@ -7,10 +7,11 @@ import { getTranslations } from '@/i18n/server'
 import { getOrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formatDay, formatMoney, formatTime } from '@/shared/i18n/format'
+import { PAPER_STYLE } from '@/shared/lib/print/paper'
 import { clockAtRestaurant } from '@/shared/lib/time'
 
 import { AutoPrint, PrintButton } from './components/print-controls'
-import { PAPER_STYLE, Row, Rule } from './components/receipt-paper'
+import { Row, Rule } from './components/receipt-paper'
 
 export async function receiptTestMetadata(): Promise<Metadata> {
      const { m } = await getTranslations('billing')

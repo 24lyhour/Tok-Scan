@@ -101,6 +101,11 @@ export const settings = {
           autoOn: 'On: the receipt prints by itself as soon as a bill is paid, on the POS and offline, on each device where Print on this device is on.',
           autoOff: 'Off: after a payment, tap Print receipt when the guest wants one.',
           autoTip: 'Tip: the browser still shows its print window. To print straight away, make the receipt printer the computer’s default printer and turn on silent printing in Chrome (start it with --kiosk-printing).',
+          kitchen: 'Kitchen tickets',
+          kitchenLabel: 'Print a kitchen ticket for each new order',
+          kitchenOn:
+               'On: a ticket prints by itself when a new order arrives, on the Kitchen display or Orders page. Keep one of them open on the computer next to the kitchen printer, with Print on this device on.',
+          kitchenOff: 'Off: no kitchen tickets on paper.',
      },
      offline: {
           title: 'Offline sales',

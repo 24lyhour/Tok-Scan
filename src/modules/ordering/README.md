@@ -34,3 +34,11 @@ Guest and staff orders are saved by one function, `server/create-order.ts → cr
 takeaway gets its own visit with no table; a staff order at a branch without the Kitchen Display — `usesKitchen` — is saved Served at once). Both pages move orders through `server/move-order.ts` (one place writes the status, step times and activity). Billing voids a served order through `server/void-order.ts → voidOrder` (it checks nothing itself: billing asks for the approval first).
 Next: Request bill → bill + cash (Module 3). Entry points: `index.ts` (pages) · `rules.ts`
 (browser-safe: statuses, logic, error codes) · `payload.ts` (collections, registry only).
+
+**Kitchen tickets on paper** (decided 2026-12-17, Settings → Printer → Kitchen tickets,
+`outlets.autoPrintKitchen`, off by default): the Kitchen display and Orders pages render
+`KitchenAutoPrint` — each order the kitchen gets (`forKitchenTicket`: not cancelled, paid first only
+once paid) that arrives after the page opened prints `/kitchen/tickets?ids=…&print=1` (80 mm, one
+ticket per order, table as the biggest text) in a hidden frame, on a device where "Print on this
+device" is on (`src/shared/lib/print`). Printed ids are kept on the device, so both pages open, or a
+reload, never print one twice.

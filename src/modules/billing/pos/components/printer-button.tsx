@@ -12,14 +12,26 @@ import { DevicePrinterControls } from '../../receipt/components/device-printer-c
  * The POS's **Printer** tool (decided 2026-12-17): "Print on this device" and Print a test page,
  * for the cashier on the device itself (staff can't open Settings).
  */
-export function PrinterButton({ className }: { className: string }) {
+export function PrinterButton({
+     className,
+     labelClassName,
+}: {
+     className: string
+     /** The name beside the icon (icons alone when short of room) */
+     labelClassName?: string
+}) {
      const copy = useTranslations('billing').m.printer
      const [open, setOpen] = useState(false)
      return (
           <>
-               <button type="button" onClick={() => setOpen(true)} className={className}>
+               <button
+                    type="button"
+                    onClick={() => setOpen(true)}
+                    title={copy.button}
+                    className={className}
+               >
                     <Printer aria-hidden className="size-4" />
-                    {copy.button}
+                    <span className={labelClassName}>{copy.button}</span>
                </button>
                {open && (
                     <TokScanModal

@@ -4,7 +4,13 @@
  */
 export * from './collections/orders/constants'
 export * from './collections/table-sessions/constants'
-export { guestsPayFirst, usesKitchen, usesPosTables } from './logic/kitchen'
+export {
+     autoPrintsKitchen,
+     forKitchenTicket,
+     guestsPayFirst,
+     usesKitchen,
+     usesPosTables,
+} from './logic/kitchen'
 export { canMove, isActive, nextStatus, nextTap } from './logic/lifecycle'
 export { shortOrderNumber, startOfRestaurantDay } from './logic/numbers'
 export { tableStatusOf } from './logic/table-status'

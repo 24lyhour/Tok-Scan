@@ -7,6 +7,8 @@ import { getOrgContext, getPublicOrigin } from '@/modules/tenancy'
 import { shiftsFor } from '@/modules/tenancy/rules'
 import { LiveRefresh } from '@/shared/components/live-refresh'
 
+import { KitchenAutoPrint } from '../kitchen/components/kitchen-auto-print'
+import { autoPrintsKitchen, forKitchenTicket } from '../logic/kitchen'
 import { OrdersWorkspace } from './components/orders-workspace'
 import { loadOutletOrders } from './data'
 
@@ -32,6 +34,11 @@ export async function OrdersPage() {
      return (
           <TranslationsProvider namespaces={['ordering', 'tables']}>
                <LiveRefresh />
+               {/* Settings → Printer: a paper ticket for each new order (on a device that prints) */}
+               <KitchenAutoPrint
+                    ids={orders.filter(forKitchenTicket).map((o) => o.id)}
+                    on={autoPrintsKitchen(outlet)}
+               />
                <OrdersWorkspace
                     tables={tables}
                     orders={orders}

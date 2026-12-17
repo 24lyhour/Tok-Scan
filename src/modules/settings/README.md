@@ -98,7 +98,8 @@ Settings): **Print on this device**, saved on the device (localStorage, on by de
 phones and devices with no printer, so nothing prints there by itself — and **Print a test page**
 (`/receipt/test`, an 80 mm slip in a hidden frame). Then the branch's switches
 (`outlets.autoPrintReceipt` on Printer, `offlineAutoSync` on Offline, saved by `saveServiceSwitch` like Kitchen &
-service): **Print the receipt after each payment** (off by default) — the POS prints the paid
+service): **Kitchen tickets** (off by default) — a paper ticket for each new order from the
+Kitchen display / Orders pages (see the ordering README); **Print the receipt after each payment** (off by default) — the POS prints the paid
 invoice's receipt by itself in a hidden frame (`printReceipt`, once per invoice), the offline POS
 too, on a device that prints (offline the kitchen ticket prints on such a device whatever the
 switch); off = Print receipt on a tap. **Send offline sales by themselves** (on by default) — off =

@@ -24,6 +24,7 @@ import { Note } from '@/shared/components/ui/note'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formatDay, formatMoney, formatTime, interpolate, plural } from '@/shared/i18n/format'
 import { defaultLocale, type Locale, LOCALE_COOKIE, localeCodes } from '@/shared/i18n/locales'
+import { devicePrints } from '@/shared/lib/print/device-printer'
 import { clockAtRestaurant } from '@/shared/lib/time'
 import { cn } from '@/shared/lib/utils'
 
@@ -77,7 +78,6 @@ import {
      TableTicketTop,
 } from './offline-tables'
 import { removedJob, roundJob, saleJob, tabReceiptJob } from './print-jobs'
-import { devicePrints } from '../../receipt/device-printer'
 import { SyncAlert, SyncAsk } from './sync-alert'
 import { useOfflineSync } from './use-offline-sync'
 

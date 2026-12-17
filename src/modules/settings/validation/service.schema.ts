@@ -10,8 +10,12 @@ import { z } from 'zod'
 export const SERVICE_SWITCHES = ['kitchenDisplay', 'posTables', 'guestPayFirst'] as const
 export type ServiceSwitch = (typeof SERVICE_SWITCHES)[number]
 
-/** Settings → Printer (auto print the receipt) and Offline (send offline sales by themselves) */
-export const PRINT_OFFLINE_SWITCHES = ['autoPrintReceipt', 'offlineAutoSync'] as const
+/** Settings → Printer (auto print the receipt, kitchen tickets) and Offline (send offline sales by themselves) */
+export const PRINT_OFFLINE_SWITCHES = [
+     'autoPrintReceipt',
+     'autoPrintKitchen',
+     'offlineAutoSync',
+] as const
 
 /** Every branch switch that saves the moment it is flipped (Kitchen & service, Printer, Offline) */
 export const BRANCH_SWITCHES = [...SERVICE_SWITCHES, ...PRINT_OFFLINE_SWITCHES] as const

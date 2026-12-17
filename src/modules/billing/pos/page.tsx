@@ -226,21 +226,17 @@ export async function PosPage({
      )
      // A bill not paid yet (table or takeaway): − qty + on what was sent, or Cancel it all
      const editable = Boolean(bill && !bill.prepaid && bill.orders.length > 0 && !pending)
-     const ticketTop = (
-          <>
-               {header}
-               {bill && (
-                    <TicketSent
-                         bill={bill}
-                         staffMode={ctx.staffMode}
-                         copy={m.desk}
-                         statusName={(s) => ordering.staff.status[s]}
-                         editable={editable}
-                         locked={Boolean(pending)}
-                    />
-               )}
-          </>
-     )
+     // What was sent already: under the ticket's header, scrolling with the new items
+     const ticketTop = bill ? (
+          <TicketSent
+               bill={bill}
+               staffMode={ctx.staffMode}
+               copy={m.desk}
+               statusName={(s) => ordering.staff.status[s]}
+               editable={editable}
+               locked={Boolean(pending)}
+          />
+     ) : undefined
      // A bill not paid yet (table or takeaway): Cancel it all
      const cancelBill =
           bill && editable ? (
@@ -394,15 +390,14 @@ export async function PosPage({
                     }}
                />
                <PosFrame
-                    tabs={
-                         <>
-                              <BillingTabs active="pos" />
-                              {/* Ready to sell with no internet; sends what was sold offline */}
-                              <OfflineKeeper
-                                   snapshot={offline}
-                                   autoSync={autoSendsOffline(ctx.outlet)}
-                              />
-                         </>
+                    // In the frame's own sticky row (no border or stickiness of their own)
+                    tabs={<BillingTabs active="pos" className="static border-b-0" />}
+                    // Ready to sell with no internet; sends what was sold offline
+                    notice={
+                         <OfflineKeeper
+                              snapshot={offline}
+                              autoSync={autoSendsOffline(ctx.outlet)}
+                         />
                     }
                     summary={
                          <TablesSummary
@@ -453,6 +448,7 @@ export async function PosPage({
                                           : ordering.staff.takeaway
                               }
                               ticketLabel={name}
+                              ticketHead={header}
                               ticketTop={ticketTop}
                               ticketIdle={ticketIdle}
                               charge={newSale}
@@ -467,6 +463,7 @@ export async function PosPage({
                               aria-labelledby="pos-ticket"
                               className="max-w-md space-y-4 rounded-3xl border border-line bg-white p-4"
                          >
+                              {header}
                               {ticketTop}
                               {ticketIdle ?? <p className="text-sm text-ink-2">{copy.pickTable}</p>}
                          </section>

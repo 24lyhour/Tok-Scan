@@ -21,15 +21,18 @@ export function SettingsTip({ children }: { children: string }) {
 
 /**
  * Settings → Printer (decided 2026-12-17): first **this device** — print here or not (saved on the
- * device, anyone may set it) and a test page; then the branch's **Auto print** (owner / admin):
- * the receipt prints by itself after each payment. Each is saved the moment it is flipped.
+ * device, anyone may set it) and a test page; then the branch's (owner / admin): **Auto print**,
+ * the receipt by itself after each payment, and **Kitchen tickets**, one by itself for each new
+ * order (Kitchen display, Orders). Each is saved the moment it is flipped.
  */
 export function PrinterSettingsEditor({
      autoPrintReceipt,
+     autoPrintKitchen,
      branch,
      canEdit,
 }: {
      autoPrintReceipt: boolean
+     autoPrintKitchen: boolean
      /** This branch's name: Auto print is per branch */
      branch: string
      canEdit: boolean
@@ -52,8 +55,15 @@ export function PrinterSettingsEditor({
                               off: copy.autoOff,
                               tip: <SettingsTip>{copy.autoTip}</SettingsTip>,
                          },
+                         {
+                              field: 'autoPrintKitchen',
+                              title: copy.kitchen,
+                              label: copy.kitchenLabel,
+                              on: copy.kitchenOn,
+                              off: copy.kitchenOff,
+                         },
                     ]}
-                    values={{ autoPrintReceipt }}
+                    values={{ autoPrintReceipt, autoPrintKitchen }}
                     note={interpolate(m.service.kitchenNote, { branch })}
                     canEdit={canEdit}
                />
