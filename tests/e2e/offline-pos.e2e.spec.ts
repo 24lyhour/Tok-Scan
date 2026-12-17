@@ -7,9 +7,14 @@
  * receipt; back online the rounds land on the table's visit and the bill is paid — unless it
  * changed online meanwhile (a guest's phone ordered): then the POS says so.
  * The service worker only runs in production; localStorage 'tok-sw' = '1' turns it on here.
+ *
+ * Needs a production build: on the dev server (`yarn dev`) a page opened with no internet never
+ * finishes rendering (its live-reload connection), so these tests are skipped there. Run:
+ *   yarn build && yarn start -p 3100
+ *   E2E_BASE_URL=http://localhost:3100 yarn test:e2e tests/e2e/offline-pos.e2e.spec.ts
  */
 import config from '@payload-config'
-import { expect, type Page, test } from '@playwright/test'
+import { type APIRequestContext, expect, type Page, test } from '@playwright/test'
 import { getPayload } from 'payload'
 
 import { apiLogin } from '../helpers/api-login'
@@ -110,7 +115,17 @@ async function readyOffline(page: Page, open: string[] = []) {
      )
 }
 
-test.beforeEach(async () => {
+/** The dev server's pages load its live-reload client; a production build's don't */
+async function isDevServer(request: APIRequestContext): Promise<boolean> {
+     const html = await (await request.get('/pos-offline')).text()
+     return html.includes('hmr-client')
+}
+
+test.beforeEach(async ({ request }) => {
+     test.skip(
+          await isDevServer(request),
+          'Offline POS needs a production build: yarn build && yarn start -p 3100, then E2E_BASE_URL=http://localhost:3100',
+     )
      await resetTestOwner()
      orgId = await createTestRestaurant()
      const payload = await getPayload({ config })

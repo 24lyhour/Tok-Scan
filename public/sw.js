@@ -5,8 +5,9 @@
  *   Pages themselves are never saved: staff always see live orders, tables and money.
  * - The app's files (/_next/static: JavaScript, CSS, fonts) are saved on first use, so screens
  *   open faster. Their names change with every build, so a saved file is never out of date.
- * - The POS with no internet (/pos-offline: new sales paid in cash, saved on the device) is saved
- *   with every file it needs, so the POS (/pos…) opens it when the server can't be reached.
+ * - The POS with no internet (/pos-offline: new sales and tables paid in cash, saved on the
+ *   device) is saved with every file it needs, so the POS (/pos…) opens it when the server can't
+ *   be reached.
  *   In development its files are kept too (only for this: taken from the server while it answers).
  * - Everything else (data, server actions, /api, payments) goes to the server as usual.
  *
@@ -93,45 +94,67 @@ async function pageOrOffline(event) {
      }
 }
 
+/** At most this many app files are saved for the offline POS (a safety limit) */
+const OFFLINE_POS_FILES_MAX = 400
+
 /**
- * Saves the offline POS page and every file it loads — the scripts and styles its page names,
- * and the fonts its styles name — so it opens with no internet
+ * Saves the offline POS page and every file it loads — the scripts and styles its page names, the
+ * fonts its styles name, and the parts its scripts load later — so it opens with no internet
  */
 async function saveOfflinePos(cache) {
      const page = await fetch(new Request(OFFLINE_POS_PATH, { cache: 'reload' }))
      if (!page.ok) return
      const html = await page.clone().text()
      await cache.put(OFFLINE_POS_PATH, page)
-     // Each file on its own: one that fails doesn't stop the others
-     await Promise.allSettled(
-          [...filesIn(html)].map(async (file) => {
-               const response = await fetch(new Request(file, { cache: 'reload' }))
-               if (!response.ok) return
-               if (file.endsWith('.css')) {
-                    const fonts = filesIn(await response.clone().text())
-                    await Promise.allSettled(
-                         [...fonts].map((font) =>
-                              cache.add(new Request(font, { cache: 'reload' })),
-                         ),
-                    )
-               }
-               await cache.put(file, response)
-          }),
-     )
+     const seen = new Set()
+     // The page's files, then the files those name (a few rounds: a script loading another)
+     let next = filesIn(html, self.location.href)
+     for (let round = 0; round < 3 && next.size > 0; round++) {
+          const found = new Set()
+          // Each file on its own: one that fails doesn't stop the others
+          await Promise.allSettled(
+               [...next].map(async (file) => {
+                    if (seen.has(file) || seen.size >= OFFLINE_POS_FILES_MAX) return
+                    seen.add(file)
+                    const response = await fetch(new Request(file, { cache: 'reload' }))
+                    if (!response.ok) return
+                    if (/\.(?:css|js)$/.test(new URL(file).pathname)) {
+                         for (const more of filesIn(await response.clone().text(), file)) {
+                              if (!seen.has(more)) found.add(more)
+                         }
+                    }
+                    await cache.put(file, response)
+               }),
+          )
+          next = found
+     }
 }
 
-/** The app files a page or a style sheet names (/_next/static/…), as the browser asks for them */
-function filesIn(text) {
+/**
+ * The app files (/_next/static/…) a page, style sheet or script names, as full addresses: written
+ * whole ("/_next/static/immutable/chunks/a.js" — Vercel adds immutable/), from the app's root
+ * ("static/chunks/a.js"), or next to the file naming it (a style's "../media/font.woff2")
+ */
+function filesIn(text, base) {
      const files = new Set()
-     for (const [found] of text.matchAll(
-          /(?:\/_next\/)?static\/(?:chunks|css|media)\/[^"'\\\s)<>]+/g,
-     )) {
-          const path = found.startsWith('/_next/') ? found : '/_next/' + found
+     const pattern =
+          /(?:(?<![\w.:-])\/_next\/static\/|(?<![\w/.])static\/(?:immutable\/)?(?:chunks|css|media)\/|\.\.\/media\/)[^"'`\\\s)<>,]+/g
+     for (const [found] of text.matchAll(pattern)) {
+          const path = found.startsWith('static/') ? '/_next/' + found : found
+          let url
+          try {
+               url = new URL(path, base)
+          } catch {
+               continue
+          }
+          if (url.origin !== self.location.origin || !url.pathname.startsWith('/_next/static/')) {
+               continue
+          }
+          if (url.pathname.endsWith('/')) continue
           // The page writes some names with [ ] as is, others as %5B %5D: the browser asks for both
-          files.add(new URL(path, self.location.origin).href)
-          files.add(
-               new URL(path.replace(/\[/g, '%5B').replace(/\]/g, '%5D'), self.location.origin).href,
-          )
+          const href = url.origin + url.pathname
+          files.add(href.replace(/%5B/gi, '[').replace(/%5D/gi, ']'))
+          files.add(href.replace(/\[/g, '%5B').replace(/\]/g, '%5D'))
      }
      return files
 }

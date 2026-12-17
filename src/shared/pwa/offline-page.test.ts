@@ -75,4 +75,38 @@ describe('service worker settings', () => {
           // The POS with no internet: the same address as the app's route
           expect(worker).toContain(`const OFFLINE_POS_PATH = '${APP_ROUTES.posOffline}'`)
      })
+
+     it('saves every app file the offline POS names — Vercel’s immutable/ folder and fonts too', () => {
+          const root = path.resolve(__dirname, '../../..')
+          const worker = fs.readFileSync(path.join(root, 'public', SERVICE_WORKER_PATH), 'utf8')
+          // The worker's own function, run here as the worker of https://tok-scan.store
+          const source = worker.match(/^function filesIn\(text, base\) \{[\s\S]*?^\}$/m)?.[0]
+          expect(source).toBeTruthy()
+          const filesIn = new Function('self', `${source}; return filesIn`)({
+               location: new URL('https://tok-scan.store/sw.js?v=1'),
+          }) as (text: string, base: string) => Set<string>
+          const site = 'https://tok-scan.store'
+
+          const html =
+               '<script src="/_next/static/immutable/chunks/1hfzmh4l5pllh.js" async=""></script>' +
+               '<link rel="stylesheet" href="/_next/static/immutable/chunks/0ivcx8mzbbnco.css"/>' +
+               '<script src="/_next/static/chunks/app/pos-offline/%5Bx%5D.js"></script>' +
+               '"https://cdn.example.com/_next/static/chunks/other.js" "/_next/static/"'
+          expect([...filesIn(html, `${site}/sw.js`)].sort()).toEqual(
+               [
+                    `${site}/_next/static/chunks/app/pos-offline/%5Bx%5D.js`,
+                    `${site}/_next/static/chunks/app/pos-offline/[x].js`,
+                    `${site}/_next/static/immutable/chunks/0ivcx8mzbbnco.css`,
+                    `${site}/_next/static/immutable/chunks/1hfzmh4l5pllh.js`,
+               ].sort(),
+          )
+          // A style's fonts sit next to it; a script names the parts it loads later from the root
+          const css = `${site}/_next/static/immutable/chunks/0ivcx8mzbbnco.css`
+          expect([...filesIn('src:url(../media/a-s.p.woff2) format("woff2")', css)]).toEqual([
+               `${site}/_next/static/immutable/media/a-s.p.woff2`,
+          ])
+          expect([...filesIn('e.push(["static/immutable/chunks/2abc.js",1])', css)]).toEqual([
+               `${site}/_next/static/immutable/chunks/2abc.js`,
+          ])
+     })
 })
