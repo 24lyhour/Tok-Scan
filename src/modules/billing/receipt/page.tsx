@@ -2,17 +2,16 @@ import { ChevronLeft } from 'lucide-react'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import type { ReactNode } from 'react'
 
 import { getTranslations } from '@/i18n/server'
 import { getOrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formatDay, formatMoney, formatTime, interpolate } from '@/shared/i18n/format'
-import { cn } from '@/shared/lib/utils'
 import { clockAtRestaurant } from '@/shared/lib/time'
 
 import { cashPair } from '../drawer/components/drawer-ui'
 import { AutoPrint, PrintButton } from './components/print-controls'
+import { PAPER_STYLE, Row, Rule } from './components/receipt-paper'
 import { loadReceipt } from './data'
 
 type Params = Promise<{ number: string }>
@@ -28,26 +27,6 @@ export async function receiptMetadata({ params }: { params: Params }): Promise<M
 }
 
 const money = (v: number) => formatMoney(v, 'USD', { cents: true })
-
-/** One line of the receipt: label left, amount right */
-function Row({
-     label,
-     value,
-     className,
-}: {
-     label: ReactNode
-     value: ReactNode
-     className?: string
-}) {
-     return (
-          <div className={cn('flex justify-between gap-3', className)}>
-               <dt>{label}</dt>
-               <dd className="tabular text-right">{value}</dd>
-          </div>
-     )
-}
-
-const Rule = () => <hr className="my-2 border-t border-dashed border-ink/40" />
 
 /**
  * /receipt/{INV-…} — a paid invoice's receipt, 80 mm wide for a thermal printer (guide p.14
@@ -86,7 +65,7 @@ export async function ReceiptPage({
      return (
           <div className="min-h-dvh bg-paper px-4 py-6 print:bg-white print:p-0">
                {/* The paper: 80 mm roll, any length */}
-               <style>{'@page { size: 80mm auto; margin: 3mm; }'}</style>
+               <style>{PAPER_STYLE}</style>
                {print && receipt && <AutoPrint />}
                <nav className="mx-auto mb-4 flex w-full max-w-[80mm] items-center justify-between gap-2 print:hidden">
                     <Link

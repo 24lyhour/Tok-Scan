@@ -8,7 +8,7 @@
  * changed online meanwhile (a guest's phone ordered): then the POS says so. The Kitchen tab moves
  * offline orders through the kitchen; Orders prints them again. A cashier signed in on the device
  * clocks in (opening the drawer), breaks and clocks out (counting it) on My shift with no
- * internet; back online each is saved at its time, in order with the sales. Settings → POS with
+ * internet; back online each is saved at its time, in order with the sales. Settings → Printer / Offline with
  * auto print and auto send off: the receipt prints on a tap, and back online a popup asks before
  * anything is sent.
  * The service worker only runs in production; localStorage 'tok-sw' = '1' turns it on here.
@@ -145,7 +145,7 @@ test.beforeEach(async ({ request }) => {
      ).docs[0]!
      tableIds.T01 = t01.id
      outletId = Number(t01.outlet)
-     // These tests print the receipt by itself (Settings → POS); the last one turns it off
+     // These tests print the receipt by itself (Settings → Printer); the last one turns it off
      await payload.update({
           collection: 'outlets',
           id: outletId,

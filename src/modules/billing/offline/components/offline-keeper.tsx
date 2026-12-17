@@ -28,7 +28,7 @@ function subscribeOnline(onChange: () => void) {
  * (`snapshot`) each time it loads — and sends what was done offline by itself as soon as the
  * internet is back (`useOfflineSync`: in the order it happened, a popup while sending). Shows how
  * many wait and why one can't be sent; a table whose bill changed online is named, to charge it
- * on the POS by hand (Done takes it off); with no internet, "Sell offline". Settings → POS → auto
+ * on the POS by hand (Done takes it off); with no internet, "Sell offline". Settings → Offline →
  * send off (`autoSync`; on My shift: the one saved on this device): a popup asks instead.
  */
 export function OfflineKeeper({
@@ -36,7 +36,7 @@ export function OfflineKeeper({
      autoSync,
 }: {
      snapshot: OfflineSnapshot | null
-     /** Settings → POS: send by themselves (undefined: as saved on this device) */
+     /** Settings → Offline: send by themselves (undefined: as saved on this device) */
      autoSync?: boolean
 }) {
      const { m, locale } = useTranslations('billing')

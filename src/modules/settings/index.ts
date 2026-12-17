@@ -9,7 +9,8 @@
  *   guest-menu/           /settings/menu: default design, first language, Riel prices
  *   shifts/               /settings/shifts: work shifts (restaurant + branch), journal account codes
  *   notifications/        /settings/notifications: Telegram alerts (group chat ID, topic, guest payments)
- *   pos/                  /settings/pos: auto print the receipt, send offline sales by themselves
+ *   printer/              /settings/printer: this device's printer, test page, auto print
+ *   offline/              /settings/offline: send offline sales by themselves, or ask
  */
 export {
      isSettingsErrorCode,
@@ -20,6 +21,7 @@ export { SettingsHeader, type SettingsTab } from './components/settings-header'
 export { GuestMenuSettingsPage, guestMenuSettingsMetadata } from './guest-menu/page'
 export { RestaurantProfilePage, restaurantProfileMetadata } from './restaurant-profile/page'
 export { ServiceSettingsPage, serviceSettingsMetadata } from './service/page'
-export { PosSettingsPage, posSettingsMetadata } from './pos/page'
+export { PrinterSettingsPage, printerSettingsMetadata } from './printer/page'
+export { OfflineSettingsPage, offlineSettingsMetadata } from './offline/page'
 export { ShiftsSettingsPage, shiftsSettingsMetadata } from './shifts/page'
 export { NotificationSettingsPage, notificationSettingsMetadata } from './notifications/page'

@@ -47,6 +47,8 @@ export const APP_ROUTES = {
      counterTransactions: '/billing/transactions',
      /** One paid invoice's 80 mm receipt, full page (`?print=1` prints it at once) */
      receipt: (number: string) => `/receipt/${encodeURIComponent(number)}`,
+     /** A short 80 mm test receipt, to check the printer (`?print=1` prints it at once) */
+     receiptTest: '/receipt/test',
      tables: '/tables',
      /** Sales Reports (Module 11) → Summary: the closing report per business day and shift
       *  (`?from=&to=&scope=all`; the other report tabs take the same query) */
@@ -75,7 +77,8 @@ export const APP_ROUTES = {
      settingsShifts: '/settings/shifts',
      /** This branch's Kitchen display on / off (off = counter service: POS orders served at once) */
      settingsService: '/settings/service',
-     settingsPos: '/settings/pos',
+     settingsPrinter: '/settings/printer',
+     settingsOffline: '/settings/offline',
      /** Telegram alerts: the restaurant's group (chat ID, topic), which alerts, Send a test */
      settingsNotifications: '/settings/notifications',
      /** Online payment (Module 4): the restaurant's ABA PayWay keys, Test connection, on / off */

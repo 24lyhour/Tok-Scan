@@ -1,6 +1,6 @@
 /**
- * Settings → POS (decided 2026-12-17): the owner turns on "Print the receipt after each payment"
- * and turns off "Send offline sales by themselves"; both are saved for the branch. With auto print
+ * Settings → Printer and Offline (decided 2026-12-17): the owner turns on "Print the receipt after
+ * each payment" and turns off "Send offline sales by themselves"; both are saved for the branch. With auto print
  * on, a paid sale prints its receipt by itself (in a hidden frame, no new tab). The POS register
  * fits the screen: Send & charge stays in sight however many dishes are on the ticket.
  */
@@ -48,19 +48,24 @@ test.beforeAll(async () => {
      outletId = docs[0]!.id
 })
 
-test('the owner switches auto print on and auto send off for the branch', async ({ page }) => {
+test('the owner switches auto print on (Printer) and auto send off (Offline)', async ({ page }) => {
      await apiLogin(page, testOwner)
-     await page.goto('/settings/pos')
-     await expect(page.getByRole('heading', { name: 'POS & printer' })).toBeVisible()
+     // Printer: this device's printer and a test page, then Auto print (off by default)
+     await page.goto('/settings/printer')
+     await expect(page.getByRole('heading', { name: 'Printer', exact: true })).toBeVisible()
+     await expect(page.getByRole('switch', { name: 'Print on this device' })).toBeChecked()
+     await expect(page.getByRole('button', { name: 'Print a test page' })).toBeVisible()
      const print = page.getByRole('switch', { name: 'Print the receipt after each payment' })
-     const send = page.getByRole('switch', { name: 'Send offline sales by themselves' })
-     // The defaults: tap Print receipt; offline sales sent by themselves
      await expect(print).not.toBeChecked()
-     await expect(send).toBeChecked()
-
      await print.click()
      await expect(page.getByText('On: the receipt prints by itself')).toBeVisible()
      await expect(page.getByText('Saved').first()).toBeVisible()
+
+     // Offline: sent by themselves (on by default)
+     await page.getByRole('link', { name: 'Offline' }).click()
+     await expect(page.getByRole('heading', { name: 'Offline sales' })).toBeVisible()
+     const send = page.getByRole('switch', { name: 'Send offline sales by themselves' })
+     await expect(send).toBeChecked()
      await send.click()
      await expect(page.getByText('Off: when the internet is back, the cashier sees')).toBeVisible()
 
@@ -77,8 +82,11 @@ test('the owner switches auto print on and auto send off for the branch', async 
           })
           .toEqual([true, false])
      await page.reload()
-     await expect(print).toBeChecked()
      await expect(send).not.toBeChecked()
+     // The old address opens Printer
+     await page.goto('/settings/pos')
+     await expect(page).toHaveURL(/\/settings\/printer$/)
+     await expect(print).toBeChecked()
 })
 
 test('a paid sale prints its receipt by itself; Send & charge stays in sight', async ({ page }) => {

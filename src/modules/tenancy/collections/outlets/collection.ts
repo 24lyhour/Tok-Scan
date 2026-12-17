@@ -217,14 +217,14 @@ export const Outlets: CollectionConfig = {
           },
           {
                // The receipt prints by itself as soon as a bill is paid on the POS (and offline).
-               // Off (default): the cashier taps Print receipt (decided 2026-12-17, Settings → POS)
+               // Off (default): the cashier taps Print receipt (decided 2026-12-17, Settings → Printer)
                name: 'autoPrintReceipt',
                type: 'checkbox',
                defaultValue: false,
           },
           {
                // Sales made with no internet are sent by themselves once it is back (default). Off:
-               // the cashier is asked, and taps Send now (decided 2026-12-17, Settings → POS)
+               // the cashier is asked, and taps Send now (decided 2026-12-17, Settings → Offline)
                name: 'offlineAutoSync',
                type: 'checkbox',
                defaultValue: true,

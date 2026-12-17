@@ -14,6 +14,7 @@ import {
 import { useTranslations } from '@/i18n/client'
 
 import { CustomerDisplayButton } from '../../display/components/display-pairing'
+import { PrinterButton } from './printer-button'
 
 const HIDDEN_KEY = 'tok-scan:pos:tables-hidden'
 
@@ -44,7 +45,8 @@ const TOOL =
 /**
  * The POS page frame: the top (`tabs`, a line with `summary` and the tools, then `panel`: cash
  * drawer + tables strip) stays at the top while the dishes scroll. **Orders** opens today's orders
- * from the right (Open bill, Receipt). **Hide tables** folds the panel
+ * from the right (Open bill, Receipt). **Printer**: print on this device or not, a test page.
+ * **Hide tables** folds the panel
  * away to give the dishes the room (remembered on this device); **Full screen** hides the
  * browser's own bars. The top's height is shared as `--register-top`, so the register's search,
  * categories and ticket stick just under it (it changes as tables open and close, or fold away);
@@ -157,6 +159,7 @@ export function PosFrame({
                                      ? copy.showSales
                                      : copy.hideSales}
                          </button>
+                         <PrinterButton className={TOOL} />
                          <CustomerDisplayButton className={TOOL} />
                          {canFull && (
                               <button

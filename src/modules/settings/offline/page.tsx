@@ -3,24 +3,23 @@ import { redirect } from 'next/navigation'
 
 import { TranslationsProvider } from '@/i18n/provider'
 import { getTranslations } from '@/i18n/server'
-import { autoPrintsReceipt, autoSendsOffline } from '@/modules/billing/rules'
+import { autoSendsOffline } from '@/modules/billing/rules'
 import { getOrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 
 import { SettingsHeader } from '../components/settings-header'
-import { PosSettingsEditor } from './form'
+import { OfflineSettingsEditor } from './form'
 
-export async function posSettingsMetadata(): Promise<Metadata> {
+export async function offlineSettingsMetadata(): Promise<Metadata> {
      const { m } = await getTranslations('settings')
-     return { title: m.meta.pos }
+     return { title: m.meta.offline }
 }
 
 /**
- * /settings/pos — this branch's POS (decided 2026-12-17): the receipt printer (print by itself
- * after each payment, or tap Print receipt) and offline sales (sent by themselves once the
- * internet is back, or the cashier is asked).
+ * /settings/offline — selling with no internet (decided 2026-12-17): are offline sales sent by
+ * themselves once the internet is back, or is the cashier asked first?
  */
-export async function PosSettingsPage() {
+export async function OfflineSettingsPage() {
      const { outlet, canSetUp: canEdit, staffMode } = await getOrgContext()
      if (staffMode) redirect(APP_ROUTES.myShift)
      const { m } = await getTranslations('settings')
@@ -28,11 +27,14 @@ export async function PosSettingsPage() {
      return (
           <TranslationsProvider namespaces={['settings']}>
                <div className="mx-auto max-w-3xl space-y-5">
-                    <SettingsHeader active="pos" title={m.pos.title} subtitle={m.pos.subtitle} />
+                    <SettingsHeader
+                         active="offline"
+                         title={m.offline.title}
+                         subtitle={m.offline.subtitle}
+                    />
                     {/* Re-mounts with the saved values when the branch changes elsewhere */}
-                    <PosSettingsEditor
+                    <OfflineSettingsEditor
                          key={outlet.updatedAt}
-                         autoPrintReceipt={autoPrintsReceipt(outlet)}
                          offlineAutoSync={autoSendsOffline(outlet)}
                          branch={outlet.name}
                          canEdit={canEdit}

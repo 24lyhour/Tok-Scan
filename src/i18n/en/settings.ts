@@ -6,7 +6,8 @@ export const settings = {
           profile: 'Restaurant profile',
           menu: 'Guest menu',
           service: 'Kitchen & service',
-          pos: 'POS & printer',
+          printer: 'Printer',
+          offline: 'Offline sales',
           shifts: 'Shifts & accounting',
           notifications: 'Notifications',
      },
@@ -15,7 +16,8 @@ export const settings = {
           profile: 'Profile',
           menu: 'Guest menu',
           service: 'Service',
-          pos: 'POS',
+          printer: 'Printer',
+          offline: 'Offline',
           shifts: 'Shifts',
           payments: 'Payments',
           rates: 'Rates & taxes',
@@ -90,22 +92,25 @@ export const settings = {
           guestPayOff:
                'Off: guests order, eat, then pay once at the end. All their orders join one bill.',
      },
-     pos: {
-          title: 'POS & printer',
-          subtitle: 'The receipt printer and selling with no internet at this branch.',
-          printer: 'Receipt printer',
-          printerLabel: 'Print the receipt after each payment',
-          printerOn:
-               'On: the receipt prints by itself as soon as a bill is paid, on the POS and offline.',
-          printerOff: 'Off: after a payment, tap Print receipt when the guest wants one.',
-          printerTip:
-               'Tip: the browser still shows its print window. To print straight away, make the receipt printer the computer’s default printer and turn on silent printing in Chrome (start it with --kiosk-printing).',
-          offline: 'Offline sales',
-          offlineLabel: 'Send offline sales by themselves',
-          offlineOn:
-               'On: when the internet is back, sales made offline are sent to tok-scan by themselves.',
-          offlineOff:
-               'Off: when the internet is back, the cashier sees how many are waiting and taps Send now.',
+     printer: {
+          title: 'Printer',
+          subtitle:
+               'How receipts print. The first card is for this device only; the second is for the whole branch.',
+          auto: 'Auto print',
+          autoLabel: 'Print the receipt after each payment',
+          autoOn: 'On: the receipt prints by itself as soon as a bill is paid, on the POS and offline, on each device where Print on this device is on.',
+          autoOff: 'Off: after a payment, tap Print receipt when the guest wants one.',
+          autoTip: 'Tip: the browser still shows its print window. To print straight away, make the receipt printer the computer’s default printer and turn on silent printing in Chrome (start it with --kiosk-printing).',
+     },
+     offline: {
+          title: 'Offline sales',
+          subtitle:
+               'Selling when the internet is down, and sending those sales to tok-scan when it is back.',
+          send: 'Send when back online',
+          sendLabel: 'Send offline sales by themselves',
+          sendOn: 'On: when the internet is back, sales made offline are sent to tok-scan by themselves.',
+          sendOff: 'Off: when the internet is back, the cashier sees how many are waiting and taps Send now.',
+          tip: 'Tip: to sell with no internet, open the POS once on each device while online and wait about 10 seconds. The device then keeps a copy of the menu.',
      },
      shifts: {
           title: 'Shifts & accounting',

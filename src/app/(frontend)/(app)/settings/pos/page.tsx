@@ -1,5 +1,8 @@
-import { PosSettingsPage, posSettingsMetadata } from '@/modules/settings'
+import { redirect } from 'next/navigation'
 
-export const generateMetadata = posSettingsMetadata
+import { APP_ROUTES } from '@/shared/config/app-routes'
 
-export default PosSettingsPage
+/** The old "POS & printer" address (2026-12-17): now Printer and Offline, two tabs */
+export default function PosSettingsRedirect() {
+     redirect(APP_ROUTES.settingsPrinter)
+}

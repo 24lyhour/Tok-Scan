@@ -51,7 +51,7 @@ export function SyncAlert({
 }
 
 /**
- * Settings → POS → auto send off (decided 2026-12-17): the internet is back and offline sales
+ * Settings → Offline → send off (decided 2026-12-17): the internet is back and offline sales
  * wait. **Send now** sends them (in the order they happened); **Later** leaves them waiting (Send
  * now stays on the POS and My shift) and asks again the next time the internet comes back.
  */

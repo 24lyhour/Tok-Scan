@@ -112,7 +112,7 @@ async function sendOne(item: Waiting): Promise<OfflineSendProblem | null> {
  * A popup says it is sending, then how many were sent; when the cashier must do something (sign
  * in again, open the drawer, the other branch, a table's bill changed) `alert` says what, once.
  *
- * Settings → POS → auto send off (`auto: false`, decided 2026-12-17): nothing is sent by itself;
+ * Settings → Offline → send off (`auto: false`, decided 2026-12-17): nothing is sent by itself;
  * when the page opens online or the internet comes back, `ask` says how many wait, for a popup
  * with Send now / Later. `auto: null`: the setting isn't known yet (read from the device), so
  * nothing happens until it is.

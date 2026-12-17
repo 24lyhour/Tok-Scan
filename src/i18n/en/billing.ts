@@ -509,6 +509,27 @@ export type BillingContent = {
           reprint: string
           notFound: string
      }
+     /** "Print on this device" and the printer test page (decided 2026-12-17) */
+     printer: {
+          /** The POS's tool button */
+          button: string
+          title: string
+          note: string
+          label: string
+          on: string
+          off: string
+          test: string
+          testHelp: string
+          close: string
+          testPage: {
+               heading: string
+               printedAt: string
+               sample: string
+               total: string
+               ok: string
+               paper: string
+          }
+     }
      /** KHQR through ABA PayWay on the POS (ABA's POS flow) */
      counterQr: {
           hint: string
@@ -1210,6 +1231,25 @@ export const billing: BillingContent = {
           back: 'Back',
           reprint: 'Receipt',
           notFound: 'This invoice was not found.',
+     },
+     printer: {
+          button: 'Printer',
+          title: 'This device’s printer',
+          note: 'Saved on this device only. Set it on each computer, tablet or phone.',
+          label: 'Print on this device',
+          on: 'On: receipts and kitchen tickets print here by themselves, as your printer settings say.',
+          off: 'Off: nothing prints here by itself. Use this on phones and devices with no printer. You can still tap Print receipt.',
+          test: 'Print a test page',
+          testHelp: 'Prints a short test receipt, to check the printer and the paper.',
+          close: 'Close',
+          testPage: {
+               heading: 'Printer test',
+               printedAt: 'Printed',
+               sample: 'Sample dish',
+               total: 'Total',
+               ok: 'If you can read this clearly, your printer works.',
+               paper: 'Paper: 80 mm roll',
+          },
      },
      counterQr: {
           hint: 'ABA makes a QR for this bill. The customer scans it with any bank app; the sale turns paid by itself once ABA confirms.',

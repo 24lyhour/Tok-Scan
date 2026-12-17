@@ -77,6 +77,7 @@ import {
      TableTicketTop,
 } from './offline-tables'
 import { removedJob, roundJob, saleJob, tabReceiptJob } from './print-jobs'
+import { devicePrints } from '../../receipt/device-printer'
 import { SyncAlert, SyncAsk } from './sync-alert'
 import { useOfflineSync } from './use-offline-sync'
 
@@ -149,7 +150,7 @@ type Paid = {
      receipt: string
      total: number
      change: { usd: number; khr: number }
-     /** The guest's receipt on paper: printed already (Settings → POS → auto print), or on a tap */
+     /** The guest's receipt on paper: printed already (Settings → Printer → auto print), or on a tap */
      print: PrintJob | null
      printed: boolean
 }
@@ -187,7 +188,7 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
      // A % discount given while charging (null: none / the visit's own)
      const [discount, setDiscount] = useState<OfflineDiscount | null>(null)
      // Back online: sent from here too, by itself (a popup while sending)
-     // Settings → POS: by themselves, or ask (not known until the snapshot is read)
+     // Settings → Offline: by themselves, or ask (not known until the snapshot is read)
      const sync = useOfflineSync({ auto: snapshot ? snapshot.autoSync !== false : null })
 
      // My shift and the drawer now: the snapshot, then this device's offline taps and sales
@@ -302,7 +303,9 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
                return false
           }
           const name = tableName(e.table.label)
-          if (snapshot.kitchen) setJob(roundJob(tab, round, tab.rounds.length, m, locale))
+          // This device prints ("Print on this device"); else Orders → Kitchen ticket
+          if (snapshot.kitchen && devicePrints())
+               setJob(roundJob(tab, round, tab.rounds.length, m, locale))
           toast.success(
                interpolate(snapshot.kitchen ? copy.roundPrinted : copy.roundSaved, { table: name }),
           )
@@ -349,8 +352,9 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
           const cash = { received: received.usd, receivedKhr: received.khr, changeIn, change }
           const at = new Date().toISOString()
           const receipt = await nextReceiptNumber()
-          // Settings → POS (a snapshot saved before it: on, as then)
-          const autoPrint = snapshot.autoPrint !== false
+          // Settings → auto print (a snapshot saved before it: on, as then), on a device that prints
+          const device = devicePrints()
+          const autoPrint = snapshot.autoPrint !== false && device
           let receiptJob: PrintJob | null
 
           if (charging.kind === 'sale') {
@@ -377,12 +381,12 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
                     toast.error(copy.full)
                     return { ok: false, error: 'generic' }
                }
-               // The kitchen ticket and the receipt at once (Settings → POS: the receipt by itself,
+               // The kitchen ticket and the receipt at once (Settings → Printer: the receipt by itself,
                // or on a tap: Print receipt)
-               if (snapshot.kitchen || autoPrint)
+               if ((snapshot.kitchen && device) || autoPrint)
                     setJob(
                          saleJob(sale, m, locale, {
-                              kitchen: snapshot.kitchen,
+                              kitchen: snapshot.kitchen && device,
                               receipt: autoPrint,
                          }),
                     )
@@ -404,7 +408,7 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
                     return { ok: false, error: 'generic' }
                }
                receiptJob = tabReceiptJob(done, m, locale)
-               // Settings → POS: the receipt by itself, or on a tap: Print receipt
+               // Settings → Printer: the receipt by itself, or on a tap: Print receipt
                if (autoPrint) setJob(receiptJob)
           }
           setPaid({ receipt, total, change, print: receiptJob, printed: autoPrint })
@@ -459,7 +463,8 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
                toast.error(copy.full)
                return false
           }
-          if (snapshot.kitchen) setJob(removedJob(tab, round, dish, reason, m, locale))
+          if (snapshot.kitchen && devicePrints())
+               setJob(removedJob(tab, round, dish, reason, m, locale))
           toast.success(copy.orders.removed)
           return true
      }

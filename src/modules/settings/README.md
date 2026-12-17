@@ -17,7 +17,8 @@ Design reference: guide p.18–19 (the Settings sections; only _Tax & charges_ i
 | `service/`                       | `/settings/service` page (Kitchen & service), inline form and `saveService`       |
 | `validation/notifications…`      | Zod schema: Telegram group chat ID, topic, the alerts' switches                   |
 | `notifications/`                 | page, form, `saveNotifications` · `sendTelegramTest` · `sendTodaysSummary`        |
-| `pos/`                           | `/settings/pos` (POS & printer): auto print the receipt, send offline sales alone |
+| `printer/`                       | `/settings/printer`: this device's printer, test page, Auto print (branch)        |
+| `offline/`                       | `/settings/offline`: send offline sales by themselves, or ask (branch)            |
 | `components/switch-cards.tsx`    | `SwitchCards`: a branch's switches, one card each, saved when flipped             |
 
 **Notifications** (decided 2026-12-14, like Thalias) = Telegram alerts. tok-scan has ONE bot
@@ -90,10 +91,16 @@ no tables and every sale is a New sale (Dine-in or Takeaway), paid first. Both s
 moment they are flipped** (`saveServiceSwitch`, one field at a time; decision 2026-12-04): no Save
 button, so a page left open can't put an old value back.
 
-**POS & printer** (decided 2026-12-17, per branch, `outlets.autoPrintReceipt` / `offlineAutoSync`,
-saved by `saveServiceSwitch` like Kitchen & service): **Print the receipt after each payment** (off
-by default) — the POS prints the paid invoice's receipt by itself in a hidden frame
-(`printReceipt`, once per invoice), the offline POS too (the kitchen ticket always prints offline);
-off = Print receipt on a tap. **Send offline sales by themselves** (on by default) — off = back
-online, the POS, My shift and the offline page ask first (popup: Send now / Later). The offline
+**Printer** and **Offline** (decided 2026-12-17: two tabs, as offline sales aren't printing; the
+first address `/settings/pos` opens Printer). Printer: first **this device's printer**
+(billing's `DevicePrinterControls`, also behind the POS's **Printer** button, as cashiers can't open
+Settings): **Print on this device**, saved on the device (localStorage, on by default) — off on
+phones and devices with no printer, so nothing prints there by itself — and **Print a test page**
+(`/receipt/test`, an 80 mm slip in a hidden frame). Then the branch's switches
+(`outlets.autoPrintReceipt` on Printer, `offlineAutoSync` on Offline, saved by `saveServiceSwitch` like Kitchen &
+service): **Print the receipt after each payment** (off by default) — the POS prints the paid
+invoice's receipt by itself in a hidden frame (`printReceipt`, once per invoice), the offline POS
+too, on a device that prints (offline the kitchen ticket prints on such a device whatever the
+switch); off = Print receipt on a tap. **Send offline sales by themselves** (on by default) — off =
+back online, the POS, My shift and the offline page ask first (popup: Send now / Later). The offline
 snapshot carries both (`autoPrint`, `autoSync`; missing = on, as before).

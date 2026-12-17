@@ -12,13 +12,15 @@ import { formatMoney, interpolate } from '@/shared/i18n/format'
 import type { PaymentMethod } from '../../collections/payments/constants'
 import { cashPair } from '../../drawer/components/drawer-ui'
 import { openReceipt, printReceipt } from '../../receipt/components/print-controls'
+import { devicePrints } from '../../receipt/device-printer'
 import { posHref } from '../href'
 
 /**
  * Just paid (decided 2026-12-04, guide p.14 "Receipt"): the total, how it was paid, the change to
  * give back, then **Print receipt** (80 mm, a new tab that prints at once) or **Next sale**.
- * Open while the address has `paid={invoice}`; closing it starts the next sale. With Settings → POS
- * → auto print (`autoPrint`), the receipt prints by itself once (not again on a reload).
+ * Open while the address has `paid={invoice}`; closing it starts the next sale. With Settings → Printer
+ * → auto print (`autoPrint`) on a device that prints, the receipt prints by itself once (not again
+ * on a reload).
  */
 export function PaidSheet({
      invoice,
@@ -33,7 +35,7 @@ export function PaidSheet({
      methods: PaymentMethod[]
      /** Cash given back, dollars and Riel */
      change: { usd: number; khr: number }
-     /** Print the receipt by itself (Settings → POS) */
+     /** Print the receipt by itself (Settings → Printer) */
      autoPrint?: boolean
 }) {
      const { m } = useTranslations('billing')
@@ -42,7 +44,8 @@ export function PaidSheet({
      const next = () => router.replace(posHref(), { scroll: false })
 
      useEffect(() => {
-          if (!autoPrint) return
+          // Settings → auto print, and this device prints ("Print on this device")
+          if (!autoPrint || !devicePrints()) return
           // Once per invoice on this device: a reload of the same page doesn't print it again
           const key = `tok-scan:printed:${invoice}`
           if (sessionStorage.getItem(key)) return

@@ -1,5 +1,5 @@
 /**
- * Settings → POS (decided 2026-12-17), pure: the branch's printer and offline switches, read the
+ * Settings → Printer and Offline (decided 2026-12-17), pure: the branch's printer and offline switches, read the
  * same way on the server, the POS and the offline POS.
  */
 
