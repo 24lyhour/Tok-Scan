@@ -11,7 +11,7 @@ import { SERVER_WRITE } from '../collections/server-write'
 import { nextStatus, STATUS_TIME_FIELD } from '../logic/lifecycle'
 import type { PricedLine } from '../logic/price-lines'
 import { lineTotal, type TaxSettings } from '../logic/totals'
-import { createOrder } from './create-order'
+import { createOrder, type OfflineKitchen } from './create-order'
 import { loadStaffMenu } from './table-menu'
 import { keepActivity } from './visits'
 
@@ -42,6 +42,8 @@ export type OfflineOrder = {
      taxes: TaxSettings
      /** Who sold it (the name the POS had) */
      by: string
+     /** How far the kitchen got (the offline POS's Kitchen tab); none: served (handed over) */
+     kitchen?: OfflineKitchen
 }
 
 /** The order an offline sale was saved as, if it was sent already */
@@ -142,7 +144,7 @@ export async function placeOfflineOrder(
                     source: 'waiter',
                     by: sale.by,
                     staff: member?.id ?? null,
-                    servedAtOnce: true,
+                    servedAtOnce: !sale.kitchen || sale.kitchen.status === 'served',
                     type: sale.type,
                     guestTag: sale.guestTag,
                     taxes: sale.taxes,
@@ -150,6 +152,7 @@ export async function placeOfflineOrder(
                          id: sale.id,
                          at: sale.at,
                          note: [label, ...differs].join(' · ').slice(0, 500),
+                         kitchen: sale.kitchen,
                     },
                },
           )

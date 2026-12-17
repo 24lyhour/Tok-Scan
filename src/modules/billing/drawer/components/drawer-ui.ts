@@ -36,3 +36,14 @@ export const signedMoney = (v: number, currency: CashCurrency = 'USD') =>
 /** "$80.00 + KHR 41,000" — the Riel only when there is some, the dollars only when there are some */
 export const cashPair = (usd: number, khr: number | null | undefined) =>
      !khr ? money(usd) : usd ? `${money(usd)} + ${money(khr, 'KHR')}` : money(khr, 'KHR')
+
+/** A typed amount: "1,250.50" → 1250.5; '' → 0; not a number (or below 0) → null */
+export const typedAmount = (text: string) => {
+     const t = text.replace(/,/g, '').trim()
+     if (t === '') return 0
+     const n = Number(t)
+     return Number.isFinite(n) && n >= 0 ? n : null
+}
+
+/** Nothing typed (a required amount: even 0 is typed) */
+export const isBlankAmount = (text: string) => text.replace(/,/g, '').trim() === ''

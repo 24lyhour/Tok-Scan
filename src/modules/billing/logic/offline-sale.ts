@@ -20,7 +20,7 @@ import {
 } from './bill'
 
 /** Bumped when the snapshot's shape changes: an older one is ignored (open the POS online again) */
-export const OFFLINE_SNAPSHOT_VERSION = 2
+export const OFFLINE_SNAPSHOT_VERSION = 3
 
 /** A saved menu older than this can't sell (prices and dishes may have changed too much) */
 export const OFFLINE_SNAPSHOT_MAX_DAYS = 7
@@ -46,10 +46,34 @@ export type OfflineOpenBill = {
      discount: number
 }
 
+/** Cash in dollars and in Riel (each counted on its own) */
+export type OfflineCash = { usd: number; khr: number }
+
+/**
+ * My shift as the POS saw it last (staff signed in on this device only; decided 2026-12-17): on
+ * shift since when, on a break, the breaks taken — and how their cash drawer can open at clock in
+ * (the cash the last shift left), in the branch's drawer currencies. Their PIN is never kept.
+ */
+export type OfflineShift = {
+     staffId: number
+     name: string
+     /** Takes payments: their cash drawer opens at clock in and is counted at clock out */
+     takesCash: boolean
+     onShift: boolean
+     since: string | null
+     onBreak: boolean
+     breakSince: string | null
+     breaks: number
+     maxBreaks: number
+     /** The cash the last shift left in a closed drawer (clock in goes on from it), or none */
+     carry: { id: number; by: string; left: OfflineCash } | null
+     currencies: { usd: boolean; khr: boolean }
+}
+
 /**
  * What the POS saves on the device each time it opens online: enough to sell with no internet —
  * the branch, the menu (no photos: they can't load offline), taxes, the Riel rate, the drawer,
- * the tables and the bills open on them.
+ * the tables and the bills open on them, and My shift.
  */
 export type OfflineSnapshot = {
      v: typeof OFFLINE_SNAPSHOT_VERSION
@@ -75,12 +99,37 @@ export type OfflineSnapshot = {
      taxes: { takeaway: TaxSettings; dine_in: TaxSettings }
      /** KHR per USD (0 = no Riel) */
      rate: number
-     /** Cash is switched on for the POS, and the cashier's own drawer is open */
+     /** Cash is switched on for the POS */
      cashOn: boolean
-     drawerOpen: boolean
-     /** Riel the drawer held (change in Riel can't be more) */
-     rielInDrawer: number
+     /** The cashier's own drawer: the cash it should hold (null: closed) */
+     drawer: OfflineCash | null
+     /** My shift (staff signed in on this device; null for the owner) */
+     shift: OfflineShift | null
 }
+
+/** How far the kitchen got with an offline sale or round (the offline POS's Kitchen tab) */
+export type OfflineKitchenStatus = 'pending' | 'preparing' | 'ready' | 'served'
+
+export type OfflineKitchen = {
+     status: OfflineKitchenStatus
+     preparingAt?: string
+     readyAt?: string
+     servedAt?: string
+}
+
+/** The kitchen's next step: Start (cooking), Ready, Served — each with its time */
+export function nextKitchen(kitchen: OfflineKitchen, at: string): OfflineKitchen {
+     if (kitchen.status === 'pending') return { ...kitchen, status: 'preparing', preparingAt: at }
+     if (kitchen.status === 'preparing') return { ...kitchen, status: 'ready', readyAt: at }
+     if (kitchen.status === 'ready') return { ...kitchen, status: 'served', servedAt: at }
+     return kitchen
+}
+
+/** Served now (a table paid offline: the guest had the food), keeping the times it had */
+export const servedKitchen = (kitchen: OfflineKitchen | undefined, at: string) =>
+     kitchen && kitchen.status !== 'served'
+          ? { ...kitchen, status: 'served' as const, servedAt: at }
+          : kitchen
 
 /** One dish sold offline: a copy of the dish as the POS charged it */
 export type OfflineSaleLine = {
@@ -124,6 +173,8 @@ export type OfflineSale = {
           changeIn: ChangeMode
           change: { usd: number; khr: number }
      }
+     /** Branches with the Kitchen Display: how far the kitchen got (none: handed over at once) */
+     kitchen?: OfflineKitchen
      /** The last try failed: why (shown on the POS) */
      problem?: OfflineSendProblem
 }
@@ -147,6 +198,8 @@ export type OfflineRound = {
      lines: OfflineSaleLine[]
      note: string
      by: string
+     /** Branches with the Kitchen Display: how far the kitchen got (none: served at once) */
+     kitchen?: OfflineKitchen
 }
 
 /** How the guest paid a table with no internet: cash, at the bill shown then */
@@ -222,6 +275,10 @@ export function tabBill(
      }
 }
 
+/** When a table's last step was made offline: paid, else its last round */
+export const offlineTabTime = (tab: Pick<OfflineTab, 'paid' | 'rounds' | 'startedAt'>) =>
+     tab.paid?.at ?? tab.rounds.at(-1)?.at ?? tab.startedAt
+
 /** What the device sends for a table (offlineTabSchema): the tab without its local fields */
 export function offlineTabInput(tab: OfflineTab) {
      return {
@@ -232,7 +289,14 @@ export function offlineTabInput(tab: OfflineTab) {
                ? { sessionId: tab.online.sessionId, orders: tab.online.orders.map((o) => o.id) }
                : null,
           taxes: tab.taxes,
-          rounds: tab.rounds,
+          rounds: tab.rounds.map(({ id, at, lines, note, by, kitchen }) => ({
+               id,
+               at,
+               lines,
+               note,
+               by,
+               ...(kitchen ? { kitchen } : {}),
+          })),
           paid: tab.paid
                ? {
                       at: tab.paid.at,
@@ -279,17 +343,133 @@ export function offlineReceiptNumber(device: string, n: number): string {
      return `OFF-${tag}-${String(Math.max(1, Math.floor(n))).padStart(4, '0')}`
 }
 
-/** The snapshot can still sell: right version, not too old, the drawer was open, cash is on */
+/**
+ * The snapshot can still be used: right version, not too old, cash is on. (A closed drawer only
+ * stops selling: staff can still clock in on My shift, which opens it.)
+ */
 export function snapshotProblem(
      snapshot: OfflineSnapshot | null,
      now: number,
-): 'none' | 'old' | 'drawerClosed' | 'cashOff' | null {
+): 'none' | 'old' | 'cashOff' | null {
      if (!snapshot || snapshot.v !== OFFLINE_SNAPSHOT_VERSION) return 'none'
      const age = now - new Date(snapshot.savedAt).getTime()
      if (!(age >= 0) || age > OFFLINE_SNAPSHOT_MAX_DAYS * 24 * 3600 * 1000) return 'old'
      if (!snapshot.cashOn) return 'cashOff'
-     if (!snapshot.drawerOpen) return 'drawerClosed'
      return null
+}
+
+/* ───────── My shift with no internet ───────── */
+
+/** How the drawer opens at an offline clock in: from the last shift's cash, or new */
+export type OfflineDrawerStart = {
+     start: 'carry' | 'new'
+     fromDrawerId: number | null
+     usd: number
+     khr: number
+}
+
+/** The drawer counted at an offline clock out (all of it stays for the next shift) */
+export type OfflineDrawerCount = { countedUsd: number; countedKhr: number; note: string }
+
+/** One tap on My shift with no internet, waiting on the device until it is sent */
+export type OfflineShiftEvent = {
+     id: string
+     organizationId: number
+     outletId: number
+     staffId: number
+     /** When it was tapped (ISO) */
+     at: string
+     step:
+          | { kind: 'clockIn'; drawer: OfflineDrawerStart | null }
+          | { kind: 'break'; on: boolean }
+          | { kind: 'clockOut'; drawer: OfflineDrawerCount | null }
+     problem?: OfflineSendProblem
+}
+
+/** What the device sends for a shift tap (offlineShiftSchema): without its local fields */
+export function offlineShiftInput(event: OfflineShiftEvent) {
+     const { id, outletId, staffId, at, step } = event
+     return { id, outletId, staffId, at, step }
+}
+
+/** The cash a payment left in the drawer: received less the change given, per currency */
+const cashNet = (cash: OfflineSale['cash']): OfflineCash => ({
+     usd: cash.received - cash.change.usd,
+     khr: cash.receivedKhr - cash.change.khr,
+})
+
+/** My shift and the drawer now, on this device: the snapshot, then each offline tap and sale */
+export type OfflineShiftNow = {
+     shift: OfflineShift | null
+     /** The cashier's drawer now: the cash it should hold (null: closed) */
+     drawer: OfflineCash | null
+}
+
+/**
+ * My shift and the drawer as they are now with no internet: what the POS saved, then — in time
+ * order — each clock in (opens the drawer with its starting cash), break, clock out (closes it),
+ * and each cash payment taken while the drawer is open (received less change). Only the waiting
+ * ones count: those sent are in the snapshot already.
+ */
+export function offlineShiftNow(
+     snapshot: Pick<OfflineSnapshot, 'shift' | 'drawer'>,
+     waiting: {
+          events: readonly OfflineShiftEvent[]
+          sales: readonly Pick<OfflineSale, 'at' | 'cash'>[]
+          tabs: readonly Pick<OfflineTab, 'paid'>[]
+     },
+): OfflineShiftNow {
+     const own = snapshot.shift
+          ? waiting.events.filter((e) => e.staffId === snapshot.shift!.staffId)
+          : []
+     type Step =
+          { at: string; event: OfflineShiftEvent } | { at: string; cash: OfflineSale['cash'] }
+     const steps: Step[] = [
+          ...own.map((event) => ({ at: event.at, event })),
+          ...waiting.sales.map((s) => ({ at: s.at, cash: s.cash })),
+          ...waiting.tabs.flatMap((t) => (t.paid ? [{ at: t.paid.at, cash: t.paid.cash }] : [])),
+     ].sort((a, b) => a.at.localeCompare(b.at))
+
+     let shift = snapshot.shift ? { ...snapshot.shift } : null
+     let drawer = snapshot.drawer ? { ...snapshot.drawer } : null
+     for (const step of steps) {
+          if ('cash' in step) {
+               if (drawer) {
+                    const net = cashNet(step.cash)
+                    drawer = {
+                         usd: Math.round((drawer.usd + net.usd) * 100) / 100,
+                         khr: Math.round(drawer.khr + net.khr),
+                    }
+               }
+               continue
+          }
+          const { step: tap, at } = step.event
+          if (!shift) continue
+          if (tap.kind === 'clockIn') {
+               if (shift.onShift) continue
+               shift = {
+                    ...shift,
+                    onShift: true,
+                    since: at,
+                    onBreak: false,
+                    breakSince: null,
+                    breaks: 0,
+               }
+               if (tap.drawer && !drawer) drawer = { usd: tap.drawer.usd, khr: tap.drawer.khr }
+          } else if (tap.kind === 'break') {
+               if (!shift.onShift || shift.onBreak === tap.on) continue
+               if (tap.on && shift.breaks >= shift.maxBreaks) continue
+               shift = tap.on
+                    ? { ...shift, onBreak: true, breakSince: at, breaks: shift.breaks + 1 }
+                    : { ...shift, onBreak: false, breakSince: null }
+          } else {
+               if (!shift.onShift) continue
+               shift = { ...shift, onShift: false, since: null, onBreak: false, breakSince: null }
+               // Counted and closed with the shift (the cash stays for the next one)
+               if (tap.drawer) drawer = null
+          }
+     }
+     return { shift, drawer }
 }
 
 /** The saved menu with no photos (they can't load with no internet, and keep the copy small) */
@@ -302,9 +482,10 @@ export function withoutPhotos(categories: readonly GuestMenuCategory[]): GuestMe
 
 /** What the device sends for a sale (offlineSaleSchema): the sale without its local fields */
 export function offlineSaleInput(sale: OfflineSale) {
-     const { id, outletId, at, type, guestTag, note, lines, taxes, rate, by, cash } = sale
+     const { id, outletId, at, type, guestTag, note, lines, taxes, rate, by, cash, kitchen } = sale
      const { received, receivedKhr, changeIn } = cash
      return {
+          ...(kitchen ? { kitchen } : {}),
           id,
           outletId,
           at,

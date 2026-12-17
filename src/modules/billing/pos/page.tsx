@@ -147,7 +147,8 @@ export async function PosPage({
      const offline = await loadOfflineSnapshot(ctx, {
           pad,
           rate,
-          drawer: drawer ? { rielHeld: drawer.totals.khr.expected } : null,
+          drawer: drawer ? { usd: drawer.totals.expected, khr: drawer.totals.khr.expected } : null,
+          carry,
           locale,
           seated: tables,
           free,

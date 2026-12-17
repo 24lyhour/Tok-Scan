@@ -23,3 +23,10 @@ export { loadStaffShifts, type StaffShiftRow } from './server/report'
 export { ShiftReportButton } from './components/shift-report-button'
 export type { ReportShift } from './components/shift-report-card'
 export { type Approver, findApprover } from './server/approver'
+// My shift with no internet (billing's offline POS): the shift now, and the steps made offline
+export {
+     applyOfflineShiftStep,
+     type OfflineShiftStep,
+     type ShiftNow,
+     shiftNow,
+} from './server/offline'

@@ -4,18 +4,45 @@ import type { OrderPadData } from '@/modules/ordering/rules'
 import { taxesFor, taxSettingsOf, usesPosTables } from '@/modules/ordering/rules'
 import { posAllows, posPaymentsOf } from '@/modules/payment-methods/rules'
 import type { OrgContext } from '@/modules/tenancy'
+import { drawerCurrenciesOf } from '@/modules/tenancy/rules'
 import type { Locale } from '@/shared/i18n/locales'
 
 import type { DeskTable, FreeTable } from '../desk/data'
+import type { CarryOver } from '../drawer/data'
 import {
      OFFLINE_SNAPSHOT_VERSION,
+     type OfflineCash,
+     type OfflineShift,
      type OfflineSnapshot,
      type OfflineTable,
      withoutPhotos,
 } from '../logic/offline-sale'
 import { loadVisitBills, toBillOrder } from '../server/bill'
 
-type Ctx = Pick<OrgContext, 'payload' | 'user' | 'organization' | 'outlet' | 'member'>
+type Ctx = Pick<
+     OrgContext,
+     'payload' | 'user' | 'organization' | 'outlet' | 'member' | 'staffMode' | 'can'
+>
+
+/**
+ * My shift for the offline register: the staff member signed in on this device only (the owner
+ * has none) — where their shift is now, and the cash the last shift left for clock in
+ */
+async function offlineShiftOf(ctx: Ctx, carry: CarryOver | null): Promise<OfflineShift | null> {
+     const { payload, outlet, member, staffMode, can } = ctx
+     if (!staffMode || !member) return null
+     // staff imports billing: loaded here, so the two never import each other
+     const { shiftNow } = await import('@/modules/staff')
+     const now = await shiftNow(payload, member.id, Date.now())
+     return {
+          staffId: member.id,
+          name: member.name,
+          takesCash: can.processPayments,
+          ...now,
+          carry: carry ? { id: carry.id, by: carry.by, left: carry.left } : null,
+          currencies: drawerCurrenciesOf(outlet),
+     }
+}
 
 /**
  * The branch's tables for the offline register: the free ones and those seated today, each
@@ -94,14 +121,17 @@ async function offlineTablesOf(
 /**
  * What the POS saves on this device for selling with no internet (decided 2026-12-16): the branch,
  * the dishes staff can sell, taxes, the Riel rate, the seller's drawer, and the tables with the
- * bills open on them. None when this person can't take orders on the POS (no order pad).
+ * bills open on them, and My shift. None when this person can't take orders on the POS (no order pad).
  */
 export async function loadOfflineSnapshot(
      ctx: Ctx,
      data: {
           pad: OrderPadData | null
           rate: number
-          drawer: { rielHeld: number } | null
+          /** The cashier's open drawer: the cash it should hold (null: closed) */
+          drawer: OfflineCash | null
+          /** The cash the last shift left (My shift's clock in goes on from it) */
+          carry: CarryOver | null
           locale: Locale
           /** The POS's open visits and free tables */
           seated: readonly DeskTable[]
@@ -132,7 +162,7 @@ export async function loadOfflineSnapshot(
           taxes: { takeaway: taxesFor(taxes, 'takeaway'), dine_in: taxesFor(taxes, 'dine_in') },
           rate: data.rate,
           cashOn: posAllows(posPaymentsOf(organization), 'cash'),
-          drawerOpen: data.drawer !== null,
-          rielInDrawer: data.drawer?.rielHeld ?? 0,
+          drawer: data.drawer,
+          shift: await offlineShiftOf(ctx, data.carry),
      }
 }

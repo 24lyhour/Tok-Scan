@@ -572,7 +572,14 @@ export type BillingContent = {
           offlineNow: string
           backOnline: string
           openPos: string
-          notReady: { none: string; old: string; drawerClosed: string; cashOff: string }
+          notReady: {
+               none: string
+               old: string
+               drawerClosed: string
+               cashOff: string
+               /** Staff on this device: the drawer opens with Clock in on My shift */
+               drawerClosedShift: string
+          }
           savedAt: string
           payTitle: string
           paidTitle: string
@@ -608,6 +615,40 @@ export type BillingContent = {
           /** `{table}`, `{amount}`: paid offline, but its bill online is different now */
           billChanged: string
           done: string
+          /** The offline register's tabs */
+          views: { sell: string; orders: string; kitchen: string; shift: string }
+          /** Orders tab: what was done offline on this device, not sent yet */
+          orders: {
+               empty: string
+               notPaid: string
+               receipt: string
+               /** `{ref}`: a table's round, #1, #2 … */
+               ticket: string
+               rounds: PluralForms
+          }
+          /** Kitchen tab (the Kitchen Display can't get orders with no internet) */
+          kitchenEmpty: string
+          kitchenStatus: { pending: string; preparing: string; ready: string; served: string }
+          /** The button that moves an order on from that column */
+          kitchenNext: { pending: string; preparing: string; ready: string }
+          /** My shift tab with no internet */
+          shift: {
+               savedNote: string
+               clockedIn: string
+               clockedOut: string
+               breakStarted: string
+               breakEnded: string
+               noBreaksLeft: string
+               countTitle: string
+               countBody: string
+               /** `{amount}` */
+               expected: string
+               countedUsd: string
+               countedKhr: string
+               /** `{amount}` */
+               difference: string
+               closeAndOut: string
+          }
      }
      methods: { cash: string; khqr: string; aba: string; card: string; other: string }
      errors: Record<BillingErrorCode, string>
@@ -1183,6 +1224,8 @@ export const billing: BillingContent = {
                drawerClosed:
                     'Your cash drawer was closed. Open it on the POS while the internet works, then you can sell offline.',
                cashOff: 'Cash is switched off for the POS, so offline sales are off too.',
+               drawerClosedShift:
+                    'Your cash drawer is closed. Clock in on My shift to open it, then you can sell.',
           },
           savedAt: 'Menu saved {time}',
           payTitle: 'Take cash · {name}',
@@ -1217,6 +1260,38 @@ export const billing: BillingContent = {
           billChanged:
                '{table}: the bill changed while offline. Take its payment on the POS ({amount} was paid in cash).',
           done: 'Done',
+          views: { sell: 'Sell', orders: 'Orders', kitchen: 'Kitchen', shift: 'My shift' },
+          orders: {
+               empty: 'Nothing done offline on this device yet.',
+               notPaid: 'Not paid yet',
+               receipt: 'Receipt',
+               ticket: 'Kitchen ticket {ref}',
+               rounds: { one: '{count} round', other: '{count} rounds' },
+          },
+          kitchenEmpty: 'No orders in the kitchen.',
+          kitchenStatus: {
+               pending: 'New',
+               preparing: 'Preparing',
+               ready: 'Ready',
+               served: 'Served',
+          },
+          kitchenNext: { pending: 'Start', preparing: 'Ready', ready: 'Served' },
+          shift: {
+               savedNote:
+                    'With no internet: saved on this device, and sent when the internet is back.',
+               clockedIn: 'Clocked in. Saved on this device.',
+               clockedOut: 'Clocked out. Saved on this device.',
+               breakStarted: 'Break started. Saved on this device.',
+               breakEnded: 'Break ended. Saved on this device.',
+               noBreaksLeft: 'No breaks left in this shift.',
+               countTitle: 'Count your cash drawer',
+               countBody: 'Count the cash in the drawer. It all stays for the next shift.',
+               expected: 'Expected: {amount}',
+               countedUsd: 'Cash counted (USD)',
+               countedKhr: 'Cash counted (Riel)',
+               difference: 'Difference: {amount}',
+               closeAndOut: 'Close drawer and clock out',
+          },
      },
      methods: { cash: 'Cash', khqr: 'KHQR', aba: 'ABA KHQR', card: 'Card', other: 'Other' },
      errors: {

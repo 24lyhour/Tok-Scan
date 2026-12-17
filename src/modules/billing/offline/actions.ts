@@ -9,10 +9,20 @@ import { getWritableOrgContext, type OrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { defaultLocale } from '@/shared/i18n/locales'
 
-import type { OfflineSendProblem } from '../logic/offline-sale'
-import { findOpenDrawer, holderOf } from '../server/drawer'
+import type { OfflineKitchen, OfflineSendProblem } from '../logic/offline-sale'
+import {
+     closeDrawer,
+     findOpenDrawer,
+     holderOf,
+     openDrawer,
+     openFromLastShift,
+} from '../server/drawer'
 import { payBill } from '../server/pay'
-import { offlineSaleSchema, offlineTabSchema } from '../validation/offline-sale.schema'
+import {
+     offlineSaleSchema,
+     offlineShiftSchema,
+     offlineTabSchema,
+} from '../validation/offline-sale.schema'
 
 export type OfflineSendResult =
      { ok: true; invoice: string | null } | { ok: false; problem: OfflineSendProblem }
@@ -28,6 +38,15 @@ function senderProblem(ctx: OrgContext, outletId: number): OfflineSendProblem | 
      if (!posAllows(posPaymentsOf(ctx.organization), 'cash')) return 'failed'
      return null
 }
+
+/** The kitchen's steps with their times (none: served at once) */
+const kitchenOf = (kitchen: OfflineKitchen | undefined) =>
+     kitchen && {
+          status: kitchen.status,
+          preparingAt: kitchen.preparingAt ? new Date(kitchen.preparingAt) : undefined,
+          readyAt: kitchen.readyAt ? new Date(kitchen.readyAt) : undefined,
+          servedAt: kitchen.servedAt ? new Date(kitchen.servedAt) : undefined,
+     }
 
 const revalidateRegister = () => {
      revalidatePath(APP_ROUTES.pos)
@@ -76,6 +95,7 @@ export async function sendOfflineSale(input: unknown): Promise<OfflineSendResult
                     lines: sale.lines,
                     taxes: sale.taxes,
                     by: sale.by,
+                    kitchen: kitchenOf(sale.kitchen),
                },
                label,
           )
@@ -141,6 +161,12 @@ export async function sendOfflineTab(input: unknown): Promise<OfflineSendResult>
                          lines: round.lines,
                          taxes: tab.taxes,
                          by: round.by,
+                         // Paid: the guest had the food (served by the time it was paid)
+                         kitchen: kitchenOf(
+                              tab.paid && round.kitchen && round.kitchen.status !== 'served'
+                                   ? { ...round.kitchen, status: 'served', servedAt: tab.paid.at }
+                                   : round.kitchen,
+                         ),
                     },
                     label,
                )
@@ -203,6 +229,110 @@ export async function sendOfflineTab(input: unknown): Promise<OfflineSendResult>
           return { ok: false, problem: 'failed' }
      } catch (error) {
           payload.logger.error({ err: error, msg: 'Billing: sending an offline table failed' })
+          return { ok: false, problem: 'failed' }
+     }
+}
+
+/**
+ * Sends one tap the staff member made on My shift with no internet (decided 2026-12-17), at the
+ * time it was made: clock in — their cash drawer opens first (from the last shift's cash; already
+ * taken by someone else → a new drawer with the cash they counted), break on / off, clock out —
+ * their drawer is counted and closed first (the cash stays for the next shift). Only the staff
+ * member signed in on this device, for their own shift. Sent before (or done on another device
+ * meanwhile) saves nothing new.
+ */
+export async function sendOfflineShift(input: unknown): Promise<OfflineSendResult> {
+     const ctx = await getWritableOrgContext()
+     const parsed = offlineShiftSchema.safeParse(input)
+     if (!parsed.success) return { ok: false, problem: 'failed' }
+     const event = parsed.data
+     const { payload, organization, outlet, member } = ctx
+     if (!ctx.staffMode || !member || member.id !== event.staffId) {
+          return { ok: false, problem: 'signedOut' }
+     }
+     if (event.outletId !== outlet.id) return { ok: false, problem: 'wrongBranch' }
+
+     const at = new Date(event.at)
+     const label = getNamespace(defaultLocale, 'billing').offline.activity
+     const scope = { organizationId: organization.id, outletId: outlet.id }
+     const ownDrawer = () => findOpenDrawer(payload, scope, { overrideAccess: true }, holderOf(ctx))
+     try {
+          const { step } = event
+          if (step.kind === 'clockIn' && step.drawer && ctx.can.processPayments) {
+               const d = step.drawer
+               if (!(await ownDrawer())) {
+                    let opened =
+                         d.start === 'carry' && d.fromDrawerId !== null
+                              ? await openFromLastShift(
+                                     ctx,
+                                     d.fromDrawerId,
+                                     { usd: d.usd, khr: d.khr },
+                                     { usd: 0, khr: 0, reason: label },
+                                     at,
+                                )
+                              : null
+                    // Someone else went on from that cash meanwhile: a new drawer with this count
+                    if (!opened || (!opened.ok && opened.error === 'carryTaken')) {
+                         opened = await openDrawer(
+                              ctx,
+                              { float: d.usd, floatKhr: d.khr },
+                              undefined,
+                              {},
+                              at,
+                         )
+                    }
+                    if (!opened.ok && opened.error !== 'drawerOpen') {
+                         payload.logger.error({
+                              msg: 'Billing: an offline clock in could not open the drawer',
+                              error: opened,
+                         })
+                         return { ok: false, problem: 'failed' }
+                    }
+               }
+          }
+          if (step.kind === 'clockOut' && step.drawer && ctx.can.processPayments) {
+               const open = await ownDrawer()
+               // Closed meanwhile (on another device): nothing to count
+               if (open) {
+                    const { countedUsd, countedKhr } = step.drawer
+                    const closed = await closeDrawer(
+                         ctx,
+                         open.id,
+                         {
+                              countedUsd,
+                              countedKhr,
+                              note: [label, step.drawer.note]
+                                   .filter(Boolean)
+                                   .join(' · ')
+                                   .slice(0, 200),
+                              left: { usd: countedUsd, khr: countedKhr },
+                         },
+                         { at },
+                    )
+                    if (!closed.ok && closed.error !== 'drawerClosed') {
+                         payload.logger.error({
+                              msg: 'Billing: an offline clock out could not close the drawer',
+                              error: closed,
+                         })
+                         return { ok: false, problem: 'failed' }
+                    }
+               }
+          }
+          // staff imports billing: loaded here, so the two never import each other
+          const staff = await import('@/modules/staff')
+          const done = await staff.applyOfflineShiftStep(
+               payload,
+               { organization, outlet },
+               member.id,
+               step.kind === 'break'
+                    ? { kind: 'break', on: step.on, at: at.getTime() }
+                    : { kind: step.kind, at: at.getTime() },
+          )
+          revalidateRegister()
+          revalidatePath(APP_ROUTES.myShift)
+          return done === 'done' ? { ok: true, invoice: null } : { ok: false, problem: 'failed' }
+     } catch (error) {
+          payload.logger.error({ err: error, msg: 'Billing: sending an offline shift tap failed' })
           return { ok: false, problem: 'failed' }
      }
 }

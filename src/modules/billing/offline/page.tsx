@@ -20,7 +20,7 @@ export function OfflinePosPage() {
      const messages = Object.fromEntries(
           localeCodes.map((locale) => [
                locale,
-               getMessages(locale, ['common', 'billing', 'ordering']),
+               getMessages(locale, ['common', 'billing', 'ordering', 'staff']),
           ]),
      ) as Parameters<typeof OfflineRegister>[0]['messages']
      return <OfflineRegister messages={messages} />

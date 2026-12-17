@@ -4,8 +4,9 @@ import type { Payload } from 'payload'
 
 import type { Organization, Outlet, Table, TableSession } from '@/payload-types'
 
-import type { OrderSource, OrderType } from '../collections/orders/constants'
+import type { OrderSource, OrderStatus, OrderType } from '../collections/orders/constants'
 import { SERVER_WRITE } from '../collections/server-write'
+import { STATUS_TIME_FIELD } from '../logic/lifecycle'
 import { SESSION_STALE_HOURS } from '../collections/table-sessions/constants'
 import { nextSequence, orderDay, orderNumber, orderPrefix } from '../logic/numbers'
 import type { PricedLine } from '../logic/price-lines'
@@ -75,6 +76,41 @@ async function closeEmptyTakeaway(payload: Payload, session: TableSession) {
 const NUMBER_ATTEMPTS = 3
 
 /**
+ * How far the kitchen got with an order made with no internet (the offline POS's Kitchen tab),
+ * and when it reached each step
+ */
+export type OfflineKitchen = {
+     status: 'pending' | 'preparing' | 'ready' | 'served'
+     preparingAt?: Date
+     readyAt?: Date
+     servedAt?: Date
+}
+
+/** The statuses a new order is saved through, each with its time */
+function stepsOf(
+     now: Date,
+     servedAtOnce: boolean,
+     kitchen: OfflineKitchen | undefined,
+): { status: OrderStatus; at: Date }[] {
+     const steps: { status: OrderStatus; at: Date }[] = [{ status: 'pending', at: now }]
+     if (!kitchen) {
+          if (servedAtOnce) steps.push({ status: 'served', at: now })
+          return steps
+     }
+     const reached = (['preparing', 'ready', 'served'] as const).indexOf(
+          kitchen.status as 'preparing',
+     )
+     const preparing = kitchen.preparingAt ?? now
+     const ready = kitchen.readyAt ?? preparing
+     // Accept = start cooking: Confirmed is recorded on the way (lifecycle's tapSteps)
+     if (reached >= 0)
+          steps.push({ status: 'confirmed', at: preparing }, { status: 'preparing', at: preparing })
+     if (reached >= 1) steps.push({ status: 'ready', at: ready })
+     if (reached >= 2) steps.push({ status: 'served', at: kitchen.servedAt ?? ready })
+     return steps
+}
+
+/**
  * Saves a new Pending order — the guest's "Send order" and the staff's POS order alike, so both
  * reach the kitchen, the bill and Sales Reports the same way. `servedAtOnce` (a staff order at a
  * branch without the Kitchen Display): saved as Served — placed and handed over in one step. The caller has checked who may order
@@ -107,8 +143,9 @@ export async function createOrder(
           /** The service charge and VAT to charge, instead of the branch's (an offline sale:
            * what the POS charged) */
           taxes?: TaxSettings
-          /** A sale made with no internet (POS offline): when it was made, and its device id */
-          offline?: { id: string; at: Date; note: string }
+          /** A sale made with no internet (POS offline): when it was made, its device id, and
+           * how far its kitchen got (none: as `servedAtOnce` says) */
+          offline?: { id: string; at: Date; note: string; kitchen?: OfflineKitchen }
      },
 ): Promise<{ id: number; number: string; sessionId: number }> {
      const { organization, outlet, table } = where
@@ -136,6 +173,7 @@ export async function createOrder(
           )
      }
 
+     const steps = stepsOf(now, order.servedAtOnce === true, order.offline?.kitchen)
      const day = orderDay(now)
      let created: { id: number; number: string } | null = null
      for (let attempt = 1; !created; attempt++) {
@@ -170,19 +208,19 @@ export async function createOrder(
                          session: session.id,
                          number,
                          offlineId: order.offline?.id ?? null,
-                         status: order.servedAtOnce ? 'served' : 'pending',
+                         status: steps[steps.length - 1]!.status,
                          source: order.source,
                          payFirst: order.payFirst === true,
                          note: order.note,
                          items: order.lines,
                          ...totals,
                          placedAt: now.toISOString(),
-                         ...(order.servedAtOnce ? { servedAt: now.toISOString() } : {}),
-                         activity: (order.servedAtOnce
-                              ? (['pending', 'served'] as const)
-                              : (['pending'] as const)
-                         ).map((status) => ({
-                              at: now.toISOString(),
+                         // Each step's time (confirmedAt, preparingAt …)
+                         ...Object.fromEntries(
+                              steps.map((s) => [STATUS_TIME_FIELD[s.status], s.at.toISOString()]),
+                         ),
+                         activity: steps.map(({ status, at }) => ({
+                              at: at.toISOString(),
                               status,
                               by: order.by,
                               staff: order.staff ?? null,

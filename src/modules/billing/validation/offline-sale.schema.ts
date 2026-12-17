@@ -1,4 +1,7 @@
-/** A sale or a table the POS served with no internet, as the device sends it once it is back. */
+/**
+ * A sale, a table or a My shift tap made on the POS with no internet, as the device sends it once
+ * the internet is back.
+ */
 import { z } from 'zod'
 
 import { ORDER_LIMITS, ORDER_TYPES } from '@/modules/ordering/rules'
@@ -40,6 +43,15 @@ const lines = z
      .max(ORDER_LIMITS.lines)
 const taxes = z.object({ serviceChargePercent: percent, vatPercent: percent })
 const rate = z.number().min(0).max(1_000_000)
+/** How far the kitchen got (the offline POS's Kitchen tab); none: served at once */
+const kitchen = z
+     .object({
+          status: z.enum(['pending', 'preparing', 'ready', 'served']),
+          preparingAt: at.optional(),
+          readyAt: at.optional(),
+          servedAt: at.optional(),
+     })
+     .optional()
 const cash = z.object({
      received: money,
      receivedKhr: z.number().int().min(0).max(DRAWER_LIMITS.riel),
@@ -58,6 +70,7 @@ export const offlineSaleSchema = z.object({
      rate,
      by,
      cash,
+     kitchen,
 })
 
 export type OfflineSaleInput = z.output<typeof offlineSaleSchema>
@@ -75,8 +88,48 @@ export const offlineTabSchema = z.object({
      table: id,
      online: z.object({ sessionId: id, orders: z.array(id).max(ROUNDS_MAX * 4) }).nullable(),
      taxes,
-     rounds: z.array(z.object({ id: deviceId, at, lines, note, by })).max(ROUNDS_MAX),
+     rounds: z.array(z.object({ id: deviceId, at, lines, note, by, kitchen })).max(ROUNDS_MAX),
      paid: z.object({ at, total: money, rate, by, cash }).nullable(),
 })
 
 export type OfflineTabInput = z.output<typeof offlineTabSchema>
+
+const usd = z.number().min(0).max(DRAWER_LIMITS.amount)
+const khr = z.number().int().min(0).max(DRAWER_LIMITS.riel)
+
+/**
+ * A tap on My shift with no internet (staff signed in on the device): clock in (with how their
+ * drawer opened), a break started or ended, clock out (with their drawer's count)
+ */
+export const offlineShiftSchema = z.object({
+     id: deviceId,
+     outletId: id,
+     staffId: id,
+     at,
+     step: z.discriminatedUnion('kind', [
+          z.object({
+               kind: z.literal('clockIn'),
+               drawer: z
+                    .object({
+                         start: z.enum(['carry', 'new']),
+                         fromDrawerId: id.nullable(),
+                         usd,
+                         khr,
+                    })
+                    .nullable(),
+          }),
+          z.object({ kind: z.literal('break'), on: z.boolean() }),
+          z.object({
+               kind: z.literal('clockOut'),
+               drawer: z
+                    .object({
+                         countedUsd: usd,
+                         countedKhr: khr,
+                         note: z.string().trim().max(DRAWER_LIMITS.note),
+                    })
+                    .nullable(),
+          }),
+     ]),
+})
+
+export type OfflineShiftInput = z.output<typeof offlineShiftSchema>

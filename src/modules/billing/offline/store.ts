@@ -4,7 +4,9 @@ import { useSyncExternalStore } from 'react'
 
 import {
      OFFLINE_QUEUE_MAX,
+     type OfflineKitchen,
      type OfflineSale,
+     type OfflineShiftEvent,
      type OfflineSendProblem,
      type OfflineSnapshot,
      type OfflineTab,
@@ -14,19 +16,21 @@ import {
 /**
  * This device's offline sales, in IndexedDB (web.dev "Offline data": structured data, not the
  * synchronous localStorage; the service worker can read it too): the POS's saved copy (menu,
- * taxes, drawer, tables …), the sales made with no internet and the tables served with no
- * internet, waiting to be sent. The browser is asked to keep it (persistent storage), so they
+ * taxes, drawer, tables, My shift …), the sales made with no internet, the tables served with no
+ * internet and the My shift taps (clock in, breaks, clock out), waiting to be sent. The browser is asked to keep it (persistent storage), so they
  * aren't cleared when the device runs low on space. Every open tab sees the same lists
  * (BroadcastChannel).
  */
 const DB_NAME = 'tok-scan-offline'
-const DB_VERSION = 2
+const DB_VERSION = 3
 /** Key → value: the snapshot, this device's id, its receipt count */
 const KV = 'kv'
 /** One record per waiting sale, by its id */
 const SALES = 'sales'
 /** One record per table served offline (its rounds, its payment), by its id */
 const TABS = 'tabs'
+/** One record per My shift tap made offline, by its id */
+const SHIFT = 'shift'
 const SNAPSHOT_KEY = 'snapshot'
 const DEVICE_KEY = 'device'
 const COUNT_KEY = 'count'
@@ -44,6 +48,8 @@ function openDb(): Promise<IDBDatabase> {
                     db.createObjectStore(SALES, { keyPath: 'id' })
                if (!db.objectStoreNames.contains(TABS))
                     db.createObjectStore(TABS, { keyPath: 'id' })
+               if (!db.objectStoreNames.contains(SHIFT))
+                    db.createObjectStore(SHIFT, { keyPath: 'id' })
           }
           request.onsuccess = () => {
                const db = request.result
@@ -89,10 +95,10 @@ const asPromise = <T>(request: IDBRequest<T>) =>
 
 /* ───────── the live lists of waiting sales and tables (this tab and the others) ───────── */
 
-/** What waits on this device: sales, and tables served offline */
-export type OfflineQueue = { sales: OfflineSale[]; tabs: OfflineTab[] }
+/** What waits on this device: sales, tables served offline, My shift taps */
+export type OfflineQueue = { sales: OfflineSale[]; tabs: OfflineTab[]; shift: OfflineShiftEvent[] }
 
-const NONE: OfflineQueue = { sales: [], tabs: [] }
+const NONE: OfflineQueue = { sales: [], tabs: [], shift: [] }
 let cached: OfflineQueue = NONE
 const listeners = new Set<() => void>()
 let channel: BroadcastChannel | null = null
@@ -102,8 +108,12 @@ const byTime = (a: OfflineSale, b: OfflineSale) => a.at.localeCompare(b.at)
 /** Reads the lists again and tells everyone showing them */
 async function refresh() {
      try {
-          const [sales, tabs] = await Promise.all([readSales(), readTabs()])
-          cached = { sales, tabs }
+          const [sales, tabs, shift] = await Promise.all([
+               readSales(),
+               readTabs(),
+               readShiftEvents(),
+          ])
+          cached = { sales, tabs, shift }
      } catch {
           cached = NONE
      }
@@ -137,8 +147,9 @@ export function useOfflineQueue(): OfflineQueue {
      )
 }
 
-/** How many things wait to be sent: each sale, and each table served offline */
-export const waitingCount = (queue: OfflineQueue) => queue.sales.length + queue.tabs.length
+/** How many things wait to be sent: each sale, table served offline and My shift tap */
+export const waitingCount = (queue: OfflineQueue) =>
+     queue.sales.length + queue.tabs.length + queue.shift.length
 
 /* ───────── reading and writing ───────── */
 
@@ -218,6 +229,16 @@ export async function updateSale(
      changed()
 }
 
+/** The kitchen's next step on a waiting sale (Start, Ready, Served) */
+export async function updateSaleKitchen(id: string, kitchen: OfflineKitchen): Promise<void> {
+     await inTransaction([SALES], 'readwrite', async (tx) => {
+          const store = tx.objectStore(SALES)
+          const sale = (await asPromise(store.get(id))) as OfflineSale | undefined
+          if (sale) store.put({ ...sale, kitchen })
+     })
+     changed()
+}
+
 /** The next temporary receipt number on this device: OFF-AB12-0001, OFF-AB12-0002 … */
 export async function nextReceiptNumber(): Promise<string> {
      return inTransaction([KV], 'readwrite', async (tx) => {
@@ -277,6 +298,67 @@ export async function updateTab(
           }
           const tab = (await asPromise(store.get(id))) as OfflineTab | undefined
           if (tab) store.put({ ...tab, problem: change.problem })
+     })
+     changed()
+}
+
+/** The kitchen's next step on a round of a table served offline (Start, Ready, Served) */
+export async function updateRoundKitchen(
+     tabId: string,
+     roundId: string,
+     kitchen: OfflineKitchen,
+): Promise<void> {
+     await inTransaction([TABS], 'readwrite', async (tx) => {
+          const store = tx.objectStore(TABS)
+          const tab = (await asPromise(store.get(tabId))) as OfflineTab | undefined
+          if (!tab) return
+          store.put({
+               ...tab,
+               rounds: tab.rounds.map((r) => (r.id === roundId ? { ...r, kitchen } : r)),
+          })
+     })
+     changed()
+}
+
+/* ───────── My shift taps made offline ───────── */
+
+/** The My shift taps, oldest first */
+export async function readShiftEvents(): Promise<OfflineShiftEvent[]> {
+     const events = await inTransaction([SHIFT], 'readonly', (tx) =>
+          asPromise(tx.objectStore(SHIFT).getAll() as IDBRequest<OfflineShiftEvent[]>),
+     )
+     return events.sort((a, b) => a.at.localeCompare(b.at))
+}
+
+/** Keeps a My shift tap; false when the device can't hold more (send them first) */
+export async function addShiftEvent(event: OfflineShiftEvent): Promise<boolean> {
+     try {
+          const added = await inTransaction([SHIFT], 'readwrite', async (tx) => {
+               const store = tx.objectStore(SHIFT)
+               if ((await asPromise(store.count())) >= OFFLINE_QUEUE_MAX) return false
+               store.add(event)
+               return true
+          })
+          if (added) changed()
+          return added
+     } catch {
+          return false
+     }
+}
+
+/** Sent: off the list. Not sent: why (shown on the POS) */
+export async function updateShiftEvent(
+     id: string,
+     change: { sent: true } | { problem: OfflineSendProblem },
+): Promise<void> {
+     await inTransaction([SHIFT], 'readwrite', async (tx) => {
+          const store = tx.objectStore(SHIFT)
+          if ('sent' in change) {
+               store.delete(id)
+               return
+          }
+          const event = (await asPromise(store.get(id))) as OfflineShiftEvent | undefined
+          if (event) store.put({ ...event, problem: change.problem })
      })
      changed()
 }

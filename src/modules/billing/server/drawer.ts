@@ -236,6 +236,8 @@ export async function openDrawer(
      /** A handover: the drawer this one goes on from, and cash added on top (0 = none) */
      from?: { id: number; by: string; added?: { usd: number; khr: number } },
      tx: Tx = {},
+     /** When it opened (a clock in made with no internet: then; else now) */
+     at: Date = new Date(),
 ): Promise<{ ok: true } | { ok: false; error: BillingErrorCode }> {
      const { payload, organization, outlet } = cashier
      const holder = holderOf(cashier)
@@ -252,7 +254,7 @@ export async function openDrawer(
                     status: 'open',
                     openKey: openKeyOf(outlet.id, holder),
                     ...float,
-                    openedAt: new Date().toISOString(),
+                    openedAt: at.toISOString(),
                     openedBy: by,
                     openedStaff: staff,
                     ...(from
@@ -347,7 +349,14 @@ export async function closeDrawer(
      cashier: Cashier,
      drawerId: number,
      count: DrawerCount & { left: CashPair },
-     { anyDrawer = false }: { anyDrawer?: boolean } = {},
+     {
+          anyDrawer = false,
+          at = new Date(),
+     }: {
+          anyDrawer?: boolean
+          /** When it was counted (a clock out made with no internet: then; else now) */
+          at?: Date
+     } = {},
 ): Promise<CloseResult> {
      const { payload } = cashier
      const scope = scopeOf(cashier)
@@ -358,7 +367,7 @@ export async function closeDrawer(
           : await findOpenDrawer(payload, scope, { overrideAccess: true }, holderOf(cashier))
      // Closed meanwhile on another device (or a different one is open now)
      if (!drawer || drawer.id !== drawerId) return { ok: false, error: 'drawerClosed' }
-     return closeCounted(cashier, drawer, count)
+     return closeCounted(cashier, drawer, count, undefined, {}, at)
 }
 
 type DrawerCount = { countedUsd: number; countedKhr: number; note: string }
@@ -374,6 +383,7 @@ async function closeCounted(
      count: DrawerCount & { left?: CashPair },
      handedTo?: { by: string; staff: number | null },
      tx: Tx = {},
+     at: Date = new Date(),
 ): Promise<CloseResult> {
      // What stays for the next shift: never more than was counted (a handover: all of it)
      const left = count.left ?? { usd: count.countedUsd, khr: count.countedKhr }
@@ -402,7 +412,7 @@ async function closeCounted(
                data: {
                     status: 'closed',
                     openKey: null,
-                    closedAt: new Date().toISOString(),
+                    closedAt: at.toISOString(),
                     closedBy: by,
                     closedStaff: staff,
                     countedUsd: count.countedUsd,
@@ -546,6 +556,8 @@ export async function openFromLastShift(
      fromDrawerId: number,
      count: CashPair,
      added: CashPair & { reason: string },
+     /** When it opened (a clock in made with no internet: then; else now) */
+     at: Date = new Date(),
 ): Promise<{ ok: true } | { ok: false; error: BillingErrorCode }> {
      const from = await findCarryOver(cashier.payload, scopeOf(cashier), { overrideAccess: true })
      if (!from || from.id !== fromDrawerId) return { ok: false, error: 'carryTaken' }
@@ -555,6 +567,7 @@ export async function openFromLastShift(
                { float: count.usd, floatKhr: count.khr },
                { id: from.id, by: from.openedBy, added: { usd: added.usd, khr: added.khr } },
                tx,
+               at,
           )
           if (!opened.ok) return opened
           return addOnTop(cashier, added, tx)

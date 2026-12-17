@@ -5,7 +5,10 @@
  * one order (served, at the time it was sold) and one paid invoice with the cash in the drawer —
  * sent twice, still once. At a table, each round prints its kitchen ticket and Charge its
  * receipt; back online the rounds land on the table's visit and the bill is paid — unless it
- * changed online meanwhile (a guest's phone ordered): then the POS says so.
+ * changed online meanwhile (a guest's phone ordered): then the POS says so. The Kitchen tab moves
+ * offline orders through the kitchen; Orders prints them again. A cashier signed in on the device
+ * clocks in (opening the drawer), breaks and clocks out (counting it) on My shift with no
+ * internet; back online each is saved at its time, in order with the sales.
  * The service worker only runs in production; localStorage 'tok-sw' = '1' turns it on here.
  *
  * Needs a production build: on the dev server (`yarn dev`) a page opened with no internet never
@@ -226,6 +229,26 @@ test('offline POS: sell for cash with no internet, print, then sent once when ba
      await expect(print).toContainText('Offline receipt.')
      await paid.getByRole('button', { name: 'Next sale' }).click()
      await expect(page.getByTestId('offline-waiting')).toHaveText('1 offline sale waiting to send')
+
+     // Kitchen tab (no Kitchen Display with no internet): New → Preparing → Ready → Served
+     await page.getByRole('tab', { name: /Kitchen/ }).click()
+     const kitchen = page.getByTestId('offline-kitchen')
+     await expect(kitchen.locator('[data-kitchen="pending"]')).toContainText('Takeaway · Dara')
+     await kitchen.getByRole('button', { name: 'Start' }).click()
+     await expect(kitchen.locator('[data-kitchen="preparing"]')).toContainText('1× Fish Amok')
+     await kitchen.getByRole('button', { name: 'Ready' }).click()
+     await kitchen.getByRole('button', { name: 'Served' }).click()
+     await expect(page.getByText('No orders in the kitchen.')).toBeVisible()
+
+     // Orders tab: the sale with its receipt number; Receipt prints it again
+     await page.getByRole('tab', { name: /Orders/ }).click()
+     const orderList = page.getByTestId('offline-orders')
+     await expect(orderList).toContainText(/OFF-[A-Z0-9]{1,4}-0001/)
+     await expect(orderList).toContainText('$11.00')
+     await orderList.getByRole('button', { name: 'Receipt' }).click()
+     await expect.poll(() => printed(page)).toBe(2)
+     await page.getByRole('tab', { name: /Sell/ }).click()
+
      // Opening the POS with no internet opens the register too
      await page.goto('/pos')
      await expect(page.getByRole('heading', { name: 'Offline sales' })).toBeVisible()
@@ -257,6 +280,10 @@ test('offline POS: sell for cash with no internet, print, then sent once when ba
      expect(orders).toHaveLength(1)
      const order = orders[0]!
      expect(order.status).toBe('completed')
+     // The kitchen's steps on the Kitchen tab, at their times
+     expect(order.preparingAt).toBeTruthy()
+     expect(order.readyAt).toBeTruthy()
+     expect(order.servedAt).toBeTruthy()
      expect(order.type).toBe('takeaway')
      expect(order.guestTag).toBe('Dara')
      expect(order.total).toBe(11)
@@ -425,10 +452,11 @@ test('offline tables: rounds print kitchen tickets, Charge prints the receipt, s
      expect(payments[0]).toMatchObject({ method: 'cash', amount: 23.1, received: 30, change: 6.9 })
      expect(payments[0]!.drawer).not.toBeNull()
 
-     // T02: its round, served, still to pay on the POS
+     // T02: its round, still in the kitchen (the Kitchen tab didn't move it: the Kitchen Display
+     // carries on), still to pay on the POS
      const two = await ordersAt('T02')
      expect(two.map((o) => [o.status, Boolean(o.offlineId), o.total])).toEqual([
-          ['served', true, 11.55],
+          ['pending', true, 11.55],
      ])
      expect(await invoicesOf(two.map((o) => o.id))).toHaveLength(0)
 
@@ -438,4 +466,126 @@ test('offline tables: rounds print kitchen tickets, Charge prints the receipt, s
      expect(await invoicesOf(three.map((o) => o.id))).toHaveLength(0)
      await changed.getByRole('button', { name: 'Done' }).click()
      await expect(page.getByTestId('offline-keeper')).toHaveCount(0)
+})
+
+test('offline My shift: a cashier clocks in, sells, breaks and clocks out with no internet', async ({
+     page,
+     context,
+}) => {
+     test.setTimeout(240_000)
+     await countPrints(page)
+     await apiLogin(page, testOwner)
+
+     // The owner adds a cashier and puts this device in staff mode; the cashier signs in
+     await page.goto('/staff')
+     await page.getByRole('button', { name: 'Add staff' }).click()
+     const add = page.getByRole('dialog', { name: 'Add staff' })
+     await add.getByLabel('Name').fill('Dara')
+     await add.getByRole('radio', { name: 'Cashier' }).click()
+     await add.getByLabel('4-digit PIN').fill('4321')
+     await add.getByRole('button', { name: 'Save' }).click()
+     await expect(add).toBeHidden()
+     await page.getByRole('button', { name: 'Use this device for staff sign-in' }).click()
+     await page
+          .getByRole('alertdialog')
+          .getByRole('button', { name: 'Use this device for staff sign-in' })
+          .click()
+     await expect(page).toHaveURL(/\/staff-sign-in/)
+     for (const digit of '4321') {
+          await page.getByRole('button', { name: digit, exact: true }).click()
+     }
+     await expect(page).toHaveURL(/\/my-shift/)
+     await expect(page.getByText('You are off shift.')).toBeVisible()
+
+     // Off shift, drawer closed: the POS saves My shift on this device
+     await readyOffline(page)
+     await context.setOffline(true)
+     await page.goto('/pos')
+     await expect(page.getByRole('heading', { name: 'Offline sales' })).toBeVisible({
+          timeout: 30_000,
+     })
+     await expect(page.getByText('Clock in on My shift to open it')).toBeVisible()
+
+     // My shift: clock in with a new drawer ($20, no Riel)
+     await page.getByRole('tab', { name: /My shift/ }).click()
+     const shift = page.getByTestId('offline-shift')
+     await expect(shift.getByRole('heading', { name: 'Hello, Dara' })).toBeVisible()
+     await expect(page.getByTestId('offline-shift-status')).toHaveText('You are off shift.')
+     await shift.getByRole('button', { name: 'Clock in' }).click()
+     await expect(
+          shift.getByText('Fill in the cash in the drawer before you clock in.'),
+     ).toBeVisible()
+     await shift.getByLabel('Starting cash (USD)').fill('20')
+     await shift.getByLabel('Starting cash (Riel)').fill('0')
+     await shift.getByRole('button', { name: 'Clock in' }).click()
+     await expect(page.getByTestId('offline-shift-status')).toHaveText(/^On shift since/)
+     await expect(shift).toContainText('Expected: $20.00')
+
+     // Sell: a takeaway for cash ($11.00 → the drawer should hold $31.00)
+     await page.getByRole('tab', { name: /Sell/ }).click()
+     await page.getByRole('button', { name: 'Add Fish Amok' }).click()
+     await page.getByRole('button', { name: 'Send & charge' }).click()
+     const pay = page.getByRole('dialog', { name: 'Take cash · Takeaway' })
+     await pay.getByRole('textbox', { name: 'Received (USD)' }).fill('11')
+     await pay.getByRole('button', { name: 'Confirm cash · $11.00' }).click()
+     await page
+          .getByRole('dialog', { name: 'Paid · offline' })
+          .getByRole('button', { name: 'Next sale' })
+          .click()
+
+     // A break, then clock out: the drawer is counted ($31.00, as expected)
+     await page.getByRole('tab', { name: /My shift/ }).click()
+     await expect(shift).toContainText('Expected: $31.00')
+     await shift.getByRole('button', { name: 'Start break' }).click()
+     await expect(page.getByTestId('offline-shift-status')).toHaveText(/^On break since/)
+     await shift.getByRole('button', { name: 'End break' }).click()
+     await expect(page.getByTestId('offline-shift-status')).toHaveText(/^On shift since/)
+     await shift.getByRole('button', { name: 'Clock out' }).click()
+     const count = page.getByTestId('offline-count')
+     await count.getByLabel('Cash counted (USD)').fill('31')
+     await count.getByLabel('Cash counted (Riel)').fill('0')
+     await count.getByRole('button', { name: 'Close drawer and clock out' }).click()
+     await expect(page.getByTestId('offline-shift-status')).toHaveText('You are off shift.')
+     await expect(page.getByTestId('offline-waiting')).toHaveText('5 offline sales waiting to send')
+
+     // Back online: the POS sends them in the order they happened
+     await context.setOffline(false)
+     await page.getByRole('link', { name: 'Open the POS' }).click()
+     await expect(page.getByText('5 offline sales sent')).toBeVisible({ timeout: 60_000 })
+
+     const payload = await getPayload({ config })
+     const { docs: members } = await payload.find({
+          collection: 'staff-members',
+          where: { tenant: { equals: orgId }, name: { equals: 'Dara' } },
+          depth: 0,
+          overrideAccess: true,
+     })
+     const member = members[0]!
+     const { docs: shifts } = await payload.find({
+          collection: 'staff-shifts',
+          where: { staff: { equals: member.id } },
+          depth: 0,
+          overrideAccess: true,
+     })
+     expect(shifts).toHaveLength(1)
+     expect(shifts[0]).toMatchObject({ status: 'closed' })
+     expect(shifts[0]!.breaks ?? []).toHaveLength(1)
+     const { docs: drawers } = await payload.find({
+          collection: 'cash-drawers',
+          where: { tenant: { equals: orgId }, openedStaff: { equals: member.id } },
+          depth: 0,
+          overrideAccess: true,
+     })
+     expect(drawers).toHaveLength(1)
+     expect(drawers[0]).toMatchObject({ status: 'closed', float: 20, countedUsd: 31 })
+     // Opened at the clock in, closed at the clock out (times made offline)
+     expect(Date.parse(drawers[0]!.openedAt)).toBeLessThan(Date.parse(drawers[0]!.closedAt!))
+     const { docs: payments } = await payload.find({
+          collection: 'payments',
+          where: { drawer: { equals: drawers[0]!.id } },
+          depth: 0,
+          overrideAccess: true,
+     })
+     expect(payments).toHaveLength(1)
+     expect(payments[0]).toMatchObject({ method: 'cash', amount: 11 })
 })

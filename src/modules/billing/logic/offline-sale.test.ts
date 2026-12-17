@@ -5,16 +5,21 @@ import type { GuestMenuCategory } from '@/modules/catalog/rules'
 import { offlineSaleSchema, offlineTabSchema } from '../validation/offline-sale.schema'
 import type { BillOrder } from './bill'
 import {
+     nextKitchen,
      OFFLINE_SNAPSHOT_VERSION,
      type OfflineSale,
+     type OfflineShift,
+     type OfflineShiftEvent,
      type OfflineSnapshot,
      type OfflineTab,
      offlineLines,
      offlineReceiptNumber,
      offlineSaleInput,
+     offlineShiftNow,
      offlineTabInput,
      offlineTables,
      offlineTotals,
+     servedKitchen,
      snapshotProblem,
      tabBill,
      withoutPhotos,
@@ -62,8 +67,8 @@ const snapshot = (over: Partial<OfflineSnapshot> = {}): OfflineSnapshot => ({
      },
      rate: 4100,
      cashOn: true,
-     drawerOpen: true,
-     rielInDrawer: 0,
+     drawer: { usd: 50, khr: 20_000 },
+     shift: null,
      ...over,
 })
 
@@ -74,14 +79,14 @@ describe('offline sales', () => {
           expect(offlineReceiptNumber('', 0)).toBe('OFF-POS-0001')
      })
 
-     it('sells only from a recent snapshot, with cash on and the drawer open', () => {
+     it('works only from a recent snapshot with cash on (a closed drawer only stops selling)', () => {
           const at = new Date('2026-12-16T05:00:00.000Z').getTime()
           expect(snapshotProblem(null, at)).toBe('none')
           expect(snapshotProblem({ ...snapshot(), v: 0 as never }, at)).toBe('none')
           expect(snapshotProblem(snapshot(), at)).toBeNull()
           expect(snapshotProblem(snapshot(), at + 8 * 24 * 3600 * 1000)).toBe('old')
           expect(snapshotProblem(snapshot({ cashOn: false }), at)).toBe('cashOff')
-          expect(snapshotProblem(snapshot({ drawerOpen: false }), at)).toBe('drawerClosed')
+          expect(snapshotProblem(snapshot({ drawer: null }), at)).toBeNull()
      })
 
      it('copies each item from the saved menu, with its choices; unknown dishes are left out', () => {
@@ -167,6 +172,13 @@ describe('offline sales', () => {
           // Not a device id, or no dishes: refused
           expect(offlineSaleSchema.safeParse({ ...input, id: 'x' }).success).toBe(false)
           expect(offlineSaleSchema.safeParse({ ...input, lines: [] }).success).toBe(false)
+          // Where the Kitchen tab left it goes with it
+          const cooking = offlineSaleInput({
+               ...sale,
+               kitchen: { status: 'preparing', preparingAt: '2026-12-17T01:00:00.000Z' },
+          })
+          expect(cooking.kitchen?.status).toBe('preparing')
+          expect(offlineSaleSchema.safeParse(cooking).success).toBe(true)
      })
 
      describe('tables', () => {
@@ -317,5 +329,102 @@ describe('offline sales', () => {
                     offlineTabSchema.safeParse(offlineTabInput(tab({ online: null }))).success,
                ).toBe(true)
           })
+     })
+})
+
+describe('offline kitchen and My shift', () => {
+     it('moves an order through the kitchen with each step’s time', () => {
+          const started = nextKitchen({ status: 'pending' }, '2026-12-17T01:00:00.000Z')
+          expect(started).toEqual({ status: 'preparing', preparingAt: '2026-12-17T01:00:00.000Z' })
+          const ready = nextKitchen(started, '2026-12-17T01:10:00.000Z')
+          expect(ready.status).toBe('ready')
+          const served = nextKitchen(ready, '2026-12-17T01:12:00.000Z')
+          expect(served).toMatchObject({ status: 'served', servedAt: '2026-12-17T01:12:00.000Z' })
+          expect(nextKitchen(served, '2026-12-17T02:00:00.000Z')).toBe(served)
+          expect(servedKitchen(undefined, 'x')).toBeUndefined()
+          expect(servedKitchen(ready, '2026-12-17T01:20:00.000Z')?.servedAt).toBe(
+               '2026-12-17T01:20:00.000Z',
+          )
+     })
+
+     const shift: OfflineShift = {
+          staffId: 9,
+          name: 'Dara',
+          takesCash: true,
+          onShift: false,
+          since: null,
+          onBreak: false,
+          breakSince: null,
+          breaks: 0,
+          maxBreaks: 2,
+          carry: { id: 4, by: 'Sok', left: { usd: 20, khr: 0 } },
+          currencies: { usd: true, khr: true },
+     }
+     const event = (at: string, step: OfflineShiftEvent['step']): OfflineShiftEvent => ({
+          id: at,
+          organizationId: 1,
+          outletId: 2,
+          staffId: 9,
+          at,
+          step,
+     })
+     const cash = (received: number, change = 0) => ({
+          received,
+          receivedKhr: 0,
+          changeIn: 'usd' as const,
+          change: { usd: change, khr: 0 },
+     })
+
+     it('opens the drawer at clock in, adds cash sales, closes it at clock out', () => {
+          const events = [
+               event('2026-12-17T01:00:00.000Z', {
+                    kind: 'clockIn',
+                    drawer: { start: 'carry', fromDrawerId: 4, usd: 20, khr: 0 },
+               }),
+               event('2026-12-17T03:00:00.000Z', { kind: 'break', on: true }),
+          ]
+          const sales = [
+               // Before the clock in: the drawer was closed, nothing counts
+               { at: '2026-12-17T00:30:00.000Z', cash: cash(5) },
+               { at: '2026-12-17T02:00:00.000Z', cash: cash(20, 6.9) },
+          ]
+          const now = offlineShiftNow({ shift, drawer: null }, { events, sales, tabs: [] })
+          expect(now.drawer).toEqual({ usd: 33.1, khr: 0 })
+          expect(now.shift).toMatchObject({
+               onShift: true,
+               since: '2026-12-17T01:00:00.000Z',
+               onBreak: true,
+               breakSince: '2026-12-17T03:00:00.000Z',
+               breaks: 1,
+          })
+
+          const out = offlineShiftNow(
+               { shift, drawer: null },
+               {
+                    events: [
+                         ...events,
+                         event('2026-12-17T08:00:00.000Z', {
+                              kind: 'clockOut',
+                              drawer: { countedUsd: 33.1, countedKhr: 0, note: '' },
+                         }),
+                    ],
+                    sales,
+                    tabs: [],
+               },
+          )
+          expect(out.drawer).toBeNull()
+          expect(out.shift).toMatchObject({ onShift: false, onBreak: false })
+     })
+
+     it('counts the owner’s sales into the saved drawer, with no shift', () => {
+          const now = offlineShiftNow(
+               { shift: null, drawer: { usd: 10, khr: 4000 } },
+               {
+                    events: [event('2026-12-17T01:00:00.000Z', { kind: 'break', on: true })],
+                    sales: [{ at: '2026-12-17T02:00:00.000Z', cash: cash(10, 1.5) }],
+                    tabs: [],
+               },
+          )
+          expect(now).toEqual({ shift: null, drawer: { usd: 18.5, khr: 4000 } })
      })
 })
