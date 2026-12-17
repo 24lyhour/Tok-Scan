@@ -61,9 +61,10 @@ export async function payBill(
      /**
       * A sale the POS made with no internet, sent now: paid at the time it was sold, and the
       * Riel change was handed over already (not checked against the drawer), at the exchange
-      * rate the POS used
+      * rate the POS used. A table paid offline names the `total` the guest paid: a bill that
+      * isn't that now (it changed online meanwhile) is refused (`billChanged`)
       */
-     offline?: { at: Date; rate: number },
+     offline?: { at: Date; rate: number; total?: number },
 ): Promise<PayResult> {
      const { payload, user, organization, outlet, member } = payer
      // An ABA QR paid at the last second but never confirmed: billed first, so never paid twice
@@ -82,6 +83,9 @@ export async function payBill(
      // Exactly the served orders (no table: every order not cancelled), with the visit's discount
      // (the shown running bill is the same once nothing is in progress)
      const totals = bill.payTotals
+     if (offline?.total !== undefined && Math.abs(totals.total - offline.total) >= 0.005) {
+          return { ok: false, error: 'billChanged' }
+     }
      // Split payment: the parts first, the last payment pays what is left (all of it with none)
      const parts = payment.parts ?? []
      const last = parts.length ? splitRemaining(totals.total, parts) : totals.total

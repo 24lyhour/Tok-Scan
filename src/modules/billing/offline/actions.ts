@@ -3,19 +3,37 @@
 import { revalidatePath } from 'next/cache'
 
 import { getNamespace } from '@/i18n/messages'
-import { placeOfflineOrder } from '@/modules/ordering'
+import { placeOfflineOrder, serveOfflineOrders } from '@/modules/ordering'
 import { posAllows, posPaymentsOf } from '@/modules/payment-methods/rules'
-import { getWritableOrgContext } from '@/modules/tenancy'
+import { getWritableOrgContext, type OrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { defaultLocale } from '@/shared/i18n/locales'
 
 import type { OfflineSendProblem } from '../logic/offline-sale'
 import { findOpenDrawer, holderOf } from '../server/drawer'
 import { payBill } from '../server/pay'
-import { offlineSaleSchema } from '../validation/offline-sale.schema'
+import { offlineSaleSchema, offlineTabSchema } from '../validation/offline-sale.schema'
 
 export type OfflineSendResult =
      { ok: true; invoice: string | null } | { ok: false; problem: OfflineSendProblem }
+
+/**
+ * May this person send what was sold offline at that branch: the owner, or staff who may work
+ * orders and take payments, signed in at the branch it was sold at, with cash on for the POS
+ */
+function senderProblem(ctx: OrgContext, outletId: number): OfflineSendProblem | null {
+     if (ctx.staffMode && !ctx.member) return 'signedOut'
+     if (!ctx.can.workOrders || !ctx.can.processPayments) return 'signedOut'
+     if (outletId !== ctx.outlet.id) return 'wrongBranch'
+     if (!posAllows(posPaymentsOf(ctx.organization), 'cash')) return 'failed'
+     return null
+}
+
+const revalidateRegister = () => {
+     revalidatePath(APP_ROUTES.pos)
+     revalidatePath(APP_ROUTES.billing)
+     revalidatePath(APP_ROUTES.orders)
+}
 
 /**
  * Sends one sale the POS made with no internet (decided 2026-12-16): saved as its own order (no
@@ -31,10 +49,8 @@ export async function sendOfflineSale(input: unknown): Promise<OfflineSendResult
      if (!parsed.success) return { ok: false, problem: 'failed' }
      const sale = parsed.data
      const { payload, organization, outlet } = ctx
-     if (ctx.staffMode && !ctx.member) return { ok: false, problem: 'signedOut' }
-     if (!ctx.can.workOrders || !ctx.can.processPayments) return { ok: false, problem: 'signedOut' }
-     if (sale.outletId !== outlet.id) return { ok: false, problem: 'wrongBranch' }
-     if (!posAllows(posPaymentsOf(organization), 'cash')) return { ok: false, problem: 'failed' }
+     const problem = senderProblem(ctx, sale.outletId)
+     if (problem) return { ok: false, problem }
 
      const scope = { organizationId: organization.id, outletId: outlet.id }
      try {
@@ -70,9 +86,7 @@ export async function sendOfflineSale(input: unknown): Promise<OfflineSendResult
                defaultLocale,
                { at, rate: sale.rate },
           )
-          revalidatePath(APP_ROUTES.pos)
-          revalidatePath(APP_ROUTES.billing)
-          revalidatePath(APP_ROUTES.orders)
+          revalidateRegister()
           if (result.ok) return { ok: true, invoice: result.invoice }
           // Sent before (its order was paid then): done
           if (result.error === 'alreadyPaid') return { ok: true, invoice: null }
@@ -81,6 +95,114 @@ export async function sendOfflineSale(input: unknown): Promise<OfflineSendResult
           return { ok: false, problem: 'failed' }
      } catch (error) {
           payload.logger.error({ err: error, msg: 'Billing: sending an offline sale failed' })
+          return { ok: false, problem: 'failed' }
+     }
+}
+
+/**
+ * Sends one table the POS served with no internet: each round sent to the kitchen is saved as
+ * its own order on the table's visit (Served — the kitchen had its printed ticket), at the time it
+ * was sent. Paid offline: the orders of the bill the guest saw that are still in the kitchen online
+ * are served, then the bill is paid in cash into the seller's open drawer at the time paid — only
+ * when it is still exactly what the guest paid (`billChanged` otherwise: a guest ordered online
+ * meanwhile, a dish was voided … — the rounds are saved, the payment is taken on the POS by hand).
+ * Not paid: the rounds only (the table carries on on the POS). Sending it again saves nothing new.
+ */
+export async function sendOfflineTab(input: unknown): Promise<OfflineSendResult> {
+     const ctx = await getWritableOrgContext()
+     const parsed = offlineTabSchema.safeParse(input)
+     if (!parsed.success) return { ok: false, problem: 'failed' }
+     const tab = parsed.data
+     const { payload, organization, outlet } = ctx
+     const problem = senderProblem(ctx, tab.outletId)
+     if (problem) return { ok: false, problem }
+
+     const scope = { organizationId: organization.id, outletId: outlet.id }
+     try {
+          // Paid: the cash goes into the seller's open drawer — none open now → wait (nothing saved)
+          if (
+               tab.paid &&
+               !(await findOpenDrawer(payload, scope, { overrideAccess: true }, holderOf(ctx)))
+          ) {
+               return { ok: false, problem: 'drawerClosed' }
+          }
+          const label = getNamespace(defaultLocale, 'billing').offline.activity
+          let sessionId = tab.online?.sessionId ?? null
+          for (const round of tab.rounds) {
+               const order = await placeOfflineOrder(
+                    ctx,
+                    {
+                         id: round.id,
+                         at: new Date(round.at),
+                         type: 'dine_in',
+                         tableId: tab.table,
+                         guestTag: '',
+                         note: round.note,
+                         lines: round.lines,
+                         taxes: tab.taxes,
+                         by: round.by,
+                    },
+                    label,
+               )
+               sessionId = order.session.id
+          }
+          if (!tab.paid) {
+               revalidateRegister()
+               return { ok: true, invoice: null }
+          }
+          if (sessionId === null) return { ok: false, problem: 'failed' }
+          const { docs } = await payload.find({
+               collection: 'table-sessions',
+               where: {
+                    tenant: { equals: organization.id },
+                    outlet: { equals: outlet.id },
+                    id: { equals: sessionId },
+               },
+               limit: 1,
+               pagination: false,
+               depth: 0,
+               overrideAccess: true,
+          })
+          const session = docs[0]
+          if (!session) return { ok: false, problem: 'billChanged' }
+
+          const at = new Date(tab.paid.at)
+          // The guest paid for what was on the bill: what the kitchen had online is served now
+          await serveOfflineOrders(ctx, {
+               sessionId: session.id,
+               orderIds: tab.online?.sessionId === session.id ? tab.online.orders : [],
+               at,
+               by: tab.paid.by,
+               note: label,
+          })
+          const result = await payBill(
+               ctx,
+               session,
+               { method: 'cash', ...tab.paid.cash },
+               defaultLocale,
+               { at, rate: tab.paid.rate, total: tab.paid.total },
+          )
+          revalidateRegister()
+          if (result.ok) return { ok: true, invoice: result.invoice }
+          // Sent before (its bill was paid then): done
+          if (result.error === 'alreadyPaid') return { ok: true, invoice: null }
+          if (result.error === 'drawerClosed') return { ok: false, problem: 'drawerClosed' }
+          if (
+               result.error === 'billChanged' ||
+               result.error === 'notReady' ||
+               result.error === 'nothingToPay' ||
+               result.error === 'onlinePending' ||
+               result.error === 'notEnough'
+          ) {
+               return { ok: false, problem: 'billChanged' }
+          }
+          payload.logger.error({
+               msg: 'Billing: an offline table could not be paid',
+               error: result,
+          })
+          return { ok: false, problem: 'failed' }
+     } catch (error) {
+          payload.logger.error({ err: error, msg: 'Billing: sending an offline table failed' })
           return { ok: false, problem: 'failed' }
      }
 }

@@ -7,34 +7,52 @@ import { createPortal } from 'react-dom'
 import { I18nProvider, useTranslations } from '@/i18n/client'
 import type { Messages } from '@/i18n/messages'
 import { OrderPad, type PadTicket } from '@/modules/ordering/client'
+import { lineTotal } from '@/modules/ordering/rules'
 import { ModalBody, TokScanModal } from '@/shared/components/tok-scan-modal'
 import { toast } from '@/shared/components/toast'
 import { Note } from '@/shared/components/ui/note'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formatDay, formatMoney, formatTime, interpolate, plural } from '@/shared/i18n/format'
 import { defaultLocale, type Locale, LOCALE_COOKIE, localeCodes } from '@/shared/i18n/locales'
+import { pickText } from '@/shared/i18n/translated-text'
 import { clockAtRestaurant } from '@/shared/lib/time'
 import { cn } from '@/shared/lib/utils'
 
 import { PaymentPanel } from '../../desk/components/payment-panel'
 import { cashPair } from '../../drawer/components/drawer-ui'
-import { cashChange, splitChange } from '../../logic/bill'
+import { type BillLine, cashChange, splitChange } from '../../logic/bill'
 import {
      OFFLINE_QUEUE_MAX,
      type OfflineSale,
+     type OfflineSaleLine,
      type OfflineSnapshot,
+     type OfflineTab,
      offlineLines,
+     offlineTables,
      offlineTotals,
      snapshotProblem,
+     tabBill,
 } from '../../logic/offline-sale'
 import type { PayResult } from '../../server/pay'
 import type { TakePaymentInput } from '../../validation/billing.schema'
-import { addSale, nextReceiptNumber, readSales, readSnapshot, useOfflineSales } from '../store'
-import { OfflinePrint } from './offline-print'
+import {
+     addSale,
+     nextReceiptNumber,
+     readSales,
+     readSnapshot,
+     saveTab,
+     useOfflineQueue,
+     waitingCount,
+} from '../store'
+import { OfflinePrint, type PrintJob, type PrintLine } from './offline-print'
+import {
+     type OfflineTableEntry,
+     OfflineTableStrip,
+     TableTicketIdle,
+     TableTicketTop,
+} from './offline-tables'
 
 type RegisterMessages = Pick<Messages, 'common' | 'billing' | 'ordering'>
-
-const noChange = () => () => {}
 
 function subscribeOnline(onChange: () => void) {
      window.addEventListener('online', onChange)
@@ -53,24 +71,25 @@ function deviceLocale(snapshot: OfflineSnapshot | null): Locale {
 }
 
 /**
- * /pos-offline — the POS with no internet (decided 2026-12-16): new sales, paid in cash. The
- * service worker opens it when the POS can't load; it works from what the POS saved on this
- * device (menu, taxes, Riel rate, drawer) — nothing comes from the server. Each sale prints its
- * kitchen ticket (branches with the Kitchen Display) and receipt, and waits on the device; the
- * POS sends them once the internet is back. Every language ships with the page (it can't ask).
+ * /pos-offline — the POS with no internet (decided 2026-12-16): new sales and tables, paid in
+ * cash. The service worker opens it when the POS can't load; it works from what the POS saved on
+ * this device (menu, taxes, Riel rate, drawer, tables and their bills) — nothing comes from the
+ * server. A new sale prints its kitchen ticket (branches with the Kitchen Display) and receipt; at
+ * a table each "Send to kitchen" prints its kitchen ticket, and Charge its receipt. All waits on
+ * the device; the POS sends it once the internet is back. Every language ships with the page.
  */
 export function OfflineRegister({ messages }: { messages: Record<Locale, RegisterMessages> }) {
-     // Device storage exists only in the browser: nothing until the page runs there
-     const browser = useSyncExternalStore(
-          noChange,
-          () => true,
-          () => false,
-     )
-     const state = useMemo(() => {
-          if (!browser) return null
-          const snapshot = readSnapshot()
-          return { snapshot, locale: deviceLocale(snapshot) }
-     }, [browser])
+     // Device storage exists only in the browser, and IndexedDB answers later: nothing till then
+     const [state, setState] = useState<{ snapshot: OfflineSnapshot | null; locale: Locale }>()
+     useEffect(() => {
+          let live = true
+          void readSnapshot().then((snapshot) => {
+               if (live) setState({ snapshot, locale: deviceLocale(snapshot) })
+          })
+          return () => {
+               live = false
+          }
+     }, [])
      const locale = state?.locale ?? defaultLocale
      return (
           <I18nProvider locale={locale} messages={messages[locale]}>
@@ -78,6 +97,34 @@ export function OfflineRegister({ messages }: { messages: Record<Locale, Registe
           </I18nProvider>
      )
 }
+
+/** A sale's dishes on paper, in the print's language */
+const saleLines = (lines: readonly OfflineSaleLine[], locale: Locale): PrintLine[] =>
+     lines.map((line) => ({
+          quantity: line.quantity,
+          name: pickText(line.name, locale),
+          options: line.options.map((o) => pickText(o.choice, locale)),
+          note: line.note,
+          amount: lineTotal(line.unitPrice, line.quantity),
+     }))
+
+/** A bill's lines on paper (the same dish ordered twice is one line) */
+const billPrintLines = (lines: readonly BillLine[]): PrintLine[] =>
+     lines.map((line) => ({
+          quantity: line.quantity,
+          name: line.name,
+          options: line.options,
+          note: '',
+          amount: line.amount,
+     }))
+
+/** Being charged: a new sale (the order pad waits on it), or a table's bill */
+type Charging =
+     | { kind: 'sale'; title: string; ticket: PadTicket; sale: Draft }
+     | { kind: 'tab'; title: string; tab: OfflineTab; lines: BillLine[]; total: number }
+
+/** Just paid: what the Paid window shows */
+type Paid = { receipt: string; total: number; change: { usd: number; khr: number } }
 
 function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
      const { m, locale } = useTranslations('billing')
@@ -87,39 +134,133 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
           () => navigator.onLine,
           () => false,
      )
-     const waiting = useOfflineSales()
+     const queue = useOfflineQueue()
      // Checked when the page opens (a menu saved 7 days ago is too old)
      const [problem] = useState(() => snapshotProblem(snapshot, Date.now()))
      const [type, setType] = useState<OfflineSale['type']>(
           snapshot && !snapshot.tablesOn ? 'dine_in' : 'takeaway',
      )
-     // The ticket being charged, and the promise the order pad waits on (true = paid)
-     const [charging, setCharging] = useState<{ ticket: PadTicket; sale: Draft } | null>(null)
+     // The ticket: the new sale, or a table (its id)
+     const [current, setCurrent] = useState<number | 'new'>('new')
+     const [charging, setCharging] = useState<Charging | null>(null)
+     // The order pad waits on a new sale's payment (true = paid)
      const settle = useRef<((paid: boolean) => void) | null>(null)
-     const [paid, setPaid] = useState<OfflineSale | null>(null)
+     const [paid, setPaid] = useState<Paid | null>(null)
+     // What the printer gets next (printed as soon as it shows)
+     const [job, setJob] = useState<PrintJob | null>(null)
 
      const typeName = type === 'dine_in' ? m.pos.saleType.dining : m.pos.saleType.takeaway
+     const tableName = (label: string) => interpolate(m.desk.table, { label })
+
+     // Each table with what is on it now, and its bill
+     const entries = useMemo<(OfflineTableEntry & { bill: ReturnType<typeof tabBill> | null })[]>(
+          () =>
+               snapshot
+                    ? offlineTables(snapshot.tables, queue.tabs).map((e) => {
+                           const bill =
+                                e.tab || e.online
+                                     ? tabBill(
+                                            {
+                                                 online: e.online,
+                                                 rounds: e.tab?.rounds ?? [],
+                                                 taxes: e.tab?.taxes ?? snapshot.taxes.dine_in,
+                                            },
+                                            locale,
+                                       )
+                                     : null
+                           return { ...e, bill, total: bill?.totals.total ?? null }
+                      })
+                    : [],
+          [snapshot, queue.tabs, locale],
+     )
+     const entry = current === 'new' ? null : (entries.find((e) => e.table.id === current) ?? null)
+
+     /** The table's tab as it is, or a new one (the guests sat down, or the internet just went) */
+     const tabOf = (e: OfflineTableEntry, saved: OfflineSnapshot): OfflineTab =>
+          e.tab ?? {
+               id: crypto.randomUUID(),
+               organizationId: saved.organization.id,
+               outletId: saved.outlet.id,
+               table: { id: e.table.id, label: e.table.label },
+               online: e.online,
+               startedAt: new Date().toISOString(),
+               taxes: saved.taxes.dine_in,
+               rounds: [],
+               paid: null,
+          }
 
      const onSend = useCallback(
-          (ticket: PadTicket) => {
-               if (!snapshot) return Promise.resolve(false)
-               if (readSales().length >= OFFLINE_QUEUE_MAX) {
+          async (ticket: PadTicket) => {
+               if (!snapshot) return false
+               const waitingNow = await readSales().catch(() => [])
+               if (waitingNow.length >= OFFLINE_QUEUE_MAX) {
                     toast.error(copy.full)
-                    return Promise.resolve(false)
+                    return false
                }
                const lines = offlineLines(ticket.lines, snapshot.categories)
-               if (!lines.length) return Promise.resolve(false)
+               if (!lines.length) return false
                const taxes = snapshot.taxes[type]
                return new Promise<boolean>((resolve) => {
                     settle.current = resolve
                     setCharging({
+                         kind: 'sale',
+                         title: interpolate(copy.payTitle, { name: typeName }),
                          ticket,
                          sale: { lines, taxes, totals: offlineTotals(lines, taxes) },
                     })
                })
           },
-          [copy.full, snapshot, type],
+          [copy.full, copy.payTitle, snapshot, type, typeName],
      )
+
+     // "Send to kitchen" at a table: a round kept on this device, its kitchen ticket printed
+     const sendRound = async (e: OfflineTableEntry, ticket: PadTicket) => {
+          if (!snapshot) return false
+          const lines = offlineLines(ticket.lines, snapshot.categories)
+          if (!lines.length) return false
+          const at = new Date().toISOString()
+          const round = {
+               id: crypto.randomUUID(),
+               at,
+               lines,
+               note: ticket.note,
+               by: snapshot.cashier,
+          }
+          const tab = tabOf(e, snapshot)
+          if (!(await saveTab({ ...tab, rounds: [...tab.rounds, round] }))) {
+               toast.error(copy.full)
+               return false
+          }
+          const name = tableName(e.table.label)
+          if (snapshot.kitchen) {
+               setJob({
+                    id: round.id,
+                    kitchen: {
+                         forWho: name,
+                         ref: `#${tab.rounds.length + 1}`,
+                         at,
+                         lines: saleLines(lines, locale),
+                         note: ticket.note,
+                    },
+                    receipt: null,
+               })
+          }
+          toast.success(
+               interpolate(snapshot.kitchen ? copy.roundPrinted : copy.roundSaved, { table: name }),
+          )
+          return true
+     }
+
+     const chargeTable = (e: OfflineTableEntry & { bill: ReturnType<typeof tabBill> | null }) => {
+          if (!e.bill || !snapshot) return
+          setCharging({
+               kind: 'tab',
+               title: interpolate(copy.payTitle, { name: tableName(e.table.label) }),
+               tab: tabOf(e, snapshot),
+               lines: e.bill.lines,
+               total: e.bill.totals.total,
+          })
+     }
 
      const close = (done: boolean) => {
           settle.current?.(done)
@@ -127,52 +268,104 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
           setCharging(null)
      }
 
-     // "Confirm cash": the change, then the sale is kept on this device (nothing goes online)
+     // "Confirm cash": the change, then it is kept on this device (nothing goes online)
      const submit = async (input: TakePaymentInput): Promise<PayResult> => {
           if (!snapshot || !charging || input.method !== 'cash')
                return { ok: false, error: 'generic' }
-          const { sale: draft, ticket } = charging
+          const total = charging.kind === 'sale' ? charging.sale.totals.total : charging.total
           const received = { usd: input.received, khr: input.receivedKhr ?? 0 }
-          const owed = cashChange(draft.totals.total, received, snapshot.rate)
+          const owed = cashChange(total, received, snapshot.rate)
           if (owed === null) return { ok: false, error: 'notEnough' }
-          const change = splitChange(owed, snapshot.rate, input.changeIn ?? 'usd')
-          const sale: OfflineSale = {
-               id: crypto.randomUUID(),
-               receipt: nextReceiptNumber(),
-               organizationId: snapshot.organization.id,
-               outletId: snapshot.outlet.id,
-               at: new Date().toISOString(),
-               type,
-               guestTag: ticket.guestTag,
-               note: ticket.note,
-               lines: draft.lines,
-               taxes: draft.taxes,
-               totals: draft.totals,
-               rate: snapshot.rate,
-               by: snapshot.cashier,
-               cash: {
-                    received: received.usd,
-                    receivedKhr: received.khr,
-                    changeIn: input.changeIn ?? 'usd',
-                    change,
-               },
+          const changeIn = input.changeIn ?? 'usd'
+          const change = splitChange(owed, snapshot.rate, changeIn)
+          const cash = { received: received.usd, receivedKhr: received.khr, changeIn, change }
+          const at = new Date().toISOString()
+          const receipt = await nextReceiptNumber()
+
+          if (charging.kind === 'sale') {
+               const { sale: draft, ticket } = charging
+               const sale: OfflineSale = {
+                    id: crypto.randomUUID(),
+                    receipt,
+                    organizationId: snapshot.organization.id,
+                    outletId: snapshot.outlet.id,
+                    at,
+                    type,
+                    guestTag: ticket.guestTag,
+                    note: ticket.note,
+                    lines: draft.lines,
+                    taxes: draft.taxes,
+                    totals: draft.totals,
+                    rate: snapshot.rate,
+                    by: snapshot.cashier,
+                    cash,
+               }
+               if (!(await addSale(sale))) {
+                    toast.error(copy.full)
+                    return { ok: false, error: 'generic' }
+               }
+               const forWho = [
+                    type === 'dine_in' ? m.receipt.dining : m.receipt.takeaway,
+                    sale.guestTag,
+               ]
+                    .filter(Boolean)
+                    .join(' · ')
+               const lines = saleLines(sale.lines, locale)
+               // The kitchen ticket and the receipt at once
+               setJob({
+                    id: sale.id,
+                    kitchen: snapshot.kitchen
+                         ? { forWho, ref: receipt, at, lines, note: sale.note }
+                         : null,
+                    receipt: {
+                         number: receipt,
+                         at,
+                         forWho,
+                         by: sale.by,
+                         lines,
+                         totals: { ...sale.totals, discount: 0 },
+                         rate: sale.rate,
+                         cash,
+                    },
+               })
+          } else {
+               const { tab, lines } = charging
+               const done: OfflineTab = {
+                    ...tab,
+                    paid: { at, receipt, total, rate: snapshot.rate, by: snapshot.cashier, cash },
+               }
+               if (!(await saveTab(done))) {
+                    toast.error(copy.full)
+                    return { ok: false, error: 'generic' }
+               }
+               setJob({
+                    id: `${tab.id}-paid`,
+                    kitchen: null,
+                    receipt: {
+                         number: receipt,
+                         at,
+                         forWho: tableName(tab.table.label),
+                         by: snapshot.cashier,
+                         lines: billPrintLines(lines),
+                         totals: tabBill(done, locale).totals,
+                         rate: snapshot.rate,
+                         cash,
+                    },
+               })
           }
-          if (!addSale(sale)) {
-               toast.error(copy.full)
-               return { ok: false, error: 'generic' }
-          }
-          setPaid(sale)
-          return { ok: true, invoice: sale.receipt, change }
+          setPaid({ receipt, total, change })
+          return { ok: true, invoice: receipt, change }
      }
 
-     // Paid: the kitchen ticket and the receipt print at once (a moment for the print area)
+     // Something to print: once it is on the page (a moment for the print area)
      useEffect(() => {
-          if (!paid) return
+          if (!job) return
           const timer = window.setTimeout(() => window.print(), 300)
           return () => window.clearTimeout(timer)
-     }, [paid])
+     }, [job])
 
      const savedAt = snapshot ? new Date(snapshot.savedAt) : null
+     const waiting = waitingCount(queue)
 
      return (
           <div className="min-h-dvh bg-paper px-4 py-4 sm:px-6 print:hidden">
@@ -195,12 +388,12 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
                                    .join(' · ')}
                          </p>
                     </div>
-                    {waiting.length > 0 && (
+                    {waiting > 0 && (
                          <span
                               data-testid="offline-waiting"
                               className="rounded-full bg-saffron-50 px-3 py-1 text-sm font-semibold text-ink"
                          >
-                              {plural(locale, waiting.length, copy.waiting)}
+                              {plural(locale, waiting, copy.waiting)}
                          </span>
                     )}
                </header>
@@ -226,52 +419,93 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
                     <Note className="max-w-xl">{copy.notReady[problem ?? 'none']}</Note>
                ) : (
                     <>
-                         <div
-                              role="group"
-                              aria-label={m.pos.saleType.label}
-                              className="mb-3 inline-flex rounded-xl border border-line bg-white p-1"
-                         >
-                              {(['takeaway', 'dine_in'] as const).map((t) => (
-                                   <button
-                                        key={t}
-                                        type="button"
-                                        aria-pressed={type === t}
-                                        onClick={() => setType(t)}
-                                        className={cn(
-                                             'h-9 rounded-lg px-4 text-sm font-semibold',
-                                             type === t
-                                                  ? 'bg-brand-700 text-white'
-                                                  : 'text-ink hover:bg-paper',
-                                        )}
+                         {entries.length > 0 && (
+                              <OfflineTableStrip
+                                   entries={entries}
+                                   current={entry ? entry.table.id : 'new'}
+                                   onPick={setCurrent}
+                              />
+                         )}
+                         {entry ? (
+                              <OrderPad
+                                   key={`table-${entry.table.id}`}
+                                   pad={{
+                                        tableId: entry.table.id,
+                                        categories: snapshot.categories,
+                                        kitchen: snapshot.kitchen,
+                                        taxes: entry.tab?.taxes ?? snapshot.taxes.dine_in,
+                                   }}
+                                   cartKey={`offline-table-${entry.table.id}`}
+                                   sentTo={tableName(entry.table.label)}
+                                   ticketLabel={tableName(entry.table.label)}
+                                   ticketTop={
+                                        <TableTicketTop
+                                             name={tableName(entry.table.label)}
+                                             entry={entry}
+                                             lines={entry.bill?.lines ?? []}
+                                        />
+                                   }
+                                   ticketIdle={
+                                        <TableTicketIdle
+                                             totals={entry.bill?.totals ?? null}
+                                             onCharge={() => chargeTable(entry)}
+                                        />
+                                   }
+                                   orderType="dine_in"
+                                   doneHref=""
+                                   onSend={(ticket) => sendRound(entry, ticket)}
+                              />
+                         ) : (
+                              <>
+                                   <div
+                                        role="group"
+                                        aria-label={m.pos.saleType.label}
+                                        className="mb-3 inline-flex rounded-xl border border-line bg-white p-1"
                                    >
-                                        {t === 'dine_in'
-                                             ? m.pos.saleType.dining
-                                             : m.pos.saleType.takeaway}
-                                   </button>
-                              ))}
-                         </div>
-                         <OrderPad
-                              pad={{
-                                   tableId: null,
-                                   categories: snapshot.categories,
-                                   kitchen: snapshot.kitchen,
-                                   taxes: snapshot.taxes[type],
-                              }}
-                              cartKey="offline"
-                              sentTo={typeName}
-                              ticketLabel={interpolate(copy.payTitle, { name: typeName })}
-                              charge
-                              orderType={type}
-                              askGuestTag
-                              doneHref=""
-                              onSend={onSend}
-                         />
+                                        {(['takeaway', 'dine_in'] as const).map((t) => (
+                                             <button
+                                                  key={t}
+                                                  type="button"
+                                                  aria-pressed={type === t}
+                                                  onClick={() => setType(t)}
+                                                  className={cn(
+                                                       'h-9 rounded-lg px-4 text-sm font-semibold',
+                                                       type === t
+                                                            ? 'bg-brand-700 text-white'
+                                                            : 'text-ink hover:bg-paper',
+                                                  )}
+                                             >
+                                                  {t === 'dine_in'
+                                                       ? m.pos.saleType.dining
+                                                       : m.pos.saleType.takeaway}
+                                             </button>
+                                        ))}
+                                   </div>
+                                   <OrderPad
+                                        key="new"
+                                        pad={{
+                                             tableId: null,
+                                             categories: snapshot.categories,
+                                             kitchen: snapshot.kitchen,
+                                             taxes: snapshot.taxes[type],
+                                        }}
+                                        cartKey="offline"
+                                        sentTo={typeName}
+                                        ticketLabel={interpolate(copy.payTitle, { name: typeName })}
+                                        charge
+                                        orderType={type}
+                                        askGuestTag
+                                        doneHref=""
+                                        onSend={onSend}
+                                   />
+                              </>
+                         )}
                     </>
                )}
 
                {snapshot && charging && (
                     <TokScanModal
-                         title={interpolate(copy.payTitle, { name: typeName })}
+                         title={charging.title}
                          placement="center"
                          size="md"
                          isOpen
@@ -282,7 +516,11 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
                          <ModalBody className="space-y-3 pb-5">
                               <PaymentPanel
                                    sessionId={0}
-                                   total={charging.sale.totals.total}
+                                   total={
+                                        charging.kind === 'sale'
+                                             ? charging.sale.totals.total
+                                             : charging.total
+                                   }
                                    rate={snapshot.rate}
                                    drawerOpen
                                    rielInDrawer={snapshot.rielInDrawer}
@@ -294,23 +532,22 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
                     </TokScanModal>
                )}
 
-               {snapshot && paid && (
-                    <>
-                         <PaidOffline sale={paid} onNext={() => setPaid(null)} />
-                         {createPortal(
-                              <div data-print-root>
-                                   {/* Only this prints: the screen behind is hidden on paper */}
-                                   <style>
-                                        {
-                                             '@media print { body > :not([data-print-root]) { display: none !important; } }'
-                                        }
-                                   </style>
-                                   <OfflinePrint sale={paid} snapshot={snapshot} />
-                              </div>,
-                              document.body,
-                         )}
-                    </>
-               )}
+               {paid && <PaidOffline paid={paid} onNext={() => setPaid(null)} />}
+
+               {snapshot &&
+                    job &&
+                    createPortal(
+                         <div data-print-root>
+                              {/* Only this prints: the screen behind is hidden on paper */}
+                              <style>
+                                   {
+                                        '@media print { body > :not([data-print-root]) { display: none !important; } }'
+                                   }
+                              </style>
+                              <OfflinePrint job={job} snapshot={snapshot} />
+                         </div>,
+                         document.body,
+                    )}
           </div>
      )
 }
@@ -319,10 +556,10 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
 type Draft = Pick<OfflineSale, 'lines' | 'taxes' | 'totals'>
 
 /** Paid offline: the total, the change to give back, Print again, Next sale */
-function PaidOffline({ sale, onNext }: { sale: OfflineSale; onNext: () => void }) {
+function PaidOffline({ paid, onNext }: { paid: Paid; onNext: () => void }) {
      const { m } = useTranslations('billing')
      const copy = m.offline
-     const { change } = sale.cash
+     const { change } = paid
      return (
           <TokScanModal
                title={copy.paidTitle}
@@ -337,7 +574,7 @@ function PaidOffline({ sale, onNext }: { sale: OfflineSale; onNext: () => void }
                     <CircleCheck aria-hidden className="mx-auto size-12 text-success" />
                     <p>
                          <span className="tabular block text-3xl font-bold text-ink">
-                              {formatMoney(sale.totals.total, 'USD', { cents: true })}
+                              {formatMoney(paid.total, 'USD', { cents: true })}
                          </span>
                          <span className="text-sm text-ink-2">{m.methods.cash}</span>
                     </p>
@@ -349,7 +586,7 @@ function PaidOffline({ sale, onNext }: { sale: OfflineSale; onNext: () => void }
                          </p>
                     )}
                     <p className="text-sm text-ink-2">
-                         {interpolate(copy.paidBody, { receipt: sale.receipt })}
+                         {interpolate(copy.paidBody, { receipt: paid.receipt })}
                     </p>
                     <div className="grid gap-2 sm:grid-cols-2">
                          <button

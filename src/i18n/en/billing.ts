@@ -582,10 +582,32 @@ export type BillingContent = {
           waiting: PluralForms
           sendNow: string
           sent: PluralForms
-          problems: { drawerClosed: string; wrongBranch: string; signedOut: string; failed: string }
+          problems: {
+               drawerClosed: string
+               wrongBranch: string
+               signedOut: string
+               failed: string
+               billChanged: string
+          }
           full: string
           receiptNote: string
           kitchenTicket: string
+          /** The tables strip of the offline register */
+          tables: string
+          /** A table with no bill */
+          free: string
+          /** A table's bill that was open online when the internet went */
+          openBefore: string
+          /** A table served on this device with no internet */
+          servedOffline: string
+          onBill: string
+          /** `{table}`: "Send to kitchen" at a table, its kitchen ticket printing */
+          roundPrinted: string
+          /** `{table}`: the same with no Kitchen Display (nothing printed) */
+          roundSaved: string
+          /** `{table}`, `{amount}`: paid offline, but its bill online is different now */
+          billChanged: string
+          done: string
      }
      methods: { cash: string; khqr: string; aba: string; card: string; other: string }
      errors: Record<BillingErrorCode, string>
@@ -1150,9 +1172,9 @@ export const billing: BillingContent = {
           activity: 'Offline sale',
           metaTitle: 'Offline sales',
           title: 'Offline sales',
-          subtitle: 'No internet · new sales, paid in cash',
+          subtitle: 'No internet · new sales and tables, paid in cash',
           sellOffline: 'Sell offline',
-          offlineNow: 'No internet. You can keep selling: new sales, paid in cash.',
+          offlineNow: 'No internet. You can keep selling: new sales and tables, paid in cash.',
           backOnline: 'The internet is back. Open the POS to send your offline sales.',
           openPos: 'Open the POS',
           notReady: {
@@ -1180,10 +1202,21 @@ export const billing: BillingContent = {
                     'These offline sales are from another branch: sign in there to send them.',
                signedOut: 'Sign in with your PIN to send the offline sales.',
                failed: 'Some offline sales couldn’t be sent. Trying again soon.',
+               billChanged: 'A table’s bill changed while offline. Take its payment on the POS.',
           },
           full: 'Too many sales are waiting on this device. Connect to the internet to send them first.',
           receiptNote: 'Offline receipt. The invoice number comes when the internet is back.',
           kitchenTicket: 'Kitchen ticket',
+          tables: 'Tables',
+          free: 'Free',
+          openBefore: 'Ordered before the internet went. Add dishes, or charge.',
+          servedOffline: 'Served offline. Add dishes, or charge.',
+          onBill: 'On the bill',
+          roundPrinted: 'Sent · {table}. The kitchen ticket is printing.',
+          roundSaved: 'Sent · {table}.',
+          billChanged:
+               '{table}: the bill changed while offline. Take its payment on the POS ({amount} was paid in cash).',
+          done: 'Done',
      },
      methods: { cash: 'Cash', khqr: 'KHQR', aba: 'ABA KHQR', card: 'Card', other: 'Other' },
      errors: {

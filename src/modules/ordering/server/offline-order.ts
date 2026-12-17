@@ -6,11 +6,14 @@ import { formatMoney } from '@/shared/i18n/format'
 import { pickText, type TranslatedText } from '@/shared/i18n/translated-text'
 import { relationId } from '@/shared/lib/payload'
 
-import type { OrderType } from '../collections/orders/constants'
+import type { OrderStatus, OrderType } from '../collections/orders/constants'
+import { SERVER_WRITE } from '../collections/server-write'
+import { nextStatus, STATUS_TIME_FIELD } from '../logic/lifecycle'
 import type { PricedLine } from '../logic/price-lines'
 import { lineTotal, type TaxSettings } from '../logic/totals'
 import { createOrder } from './create-order'
 import { loadStaffMenu } from './table-menu'
+import { keepActivity } from './visits'
 
 type Ctx = Pick<OrgContext, 'payload' | 'organization' | 'outlet' | 'member'>
 
@@ -30,6 +33,8 @@ export type OfflineOrder = {
      /** When it was sold (the device's clock) */
      at: Date
      type: OrderType
+     /** A round at a table (its id): joins the table's visit, as any order there */
+     tableId?: number | null
      guestTag: string
      note: string
      lines: OfflineLine[]
@@ -67,8 +72,8 @@ export async function findOfflineOrder(
 
 /**
  * Saves a sale the POS made with no internet (billing offline/), once the internet is back: its
- * own bill with no table, already handed over (Served — the kitchen had its printed ticket), at
- * the time it was sold. The guest paid what the POS showed, so the lines keep the POS's prices
+ * own bill with no table — or, a round at a table, on the table's visit — already handed over
+ * (Served — the kitchen had its printed ticket), at the time it was sold. The guest paid what the POS showed, so the lines keep the POS's prices
  * and taxes; a price that differs from today's menu is written in the order's activity, for the
  * owner to see. A dish deleted since is kept by name only. The caller has checked who may sell.
  * Sending the same sale twice returns the first one (`offlineId` is unique).
@@ -83,7 +88,27 @@ export async function placeOfflineOrder(
      const sent = await findOfflineOrder(ctx, sale.id)
      if (sent) return sent
 
-     const { dishes } = await loadStaffMenu(payload, organization.id, outlet.id)
+     const [{ dishes }, table] = await Promise.all([
+          loadStaffMenu(payload, organization.id, outlet.id),
+          sale.tableId
+               ? payload
+                      .find({
+                           collection: 'tables',
+                           where: {
+                                tenant: { equals: organization.id },
+                                outlet: { equals: outlet.id },
+                                id: { equals: sale.tableId },
+                           },
+                           limit: 1,
+                           pagination: false,
+                           depth: 0,
+                           overrideAccess: true,
+                      })
+                      .then((r) => r.docs[0] ?? null)
+               : null,
+     ])
+     // The table was deleted since: never on another branch's table, nor lost (sent again later)
+     if (sale.tableId && !table) throw new Error('Ordering: the offline round’s table is gone')
      const differs: string[] = []
      const lines: PricedLine[] = sale.lines.map((line) => {
           const dish = dishes.get(line.dish)
@@ -110,7 +135,7 @@ export async function placeOfflineOrder(
      try {
           const saved = await createOrder(
                payload,
-               { organization, outlet, table: null },
+               { organization, outlet, table },
                {
                     lines,
                     note: sale.note,
@@ -140,5 +165,64 @@ export async function placeOfflineOrder(
           const again = await findOfflineOrder(ctx, sale.id)
           if (again) return again
           throw error
+     }
+}
+
+/** In the kitchen still (not served, not finished, not cancelled) */
+const IN_PROGRESS: OrderStatus[] = ['pending', 'confirmed', 'preparing', 'ready']
+
+/**
+ * A table paid with no internet: the orders on the bill the guest paid that are still in the
+ * kitchen online (the Kitchen Display couldn't be told) are served — at the time paid, each step
+ * in the activity with "Offline sale" — so the bill can be taken. Only those `orderIds` of that
+ * visit, not paid. The caller has checked who may work orders.
+ */
+export async function serveOfflineOrders(
+     { payload, organization, outlet, member }: Ctx,
+     done: { sessionId: number; orderIds: readonly number[]; at: Date; by: string; note: string },
+): Promise<void> {
+     if (!done.orderIds.length) return
+     const { docs } = await payload.find({
+          collection: 'orders',
+          where: {
+               tenant: { equals: organization.id },
+               outlet: { equals: outlet.id },
+               session: { equals: done.sessionId },
+               id: { in: [...done.orderIds] },
+               status: { in: IN_PROGRESS },
+          },
+          pagination: false,
+          depth: 0,
+          overrideAccess: true,
+     })
+     const at = done.at.toISOString()
+     for (const order of docs) {
+          if (order.paidAt) continue
+          const steps: OrderStatus[] = []
+          for (let s = nextStatus(order.status); s; s = nextStatus(s)) {
+               steps.push(s)
+               if (s === 'served') break
+          }
+          await payload.update({
+               collection: 'orders',
+               id: order.id,
+               data: {
+                    status: 'served',
+                    ...Object.fromEntries(steps.map((s) => [STATUS_TIME_FIELD[s], at])),
+                    activity: [
+                         ...keepActivity(order.activity),
+                         ...steps.map((status) => ({
+                              at,
+                              status,
+                              by: done.by,
+                              staff: member?.id ?? null,
+                              note: done.note,
+                         })),
+                    ],
+               },
+               depth: 0,
+               overrideAccess: true,
+               context: SERVER_WRITE,
+          })
      }
 }

@@ -29,7 +29,7 @@ import { MovementButton } from '../drawer/components/movement-button'
 import { OpenDrawerButton } from '../drawer/components/open-drawer-button'
 import { loadCarryOver, loadOpenDrawer } from '../drawer/data'
 import { OfflineKeeper } from '../offline/components/offline-keeper'
-import { offlineSnapshotOf } from '../offline/data'
+import { loadOfflineSnapshot } from '../offline/data'
 import { loadReceipt } from '../receipt/data'
 import type { BillLine, BillTotals } from '../logic/bill'
 import { isStarted } from '../logic/edit-bill'
@@ -143,6 +143,15 @@ export async function PosPage({
      const tableId = bill ? (bill.takeaway ? null : bill.tableId) : (freeTable?.tableId ?? null)
      const newSale = !bill && !freeTable
      const pad = ctx.can.workOrders ? await loadOrderPad(ctx, tableId, eat) : null
+     // Saved on this device for selling with no internet: menu, drawer, tables and their bills
+     const offline = await loadOfflineSnapshot(ctx, {
+          pad,
+          rate,
+          drawer: drawer ? { rielHeld: drawer.totals.khr.expected } : null,
+          locale,
+          seated: tables,
+          free,
+     })
      const name = bill
           ? visitName(bill, m)
           : freeTable
@@ -387,16 +396,7 @@ export async function PosPage({
                          <>
                               <BillingTabs active="pos" />
                               {/* Ready to sell with no internet; sends what was sold offline */}
-                              <OfflineKeeper
-                                   snapshot={offlineSnapshotOf(ctx, {
-                                        pad,
-                                        rate,
-                                        drawer: drawer
-                                             ? { rielHeld: drawer.totals.khr.expected }
-                                             : null,
-                                        locale,
-                                   })}
-                              />
+                              <OfflineKeeper snapshot={offline} />
                          </>
                     }
                     summary={

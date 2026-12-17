@@ -1,17 +1,30 @@
 'use client'
 
-import { CloudUpload, WifiOff } from 'lucide-react'
+import { CircleAlert, CloudUpload, WifiOff } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 import { useTranslations } from '@/i18n/client'
 import { toast } from '@/shared/components/toast'
 import { APP_ROUTES } from '@/shared/config/app-routes'
-import { plural } from '@/shared/i18n/format'
+import { formatMoney, interpolate, plural } from '@/shared/i18n/format'
 
-import { type OfflineSnapshot, offlineSaleInput } from '../../logic/offline-sale'
-import { sendOfflineSale } from '../actions'
-import { readSales, saveSnapshot, updateSale, useOfflineSales } from '../store'
+import {
+     type OfflineSendProblem,
+     type OfflineSnapshot,
+     offlineSaleInput,
+     offlineTabInput,
+} from '../../logic/offline-sale'
+import { sendOfflineSale, sendOfflineTab } from '../actions'
+import {
+     readSales,
+     readTabs,
+     saveSnapshot,
+     updateSale,
+     updateTab,
+     useOfflineQueue,
+     waitingCount,
+} from '../store'
 
 /** Waiting sales are tried again this often while the POS is open */
 const RETRY_MS = 30_000
@@ -25,17 +38,23 @@ function subscribeOnline(onChange: () => void) {
      }
 }
 
+/** The same for everything waiting: no use trying the others now */
+const stopsAll = (problem: OfflineSendProblem) =>
+     problem === 'drawerClosed' || problem === 'wrongBranch' || problem === 'signedOut'
+
 /**
  * On the POS (online): keeps this device ready to sell with no internet (decided 2026-12-16) —
- * saves the menu, taxes and drawer (`snapshot`) each time the POS loads — and sends the sales
- * made offline, one by one, as soon as the internet is back (again every 30 s while some wait).
- * Shows how many wait and why one can't be sent; with no internet, "Sell offline".
+ * saves the menu, taxes, drawer, tables and their bills (`snapshot`) each time the POS loads —
+ * and sends what was sold offline, one by one, as soon as the internet is back (again every 30 s
+ * while some wait): the sales, then the tables (oldest first: a table's earlier guests before the
+ * next). Shows how many wait and why one can't be sent; a table whose bill changed online is
+ * named, to charge it on the POS by hand (Done takes it off); with no internet, "Sell offline".
  */
 export function OfflineKeeper({ snapshot }: { snapshot: OfflineSnapshot | null }) {
      const { m, locale } = useTranslations('billing')
      const copy = m.offline
      const router = useRouter()
-     const sales = useOfflineSales()
+     const queue = useOfflineQueue()
      const online = useSyncExternalStore(
           subscribeOnline,
           () => navigator.onLine,
@@ -45,26 +64,51 @@ export function OfflineKeeper({ snapshot }: { snapshot: OfflineSnapshot | null }
      const busy = useRef(false)
 
      useEffect(() => {
-          if (snapshot) saveSnapshot(snapshot)
+          if (snapshot) void saveSnapshot(snapshot)
      }, [snapshot])
 
      const sendAll = useCallback(async () => {
           if (busy.current || !navigator.onLine) return
-          const waiting = readSales()
-          if (!waiting.length) return
           busy.current = true
+          const [sales, tabs] = await Promise.all([
+               readSales().catch(() => []),
+               readTabs().catch(() => []),
+          ])
+          // Settled by hand on the POS (Done): never sent again
+          const toSend = tabs.filter((t) => t.problem !== 'billChanged')
+          if (!sales.length && !toSend.length) {
+               busy.current = false
+               return
+          }
           setSending(true)
           let sent = 0
           try {
-               for (const sale of waiting) {
+               let stopped = false
+               for (const sale of sales) {
                     const result = await sendOfflineSale(offlineSaleInput(sale))
                     if (result.ok) {
-                         updateSale(sale.id, { sent: true })
+                         await updateSale(sale.id, { sent: true })
                          sent++
                     } else {
-                         updateSale(sale.id, { problem: result.problem })
-                         // The same for every sale: no use trying the others now
-                         if (result.problem !== 'failed') break
+                         await updateSale(sale.id, { problem: result.problem })
+                         if (stopsAll(result.problem)) {
+                              stopped = true
+                              break
+                         }
+                    }
+               }
+               // A table not sent: its later guests wait (they'd join the earlier guests' bill)
+               const held = new Set<number>()
+               for (const tab of stopped ? [] : toSend) {
+                    if (held.has(tab.table.id)) continue
+                    const result = await sendOfflineTab(offlineTabInput(tab))
+                    if (result.ok) {
+                         await updateTab(tab.id, { sent: true })
+                         sent++
+                    } else {
+                         await updateTab(tab.id, { problem: result.problem })
+                         if (stopsAll(result.problem)) break
+                         if (result.problem !== 'billChanged') held.add(tab.table.id)
                     }
                }
           } catch {
@@ -91,8 +135,12 @@ export function OfflineKeeper({ snapshot }: { snapshot: OfflineSnapshot | null }
           }
      }, [sendAll])
 
-     if (online && sales.length === 0) return null
-     const problem = sales.find((s) => s.problem)?.problem
+     const changed = queue.tabs.filter((t) => t.problem === 'billChanged')
+     const waiting = waitingCount(queue) - changed.length
+     if (online && waitingCount(queue) === 0) return null
+     const problem = [...queue.sales, ...queue.tabs].find(
+          (s) => s.problem && s.problem !== 'billChanged',
+     )?.problem
 
      return (
           <div
@@ -107,9 +155,9 @@ export function OfflineKeeper({ snapshot }: { snapshot: OfflineSnapshot | null }
                )}
                <span className="min-w-0 flex-1">
                     {!online && <span className="block font-semibold">{copy.offlineNow}</span>}
-                    {sales.length > 0 && (
+                    {waiting > 0 && (
                          <span className="block">
-                              {plural(locale, sales.length, copy.waiting)}
+                              {plural(locale, waiting, copy.waiting)}
                               {online && problem && (
                                    <span className="block text-ink-2">
                                         {copy.problems[problem]}
@@ -136,6 +184,33 @@ export function OfflineKeeper({ snapshot }: { snapshot: OfflineSnapshot | null }
                          {copy.sellOffline}
                     </a>
                )}
+               {online &&
+                    changed.map((tab) => (
+                         <div
+                              key={tab.id}
+                              data-testid="offline-bill-changed"
+                              className="flex w-full flex-wrap items-center gap-3 border-t border-saffron-500/40 pt-2"
+                         >
+                              <CircleAlert aria-hidden className="size-4 shrink-0 text-error" />
+                              <span className="min-w-0 flex-1">
+                                   {interpolate(copy.billChanged, {
+                                        table: interpolate(m.desk.table, {
+                                             label: tab.table.label,
+                                        }),
+                                        amount: formatMoney(tab.paid?.total ?? 0, 'USD', {
+                                             cents: true,
+                                        }),
+                                   })}
+                              </span>
+                              <button
+                                   type="button"
+                                   onClick={() => void updateTab(tab.id, { sent: true })}
+                                   className="h-9 shrink-0 rounded-xl border border-line bg-white px-3 font-semibold text-ink hover:bg-paper"
+                              >
+                                   {copy.done}
+                              </button>
+                         </div>
+                    ))}
           </div>
      )
 }

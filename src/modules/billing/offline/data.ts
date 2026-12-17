@@ -6,29 +6,112 @@ import { posAllows, posPaymentsOf } from '@/modules/payment-methods/rules'
 import type { OrgContext } from '@/modules/tenancy'
 import type { Locale } from '@/shared/i18n/locales'
 
+import type { DeskTable, FreeTable } from '../desk/data'
 import {
      OFFLINE_SNAPSHOT_VERSION,
      type OfflineSnapshot,
+     type OfflineTable,
      withoutPhotos,
 } from '../logic/offline-sale'
+import { loadVisitBills, toBillOrder } from '../server/bill'
+
+type Ctx = Pick<OrgContext, 'payload' | 'user' | 'organization' | 'outlet' | 'member'>
+
+/**
+ * The branch's tables for the offline register: the free ones and those seated today, each
+ * seated one with what is still to pay on it (its unpaid orders and its % discount), by label
+ */
+async function offlineTablesOf(
+     ctx: Ctx,
+     seated: readonly DeskTable[],
+     free: readonly FreeTable[],
+     locale: Locale,
+): Promise<OfflineTable[]> {
+     const { payload, user, organization, outlet } = ctx
+     // Today's visits at a table (the newest on each); a takeaway or an earlier day's has none
+     const visits = new Map<number, DeskTable>()
+     for (const v of seated) {
+          if (v.takeaway || v.earlier) continue
+          const known = visits.get(v.tableId)
+          if (!known || known.startedAt < v.startedAt) visits.set(v.tableId, v)
+     }
+     const readAs = { user, overrideAccess: false } as const
+     const ids = [...visits.values()].map((v) => v.sessionId)
+     const sessions = ids.length
+          ? (
+                 await payload.find({
+                      collection: 'table-sessions',
+                      where: {
+                           tenant: { equals: organization.id },
+                           outlet: { equals: outlet.id },
+                           id: { in: ids },
+                      },
+                      pagination: false,
+                      depth: 0,
+                      ...readAs,
+                 })
+            ).docs
+          : []
+     const bills = await loadVisitBills(
+          payload,
+          { organizationId: organization.id, outletId: outlet.id },
+          sessions,
+          locale,
+          readAs,
+     )
+     const billOf = new Map(bills.map((b) => [b.session.id, b]))
+     const tables: OfflineTable[] = [
+          ...[...visits.values()].map((v) => {
+               const bill = billOf.get(v.sessionId)
+               return {
+                    id: v.tableId,
+                    label: v.label,
+                    open: bill
+                         ? {
+                                sessionId: v.sessionId,
+                                startedAt: v.startedAt,
+                                // What is still to pay (paid first and paid: off the bill)
+                                orders: bill.orders
+                                     .filter(
+                                          (o) =>
+                                               o.status !== 'cancelled' &&
+                                               o.status !== 'completed' &&
+                                               !bill.paidOrders.has(o.id),
+                                     )
+                                     .map((o) => toBillOrder(o, locale)),
+                                discount: bill.discount?.percent ?? 0,
+                           }
+                         : null,
+               }
+          }),
+          ...free
+               .filter((t) => !visits.has(t.tableId))
+               .map((t) => ({ id: t.tableId, label: t.label, open: null })),
+     ]
+     return tables.sort((a, b) => a.label.localeCompare(b.label, 'en', { numeric: true }))
+}
 
 /**
  * What the POS saves on this device for selling with no internet (decided 2026-12-16): the branch,
- * the dishes staff can sell, taxes, the Riel rate and the seller's drawer. None when this person
- * can't take orders on the POS (no order pad).
+ * the dishes staff can sell, taxes, the Riel rate, the seller's drawer, and the tables with the
+ * bills open on them. None when this person can't take orders on the POS (no order pad).
  */
-export function offlineSnapshotOf(
-     ctx: Pick<OrgContext, 'user' | 'organization' | 'outlet' | 'member'>,
+export async function loadOfflineSnapshot(
+     ctx: Ctx,
      data: {
           pad: OrderPadData | null
           rate: number
           drawer: { rielHeld: number } | null
           locale: Locale
+          /** The POS's open visits and free tables */
+          seated: readonly DeskTable[]
+          free: readonly FreeTable[]
      },
-): OfflineSnapshot | null {
+): Promise<OfflineSnapshot | null> {
      const { user, organization, outlet, member } = ctx
      if (!data.pad) return null
      const taxes = taxSettingsOf(outlet.taxes)
+     const tablesOn = usesPosTables(outlet)
      return {
           v: OFFLINE_SNAPSHOT_VERSION,
           savedAt: new Date().toISOString(),
@@ -44,7 +127,8 @@ export function offlineSnapshotOf(
           cashier: member?.name ?? (user.name?.trim() || user.email),
           categories: withoutPhotos(data.pad.categories),
           kitchen: data.pad.kitchen,
-          tablesOn: usesPosTables(outlet),
+          tablesOn,
+          tables: tablesOn ? await offlineTablesOf(ctx, data.seated, data.free, data.locale) : [],
           taxes: { takeaway: taxesFor(taxes, 'takeaway'), dine_in: taxesFor(taxes, 'dine_in') },
           rate: data.rate,
           cashOn: posAllows(posPaymentsOf(organization), 'cash'),

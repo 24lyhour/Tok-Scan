@@ -1,18 +1,26 @@
 /**
  * Offline sales (POS with no internet, decided 2026-12-16), pure: what the POS keeps on the device
- * while online (the snapshot), a sale made with no internet, its totals and its temporary
- * receipt number. Shared by the offline register (browser) and the server that saves the sales
- * once the internet is back.
+ * while online (the snapshot), a sale made with no internet, a table served with no internet (its
+ * rounds and its bill), their totals and temporary receipt numbers. Shared by the offline register
+ * (browser) and the server that saves them once the internet is back.
  */
 import type { GuestMenuCategory } from '@/modules/catalog/rules'
-import { type Totals, orderTotals, type TaxSettings } from '@/modules/ordering/rules'
+import { lineTotal, type Totals, orderTotals, type TaxSettings } from '@/modules/ordering/rules'
 import type { Locale } from '@/shared/i18n/locales'
-import type { TranslatedText } from '@/shared/i18n/translated-text'
+import { pickText, type TranslatedText } from '@/shared/i18n/translated-text'
 
-import type { ChangeMode } from './bill'
+import {
+     type BillLine,
+     billLines,
+     type BillOrder,
+     type BillTotals,
+     billTotals,
+     type ChangeMode,
+     withDiscount,
+} from './bill'
 
 /** Bumped when the snapshot's shape changes: an older one is ignored (open the POS online again) */
-export const OFFLINE_SNAPSHOT_VERSION = 1
+export const OFFLINE_SNAPSHOT_VERSION = 2
 
 /** A saved menu older than this can't sell (prices and dishes may have changed too much) */
 export const OFFLINE_SNAPSHOT_MAX_DAYS = 7
@@ -21,8 +29,27 @@ export const OFFLINE_SNAPSHOT_MAX_DAYS = 7
 export const OFFLINE_QUEUE_MAX = 300
 
 /**
+ * A table of the branch, as the POS last saw it online: with the bill of the guests seated there
+ * (`open`: their visit, the orders not paid yet, its % discount), or free (null)
+ */
+export type OfflineTable = {
+     id: number
+     label: string
+     open: OfflineOpenBill | null
+}
+
+/** A table's visit open online: what is still to pay on it (names in the POS's language) */
+export type OfflineOpenBill = {
+     sessionId: number
+     startedAt: string
+     orders: BillOrder[]
+     discount: number
+}
+
+/**
  * What the POS saves on the device each time it opens online: enough to sell with no internet —
- * the branch, the menu (no photos: they can't load offline), taxes, the Riel rate, the drawer.
+ * the branch, the menu (no photos: they can't load offline), taxes, the Riel rate, the drawer,
+ * the tables and the bills open on them.
  */
 export type OfflineSnapshot = {
      v: typeof OFFLINE_SNAPSHOT_VERSION
@@ -43,6 +70,8 @@ export type OfflineSnapshot = {
      kitchen: boolean
      /** New sale starts on Dining when the POS has no tables (guests sit where they like) */
      tablesOn: boolean
+     /** The tables (none when the POS has no tables), with their open bills */
+     tables: OfflineTable[]
      taxes: { takeaway: TaxSettings; dine_in: TaxSettings }
      /** KHR per USD (0 = no Riel) */
      rate: number
@@ -63,8 +92,13 @@ export type OfflineSaleLine = {
      note: string
 }
 
-/** Why a sale couldn't be sent yet (it stays on the device and is tried again) */
-export type OfflineSendProblem = 'drawerClosed' | 'wrongBranch' | 'signedOut' | 'failed'
+/**
+ * Why a sale couldn't be sent yet (it stays on the device and is tried again). `billChanged`
+ * (tables only): the table's bill online isn't what the guest paid offline — its rounds are saved,
+ * the payment is taken on the POS by hand (never tried again).
+ */
+export type OfflineSendProblem =
+     'drawerClosed' | 'wrongBranch' | 'signedOut' | 'failed' | 'billChanged'
 
 /** A sale made with no internet, waiting on the device until it is sent */
 export type OfflineSale = {
@@ -94,15 +128,146 @@ export type OfflineSale = {
      problem?: OfflineSendProblem
 }
 
-/** A sale's money: its lines with the POS's taxes for that sale type */
+/** A sale's money: its lines with the POS's taxes for that sale type (as the server prices it) */
 export function offlineTotals(
      lines: readonly Pick<OfflineSaleLine, 'unitPrice' | 'quantity'>[],
      taxes: TaxSettings,
 ): Totals {
      return orderTotals(
-          lines.map((l) => ({ lineTotal: Math.round(l.unitPrice * l.quantity * 100) / 100 })),
+          lines.map((l) => ({ lineTotal: lineTotal(l.unitPrice, l.quantity) })),
           taxes,
      )
+}
+
+/** One "Send to kitchen" at a table with no internet: saved as its own order once sent */
+export type OfflineRound = {
+     /** The device's id for it (the server saves each id once) */
+     id: string
+     at: string
+     lines: OfflineSaleLine[]
+     note: string
+     by: string
+}
+
+/** How the guest paid a table with no internet: cash, at the bill shown then */
+export type OfflineTabPayment = {
+     at: string
+     /** Temporary receipt number: OFF-<device>-<n> */
+     receipt: string
+     total: number
+     rate: number
+     by: string
+     cash: OfflineSale['cash']
+}
+
+/**
+ * A table served with no internet, waiting on the device until it is sent: the bill that was open
+ * online when the internet went (`online`, or null — the guests sat down offline), the rounds sent
+ * to the kitchen since, and the cash payment once paid. Not paid when the internet is back: its
+ * rounds are sent and the table carries on on the POS.
+ */
+export type OfflineTab = {
+     id: string
+     organizationId: number
+     outletId: number
+     table: { id: number; label: string }
+     online: OfflineOpenBill | null
+     startedAt: string
+     /** The service charge and VAT on its rounds (the branch's Dine-in taxes, as saved) */
+     taxes: TaxSettings
+     rounds: OfflineRound[]
+     paid: OfflineTabPayment | null
+     problem?: OfflineSendProblem
+}
+
+/** A round as a bill order (served: the kitchen had its printed ticket) */
+function roundOrder(
+     round: OfflineRound,
+     index: number,
+     taxes: TaxSettings,
+     locale: Locale,
+): BillOrder {
+     const items = round.lines.map((line) => ({
+          name: pickText(line.name, locale),
+          options: line.options.map((o) => pickText(o.choice, locale)),
+          quantity: line.quantity,
+          lineTotal: lineTotal(line.unitPrice, line.quantity),
+     }))
+     return {
+          // Not saved yet: no id, no order number
+          id: -(index + 1),
+          number: `OFF-${String(index + 1).padStart(4, '0')}`,
+          status: 'served',
+          items,
+          ...orderTotals(items, taxes),
+     }
+}
+
+/**
+ * A table's bill with no internet, as the server will bill it once sent: what was open online plus
+ * the rounds sent offline, the visit's % discount on all of it (Subtotal → Discount → Service →
+ * VAT, like every bill).
+ */
+export function tabBill(
+     tab: Pick<OfflineTab, 'online' | 'rounds' | 'taxes'>,
+     locale: Locale,
+): { lines: BillLine[]; totals: BillTotals } {
+     const orders = [
+          ...(tab.online?.orders ?? []),
+          ...tab.rounds.map((round, i) => roundOrder(round, i, tab.taxes, locale)),
+     ]
+     return {
+          lines: billLines(orders),
+          totals: withDiscount(billTotals(orders), tab.online?.discount ?? 0),
+     }
+}
+
+/** What the device sends for a table (offlineTabSchema): the tab without its local fields */
+export function offlineTabInput(tab: OfflineTab) {
+     return {
+          id: tab.id,
+          outletId: tab.outletId,
+          table: tab.table.id,
+          online: tab.online
+               ? { sessionId: tab.online.sessionId, orders: tab.online.orders.map((o) => o.id) }
+               : null,
+          taxes: tab.taxes,
+          rounds: tab.rounds,
+          paid: tab.paid
+               ? {
+                      at: tab.paid.at,
+                      total: tab.paid.total,
+                      rate: tab.paid.rate,
+                      by: tab.paid.by,
+                      cash: {
+                           received: tab.paid.cash.received,
+                           receivedKhr: tab.paid.cash.receivedKhr,
+                           changeIn: tab.paid.cash.changeIn,
+                      },
+                 }
+               : null,
+     }
+}
+
+/**
+ * The tables on the offline register: each with what is on it now — the table's tab started on
+ * this device (not paid yet), else the bill that was open online (unless a tab here paid it), else
+ * free
+ */
+export function offlineTables(
+     tables: readonly OfflineTable[],
+     tabs: readonly OfflineTab[],
+): { table: OfflineTable; tab: OfflineTab | null; online: OfflineOpenBill | null }[] {
+     const paidOnline = new Set(
+          tabs.flatMap((t) => (t.paid && t.online ? [t.online.sessionId] : [])),
+     )
+     return tables.map((table) => {
+          const tab = tabs.find((t) => t.table.id === table.id && !t.paid) ?? null
+          const online =
+               tab?.online ??
+               (tab || !table.open || paidOnline.has(table.open.sessionId) ? null : table.open)
+          return { table, tab, online }
+     })
 }
 
 /**

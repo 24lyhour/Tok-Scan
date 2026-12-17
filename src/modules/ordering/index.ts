@@ -34,6 +34,7 @@ export {
      type OfflineLine,
      type OfflineOrder,
      placeOfflineOrder,
+     serveOfflineOrders,
 } from './server/offline-order'
 // …and today's orders, in the POS Orders panel
 export { loadOutletOrders, type StaffOrder } from './orders/data'

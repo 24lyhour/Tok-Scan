@@ -219,10 +219,12 @@ function FreeChip({
 }
 
 // One line per text: chips never wrap, the row scrolls instead
-const TILE = 'flex size-10 shrink-0 items-center justify-center rounded-xl text-xs font-bold'
+/** A chip's square at its start (icon or table label); also on the offline register */
+export const TILE = 'flex size-10 shrink-0 items-center justify-center rounded-xl text-xs font-bold'
 const ON = 'border-brand-700 bg-brand-50 ring-2 ring-brand-700/15'
 const OFF = 'border-line bg-white hover:border-brand-700/40 hover:bg-paper'
-const chip = (on: boolean) =>
+/** A chip of the strip, picked or not; also on the offline register */
+export const chip = (on: boolean) =>
      cn(
           'group flex h-14 items-center gap-3 rounded-2xl border pr-4 pl-2 text-sm whitespace-nowrap transition-colors',
           on ? ON : OFF,
