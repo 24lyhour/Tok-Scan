@@ -10,6 +10,7 @@ import {
      type OfflineSale,
      type OfflineSaleLine,
      type OfflineTab,
+     saleBillTotals,
      tabBill,
 } from '../../logic/offline-sale'
 import type { PrintJob, PrintLine } from './offline-print'
@@ -71,7 +72,7 @@ export function saleJob(
                       forWho,
                       by: sale.by,
                       lines,
-                      totals: { ...sale.totals, discount: 0 },
+                      totals: saleBillTotals(sale),
                       rate: sale.rate,
                       cash: sale.cash,
                  }
@@ -117,5 +118,28 @@ export function tabReceiptJob(tab: OfflineTab, m: Billing, locale: Locale): Prin
                rate: tab.paid.rate,
                cash: tab.paid.cash,
           },
+     }
+}
+
+/** Dishes taken off a table's round on paper: a "Removed" ticket for the kitchen */
+export function removedJob(
+     tab: Pick<OfflineTab, 'table'>,
+     index: number,
+     line: OfflineSaleLine,
+     reason: string,
+     m: Billing,
+     locale: Locale,
+): PrintJob {
+     return {
+          id: `removed-${Date.now()}`,
+          kitchen: {
+               forWho: tableName(tab.table.label, m),
+               ref: `#${index + 1}`,
+               at: new Date().toISOString(),
+               lines: saleLines([line], locale),
+               note: reason,
+               removed: true,
+          },
+          receipt: null,
      }
 }

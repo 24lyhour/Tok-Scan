@@ -286,6 +286,9 @@ export async function addMovement(
      cashier: Cashier,
      movement: { kind: MovementKind; currency: CashCurrency; amount: number; reason: string },
      tx: Tx = {},
+     /** Made on the POS with no internet: its device id (saved once) and when. The cash already
+      * left the drawer then: not checked against what it holds now */
+     offline?: { id: string; at: Date },
 ): Promise<{ ok: true } | { ok: false; error: BillingErrorCode }> {
      const { payload, organization, outlet } = cashier
      const scope = scopeOf(cashier)
@@ -297,7 +300,17 @@ export async function addMovement(
           tx,
      )
      if (!drawer) return { ok: false, error: 'drawerClosed' }
-     if (movement.kind === 'out') {
+     if (offline) {
+          const { totalDocs } = await payload.count({
+               collection: 'cash-movements',
+               where: { offlineId: { equals: offline.id } },
+               overrideAccess: true,
+               ...tx,
+          })
+          // Sent before: done
+          if (totalDocs > 0) return { ok: true }
+     }
+     if (movement.kind === 'out' && !offline) {
           const { totals } = await loadDrawerActivity(
                payload,
                scope,
@@ -319,9 +332,10 @@ export async function addMovement(
                     outlet: outlet.id,
                     drawer: drawer.id,
                     ...movement,
-                    at: new Date().toISOString(),
+                    at: (offline?.at ?? new Date()).toISOString(),
                     by,
                     staff,
+                    offlineId: offline?.id ?? null,
                },
                depth: 0,
                overrideAccess: true,

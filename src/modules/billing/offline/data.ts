@@ -162,7 +162,14 @@ export async function loadOfflineSnapshot(
           taxes: { takeaway: taxesFor(taxes, 'takeaway'), dine_in: taxesFor(taxes, 'dine_in') },
           rate: data.rate,
           cashOn: posAllows(posPaymentsOf(organization), 'cash'),
+          currencies: drawerCurrenciesOf(outlet),
           drawer: data.drawer,
           shift: await offlineShiftOf(ctx, data.carry),
+          // By themselves, with no manager's PIN (it can't be checked offline)
+          can: {
+               discount: ctx.can.applyDiscount,
+               bigDiscount: ctx.can.applyBigDiscount,
+               removeDish: ctx.can.voidPaidOrders,
+          },
      }
 }

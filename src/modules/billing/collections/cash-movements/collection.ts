@@ -45,5 +45,12 @@ export const CashMovements: CollectionConfig = {
           { name: 'at', type: 'date', required: true },
           { name: 'by', type: 'text', required: true },
           { name: 'staff', type: 'relationship', relationTo: 'staff-members' },
+          // Made on the POS with no internet: the device's id for it (sent twice, saved once)
+          {
+               name: 'offlineId',
+               type: 'text',
+               unique: true,
+               admin: { readOnly: true, position: 'sidebar' },
+          },
      ],
 }

@@ -27,6 +27,8 @@ export type KitchenPrint = {
      at: string
      lines: PrintLine[]
      note: string
+     /** Dishes taken off (a "Removed" ticket: the kitchen stops making them) */
+     removed?: boolean
 }
 
 /** The guest's receipt for a bill paid in cash with no internet */
@@ -90,7 +92,9 @@ export function OfflinePrint({ job, snapshot }: { job: PrintJob; snapshot: Offli
                     >
                          <header className="text-center">
                               <p className="text-base font-bold uppercase">
-                                   {m.offline.kitchenTicket}
+                                   {kitchen.removed
+                                        ? m.offline.removedTicket
+                                        : m.offline.kitchenTicket}
                               </p>
                               <p className="text-lg font-bold">{kitchen.forWho}</p>
                               <p>

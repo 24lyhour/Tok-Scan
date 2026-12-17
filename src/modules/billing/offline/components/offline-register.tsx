@@ -9,6 +9,7 @@ import {
      ListOrdered,
      Printer,
      ShoppingBag,
+     Wallet,
      Wifi,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
@@ -32,6 +33,8 @@ import { type BillLine, cashChange, splitChange } from '../../logic/bill'
 import {
      nextKitchen,
      OFFLINE_QUEUE_MAX,
+     type OfflineCashMove,
+     type OfflineDiscount,
      type OfflineKitchen,
      type OfflineSale,
      type OfflineShiftEvent,
@@ -41,6 +44,7 @@ import {
      offlineShiftNow,
      offlineTables,
      offlineTotals,
+     saleBillTotals,
      servedKitchen,
      snapshotProblem,
      tabBill,
@@ -48,6 +52,7 @@ import {
 import type { PayResult } from '../../server/pay'
 import type { TakePaymentInput } from '../../validation/billing.schema'
 import {
+     addMove,
      addSale,
      addShiftEvent,
      nextReceiptNumber,
@@ -62,6 +67,8 @@ import {
 import { type KitchenCard, OfflineKitchenBoard } from './offline-kitchen'
 import { OfflineOrders } from './offline-orders'
 import { OfflinePrint, type PrintJob } from './offline-print'
+import { OfflineDiscountBox } from './offline-discount'
+import { OfflineDrawer } from './offline-drawer'
 import { OfflineMyShift } from './offline-shift'
 import {
      type OfflineTableEntry,
@@ -69,12 +76,14 @@ import {
      TableTicketIdle,
      TableTicketTop,
 } from './offline-tables'
-import { roundJob, saleJob, tabReceiptJob } from './print-jobs'
+import { removedJob, roundJob, saleJob, tabReceiptJob } from './print-jobs'
+import { SyncAlert } from './sync-alert'
+import { useOfflineSync } from './use-offline-sync'
 
 type RegisterMessages = Pick<Messages, 'common' | 'billing' | 'ordering' | 'staff'>
 
 /** The register's tabs: sell, what was done offline, the kitchen, My shift */
-type View = 'sell' | 'orders' | 'kitchen' | 'shift'
+type View = 'sell' | 'orders' | 'kitchen' | 'drawer' | 'shift'
 
 function subscribeOnline(onChange: () => void) {
      window.addEventListener('online', onChange)
@@ -104,6 +113,11 @@ export function OfflineRegister({ messages }: { messages: Record<Locale, Registe
      // Device storage exists only in the browser, and IndexedDB answers later: nothing till then
      const [state, setState] = useState<{ snapshot: OfflineSnapshot | null; locale: Locale }>()
      useEffect(() => {
+          // Opened for /pos with no internet: its own address, so sending what waits (whose answer
+          // refreshes the page) never swaps the online POS in under it
+          if (window.location.pathname !== APP_ROUTES.posOffline) {
+               window.history.replaceState(null, '', APP_ROUTES.posOffline)
+          }
           let live = true
           void readSnapshot().then((snapshot) => {
                if (live) setState({ snapshot, locale: deviceLocale(snapshot) })
@@ -149,8 +163,19 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
      const settle = useRef<((paid: boolean) => void) | null>(null)
      const [paid, setPaid] = useState<Paid | null>(null)
      // What the printer gets next (printed as soon as it shows)
-     const [job, setJob] = useState<PrintJob | null>(null)
+     // One after the other (two tapped quickly both print): the one on the page, then those waiting
+     const [printing, setPrinting] = useState<PrintJob[]>([])
+     const [printed, setPrinted] = useState<PrintJob | null>(null)
+     const next = printing[0] ?? null
+     const job = next ?? printed
+     const setJob = useCallback((next: PrintJob | null) => {
+          if (next) setPrinting((waiting) => [...waiting, next])
+     }, [])
      const [view, setView] = useState<View>('sell')
+     // A % discount given while charging (null: none / the visit's own)
+     const [discount, setDiscount] = useState<OfflineDiscount | null>(null)
+     // Back online: sent from here too, by itself (a popup while sending)
+     const sync = useOfflineSync()
 
      // My shift and the drawer now: the snapshot, then this device's offline taps and sales
      const now = useMemo(
@@ -160,6 +185,7 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
                            events: queue.shift,
                            sales: queue.sales,
                            tabs: queue.tabs,
+                           moves: queue.moves,
                       })
                     : null,
           [snapshot, queue],
@@ -231,6 +257,7 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
                const taxes = snapshot.taxes[type]
                return new Promise<boolean>((resolve) => {
                     settle.current = resolve
+                    setDiscount(null)
                     setCharging({
                          kind: 'sale',
                          title: interpolate(copy.payTitle, { name: typeName }),
@@ -271,6 +298,7 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
 
      const chargeTable = (e: OfflineTableEntry & { bill: ReturnType<typeof tabBill> | null }) => {
           if (!e.bill || !snapshot) return
+          setDiscount(null)
           setCharging({
                kind: 'tab',
                title: interpolate(copy.payTitle, { name: tableName(e.table.label) }),
@@ -286,11 +314,20 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
           setCharging(null)
      }
 
+     // What is being charged, with the discount given here
+     const chargeTotal = !charging
+          ? 0
+          : charging.kind === 'sale'
+            ? saleBillTotals({ totals: charging.sale.totals, discount: discount ?? undefined })
+                   .total
+            : tabBill({ ...charging.tab, discount: discount ?? charging.tab.discount }, locale)
+                   .totals.total
+
      // "Confirm cash": the change, then it is kept on this device (nothing goes online)
      const submit = async (input: TakePaymentInput): Promise<PayResult> => {
           if (!snapshot || !charging || input.method !== 'cash')
                return { ok: false, error: 'generic' }
-          const total = charging.kind === 'sale' ? charging.sale.totals.total : charging.total
+          const total = chargeTotal
           const received = { usd: input.received, khr: input.receivedKhr ?? 0 }
           const owed = cashChange(total, received, snapshot.rate)
           if (owed === null) return { ok: false, error: 'notEnough' }
@@ -318,6 +355,7 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
                     by: snapshot.cashier,
                     cash,
                     kitchen: kitchenStart(),
+                    ...(discount ? { discount } : {}),
                }
                if (!(await addSale(sale))) {
                     toast.error(copy.full)
@@ -334,6 +372,7 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
                          ...r,
                          kitchen: servedKitchen(r.kitchen, at),
                     })),
+                    discount: discount ?? tab.discount ?? null,
                     paid: { at, receipt, total, rate: snapshot.rate, by: snapshot.cashier, cash },
                }
                if (!(await saveTab(done))) {
@@ -354,6 +393,51 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
                : updateRoundKitchen(card.target.tab, card.target.round, next))
      }
 
+     // Pay in / pay out: kept on this device at its time
+     const saveMove = async (
+          move: Pick<OfflineCashMove, 'kind' | 'currency' | 'amount' | 'reason'>,
+     ) => {
+          if (!snapshot) return false
+          const saved = await addMove({
+               ...move,
+               id: crypto.randomUUID(),
+               organizationId: snapshot.organization.id,
+               outletId: snapshot.outlet.id,
+               at: new Date().toISOString(),
+               by: snapshot.cashier,
+          })
+          if (!saved) toast.error(copy.full)
+          return saved
+     }
+
+     // A dish sent offline taken off a table not paid yet (a manager or the owner), with why
+     const removeDish = async (tab: OfflineTab, round: number, line: number, reason: string) => {
+          if (!snapshot) return false
+          const target = tab.rounds[round]
+          const dish = target?.lines[line]
+          if (!target || !dish) return false
+          const at = new Date().toISOString()
+          const rounds = tab.rounds.map((r, i) =>
+               i === round
+                    ? {
+                           ...r,
+                           lines: r.lines.filter((_, l) => l !== line),
+                           removed: [
+                                ...(r.removed ?? []),
+                                { line: dish, at, by: snapshot.cashier, reason },
+                           ],
+                      }
+                    : r,
+          )
+          if (!(await saveTab({ ...tab, rounds }))) {
+               toast.error(copy.full)
+               return false
+          }
+          if (snapshot.kitchen) setJob(removedJob(tab, round, dish, reason, m, locale))
+          toast.success(copy.orders.removed)
+          return true
+     }
+
      // A tap on My shift: kept on this device at its time
      const shiftTap = async (step: OfflineShiftEvent['step']) => {
           if (!snapshot?.shift) return false
@@ -369,12 +453,18 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
           return saved
      }
 
-     // Something to print: once it is on the page (a moment for the print area)
+     // The next to print is on the page; a moment later (the print area renders) it prints — the
+     // browser waits on the print window — then the one after it. The last stays on the page
+     // (Print again).
      useEffect(() => {
-          if (!job) return
-          const timer = window.setTimeout(() => window.print(), 300)
+          if (!next) return
+          const timer = window.setTimeout(() => {
+               window.print()
+               setPrinted(next)
+               setPrinting((waiting) => waiting.slice(1))
+          }, 300)
           return () => window.clearTimeout(timer)
-     }, [job])
+     }, [next])
 
      const savedAt = snapshot ? new Date(snapshot.savedAt) : null
      const waiting = waitingCount(queue)
@@ -436,6 +526,7 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
                                    'sell',
                                    'orders',
                                    ...(snapshot.kitchen ? (['kitchen'] as const) : []),
+                                   'drawer',
                                    ...(snapshot.shift ? (['shift'] as const) : []),
                               ]}
                               current={view}
@@ -450,9 +541,18 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
                                    queue={queue}
                                    kitchen={snapshot.kitchen}
                                    onPrint={setJob}
+                                   canRemove={snapshot.can.removeDish}
+                                   onRemove={removeDish}
                               />
                          ) : view === 'kitchen' ? (
                               <OfflineKitchenBoard queue={queue} onNext={kitchenNext} />
+                         ) : view === 'drawer' ? (
+                              <OfflineDrawer
+                                   drawer={drawer}
+                                   currencies={snapshot.currencies}
+                                   moves={queue.moves}
+                                   onMove={saveMove}
+                              />
                          ) : view === 'shift' && snapshot.shift && now?.shift ? (
                               <OfflineMyShift
                                    shift={snapshot.shift}
@@ -567,13 +667,15 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
                          }}
                     >
                          <ModalBody className="space-y-3 pb-5">
+                              <OfflineDiscountBox
+                                   can={snapshot.can}
+                                   value={discount}
+                                   onChange={setDiscount}
+                              />
                               <PaymentPanel
+                                   key={chargeTotal}
                                    sessionId={0}
-                                   total={
-                                        charging.kind === 'sale'
-                                             ? charging.sale.totals.total
-                                             : charging.total
-                                   }
+                                   total={chargeTotal}
                                    rate={snapshot.rate}
                                    drawerOpen
                                    rielInDrawer={drawer?.khr ?? 0}
@@ -586,6 +688,8 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
                )}
 
                {paid && <PaidOffline paid={paid} onNext={() => setPaid(null)} />}
+
+               {sync.alert && <SyncAlert problem={sync.alert} onClose={sync.closeAlert} />}
 
                {snapshot &&
                     job &&
@@ -673,7 +777,13 @@ const kitchenCount = (queue: ReturnType<typeof useOfflineQueue>) =>
           .flatMap((t) => t.rounds)
           .filter((r) => r.kitchen && r.kitchen.status !== 'served').length
 
-const VIEW_ICON = { sell: ShoppingBag, orders: ListOrdered, kitchen: ChefHat, shift: Clock }
+const VIEW_ICON = {
+     sell: ShoppingBag,
+     orders: ListOrdered,
+     kitchen: ChefHat,
+     drawer: Wallet,
+     shift: Clock,
+}
 
 /** The register's tabs: Sell, Orders, Kitchen (branches with the Kitchen Display), My shift */
 function ViewTabs({

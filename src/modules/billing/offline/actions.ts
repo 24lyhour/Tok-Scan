@@ -3,14 +3,17 @@
 import { revalidatePath } from 'next/cache'
 
 import { getNamespace } from '@/i18n/messages'
-import { placeOfflineOrder, serveOfflineOrders } from '@/modules/ordering'
+import { placeOfflineOrder, serveOfflineOrders, voidOrder } from '@/modules/ordering'
 import { posAllows, posPaymentsOf } from '@/modules/payment-methods/rules'
 import { getWritableOrgContext, type OrgContext } from '@/modules/tenancy'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { defaultLocale } from '@/shared/i18n/locales'
+import { pickText } from '@/shared/i18n/translated-text'
 
 import type { OfflineKitchen, OfflineSendProblem } from '../logic/offline-sale'
+import { setDiscount } from '../server/adjust'
 import {
+     addMovement,
      closeDrawer,
      findOpenDrawer,
      holderOf,
@@ -19,9 +22,11 @@ import {
 } from '../server/drawer'
 import { payBill } from '../server/pay'
 import {
+     offlineMoveSchema,
      offlineSaleSchema,
      offlineShiftSchema,
      offlineTabSchema,
+     type OfflineTabInput,
 } from '../validation/offline-sale.schema'
 
 export type OfflineSendResult =
@@ -47,6 +52,27 @@ const kitchenOf = (kitchen: OfflineKitchen | undefined) =>
           readyAt: kitchen.readyAt ? new Date(kitchen.readyAt) : undefined,
           servedAt: kitchen.servedAt ? new Date(kitchen.servedAt) : undefined,
      }
+
+/** The dishes taken off a round offline, for its activity: "Removed: 1× Fish Amok (cold)" */
+const removedNote = (removed: NonNullable<OfflineTabInput['rounds'][number]['removed']>) =>
+     removed
+          .map((r) => `${r.line.quantity}× ${pickText(r.line.name, 'en')} (${r.reason} · ${r.by})`)
+          .join(', ')
+
+/**
+ * A discount given offline, on the visit at the time given: allowed only to whoever may give it by
+ * themselves (no manager's PIN could be asked). A paid visit (sent before): nothing to change.
+ */
+async function offlineDiscount(
+     ctx: OrgContext,
+     sessionId: number,
+     discount: { percent: number; reason: string },
+     at: Date,
+): Promise<OfflineSendProblem | null> {
+     const saved = await setDiscount(ctx, { sessionId, ...discount, pin: '' }, { at })
+     if (saved.ok || saved.error === 'alreadyPaid') return null
+     return saved.error === 'notAllowed' ? 'signedOut' : 'failed'
+}
 
 const revalidateRegister = () => {
      revalidatePath(APP_ROUTES.pos)
@@ -99,6 +125,10 @@ export async function sendOfflineSale(input: unknown): Promise<OfflineSendResult
                },
                label,
           )
+          if (sale.discount) {
+               const refused = await offlineDiscount(ctx, order.session.id, sale.discount, at)
+               if (refused) return { ok: false, problem: refused }
+          }
           const result = await payBill(
                ctx,
                order.session,
@@ -146,9 +176,16 @@ export async function sendOfflineTab(input: unknown): Promise<OfflineSendResult>
           ) {
                return { ok: false, problem: 'drawerClosed' }
           }
+          // Dishes taken off after they went to the kitchen: only a manager or the owner
+          if (tab.rounds.some((r) => r.removed?.length) && !ctx.can.voidPaidOrders) {
+               return { ok: false, problem: 'signedOut' }
+          }
           const label = getNamespace(defaultLocale, 'billing').offline.activity
           let sessionId = tab.online?.sessionId ?? null
           for (const round of tab.rounds) {
+               const removed = round.removed ?? []
+               // Every dish taken off: saved as ordered, then voided with why (it reached the kitchen)
+               const voided = round.lines.length === 0
                const order = await placeOfflineOrder(
                     ctx,
                     {
@@ -158,7 +195,7 @@ export async function sendOfflineTab(input: unknown): Promise<OfflineSendResult>
                          tableId: tab.table,
                          guestTag: '',
                          note: round.note,
-                         lines: round.lines,
+                         lines: voided ? removed.map((r) => r.line) : round.lines,
                          taxes: tab.taxes,
                          by: round.by,
                          // Paid: the guest had the food (served by the time it was paid)
@@ -168,9 +205,35 @@ export async function sendOfflineTab(input: unknown): Promise<OfflineSendResult>
                                    : round.kitchen,
                          ),
                     },
-                    label,
+                    removed.length && !voided
+                         ? `${label} · Removed: ${removedNote(removed)}`
+                         : label,
                )
+               if (voided) {
+                    // Voided before (sent twice): nothing to do
+                    await voidOrder(
+                         payload,
+                         {
+                              organizationId: organization.id,
+                              outletId: outlet.id,
+                              orderId: order.id,
+                         },
+                         {
+                              by: removed[0]!.by,
+                              staff: ctx.member?.id ?? null,
+                              note: `${label} · ${removedNote(removed)}`.slice(0, 500),
+                         },
+                    )
+               }
                sessionId = order.session.id
+          }
+          // A discount given offline: on the visit, at the time paid (else its last round)
+          if (tab.discount && sessionId !== null) {
+               const at = new Date(
+                    tab.paid?.at ?? tab.rounds.at(-1)?.at ?? new Date().toISOString(),
+               )
+               const refused = await offlineDiscount(ctx, sessionId, tab.discount, at)
+               if (refused) return { ok: false, problem: refused }
           }
           if (!tab.paid) {
                revalidateRegister()
@@ -333,6 +396,45 @@ export async function sendOfflineShift(input: unknown): Promise<OfflineSendResul
           return done === 'done' ? { ok: true, invoice: null } : { ok: false, problem: 'failed' }
      } catch (error) {
           payload.logger.error({ err: error, msg: 'Billing: sending an offline shift tap failed' })
+          return { ok: false, problem: 'failed' }
+     }
+}
+
+/**
+ * Sends one pay in / pay out made on the drawer with no internet (decided 2026-12-17), at the time
+ * it was made, into the seller's open drawer. Sent twice: saved once.
+ */
+export async function sendOfflineMove(input: unknown): Promise<OfflineSendResult> {
+     const ctx = await getWritableOrgContext()
+     const parsed = offlineMoveSchema.safeParse(input)
+     if (!parsed.success) return { ok: false, problem: 'failed' }
+     const move = parsed.data
+     if (ctx.staffMode && !ctx.member) return { ok: false, problem: 'signedOut' }
+     if (!ctx.can.processPayments) return { ok: false, problem: 'signedOut' }
+     if (move.outletId !== ctx.outlet.id) return { ok: false, problem: 'wrongBranch' }
+     try {
+          const saved = await addMovement(
+               ctx,
+               {
+                    kind: move.kind,
+                    currency: move.currency,
+                    amount: move.amount,
+                    reason: move.reason,
+               },
+               {},
+               { id: move.id, at: new Date(move.at) },
+          )
+          revalidateRegister()
+          revalidatePath(APP_ROUTES.cashDrawer)
+          if (saved.ok) return { ok: true, invoice: null }
+          if (saved.error === 'drawerClosed') return { ok: false, problem: 'drawerClosed' }
+          ctx.payload.logger.error({ msg: 'Billing: an offline pay in / out failed', error: saved })
+          return { ok: false, problem: 'failed' }
+     } catch (error) {
+          ctx.payload.logger.error({
+               err: error,
+               msg: 'Billing: sending an offline pay in / out failed',
+          })
           return { ok: false, problem: 'failed' }
      }
 }

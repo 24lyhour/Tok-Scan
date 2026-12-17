@@ -973,6 +973,7 @@ export interface CashMovement {
   at: string;
   by: string;
   staff?: (number | null) | StaffMember;
+  offlineId?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -2240,6 +2241,7 @@ export interface CashMovementsSelect<T extends boolean = true> {
   at?: T;
   by?: T;
   staff?: T;
+  offlineId?: T;
   updatedAt?: T;
   createdAt?: T;
 }

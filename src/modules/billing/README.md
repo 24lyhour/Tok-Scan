@@ -52,15 +52,22 @@ My shift. Cash only, with the drawer open and a copy under 7 days old:
 - **Orders** (decided 2026-12-17): what waits on the device, with Print again (receipt, kitchen
   tickets). **Kitchen** (branches with the Kitchen Display): new sales and rounds go New →
   Preparing → Ready → Served (`OfflineKitchen`); charging a table serves its rounds.
+- **Cash drawer**: Pay in / Pay out (`OfflineCashMove`), never more out than it holds. While
+  charging, **% Discount** (`OfflineDiscount`): up to 10 % by whoever takes payments, more only by
+  a manager or the owner signed in here (no PIN can be checked offline: `snapshot.can`). Orders →
+  **Remove** a dish sent offline from a table not paid yet (a manager or the owner, with why): a
+  "Removed" ticket prints; sent, the round's order notes it, or is voided when nothing is left.
 - **My shift** (staff signed in on the device only; no PIN kept): Clock in opens their drawer (from
   the last shift's cash, or a new float), breaks, Clock out counts and closes it
   (`OfflineShiftEvent`). `offlineShiftNow` gives the shift and the drawer's expected cash now (the
   snapshot, then each tap and cash payment in time order); a closed drawer stops only Sell.
 Everything waits in the device's IndexedDB (`offline/store.ts`, stores `sales`, `tabs`, `shift`;
-persistent storage is asked for, so the browser keeps it). Back online the POS (and staff's My
-shift, through `OfflineSync`) sends it all in the
+persistent storage is asked for, so the browser keeps it). Back online the POS, staff's My shift
+(`OfflineSync`) and the offline page itself send it all by themselves (`useOfflineSync`: a popup
+while sending, a dialog when the cashier must act) in the
 order it happened (a clock in before the sales in its drawer, a clock out after), one by one
 (`offline/actions.ts`); a shift tap not sent stops the rest:
+- `sendOfflineMove`: `addMovement` at the time made (`cash_movements.offline_id`: saved once);
 - `sendOfflineShift`: the drawer opened (`openFromLastShift`, else `openDrawer`) or counted and
   closed (`closeDrawer`) at the tap's time, then staff's `applyOfflineShiftStep`;
 - `sendOfflineSale`: ordering's `placeOfflineOrder` saves the order where the Kitchen tab left it

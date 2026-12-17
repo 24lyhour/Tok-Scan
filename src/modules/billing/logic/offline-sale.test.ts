@@ -2,11 +2,17 @@ import { describe, expect, it } from 'vitest'
 
 import type { GuestMenuCategory } from '@/modules/catalog/rules'
 
-import { offlineSaleSchema, offlineTabSchema } from '../validation/offline-sale.schema'
+import {
+     offlineMoveSchema,
+     offlineSaleSchema,
+     offlineTabSchema,
+} from '../validation/offline-sale.schema'
 import type { BillOrder } from './bill'
 import {
      nextKitchen,
      OFFLINE_SNAPSHOT_VERSION,
+     offlineDiscountProblem,
+     offlineMoveInput,
      type OfflineSale,
      type OfflineShift,
      type OfflineShiftEvent,
@@ -19,6 +25,7 @@ import {
      offlineTabInput,
      offlineTables,
      offlineTotals,
+     saleBillTotals,
      servedKitchen,
      snapshotProblem,
      tabBill,
@@ -67,8 +74,10 @@ const snapshot = (over: Partial<OfflineSnapshot> = {}): OfflineSnapshot => ({
      },
      rate: 4100,
      cashOn: true,
+     currencies: { usd: true, khr: true },
      drawer: { usd: 50, khr: 20_000 },
      shift: null,
+     can: { discount: true, bigDiscount: false, removeDish: false },
      ...over,
 })
 
@@ -426,5 +435,101 @@ describe('offline kitchen and My shift', () => {
                },
           )
           expect(now).toEqual({ shift: null, drawer: { usd: 18.5, khr: 4000 } })
+     })
+})
+
+describe('offline discount, removed dishes, pay in / out', () => {
+     it('lets a cashier give up to 10 %, more only a manager or the owner', () => {
+          const cashier = { discount: true, bigDiscount: false, removeDish: false }
+          const manager = { discount: true, bigDiscount: true, removeDish: true }
+          expect(offlineDiscountProblem(10, cashier)).toBeNull()
+          expect(offlineDiscountProblem(15, cashier)).toBe('notAllowed')
+          expect(offlineDiscountProblem(15, manager)).toBeNull()
+          expect(offlineDiscountProblem(101, manager)).toBe('invalid')
+          expect(offlineDiscountProblem(2.555, manager)).toBe('invalid')
+     })
+
+     it('takes a sale’s discount before service and VAT', () => {
+          // $10 + VAT 10 % = $11.00; 10 % off: $9 + VAT $0.90 = $9.90
+          const totals = { subtotal: 10, serviceCharge: 0, vat: 1, total: 11 }
+          expect(saleBillTotals({ totals })).toMatchObject({ discount: 0, total: 11 })
+          expect(
+               saleBillTotals({ totals, discount: { percent: 10, reason: 'Regular' } }),
+          ).toMatchObject({ discount: 1, vat: 0.9, total: 9.9 })
+     })
+
+     it('bills a table without the dishes taken off, with its offline discount', () => {
+          const taxes = { serviceChargePercent: null, vatPercent: null }
+          const line = {
+               dish: 7,
+               name: { en: 'Fish Amok' },
+               options: [],
+               unitPrice: 10,
+               quantity: 1,
+               note: '',
+          }
+          const tab = {
+               online: null,
+               taxes,
+               rounds: [
+                    {
+                         id: 'a',
+                         at: '2026-12-17T01:00:00.000Z',
+                         lines: [line, line],
+                         note: '',
+                         by: 'Dara',
+                    },
+                    {
+                         id: 'b',
+                         at: '2026-12-17T01:10:00.000Z',
+                         lines: [],
+                         note: '',
+                         by: 'Dara',
+                         removed: [
+                              { line, at: '2026-12-17T01:11:00.000Z', by: 'Sok', reason: 'Cold' },
+                         ],
+                    },
+               ],
+          }
+          expect(tabBill(tab, 'en').totals.total).toBe(20)
+          expect(
+               tabBill({ ...tab, discount: { percent: 50, reason: 'Friend' } }, 'en').totals.total,
+          ).toBe(10)
+     })
+
+     it('counts pay in / out into the drawer, and sends them checked', () => {
+          const now = offlineShiftNow(
+               { shift: null, drawer: { usd: 10, khr: 4000 } },
+               {
+                    events: [],
+                    sales: [],
+                    tabs: [],
+                    moves: [
+                         { at: '2026-12-17T01:00:00.000Z', kind: 'in', currency: 'USD', amount: 5 },
+                         {
+                              at: '2026-12-17T02:00:00.000Z',
+                              kind: 'out',
+                              currency: 'KHR',
+                              amount: 1000,
+                         },
+                    ],
+               },
+          )
+          expect(now.drawer).toEqual({ usd: 15, khr: 3000 })
+          const input = offlineMoveInput({
+               id: crypto.randomUUID(),
+               organizationId: 1,
+               outletId: 2,
+               at: '2026-12-17T01:00:00.000Z',
+               kind: 'out',
+               currency: 'USD',
+               amount: 2.5,
+               reason: 'Ice',
+               by: 'Dara',
+               problem: 'failed',
+          })
+          expect(input).not.toHaveProperty('problem')
+          expect(offlineMoveSchema.safeParse(input).success).toBe(true)
+          expect(offlineMoveSchema.safeParse({ ...input, reason: '' }).success).toBe(false)
      })
 })

@@ -10,6 +10,7 @@ import {
      voidOrder,
 } from '@/modules/ordering'
 import { isActive } from '@/modules/ordering/rules'
+import type { Permission } from '@/modules/core'
 import type { OrgContext } from '@/modules/tenancy'
 import type { Invoice, Refund } from '@/payload-types'
 import { inBackground } from '@/shared/lib/background'
@@ -41,6 +42,15 @@ const scopeOf = ({ organization, outlet }: Pick<Counter, 'organization' | 'outle
      outlet: { equals: outlet.id },
 })
 
+/** Done with no internet: allowed only to whoever may do it by themselves (they approve it) */
+function selfApproval(ctx: Counter, permission: Permission) {
+     const by = ctx.member?.name ?? (ctx.user.name?.trim() || ctx.user.email)
+     const staff = ctx.member?.id ?? null
+     return ctx.can[permission]
+          ? ({ ok: true, by, staff, approvedBy: by, approvedStaff: staff } as const)
+          : ({ ok: false, error: 'notAllowed' } as const)
+}
+
 /**
  * "% Discount" on an open visit's bill (guide p.14, p.17): up to 10 % by whoever takes payments,
  * more only with a manager's approval (their PIN on a staff device). One per visit — a new one
@@ -49,6 +59,9 @@ const scopeOf = ({ organization, outlet }: Pick<Counter, 'organization' | 'outle
 export async function setDiscount(
      ctx: Counter,
      input: { sessionId: number; percent: number; reason: string; pin: string },
+     /** Given on the POS with no internet: when — by whoever may give it by themselves (no PIN
+      * could be asked offline) */
+     offline?: { at: Date },
 ): Promise<AdjustResult> {
      const { payload, organization, outlet } = ctx
      const { docs } = await payload.find({
@@ -65,13 +78,15 @@ export async function setDiscount(
      if (await onlinePaymentPending(payload, session.id))
           return { ok: false, error: 'onlinePending' }
 
-     const approval = await approve(ctx, discountPermission(input.percent), input.pin)
+     const approval = offline
+          ? selfApproval(ctx, discountPermission(input.percent))
+          : await approve(ctx, discountPermission(input.percent), input.pin)
      if (!approval.ok) return approval
      const { by, staff, approvedBy, approvedStaff } = approval
      const data = {
           percent: input.percent,
           reason: input.reason,
-          at: new Date().toISOString(),
+          at: (offline?.at ?? new Date()).toISOString(),
           by,
           staff,
           approvedBy,

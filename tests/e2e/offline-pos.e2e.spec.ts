@@ -257,11 +257,11 @@ test('offline POS: sell for cash with no internet, print, then sent once when ba
      const waiting = await readStore(page, 'sales')
      expect(waiting).toHaveLength(1)
 
-     // Back online: the register says so; the POS sends the sale
+     // Back online: the register says so and sends the sale by itself (a popup)
      await context.setOffline(false)
      await expect(page.getByText('The internet is back.')).toBeVisible()
-     await page.getByRole('link', { name: 'Open the POS' }).click()
      await expect(page.getByText('1 offline sale sent')).toBeVisible({ timeout: 30_000 })
+     await page.getByRole('link', { name: 'Open the POS' }).click()
      await expect(page.getByTestId('offline-keeper')).toHaveCount(0)
 
      // Sent again (a second tab, a retry): nothing new is saved
@@ -400,10 +400,15 @@ test('offline tables: rounds print kitchen tickets, Charge prints the receipt, s
      await guestOrders(guest, `/r/${testRestaurant.slug}/t/T03?k=e2ekey03`)
      await guest.close()
 
-     // Back online: T01 (paid) and T02 (its round) are sent; T03's bill changed — said, not paid
+     // Back online: T01 (paid) and T02 (its round) are sent by themselves; T03's bill changed —
+     // a dialog says so, not paid
      await context.setOffline(false)
-     await page.getByRole('link', { name: 'Open the POS' }).click()
      await expect(page.getByText('2 offline sales sent')).toBeVisible({ timeout: 30_000 })
+     await expect(page.getByTestId('sync-alert')).toContainText(
+          'A table’s bill changed while offline',
+     )
+     await page.getByRole('button', { name: 'OK', exact: true }).click()
+     await page.getByRole('link', { name: 'Open the POS' }).click()
      const changed = page.getByTestId('offline-bill-changed')
      await expect(changed).toContainText(
           'Table T03: the bill changed while offline. Take its payment on the POS ($11.55 was paid in cash).',
@@ -548,7 +553,9 @@ test('offline My shift: a cashier clocks in, sells, breaks and clocks out with n
      await expect(page.getByTestId('offline-shift-status')).toHaveText('You are off shift.')
      await expect(page.getByTestId('offline-waiting')).toHaveText('5 offline sales waiting to send')
 
-     // Back online: My shift sends them too, in the order they happened
+     // Back online: My shift sends them too, in the order they happened (the offline page is left
+     // first: it would send them itself)
+     await page.goto('about:blank')
      await context.setOffline(false)
      await page.goto('/my-shift')
      await expect(page.getByText('5 offline sales sent')).toBeVisible({ timeout: 60_000 })
@@ -589,4 +596,112 @@ test('offline My shift: a cashier clocks in, sells, breaks and clocks out with n
      })
      expect(payments).toHaveLength(1)
      expect(payments[0]).toMatchObject({ method: 'cash', amount: 11 })
+})
+
+test('offline extras: pay out, remove a dish, a discount, sent by the offline page itself', async ({
+     page,
+     context,
+}) => {
+     test.setTimeout(180_000)
+     await countPrints(page)
+     await apiLogin(page, testOwner)
+     await openCashDrawer(page, '50')
+     await readyOffline(page)
+     await context.setOffline(true)
+     await page.goto('/pos')
+     await expect(page.getByRole('heading', { name: 'Offline sales' })).toBeVisible({
+          timeout: 30_000,
+     })
+
+     // Cash drawer: a pay out of $5 for ice → the drawer should hold $45
+     await page.getByRole('tab', { name: /Cash drawer/ }).click()
+     const drawer = page.getByTestId('offline-drawer')
+     await expect(page.getByTestId('offline-drawer-expected')).toHaveText('$50.00')
+     await drawer.getByRole('radio', { name: 'Pay out' }).click()
+     await drawer.getByRole('radio', { name: 'Dollars' }).click()
+     await drawer.getByLabel('Amount').fill('80')
+     await drawer.getByLabel('Reason').fill('Ice')
+     await drawer.getByRole('button', { name: 'Save pay out' }).click()
+     await expect(drawer.getByText('There isn’t that much cash in the drawer.')).toBeVisible()
+     await drawer.getByLabel('Amount').fill('5')
+     await drawer.getByRole('button', { name: 'Save pay out' }).click()
+     await expect(page.getByTestId('offline-drawer-expected')).toHaveText('$45.00')
+
+     // T02: two rounds of Fish Amok; the owner takes the second off (a "Removed" ticket prints)
+     await page.getByRole('tab', { name: /Sell/ }).click()
+     const before = await printed(page)
+     for (let round = 0; round < 2; round++) {
+          await page.getByRole('button', { name: /Table T02/ }).click()
+          await page.getByRole('button', { name: 'Add Fish Amok' }).click()
+          await page.getByRole('button', { name: 'Send to kitchen' }).click()
+          await expect(page.getByText('Sent · Table T02.', { exact: false })).toBeVisible()
+     }
+     await page.getByRole('tab', { name: /Orders/ }).click()
+     const orderList = page.getByTestId('offline-orders')
+     await orderList.getByRole('button', { name: 'Remove' }).last().click()
+     const remove = page.getByRole('dialog', { name: 'Remove a dish?' })
+     await remove.getByLabel('Why').fill('Cold')
+     await remove.getByRole('button', { name: 'Remove' }).click()
+     await expect(page.getByText('Dish removed.')).toBeVisible()
+     await expect.poll(() => printed(page)).toBe(before + 3)
+     await expect(page.getByTestId('offline-print')).toContainText('Removed')
+
+     // Charge T02: one Fish Amok $11.55; 20 % off → $10 − $2 + service $0.40 + VAT $0.84 = $9.24
+     await page.getByRole('tab', { name: /Sell/ }).click()
+     await page.getByRole('button', { name: /Table T02/ }).click()
+     await page.getByRole('button', { name: /Charge/ }).click()
+     const pay = page.getByRole('dialog', { name: 'Take cash · Table T02' })
+     await expect(pay).toContainText('$11.55')
+     await pay.getByRole('button', { name: 'Add discount' }).click()
+     await pay.getByLabel('Discount (%)').fill('20')
+     await pay.getByLabel('Reason').fill('Regular')
+     await pay.getByRole('button', { name: 'Apply' }).click()
+     await expect(pay).toContainText('Discount 20% · Regular')
+     await pay.getByRole('textbox', { name: 'Received (USD)' }).fill('10')
+     await pay.getByRole('button', { name: 'Confirm cash · $9.24' }).click()
+     await page
+          .getByRole('dialog', { name: 'Paid · offline' })
+          .getByRole('button', { name: 'Next sale' })
+          .click()
+     await expect(page.getByTestId('offline-waiting')).toHaveText('2 offline sales waiting to send')
+
+     // Back online, still on the offline page: it sends them by itself
+     await context.setOffline(false)
+     await expect(page.getByText('2 offline sales sent')).toBeVisible({ timeout: 30_000 })
+     await expect(page.getByTestId('offline-waiting')).toHaveCount(0)
+
+     const payload = await getPayload({ config })
+     const { docs: moves } = await payload.find({
+          collection: 'cash-movements',
+          where: { tenant: { equals: orgId }, offlineId: { exists: true } },
+          depth: 0,
+          overrideAccess: true,
+     })
+     expect(moves).toHaveLength(1)
+     expect(moves[0]).toMatchObject({ kind: 'out', currency: 'USD', amount: 5, reason: 'Ice' })
+     const { docs: orders } = await payload.find({
+          collection: 'orders',
+          where: { tenant: { equals: orgId }, table: { equals: tableIds.T02 } },
+          sort: 'placedAt',
+          depth: 0,
+          overrideAccess: true,
+     })
+     // The second round reached the kitchen, then was voided with why
+     expect(orders.map((o) => o.status)).toEqual(['completed', 'cancelled'])
+     expect(orders[1]!.activity?.some((a) => a.note?.includes('Cold'))).toBe(true)
+     const { docs: invoices } = await payload.find({
+          collection: 'invoices',
+          where: { tenant: { equals: orgId }, orders: { in: [orders[0]!.id] } },
+          depth: 0,
+          overrideAccess: true,
+     })
+     expect(invoices).toHaveLength(1)
+     expect(invoices[0]).toMatchObject({ status: 'paid', total: 9.24 })
+     const { docs: discounts } = await payload.find({
+          collection: 'discounts',
+          where: { tenant: { equals: orgId } },
+          depth: 0,
+          overrideAccess: true,
+     })
+     expect(discounts[0]).toMatchObject({ percent: 20, reason: 'Regular' })
 })

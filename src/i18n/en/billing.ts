@@ -616,7 +616,7 @@ export type BillingContent = {
           billChanged: string
           done: string
           /** The offline register's tabs */
-          views: { sell: string; orders: string; kitchen: string; shift: string }
+          views: { sell: string; orders: string; kitchen: string; drawer: string; shift: string }
           /** Orders tab: what was done offline on this device, not sent yet */
           orders: {
                empty: string
@@ -624,6 +624,13 @@ export type BillingContent = {
                receipt: string
                /** `{ref}`: a table's round, #1, #2 … */
                ticket: string
+               /** Take a dish sent offline off a table (a manager or the owner) */
+               remove: string
+               removeTitle: string
+               /** `{dish}`, `{table}` */
+               removeBody: string
+               reason: string
+               removed: string
                rounds: PluralForms
           }
           /** Kitchen tab (the Kitchen Display can't get orders with no internet) */
@@ -648,6 +655,45 @@ export type BillingContent = {
                /** `{amount}` */
                difference: string
                closeAndOut: string
+          }
+          /** `{count}`: the popup while what was done offline is being sent */
+          syncing: string
+          /** The dialog when it can't all be sent and the cashier must do something */
+          syncAlertTitle: string
+          syncAlertOk: string
+          /** The kitchen ticket of dishes taken off */
+          removedTicket: string
+          /** "% Discount" while charging offline */
+          discount: {
+               add: string
+               /** `{percent}`, `{reason}` */
+               applied: string
+               remove: string
+               percent: string
+               reason: string
+               apply: string
+               cancel: string
+               upTo: string
+               needsManager: string
+          }
+          /** Cash drawer tab: pay in / pay out offline */
+          drawer: {
+               title: string
+               closed: string
+               expected: string
+               payIn: string
+               payOut: string
+               currency: string
+               usd: string
+               khr: string
+               amount: string
+               /** `{amount}` */
+               held: string
+               reason: string
+               saveIn: string
+               saveOut: string
+               savedIn: string
+               savedOut: string
           }
      }
      methods: { cash: string; khqr: string; aba: string; card: string; other: string }
@@ -1216,7 +1262,7 @@ export const billing: BillingContent = {
           subtitle: 'No internet · new sales and tables, paid in cash',
           sellOffline: 'Sell offline',
           offlineNow: 'No internet. You can keep selling: new sales and tables, paid in cash.',
-          backOnline: 'The internet is back. Open the POS to send your offline sales.',
+          backOnline: 'The internet is back. Your offline sales are being sent.',
           openPos: 'Open the POS',
           notReady: {
                none: 'Offline sales aren’t ready on this device. Open the POS once with the internet on.',
@@ -1260,12 +1306,23 @@ export const billing: BillingContent = {
           billChanged:
                '{table}: the bill changed while offline. Take its payment on the POS ({amount} was paid in cash).',
           done: 'Done',
-          views: { sell: 'Sell', orders: 'Orders', kitchen: 'Kitchen', shift: 'My shift' },
+          views: {
+               sell: 'Sell',
+               orders: 'Orders',
+               kitchen: 'Kitchen',
+               drawer: 'Cash drawer',
+               shift: 'My shift',
+          },
           orders: {
                empty: 'Nothing done offline on this device yet.',
                notPaid: 'Not paid yet',
                receipt: 'Receipt',
                ticket: 'Kitchen ticket {ref}',
+               remove: 'Remove',
+               removeTitle: 'Remove a dish?',
+               removeBody: '{dish} at {table}. The kitchen gets a “Removed” ticket.',
+               reason: 'Why',
+               removed: 'Dish removed.',
                rounds: { one: '{count} round', other: '{count} rounds' },
           },
           kitchenEmpty: 'No orders in the kitchen.',
@@ -1291,6 +1348,38 @@ export const billing: BillingContent = {
                countedKhr: 'Cash counted (Riel)',
                difference: 'Difference: {amount}',
                closeAndOut: 'Close drawer and clock out',
+          },
+          syncing: 'Sending {count} offline items…',
+          syncAlertTitle: 'Offline sales not sent yet',
+          syncAlertOk: 'OK',
+          removedTicket: 'Removed',
+          discount: {
+               add: 'Add discount',
+               applied: 'Discount {percent}% · {reason}',
+               remove: 'Remove',
+               percent: 'Discount (%)',
+               reason: 'Reason',
+               apply: 'Apply',
+               cancel: 'Cancel',
+               upTo: 'Up to 10%. More needs a manager or the owner.',
+               needsManager: 'More than 10% needs a manager or the owner.',
+          },
+          drawer: {
+               title: 'Pay in / pay out',
+               closed: 'Your cash drawer is closed. Open it first, then you can pay in or out.',
+               expected: 'The drawer should hold',
+               payIn: 'Pay in',
+               payOut: 'Pay out',
+               currency: 'Currency',
+               usd: 'Dollars',
+               khr: 'Riel',
+               amount: 'Amount',
+               held: 'In the drawer: {amount}',
+               reason: 'Reason',
+               saveIn: 'Save pay in',
+               saveOut: 'Save pay out',
+               savedIn: 'Pay in saved on this device.',
+               savedOut: 'Pay out saved on this device.',
           },
      },
      methods: { cash: 'Cash', khqr: 'KHQR', aba: 'ABA KHQR', card: 'Card', other: 'Other' },

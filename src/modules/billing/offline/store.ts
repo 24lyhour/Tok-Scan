@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react'
 
 import {
      OFFLINE_QUEUE_MAX,
+     type OfflineCashMove,
      type OfflineKitchen,
      type OfflineSale,
      type OfflineShiftEvent,
@@ -22,7 +23,7 @@ import {
  * (BroadcastChannel).
  */
 const DB_NAME = 'tok-scan-offline'
-const DB_VERSION = 3
+const DB_VERSION = 4
 /** Key → value: the snapshot, this device's id, its receipt count */
 const KV = 'kv'
 /** One record per waiting sale, by its id */
@@ -31,6 +32,8 @@ const SALES = 'sales'
 const TABS = 'tabs'
 /** One record per My shift tap made offline, by its id */
 const SHIFT = 'shift'
+/** One record per pay in / pay out made offline, by its id */
+const MOVES = 'moves'
 const SNAPSHOT_KEY = 'snapshot'
 const DEVICE_KEY = 'device'
 const COUNT_KEY = 'count'
@@ -50,6 +53,8 @@ function openDb(): Promise<IDBDatabase> {
                     db.createObjectStore(TABS, { keyPath: 'id' })
                if (!db.objectStoreNames.contains(SHIFT))
                     db.createObjectStore(SHIFT, { keyPath: 'id' })
+               if (!db.objectStoreNames.contains(MOVES))
+                    db.createObjectStore(MOVES, { keyPath: 'id' })
           }
           request.onsuccess = () => {
                const db = request.result
@@ -95,10 +100,15 @@ const asPromise = <T>(request: IDBRequest<T>) =>
 
 /* ───────── the live lists of waiting sales and tables (this tab and the others) ───────── */
 
-/** What waits on this device: sales, tables served offline, My shift taps */
-export type OfflineQueue = { sales: OfflineSale[]; tabs: OfflineTab[]; shift: OfflineShiftEvent[] }
+/** What waits on this device: sales, tables served offline, My shift taps, pay in / out */
+export type OfflineQueue = {
+     sales: OfflineSale[]
+     tabs: OfflineTab[]
+     shift: OfflineShiftEvent[]
+     moves: OfflineCashMove[]
+}
 
-const NONE: OfflineQueue = { sales: [], tabs: [], shift: [] }
+const NONE: OfflineQueue = { sales: [], tabs: [], shift: [], moves: [] }
 let cached: OfflineQueue = NONE
 const listeners = new Set<() => void>()
 let channel: BroadcastChannel | null = null
@@ -108,12 +118,13 @@ const byTime = (a: OfflineSale, b: OfflineSale) => a.at.localeCompare(b.at)
 /** Reads the lists again and tells everyone showing them */
 async function refresh() {
      try {
-          const [sales, tabs, shift] = await Promise.all([
+          const [sales, tabs, shift, moves] = await Promise.all([
                readSales(),
                readTabs(),
                readShiftEvents(),
+               readMoves(),
           ])
-          cached = { sales, tabs, shift }
+          cached = { sales, tabs, shift, moves }
      } catch {
           cached = NONE
      }
@@ -149,7 +160,7 @@ export function useOfflineQueue(): OfflineQueue {
 
 /** How many things wait to be sent: each sale, table served offline and My shift tap */
 export const waitingCount = (queue: OfflineQueue) =>
-     queue.sales.length + queue.tabs.length + queue.shift.length
+     queue.sales.length + queue.tabs.length + queue.shift.length + queue.moves.length
 
 /* ───────── reading and writing ───────── */
 
@@ -359,6 +370,49 @@ export async function updateShiftEvent(
           }
           const event = (await asPromise(store.get(id))) as OfflineShiftEvent | undefined
           if (event) store.put({ ...event, problem: change.problem })
+     })
+     changed()
+}
+
+/* ───────── pay in / pay out made offline ───────── */
+
+/** The pay ins / outs, oldest first */
+export async function readMoves(): Promise<OfflineCashMove[]> {
+     const moves = await inTransaction([MOVES], 'readonly', (tx) =>
+          asPromise(tx.objectStore(MOVES).getAll() as IDBRequest<OfflineCashMove[]>),
+     )
+     return moves.sort((a, b) => a.at.localeCompare(b.at))
+}
+
+/** Keeps a pay in / out; false when the device can't hold more (send them first) */
+export async function addMove(move: OfflineCashMove): Promise<boolean> {
+     try {
+          const added = await inTransaction([MOVES], 'readwrite', async (tx) => {
+               const store = tx.objectStore(MOVES)
+               if ((await asPromise(store.count())) >= OFFLINE_QUEUE_MAX) return false
+               store.add(move)
+               return true
+          })
+          if (added) changed()
+          return added
+     } catch {
+          return false
+     }
+}
+
+/** Sent: off the list. Not sent: why (shown on the POS) */
+export async function updateMove(
+     id: string,
+     change: { sent: true } | { problem: OfflineSendProblem },
+): Promise<void> {
+     await inTransaction([MOVES], 'readwrite', async (tx) => {
+          const store = tx.objectStore(MOVES)
+          if ('sent' in change) {
+               store.delete(id)
+               return
+          }
+          const move = (await asPromise(store.get(id))) as OfflineCashMove | undefined
+          if (move) store.put({ ...move, problem: change.problem })
      })
      changed()
 }

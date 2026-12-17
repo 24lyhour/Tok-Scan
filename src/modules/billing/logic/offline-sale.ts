@@ -20,7 +20,7 @@ import {
 } from './bill'
 
 /** Bumped when the snapshot's shape changes: an older one is ignored (open the POS online again) */
-export const OFFLINE_SNAPSHOT_VERSION = 3
+export const OFFLINE_SNAPSHOT_VERSION = 4
 
 /** A saved menu older than this can't sell (prices and dishes may have changed too much) */
 export const OFFLINE_SNAPSHOT_MAX_DAYS = 7
@@ -101,10 +101,40 @@ export type OfflineSnapshot = {
      rate: number
      /** Cash is switched on for the POS */
      cashOn: boolean
+     /** The currencies the branch's drawer counts */
+     currencies: { usd: boolean; khr: boolean }
      /** The cashier's own drawer: the cash it should hold (null: closed) */
      drawer: OfflineCash | null
      /** My shift (staff signed in on this device; null for the owner) */
      shift: OfflineShift | null
+     /**
+      * What this person may do by themselves with no internet (a manager's PIN can't be checked
+      * offline): a discount up to 10 %, a bigger one, remove a dish sent to the kitchen
+      */
+     can: { discount: boolean; bigDiscount: boolean; removeDish: boolean }
+}
+
+/** A % discount given with no internet, and why */
+export type OfflineDiscount = { percent: number; reason: string }
+
+/** Pay in / pay out on the drawer with no internet, waiting on the device until it is sent */
+export type OfflineCashMove = {
+     id: string
+     organizationId: number
+     outletId: number
+     at: string
+     kind: 'in' | 'out'
+     currency: 'USD' | 'KHR'
+     amount: number
+     reason: string
+     by: string
+     problem?: OfflineSendProblem
+}
+
+/** What the device sends for a pay in / out (offlineMoveSchema): without its local fields */
+export function offlineMoveInput(move: OfflineCashMove) {
+     const { id, outletId, at, kind, currency, amount, reason, by } = move
+     return { id, outletId, at, kind, currency, amount, reason, by }
 }
 
 /** How far the kitchen got with an offline sale or round (the offline POS's Kitchen tab) */
@@ -175,9 +205,15 @@ export type OfflineSale = {
      }
      /** Branches with the Kitchen Display: how far the kitchen got (none: handed over at once) */
      kitchen?: OfflineKitchen
+     /** A % discount on it (`totals` is before it: see saleBillTotals) */
+     discount?: OfflineDiscount
      /** The last try failed: why (shown on the POS) */
      problem?: OfflineSendProblem
 }
+
+/** A sale's bill: its totals with its % discount (Subtotal → Discount → Service → VAT) */
+export const saleBillTotals = (sale: Pick<OfflineSale, 'totals' | 'discount'>): BillTotals =>
+     withDiscount({ ...sale.totals, discount: 0 }, sale.discount?.percent ?? 0)
 
 /** A sale's money: its lines with the POS's taxes for that sale type (as the server prices it) */
 export function offlineTotals(
@@ -200,6 +236,8 @@ export type OfflineRound = {
      by: string
      /** Branches with the Kitchen Display: how far the kitchen got (none: served at once) */
      kitchen?: OfflineKitchen
+     /** Dishes taken off it after it went to the kitchen (a manager or the owner), and why */
+     removed?: { line: OfflineSaleLine; at: string; by: string; reason: string }[]
 }
 
 /** How the guest paid a table with no internet: cash, at the bill shown then */
@@ -229,6 +267,8 @@ export type OfflineTab = {
      /** The service charge and VAT on its rounds (the branch's Dine-in taxes, as saved) */
      taxes: TaxSettings
      rounds: OfflineRound[]
+     /** A % discount given offline: replaces the visit's (null / none: the visit's own) */
+     discount?: OfflineDiscount | null
      paid: OfflineTabPayment | null
      problem?: OfflineSendProblem
 }
@@ -262,17 +302,36 @@ function roundOrder(
  * VAT, like every bill).
  */
 export function tabBill(
-     tab: Pick<OfflineTab, 'online' | 'rounds' | 'taxes'>,
+     tab: Pick<OfflineTab, 'online' | 'rounds' | 'taxes'> & { discount?: OfflineDiscount | null },
      locale: Locale,
 ): { lines: BillLine[]; totals: BillTotals } {
      const orders = [
           ...(tab.online?.orders ?? []),
-          ...tab.rounds.map((round, i) => roundOrder(round, i, tab.taxes, locale)),
+          ...tab.rounds.flatMap((round, i) =>
+               round.lines.length ? [roundOrder(round, i, tab.taxes, locale)] : [],
+          ),
      ]
      return {
           lines: billLines(orders),
-          totals: withDiscount(billTotals(orders), tab.online?.discount ?? 0),
+          totals: withDiscount(
+               billTotals(orders),
+               tab.discount?.percent ?? tab.online?.discount ?? 0,
+          ),
      }
+}
+
+/** The % discount a bill gets with no internet: what this person may give by themselves */
+export function offlineDiscountProblem(
+     percent: number,
+     can: OfflineSnapshot['can'],
+): 'invalid' | 'notAllowed' | null {
+     if (
+          !(percent >= 0 && percent <= 100) ||
+          Math.abs(percent * 100 - Math.round(percent * 100)) > 1e-6
+     )
+          return 'invalid'
+     if (percent > 10 ? !can.bigDiscount : !can.discount) return 'notAllowed'
+     return null
 }
 
 /** When a table's last step was made offline: paid, else its last round */
@@ -289,14 +348,16 @@ export function offlineTabInput(tab: OfflineTab) {
                ? { sessionId: tab.online.sessionId, orders: tab.online.orders.map((o) => o.id) }
                : null,
           taxes: tab.taxes,
-          rounds: tab.rounds.map(({ id, at, lines, note, by, kitchen }) => ({
+          rounds: tab.rounds.map(({ id, at, lines, note, by, kitchen, removed }) => ({
                id,
                at,
                lines,
                note,
                by,
                ...(kitchen ? { kitchen } : {}),
+               ...(removed?.length ? { removed } : {}),
           })),
+          discount: tab.discount ?? null,
           paid: tab.paid
                ? {
                       at: tab.paid.at,
@@ -408,7 +469,8 @@ export type OfflineShiftNow = {
 /**
  * My shift and the drawer as they are now with no internet: what the POS saved, then — in time
  * order — each clock in (opens the drawer with its starting cash), break, clock out (closes it),
- * and each cash payment taken while the drawer is open (received less change). Only the waiting
+ * each cash payment taken while the drawer is open (received less change) and each pay in / out.
+ * Only the waiting
  * ones count: those sent are in the snapshot already.
  */
 export function offlineShiftNow(
@@ -417,6 +479,7 @@ export function offlineShiftNow(
           events: readonly OfflineShiftEvent[]
           sales: readonly Pick<OfflineSale, 'at' | 'cash'>[]
           tabs: readonly Pick<OfflineTab, 'paid'>[]
+          moves?: readonly Pick<OfflineCashMove, 'at' | 'kind' | 'currency' | 'amount'>[]
      },
 ): OfflineShiftNow {
      const own = snapshot.shift
@@ -428,6 +491,21 @@ export function offlineShiftNow(
           ...own.map((event) => ({ at: event.at, event })),
           ...waiting.sales.map((s) => ({ at: s.at, cash: s.cash })),
           ...waiting.tabs.flatMap((t) => (t.paid ? [{ at: t.paid.at, cash: t.paid.cash }] : [])),
+          // Pay in / out: cash in or out of the drawer, in its currency
+          ...(waiting.moves ?? []).map((mv) => {
+               const sign = mv.kind === 'in' ? 1 : -1
+               const usd = mv.currency === 'USD' ? sign * mv.amount : 0
+               const khr = mv.currency === 'KHR' ? sign * mv.amount : 0
+               return {
+                    at: mv.at,
+                    cash: {
+                         received: usd,
+                         receivedKhr: khr,
+                         changeIn: 'usd' as const,
+                         change: { usd: 0, khr: 0 },
+                    },
+               }
+          }),
      ].sort((a, b) => a.at.localeCompare(b.at))
 
      let shift = snapshot.shift ? { ...snapshot.shift } : null
@@ -486,6 +564,7 @@ export function offlineSaleInput(sale: OfflineSale) {
      const { received, receivedKhr, changeIn } = cash
      return {
           ...(kitchen ? { kitchen } : {}),
+          ...(sale.discount ? { discount: sale.discount } : {}),
           id,
           outletId,
           at,

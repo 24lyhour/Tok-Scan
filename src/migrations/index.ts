@@ -66,6 +66,7 @@ import * as migration_20261215_081811_org_telegram_alert_groups from './20261215
 import * as migration_20261215_093551_drawer_left_for_next_shift from './20261215_093551_drawer_left_for_next_shift';
 import * as migration_20261216_073125_outlet_drawer_currencies from './20261216_073125_outlet_drawer_currencies';
 import * as migration_20261216_102756_orders_offline_id from './20261216_102756_orders_offline_id';
+import * as migration_20261217_052510_cash_movements_offline_id from './20261217_052510_cash_movements_offline_id';
 
 export const migrations = [
   {
@@ -406,6 +407,11 @@ export const migrations = [
   {
     up: migration_20261216_102756_orders_offline_id.up,
     down: migration_20261216_102756_orders_offline_id.down,
-    name: '20261216_102756_orders_offline_id'
+    name: '20261216_102756_orders_offline_id',
+  },
+  {
+    up: migration_20261217_052510_cash_movements_offline_id.up,
+    down: migration_20261217_052510_cash_movements_offline_id.down,
+    name: '20261217_052510_cash_movements_offline_id'
   },
 ];
