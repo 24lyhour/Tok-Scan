@@ -50,6 +50,7 @@ import {
      snapshotProblem,
      tabBill,
 } from '../../logic/offline-sale'
+import { PrinterButton } from '../../pos/components/printer-button'
 import type { PayResult } from '../../server/pay'
 import type { TakePaymentInput } from '../../validation/billing.schema'
 import {
@@ -190,6 +191,9 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
      // Back online: sent from here too, by itself (a popup while sending)
      // Settings → Offline: by themselves, or ask (not known until the snapshot is read)
      const sync = useOfflineSync({ auto: snapshot ? snapshot.autoSync !== false : null })
+     // The kitchen's paper ticket: the Kitchen Display can't get the order now, or the branch prints
+     // kitchen tickets anyway (Settings → Printer); sent once back, it isn't printed again
+     const kitchenPaper = Boolean(snapshot && (snapshot.kitchen || snapshot.kitchenPaper === true))
 
      // My shift and the drawer now: the snapshot, then this device's offline taps and sales
      const now = useMemo(
@@ -304,10 +308,10 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
           }
           const name = tableName(e.table.label)
           // This device prints ("Print on this device"); else Orders → Kitchen ticket
-          if (snapshot.kitchen && devicePrints())
+          if (kitchenPaper && devicePrints())
                setJob(roundJob(tab, round, tab.rounds.length, m, locale))
           toast.success(
-               interpolate(snapshot.kitchen ? copy.roundPrinted : copy.roundSaved, { table: name }),
+               interpolate(kitchenPaper ? copy.roundPrinted : copy.roundSaved, { table: name }),
           )
           return true
      }
@@ -383,10 +387,10 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
                }
                // The kitchen ticket and the receipt at once (Settings → Printer: the receipt by itself,
                // or on a tap: Print receipt)
-               if ((snapshot.kitchen && device) || autoPrint)
+               if ((kitchenPaper && device) || autoPrint)
                     setJob(
                          saleJob(sale, m, locale, {
-                              kitchen: snapshot.kitchen && device,
+                              kitchen: kitchenPaper && device,
                               receipt: autoPrint,
                          }),
                     )
@@ -463,7 +467,7 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
                toast.error(copy.full)
                return false
           }
-          if (snapshot.kitchen && devicePrints())
+          if (kitchenPaper && devicePrints())
                setJob(removedJob(tab, round, dish, reason, m, locale))
           toast.success(copy.orders.removed)
           return true
@@ -521,6 +525,11 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
                                    .join(' · ')}
                          </p>
                     </div>
+                    {/* This device's printer: print here or not, paper width (no test page offline) */}
+                    <PrinterButton
+                         offline
+                         className="inline-flex h-10 items-center gap-2 rounded-xl border border-line bg-white px-3 text-sm font-semibold text-ink hover:bg-paper"
+                    />
                     {waiting > 0 && (
                          <span
                               data-testid="offline-waiting"

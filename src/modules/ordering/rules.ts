@@ -7,6 +7,9 @@ export * from './collections/table-sessions/constants'
 export {
      autoPrintsKitchen,
      forKitchenTicket,
+     kitchenGets,
+     kitchenPrintItems,
+     type KitchenPrintItem,
      guestsPayFirst,
      usesKitchen,
      usesPosTables,

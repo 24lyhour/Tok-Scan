@@ -17,6 +17,8 @@ import { RESTAURANT_TIME_ZONE } from '@/shared/lib/time'
 import { cn } from '@/shared/lib/utils'
 
 import type { OrderStatus } from '../../collections/orders/constants'
+import { KitchenTicketButton } from '../../kitchen/components/kitchen-ticket-button'
+import { kitchenGets } from '../../logic/kitchen'
 import { canMove, nextTap } from '../../logic/lifecycle'
 import { tableStatusOf } from '../../logic/table-status'
 import { isLate, mostUrgent } from '../../logic/urgency'
@@ -714,23 +716,31 @@ export function OrdersWorkspace({
                               </ModalBody>
 
                               {/* The actions, always at the bottom */}
-                              {canEdit &&
+                              {((canEdit &&
                                    (isOneTap(nextTap(chosen.status)) ||
-                                        canMove(chosen.status, 'cancelled')) && (
-                                        <ModalFooter className="mt-0 bg-card">
-                                             {canMove(chosen.status, 'cancelled') && (
-                                                  <button
-                                                       type="button"
-                                                       disabled={pending}
-                                                       onClick={() => setCancelling(chosen)}
-                                                       className="h-12 rounded-xl border border-line px-5 text-[0.9375rem] font-semibold text-error hover:bg-error/5 disabled:opacity-60"
-                                                  >
-                                                       {copy.cancel}
-                                                  </button>
-                                             )}
-                                             {nextButton(chosen, 'lg')}
-                                        </ModalFooter>
-                                   )}
+                                        canMove(chosen.status, 'cancelled'))) ||
+                                   kitchenGets(chosen)) && (
+                                   <ModalFooter className="mt-0 bg-card">
+                                        {/* Its paper ticket again (it didn't print, or a copy) */}
+                                        {kitchenGets(chosen) && (
+                                             <KitchenTicketButton
+                                                  orderId={chosen.id}
+                                                  className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-line px-4 text-[0.9375rem] font-semibold text-ink hover:bg-paper sm:mr-auto"
+                                             />
+                                        )}
+                                        {canEdit && canMove(chosen.status, 'cancelled') && (
+                                             <button
+                                                  type="button"
+                                                  disabled={pending}
+                                                  onClick={() => setCancelling(chosen)}
+                                                  className="h-12 rounded-xl border border-line px-5 text-[0.9375rem] font-semibold text-error hover:bg-error/5 disabled:opacity-60"
+                                             >
+                                                  {copy.cancel}
+                                             </button>
+                                        )}
+                                        {nextButton(chosen, 'lg')}
+                                   </ModalFooter>
+                              )}
                          </>
                     )}
                </TokScanModal>

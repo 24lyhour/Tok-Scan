@@ -5,6 +5,8 @@ import {
      autoPrintsKitchen,
      columnOf,
      forKitchenTicket,
+     kitchenGets,
+     kitchenPrintItems,
      isOverdue,
      kitchenSteps,
      ticketClock,
@@ -124,5 +126,25 @@ describe('kitchen tickets on paper', () => {
           expect(
                forKitchenTicket({ ...order, payFirst: true, paidAt: '2026-12-17T08:00:00Z' }),
           ).toBe(true)
+          // Made with no internet: its ticket printed then (by hand it still can)
+          expect(forKitchenTicket({ ...order, offline: true })).toBe(false)
+          expect(kitchenGets({ ...order, offline: true })).toBe(true)
+          expect(kitchenGets({ ...order, payFirst: true })).toBe(false)
+     })
+
+     it('dates each ticket to print from when the kitchen got it', () => {
+          const placedAt = '2026-12-18T08:00:00Z'
+          const paidAt = '2026-12-18T08:05:00Z'
+          expect(
+               kitchenPrintItems([
+                    { id: 1, status: 'pending', payFirst: false, paidAt: null, placedAt },
+                    { id: 2, status: 'pending', payFirst: true, paidAt, placedAt },
+                    { id: 3, status: 'pending', payFirst: true, paidAt: null, placedAt },
+                    { id: 4, status: 'cancelled', payFirst: false, paidAt: null, placedAt },
+               ]),
+          ).toEqual([
+               { id: 1, at: placedAt },
+               { id: 2, at: paidAt },
+          ])
      })
 })

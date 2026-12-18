@@ -184,6 +184,14 @@ export type OrderingContent = {
           /** `{table}` */
           paperTable: string
           paperNone: string
+          /** Print an order's kitchen ticket on a tap (the fallback when it didn't print) */
+          paperPrint: string
+          /** Auto print failed: tried again by itself */
+          paperRetry: string
+          /** Auto print failed again: print it by hand */
+          paperFailed: string
+          /** A tap's print failed */
+          paperTapFailed: string
           /** `{number}` — "#0007" */
           newTakeaway: string
           newDining: string
@@ -418,6 +426,11 @@ export const ordering: OrderingContent = {
           paperTitle: 'Kitchen ticket',
           paperTable: 'Table {table}',
           paperNone: 'No orders to print.',
+          paperPrint: 'Kitchen ticket',
+          paperRetry: 'A kitchen ticket didn’t print. Trying again…',
+          paperFailed:
+               'A kitchen ticket didn’t print. Check the internet and the printer, then open the order in Orders (or POS → Orders) and tap Kitchen ticket.',
+          paperTapFailed: 'The kitchen ticket didn’t print. Check the internet and try again.',
      },
      pad: {
           menu: 'Menu',

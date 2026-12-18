@@ -36,9 +36,29 @@ Next: Request bill → bill + cash (Module 3). Entry points: `index.ts` (pages) 
 (browser-safe: statuses, logic, error codes) · `payload.ts` (collections, registry only).
 
 **Kitchen tickets on paper** (decided 2026-12-17, Settings → Printer → Kitchen tickets,
-`outlets.autoPrintKitchen`, off by default): the Kitchen display and Orders pages render
-`KitchenAutoPrint` — each order the kitchen gets (`forKitchenTicket`: not cancelled, paid first only
-once paid) that arrives after the page opened prints `/kitchen/tickets?ids=…&print=1` (80 mm, one
-ticket per order, table as the biggest text) in a hidden frame, on a device where "Print on this
-device" is on (`src/shared/lib/print`). Printed ids are kept on the device, so both pages open, or a
-reload, never print one twice.
+`outlets.autoPrintKitchen`, off by default): the POS (billing, via `loadKitchenToPrint`, a light
+read), Kitchen display and Orders pages render `KitchenAutoPrint`. Each order the kitchen gets
+(`kitchenPrintItems`: not cancelled, paid first only once paid, dated from when the kitchen got it)
+prints `/kitchen/tickets?ids=…&print=1` (the device's paper, 80 or 58 mm, one ticket per order,
+table as the biggest text) in a hidden frame, on a device where "Print on this device" and its own
+**Kitchen tickets here** are on (`src/shared/lib/print`; off on the counter when the kitchen has
+its own computer and printer, so a ticket prints once).
+
+Nothing lost (decided 2026-12-18), all kept on the device (localStorage):
+- printed ids, so several of these pages open, or a reload, never print one twice;
+- when the page hasn't refreshed for 15 s (a dialog open on the POS stops `LiveRefresh`),
+  `KitchenAutoPrint` reads the orders itself (`kitchenToPrint`, a read-only action);
+- on opening it prints what came since the device last watched (offline, a reload; at most 30
+  minutes back), else the last 2 minutes; older is set aside;
+- a ticket sent to the printer is "pending" until printed: if its tab closed first, it prints
+  again after 3 minutes; one that couldn't print (`printInFrame`'s `onFail`: no internet, signed
+  out, never loaded) is tried again up to 3 times, then a message asks to print it by hand —
+  **Kitchen ticket** (`KitchenTicketButton`, any order the kitchen gets, `kitchenGets`, an offline
+  one too) on the Orders page's order and the POS's Orders panel.
+
+Orders made with no internet (`offlineId`) never print here: with no internet the offline POS
+prints the kitchen ticket when the branch uses the Kitchen Display or Kitchen tickets (snapshot
+`kitchenPaper`). Prints wait in line (`printInFrame`): a page is done when `AutoPrint` marks it
+`data-printed` (afterprint), or 20 s after it called print() with no word (some Android browsers),
+or has nothing to print (`data-print-none`). A receipt that didn't print by itself says "Tap Print
+receipt"; the test page says to check the internet.

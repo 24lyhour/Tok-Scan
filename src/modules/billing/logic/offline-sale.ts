@@ -119,6 +119,12 @@ export type OfflineSnapshot = {
       */
      autoPrint?: boolean
      autoSync?: boolean
+     /**
+      * Settings → Printer → Kitchen tickets (decided 2026-12-18): a branch with no Kitchen Display
+      * prints the kitchen's paper ticket with no internet too (sent once back, it isn't printed
+      * again). Missing: off (as before)
+      */
+     kitchenPaper?: boolean
 }
 
 /** A % discount given with no internet, and why */

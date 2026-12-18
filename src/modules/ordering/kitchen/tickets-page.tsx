@@ -5,9 +5,9 @@ import { Fragment } from 'react'
 import { getTranslations } from '@/i18n/server'
 import { getOrgContext } from '@/modules/tenancy'
 import { AutoPrint } from '@/shared/components/ui/auto-print'
+import { PaperStyle } from '@/shared/components/ui/paper-style'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formatTime, interpolate } from '@/shared/i18n/format'
-import { PAPER_STYLE } from '@/shared/lib/print/paper'
 import { clockAtRestaurant } from '@/shared/lib/time'
 
 import { loadTicketsToPrint } from './data'
@@ -30,11 +30,12 @@ export async function kitchenTicketsMetadata(): Promise<Metadata> {
 }
 
 /**
- * /kitchen/tickets?ids= — kitchen tickets on 80 mm paper (decided 2026-12-17), one after another
+ * /kitchen/tickets?ids= — kitchen tickets on the device's paper (80 / 58 mm, decided 2026-12-17), one after another
  * with a cut between: the table (or Takeaway / Dine-in and the guest's name) as the biggest text,
  * the order number, the time, the dishes with their choices and notes, the order's note. Printed
- * by itself (`?print=1`) when a new order reaches the Kitchen display or Orders page of a device
- * that prints (Settings → Printer). Who may work orders or use the kitchen may print them.
+ * by itself (`?print=1`) when a new order reaches the POS, Kitchen display or Orders page of a
+ * device that prints (Settings → Printer), or on a tap (Kitchen ticket, on an order). Who may
+ * work orders or use the kitchen may print them.
  */
 export async function KitchenTicketsPage({ searchParams }: { searchParams: Search }) {
      const ctx = await getOrgContext()
@@ -49,10 +50,14 @@ export async function KitchenTicketsPage({ searchParams }: { searchParams: Searc
 
      return (
           <div className="min-h-dvh bg-paper px-4 py-6 print:bg-white print:p-0">
-               <style>{PAPER_STYLE}</style>
+               <PaperStyle />
                {print && tickets.length > 0 && <AutoPrint />}
                {!tickets.length && (
-                    <p className="mx-auto max-w-[80mm] rounded-2xl border border-line bg-white p-4 text-sm text-ink-2">
+                    <p
+                         // Nothing to print (cancelled meanwhile): the print frame goes on
+                         data-print-none=""
+                         className="mx-auto max-w-[var(--paper,80mm)] rounded-2xl border border-line bg-white p-4 text-sm text-ink-2"
+                    >
                          {copy.paperNone}
                     </p>
                )}
@@ -64,7 +69,7 @@ export async function KitchenTicketsPage({ searchParams }: { searchParams: Searc
                          )}
                          <article
                               aria-label={copy.paperTitle}
-                              className="mx-auto w-full max-w-[80mm] bg-white p-4 text-[13px] leading-snug text-ink shadow-card print:max-w-none print:p-0 print:shadow-none"
+                              className="mx-auto w-full max-w-[var(--paper,80mm)] bg-white p-4 text-[13px] leading-snug text-ink shadow-card print:max-w-none print:p-0 print:shadow-none"
                          >
                               <p className="text-center text-[11px] font-semibold tracking-wide uppercase">
                                    {copy.paperTitle} · {copy.source[t.source]}

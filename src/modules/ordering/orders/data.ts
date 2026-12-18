@@ -13,6 +13,10 @@ import type { SessionStatus } from '../collections/table-sessions/constants'
 import { isActive } from '../logic/lifecycle'
 import { shortOrderNumber } from '../logic/numbers'
 
+/** Paid before the kitchen gets it: a pay-first QR order, a takeaway, or any with no table */
+export const paysFirst = (o: Pick<Order, 'payFirst' | 'type' | 'table'>) =>
+     o.payFirst === true || o.type === 'takeaway' || relationId(o.table) == null
+
 /** An order as the Orders page shows it — names already in the staff member's language */
 export type StaffOrder = {
      id: number
@@ -44,6 +48,8 @@ export type StaffOrder = {
       * only once paid (`paidAt`)
       */
      payFirst: boolean
+     /** Made on the POS with no internet, sent once it was back */
+     offline: boolean
      /** Minutes since it was placed (worked out on the server, so pages agree) */
      waitMinutes: number
      activity: { at: string; status: OrderStatus; by: string; note: string | null }[]
@@ -84,7 +90,8 @@ function toStaffOrder(o: Order, locale: Locale, now: number): StaffOrder {
           items,
           itemCount: items.reduce((sum, i) => sum + i.quantity, 0),
           paidAt: o.paidAt ?? null,
-          payFirst: o.payFirst === true || o.type === 'takeaway' || relationId(o.table) == null,
+          payFirst: paysFirst(o),
+          offline: Boolean(o.offlineId),
           subtotal: o.subtotal,
           serviceCharge: o.serviceCharge,
           vat: o.vat,

@@ -40,3 +40,6 @@ export {
 export type { OfflineKitchen } from './server/create-order'
 // …and today's orders, in the POS Orders panel
 export { loadOutletOrders, type StaffOrder } from './orders/data'
+// …and the kitchen's paper ticket of each new order, printed from the POS too
+export { loadKitchenToPrint } from './kitchen/data'
+export { KitchenAutoPrint } from './kitchen/components/kitchen-auto-print'

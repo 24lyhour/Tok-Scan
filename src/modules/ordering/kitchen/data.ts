@@ -1,11 +1,11 @@
 import 'server-only'
 
 import type { OrgContext } from '@/modules/tenancy'
-import { shiftsFor } from '@/modules/tenancy/rules'
+import { businessDayStart, shiftsFor } from '@/modules/tenancy/rules'
 import type { Locale } from '@/shared/i18n/locales'
 
-import { columnOf, forKitchenTicket } from '../logic/kitchen'
-import { loadOutletOrders, type StaffOrder } from '../orders/data'
+import { columnOf, type KitchenPrintItem, kitchenGets, kitchenPrintItems } from '../logic/kitchen'
+import { loadOutletOrders, paysFirst, type StaffOrder } from '../orders/data'
 
 /** A ticket on the kitchen display: the order + its table's label ("T12"; '' for a takeaway) */
 export type KitchenTicket = StaffOrder & { table: string }
@@ -63,7 +63,8 @@ export async function loadKitchen(
 
 /**
  * Today's orders `ids` for their paper kitchen ticket (decided 2026-12-17), oldest first: only
- * this branch's, and only those the kitchen gets (`forKitchenTicket`)
+ * this branch's, and only those the kitchen gets (`kitchenGets`: on a tap,
+ * one made offline too)
  */
 export async function loadTicketsToPrint(
      ctx: Pick<OrgContext, 'payload' | 'user' | 'organization' | 'outlet'>,
@@ -73,6 +74,51 @@ export async function loadTicketsToPrint(
      if (!ids.length) return []
      const wanted = new Set(ids)
      return (await ordersWithTables(ctx, locale))
-          .filter((o) => wanted.has(o.id) && forKitchenTicket(o))
+          .filter((o) => wanted.has(o.id) && kitchenGets(o))
           .sort((a, b) => a.placedAt.localeCompare(b.placedAt))
+}
+
+/**
+ * Today's orders of the branch whose kitchen ticket prints by itself (`kitchenPrintItems`, decided
+ * 2026-12-17): for the POS, which prints the kitchen's paper ticket of each new one (a counter
+ * with one tablet). A light read: no dishes.
+ */
+export async function loadKitchenToPrint({
+     payload,
+     user,
+     organization,
+     outlet,
+}: Pick<OrgContext, 'payload' | 'user' | 'organization' | 'outlet'>): Promise<KitchenPrintItem[]> {
+     const since = new Date(businessDayStart(Date.now(), shiftsFor(organization, outlet)))
+     const { docs } = await payload.find({
+          collection: 'orders',
+          where: {
+               outlet: { equals: outlet.id },
+               placedAt: { greater_than_equal: since.toISOString() },
+          },
+          select: {
+               status: true,
+               paidAt: true,
+               payFirst: true,
+               type: true,
+               table: true,
+               offlineId: true,
+               placedAt: true,
+          },
+          sort: '-placedAt',
+          limit: 300,
+          depth: 0,
+          user,
+          overrideAccess: false,
+     })
+     return kitchenPrintItems(
+          docs.map((o) => ({
+               id: o.id,
+               placedAt: o.placedAt,
+               status: o.status,
+               paidAt: o.paidAt ?? null,
+               payFirst: paysFirst(o),
+               offline: Boolean(o.offlineId),
+          })),
+     )
 }

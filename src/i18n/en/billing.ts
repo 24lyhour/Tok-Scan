@@ -120,6 +120,8 @@ export type BillingContent = {
           drawerOpen: string
           drawerClosed: string
           openDrawerLink: string
+          /** Paying in cash with the drawer closed: open it right there */
+          drawerClosedPay: string
           pay: string
           /** The method tiles' group */
           method: string
@@ -387,6 +389,9 @@ export type BillingContent = {
           /** POS drawer panel: link to the full Cash drawer page */
           seeAll: string
           closedBody: string
+          /** The popup when the POS opens with the drawer closed */
+          promptBody: string
+          promptLater: string
           open: string
           openTitle: string
           float: string
@@ -520,6 +525,19 @@ export type BillingContent = {
           off: string
           test: string
           testHelp: string
+          /** The test page couldn't print (no internet) */
+          testFailed: string
+          /** The receipt didn't print by itself: Print receipt is right there */
+          receiptFailed: string
+          /** This device prints the kitchen's tickets (or the kitchen's own computer does) */
+          kitchen: string
+          kitchenOn: string
+          kitchenOff: string
+          /** This device's paper width (80 or 58 mm) */
+          paper: string
+          paperHelp: string
+          /** `{width}` */
+          paperMm: string
           close: string
           testPage: {
                heading: string
@@ -527,6 +545,7 @@ export type BillingContent = {
                sample: string
                total: string
                ok: string
+               /** `{width}` */
                paper: string
           }
      }
@@ -842,6 +861,8 @@ export const billing: BillingContent = {
           drawerOpen: 'Drawer: {amount} · open since {time} by {name}',
           drawerClosed: 'Your cash drawer is closed: open it to take cash.',
           openDrawerLink: 'Open the cash drawer',
+          drawerClosedPay:
+               'Open it here to take cash: count the cash already inside, then this payment carries on. KHQR and card work without it.',
           pay: 'Take payment',
           method: 'Payment method',
           methodHint: {
@@ -1092,6 +1113,9 @@ export const billing: BillingContent = {
           seeAll: 'Payments and past drawers',
           closedBody:
                'Open your drawer with the cash inside (the float) before taking cash payments.',
+          promptBody:
+               'Open it before you take orders at the counter: count the cash already inside. Every cash payment then goes into it, so the count at the end of the shift is right.',
+          promptLater: 'Not now (card and QR only)',
           open: 'Open drawer',
           openTitle: 'Open the cash drawer',
           float: 'Starting cash (float, USD)',
@@ -1241,6 +1265,16 @@ export const billing: BillingContent = {
           off: 'Off: nothing prints here by itself. Use this on phones and devices with no printer. You can still tap Print receipt.',
           test: 'Print a test page',
           testHelp: 'Prints a short test receipt, to check the printer and the paper.',
+          testFailed: 'The test page didn’t print. Check the internet and try again.',
+          receiptFailed: 'The receipt didn’t print by itself. Tap Print receipt.',
+          kitchen: 'Kitchen tickets here',
+          kitchenOn:
+               'On: new orders print their kitchen ticket here (when Kitchen tickets is on in Settings → Printer).',
+          kitchenOff:
+               'Off: only receipts print here. Use this at the counter when the kitchen has its own computer and printer.',
+          paper: 'Paper width',
+          paperHelp: 'The roll in this device’s printer. Most are 80 mm; small printers use 58 mm.',
+          paperMm: '{width} mm',
           close: 'Close',
           testPage: {
                heading: 'Printer test',
@@ -1248,7 +1282,7 @@ export const billing: BillingContent = {
                sample: 'Sample dish',
                total: 'Total',
                ok: 'If you can read this clearly, your printer works.',
-               paper: 'Paper: 80 mm roll',
+               paper: 'Paper: {width} mm roll',
           },
      },
      counterQr: {

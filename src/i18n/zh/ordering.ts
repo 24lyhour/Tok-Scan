@@ -177,6 +177,11 @@ export const ordering: OrderingContent = {
           paperTitle: '厨房单',
           paperTable: '桌台 {table}',
           paperNone: '没有要打印的订单。',
+          paperPrint: '厨房单',
+          paperRetry: '有一张厨房单没有打印出来，正在重试…',
+          paperFailed:
+               '有一张厨房单没有打印出来。请检查网络和打印机，然后在“订单”（或 POS → 订单）中打开该订单，点“厨房单”。',
+          paperTapFailed: '厨房单没有打印出来。请检查网络后重试。',
      },
      pad: {
           menu: '菜单',

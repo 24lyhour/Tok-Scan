@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react'
 
 import { useTranslations } from '@/i18n/client'
+import { PaperStyle } from '@/shared/components/ui/paper-style'
 import { formatDay, formatMoney, formatTime, interpolate, usdToKhr } from '@/shared/i18n/format'
 import { clockAtRestaurant } from '@/shared/lib/time'
 import { cn } from '@/shared/lib/utils'
@@ -68,7 +69,7 @@ function Row({
 const Rule = () => <hr className="my-2 border-t border-dashed border-ink/40" />
 
 /**
- * What the printer gets with no internet (80 mm, like /receipt): the kitchen ticket when the
+ * What the printer gets with no internet (this device's paper width, like /receipt): the kitchen ticket when the
  * branch uses the Kitchen Display (its screen can't get the order now), then the guest's receipt,
  * marked offline, with its temporary number. Only printed — hidden on the screen.
  */
@@ -84,7 +85,7 @@ export function OfflinePrint({ job, snapshot }: { job: PrintJob; snapshot: Offli
                data-testid="offline-print"
                className="hidden text-[12px] leading-snug text-ink print:block"
           >
-               <style>{'@page { size: 80mm auto; margin: 3mm; }'}</style>
+               <PaperStyle />
                {kitchen && (
                     <section
                          aria-label={m.offline.kitchenTicket}

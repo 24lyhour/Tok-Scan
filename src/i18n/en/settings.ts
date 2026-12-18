@@ -104,8 +104,10 @@ export const settings = {
           kitchen: 'Kitchen tickets',
           kitchenLabel: 'Print a kitchen ticket for each new order',
           kitchenOn:
-               'On: a ticket prints by itself when a new order arrives, on the Kitchen display or Orders page. Keep one of them open on the computer next to the kitchen printer, with Print on this device on.',
+               'On: a ticket prints by itself when a new order arrives, on the POS, the Kitchen display or the Orders page, on each device where Print on this device is on.',
           kitchenOff: 'Off: no kitchen tickets on paper.',
+          kitchenTip:
+               'Tip: only one device should print kitchen tickets. If the kitchen has its own computer and printer, open Printer on the POS and turn off Kitchen tickets here.',
      },
      offline: {
           title: 'Offline sales',

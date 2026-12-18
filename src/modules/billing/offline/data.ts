@@ -1,7 +1,7 @@
 import 'server-only'
 
 import type { OrderPadData } from '@/modules/ordering/rules'
-import { taxesFor, taxSettingsOf, usesPosTables } from '@/modules/ordering/rules'
+import { autoPrintsKitchen, taxesFor, taxSettingsOf, usesPosTables } from '@/modules/ordering/rules'
 import { posAllows, posPaymentsOf } from '@/modules/payment-methods/rules'
 import type { OrgContext } from '@/modules/tenancy'
 import { drawerCurrenciesOf } from '@/modules/tenancy/rules'
@@ -174,5 +174,6 @@ export async function loadOfflineSnapshot(
           },
           autoPrint: autoPrintsReceipt(outlet),
           autoSync: autoSendsOffline(outlet),
+          kitchenPaper: autoPrintsKitchen(outlet),
      }
 }

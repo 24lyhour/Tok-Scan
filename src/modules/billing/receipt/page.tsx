@@ -5,9 +5,9 @@ import { redirect } from 'next/navigation'
 
 import { getTranslations } from '@/i18n/server'
 import { getOrgContext } from '@/modules/tenancy'
+import { PaperStyle } from '@/shared/components/ui/paper-style'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formatDay, formatMoney, formatTime, interpolate } from '@/shared/i18n/format'
-import { PAPER_STYLE } from '@/shared/lib/print/paper'
 import { clockAtRestaurant } from '@/shared/lib/time'
 
 import { cashPair } from '../drawer/components/drawer-ui'
@@ -65,10 +65,10 @@ export async function ReceiptPage({
 
      return (
           <div className="min-h-dvh bg-paper px-4 py-6 print:bg-white print:p-0">
-               {/* The paper: 80 mm roll, any length */}
-               <style>{PAPER_STYLE}</style>
+               {/* The paper: this device's roll (80 / 58 mm), any length */}
+               <PaperStyle />
                {print && receipt && <AutoPrint />}
-               <nav className="mx-auto mb-4 flex w-full max-w-[80mm] items-center justify-between gap-2 print:hidden">
+               <nav className="mx-auto mb-4 flex w-full max-w-[var(--paper,80mm)] items-center justify-between gap-2 print:hidden">
                     <Link
                          href={APP_ROUTES.billing}
                          className="inline-flex h-10 items-center gap-1 rounded-xl px-2 text-sm font-semibold text-ink hover:bg-white"
@@ -79,13 +79,13 @@ export async function ReceiptPage({
                     {receipt && <PrintButton label={r.print} />}
                </nav>
                {!receipt ? (
-                    <p className="mx-auto max-w-[80mm] rounded-2xl border border-line bg-white p-4 text-sm text-ink-2">
+                    <p className="mx-auto max-w-[var(--paper,80mm)] rounded-2xl border border-line bg-white p-4 text-sm text-ink-2">
                          {r.notFound}
                     </p>
                ) : (
                     <article
                          aria-label={interpolate(r.metaTitle, { invoice: receipt.number })}
-                         className="mx-auto w-full max-w-[80mm] bg-white p-4 text-[12px] leading-snug text-ink shadow-card print:max-w-none print:p-0 print:shadow-none"
+                         className="mx-auto w-full max-w-[var(--paper,80mm)] bg-white p-4 text-[12px] leading-snug text-ink shadow-card print:max-w-none print:p-0 print:shadow-none"
                     >
                          <header className="text-center">
                               <h1 className="text-base font-bold">{organization.name}</h1>

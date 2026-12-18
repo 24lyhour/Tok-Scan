@@ -15,11 +15,11 @@ export function openReceipt(href: string) {
 }
 
 /** An invoice's receipt, printed by itself after the payment (Settings → Printer → auto print) */
-export function printReceipt(href: string) {
-     printInFrame(`${href}?print=1`)
+export function printReceipt(href: string, onFail?: () => void) {
+     printInFrame(`${href}?print=1`, { onFail })
 }
 
 /** The printer test page (Settings → Printer, the POS's Printer button) */
-export function printTestPage() {
-     printInFrame(`${APP_ROUTES.receiptTest}?print=1`)
+export function printTestPage(onFail?: () => void) {
+     printInFrame(`${APP_ROUTES.receiptTest}?print=1`, { onFail })
 }

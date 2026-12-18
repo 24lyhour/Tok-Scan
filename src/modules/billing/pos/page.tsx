@@ -7,8 +7,8 @@ import { redirect } from 'next/navigation'
 import { TranslationsProvider } from '@/i18n/provider'
 import { getNamespace } from '@/i18n/messages'
 import { getTranslations } from '@/i18n/server'
-import { loadOrderPad, OrderPad } from '@/modules/ordering'
-import { usesKitchen, usesPosTables } from '@/modules/ordering/rules'
+import { KitchenAutoPrint, loadKitchenToPrint, loadOrderPad, OrderPad } from '@/modules/ordering'
+import { autoPrintsKitchen, usesKitchen, usesPosTables } from '@/modules/ordering/rules'
 import { abaFakeMode, abaIsOn, posAllows, posPaymentsOf } from '@/modules/payment-methods'
 import { getOrgContext } from '@/modules/tenancy'
 import { drawerCurrenciesOf, shownCurrencies } from '@/modules/tenancy/rules'
@@ -26,6 +26,7 @@ import { loadPos, loadPosOrders } from '../desk/data'
 import { CloseDrawerButton } from '../drawer/components/close-drawer-button'
 import { DrawerLedger } from '../drawer/components/drawer-ledger'
 import { MovementButton } from '../drawer/components/movement-button'
+import { PRIMARY } from '../drawer/components/drawer-ui'
 import { OpenDrawerButton } from '../drawer/components/open-drawer-button'
 import { loadCarryOver, loadOpenDrawer } from '../drawer/data'
 import { OfflineKeeper } from '../offline/components/offline-keeper'
@@ -38,6 +39,7 @@ import { CloseVisitButton } from './components/close-visit-button'
 import { PosDisplayFeed } from './components/display-feed'
 import { CancelBill } from './components/edit-bill'
 import { MoveTable } from './components/move-table'
+import { OpenDrawerPrompt } from './components/open-drawer-prompt'
 import { OrdersPanel } from './components/orders-panel'
 import { PosSheet } from './components/pos-sheet'
 import { PaidSheet } from './components/paid-sheet'
@@ -126,7 +128,8 @@ export async function PosPage({
           saleTypeOf(params.eat) ??
           saleTypeOf((await cookies()).get(SALE_TYPE_COOKIE)?.value) ??
           (tablesOn ? 'takeaway' : 'dine_in')
-     const [pos, drawer, carry, paid, orderRows, abaOn] = await Promise.all([
+     const kitchenPrints = autoPrintsKitchen(ctx.outlet)
+     const [pos, drawer, carry, paid, orderRows, abaOn, kitchenTickets] = await Promise.all([
           loadPos(ctx, { visit, table }, locale),
           loadOpenDrawer(ctx),
           // The cash the last shift left: "Open drawer" starts from it
@@ -137,6 +140,8 @@ export async function PosPage({
           panel === 'orders' ? loadPosOrders(ctx, locale) : null,
           // ABA PayWay on: KHQR shows ABA's QR, confirmed by ABA (ABA's POS flow)
           params.pay === '1' ? abaIsOn(ctx.payload, ctx.organization.id) : false,
+          // Settings → Printer → kitchen tickets: the orders that get one (the POS prints new ones)
+          kitchenPrints ? loadKitchenToPrint(ctx) : [],
      ])
      const { tables, held, bill, freeTable, rate } = pos
      const free = tablesOn ? pos.free : []
@@ -376,6 +381,23 @@ export async function PosPage({
      return (
           <TranslationsProvider namespaces={['billing', 'ordering']}>
                <LiveRefresh />
+               {/* Settings → Printer: the kitchen's paper ticket of each new order — sent here, or
+                   a guest's QR order — on a device that prints (one tablet at the counter) */}
+               <KitchenAutoPrint tickets={kitchenTickets} on={kitchenPrints} />
+               {/* The drawer is closed: open it first (cash goes into it); Not now = card and QR */}
+               {posAllows(posPaymentsOf(ctx.organization), 'cash') && (
+                    <OpenDrawerPrompt
+                         closed={!drawer}
+                         blocked={Boolean(panel) || params.pay === '1' || Boolean(paidNumber)}
+                         openButton={
+                              <OpenDrawerButton
+                                   carry={carry}
+                                   currencies={drawerOn}
+                                   triggerClassName={`${PRIMARY} w-full`}
+                              />
+                         }
+                    />
+               )}
                {/* The customer display (same computer): this ticket, then "Thank you" once paid */}
                <PosDisplayFeed
                     ticket={{
@@ -485,6 +507,16 @@ export async function PosPage({
                          methods={COUNTER_METHODS.filter((x) =>
                               posAllows(posPaymentsOf(ctx.organization), x),
                          )}
+                         // Cash with the drawer closed: open it right here, then pay
+                         openDrawer={
+                              drawer ? undefined : (
+                                   <OpenDrawerButton
+                                        carry={carry}
+                                        currencies={drawerOn}
+                                        triggerClassName={`${PRIMARY} w-full`}
+                                   />
+                              )
+                         }
                     />
                )}
                {paid && (

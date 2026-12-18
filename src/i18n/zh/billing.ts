@@ -115,6 +115,8 @@ export const billing: BillingContent = {
           drawerOpen: '钱箱：{amount} · {time} 由 {name} 开启',
           drawerClosed: '您的钱箱已关闭：请先开启再收现金。',
           openDrawerLink: '开启钱箱',
+          drawerClosedPay:
+               '在这里开启钱箱即可收现金：先清点钱箱里已有的现金，然后继续这笔付款。KHQR 和刷卡不需要开启钱箱。',
           pay: '收款',
           method: '付款方式',
           methodHint: {
@@ -352,6 +354,9 @@ export const billing: BillingContent = {
           closedTitle: '您的钱箱已关闭',
           seeAll: '收款记录和以往钱箱',
           closedBody: '收现金前，请先按箱内已有现金（备用金）开启您的钱箱。',
+          promptBody:
+               '在收银台接单前请先开启钱箱：清点箱内已有的现金。之后每笔现金付款都会记入钱箱，交班时的清点才会准确。',
+          promptLater: '暂不（只收银行卡和二维码）',
           open: '开启钱箱',
           openTitle: '开启钱箱',
           float: '备用金（USD）',
@@ -494,6 +499,14 @@ export const billing: BillingContent = {
           off: '关闭：这里不会自动打印。适用于手机和没有打印机的设备。您仍可点“打印收据”。',
           test: '打印测试页',
           testHelp: '打印一张简短的测试收据，检查打印机和纸张。',
+          testFailed: '测试页没有打印出来。请检查网络后重试。',
+          receiptFailed: '收据没有自动打印出来。请点“打印收据”。',
+          kitchen: '在这里打印厨房单',
+          kitchenOn: '开启：新订单的厨房单在这里打印（需在 设置 → 打印机 中开启“厨房单”）。',
+          kitchenOff: '关闭：这里只打印收据。厨房有自己的电脑和打印机时，在收银台使用此设置。',
+          paper: '纸张宽度',
+          paperHelp: '本设备打印机里的卷纸。大多数是 80 mm，小型打印机用 58 mm。',
+          paperMm: '{width} mm',
           close: '关闭',
           testPage: {
                heading: '打印机测试',
@@ -501,7 +514,7 @@ export const billing: BillingContent = {
                sample: '示例菜品',
                total: '合计',
                ok: '如果您能清楚地看到这些文字，说明打印机工作正常。',
-               paper: '纸张：80 mm 卷纸',
+               paper: '纸张：{width} mm 卷纸',
           },
      },
      counterQr: {

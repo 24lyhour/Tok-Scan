@@ -631,6 +631,8 @@ export type PosOrderRow = Pick<
      | 'placedAt'
      | 'note'
      | 'guestTag'
+     | 'payFirst'
+     | 'paidAt'
 > & {
      /** The table's label; '' with no table */
      label: string
@@ -690,6 +692,8 @@ export async function loadPosOrders(ctx: Ctx, locale: Locale): Promise<PosOrderR
           placedAt: o.placedAt,
           note: o.note,
           guestTag: o.guestTag,
+          payFirst: o.payFirst,
+          paidAt: o.paidAt,
           label: labelOf.get(o.tableId) ?? '',
           openVisit: !o.paidAt && open.has(o.sessionId) ? o.sessionId : null,
           invoice: invoiceOf.get(o.id) ?? null,

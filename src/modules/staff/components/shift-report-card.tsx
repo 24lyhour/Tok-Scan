@@ -12,6 +12,7 @@ import {
      interpolate,
      localizeDigits,
 } from '@/shared/i18n/format'
+import { PaperStyle } from '@/shared/components/ui/paper-style'
 import type { Locale } from '@/shared/i18n/locales'
 import { pickText } from '@/shared/i18n/translated-text'
 import { cn } from '@/shared/lib/utils'
@@ -276,7 +277,7 @@ export function ShiftReportCard({
                data-testid="shift-report"
                className="overflow-hidden rounded-2xl border border-line bg-white print:overflow-visible print:rounded-none"
           >
-               {printing && <style>{'@page { size: 80mm auto; margin: 3mm; }'}</style>}
+               {printing && <PaperStyle />}
 
                {/* On screen */}
                <div className="print:hidden">
@@ -421,7 +422,7 @@ export function ShiftReportCard({
                     </div>
                </div>
 
-               {/* The printed 80 mm slip */}
+               {/* The printed slip (80 or 58 mm: this device's paper) */}
                <div className="hidden text-[12px] leading-snug text-ink print:block">
                     <div className="border-b border-dashed border-ink pb-2 text-center">
                          {where && <p className="font-bold">{where}</p>}

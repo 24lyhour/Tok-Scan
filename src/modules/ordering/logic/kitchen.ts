@@ -73,15 +73,35 @@ export function ticketClock(ms: number): string {
 export const autoPrintsKitchen = (outlet: { autoPrintKitchen?: boolean | null }) =>
      outlet.autoPrintKitchen === true
 
+type TicketOrder = { status: string; payFirst: boolean; paidAt: string | null; offline?: boolean }
+
 /**
- * The orders the kitchen gets, for its paper ticket: not cancelled, and one paid first only once
- * paid (as the kitchen display)
+ * The orders the kitchen gets: not cancelled, and one paid first only once paid (as the kitchen
+ * display). Their paper ticket can be printed on a tap (Kitchen ticket).
  */
-export const forKitchenTicket = (order: {
-     status: string
-     payFirst: boolean
-     paidAt: string | null
-}) => order.status !== 'cancelled' && (!order.payFirst || order.paidAt !== null)
+export const kitchenGets = (order: TicketOrder) =>
+     order.status !== 'cancelled' && (!order.payFirst || order.paidAt !== null)
+
+/**
+ * The orders whose paper ticket prints by itself: those the kitchen gets — never one made with no
+ * internet (`offline`): the offline POS printed its ticket then, so it isn't printed again when it
+ * is sent
+ */
+export const forKitchenTicket = (order: TicketOrder) => kitchenGets(order) && !order.offline
+
+/** An order whose kitchen ticket prints by itself, and since when the kitchen has it */
+export type KitchenPrintItem = { id: number; at: string }
+
+/**
+ * The orders whose kitchen ticket prints by itself (`forKitchenTicket`), each with since when the
+ * kitchen has it: when it was paid (paid first), else when it was placed
+ */
+export const kitchenPrintItems = (
+     orders: readonly (TicketOrder & { id: number; placedAt: string })[],
+): KitchenPrintItem[] =>
+     orders
+          .filter(forKitchenTicket)
+          .map((o) => ({ id: o.id, at: o.payFirst && o.paidAt ? o.paidAt : o.placedAt }))
 
 export const usesKitchen = (outlet: { kitchenDisplay?: boolean | null }) =>
      outlet.kitchenDisplay !== false

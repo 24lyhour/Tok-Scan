@@ -40,10 +40,13 @@ import { RequiredAlert } from './required-alert'
 export function OpenDrawerButton({
      carry,
      currencies,
+     triggerClassName = PRIMARY,
 }: {
      carry?: CarryOver | null
      /** The currencies this branch's drawer counts (Settings → Shifts & accounting) */
      currencies: DrawerCurrencies
+     /** The button's looks (full width in the payment window) */
+     triggerClassName?: string
 }) {
      const { m, locale } = useTranslations('billing')
      const copy = m.drawer
@@ -57,7 +60,7 @@ export function OpenDrawerButton({
                placement="center"
                size="md"
                trigger={
-                    <Button className={PRIMARY}>
+                    <Button className={triggerClassName}>
                          <LockOpen aria-hidden className="size-4" />
                          {copy.open}
                     </Button>

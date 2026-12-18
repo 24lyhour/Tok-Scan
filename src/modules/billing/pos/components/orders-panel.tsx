@@ -5,7 +5,8 @@ import Link from 'next/link'
 import { useMemo, useState } from 'react'
 
 import { useTranslations } from '@/i18n/client'
-import type { OrderStatus } from '@/modules/ordering/rules'
+import { KitchenTicketButton } from '@/modules/ordering/client'
+import { kitchenGets, type OrderStatus } from '@/modules/ordering/rules'
 import { StatusPill, type StatusTone } from '@/shared/components/ui/status-pill'
 import { APP_ROUTES } from '@/shared/config/app-routes'
 import { formatMoney, formatTime, interpolate, localizeDigits, plural } from '@/shared/i18n/format'
@@ -44,8 +45,9 @@ const BUTTON =
  * The POS Orders panel (`panel=orders`, decided 2026-12-04): today's orders at this branch without
  * leaving the POS — tabs All / In progress / Served / Cancelled, a search (number, table, dish),
  * newest first. Each order: its number, where (table, Takeaway, Dine-in), status, total and time;
- * tap it for its dishes and actions. Actions: **Open bill** (its ticket on the POS, while not paid) and
- * **Receipt** (the printed receipt, once paid, in a new tab).
+ * tap it for its dishes and actions. Actions: **Open bill** (its ticket on the POS, while not paid),
+ * **Receipt** (the printed receipt, once paid, in a new tab) and **Kitchen ticket** (its paper
+ * ticket again: the fallback when it didn't print by itself).
  */
 export function OrdersPanel({ rows }: { rows: PosOrderRow[] }) {
      const { m, locale } = useTranslations('billing')
@@ -251,7 +253,7 @@ export function OrdersPanel({ rows }: { rows: PosOrderRow[] }) {
                                                             {r.note}
                                                        </p>
                                                   )}
-                                                  {(r.openVisit || r.invoice) && (
+                                                  {(r.openVisit || r.invoice || kitchenGets(r)) && (
                                                        <div className="flex flex-wrap gap-2">
                                                             {r.openVisit && (
                                                                  <Link
@@ -285,6 +287,17 @@ export function OrdersPanel({ rows }: { rows: PosOrderRow[] }) {
                                                                       />
                                                                       {copy.receipt} · {r.invoice}
                                                                  </a>
+                                                            )}
+                                                            {/* Its paper ticket again (it didn't
+                                                                print, or a copy) */}
+                                                            {kitchenGets(r) && (
+                                                                 <KitchenTicketButton
+                                                                      orderId={r.id}
+                                                                      className={cn(
+                                                                           BUTTON,
+                                                                           'border-line text-ink hover:bg-paper',
+                                                                      )}
+                                                                 />
                                                             )}
                                                        </div>
                                                   )}

@@ -95,11 +95,14 @@ button, so a page left open can't put an old value back.
 first address `/settings/pos` opens Printer). Printer: first **this device's printer**
 (billing's `DevicePrinterControls`, also behind the POS's **Printer** button, as cashiers can't open
 Settings): **Print on this device**, saved on the device (localStorage, on by default) — off on
-phones and devices with no printer, so nothing prints there by itself — and **Print a test page**
-(`/receipt/test`, an 80 mm slip in a hidden frame). Then the branch's switches
+phones and devices with no printer, so nothing prints there by itself — **Kitchen tickets here** (on
+by default; off on the counter when the kitchen prints its own) — **Paper width** (80 mm, or
+58 mm for small printers; on the device too: `PaperStyle` sizes every receipt, kitchen ticket, test
+page and shift slip by it) and **Print a test page** (`/receipt/test`, in a hidden frame; not on the
+offline register's Printer button, as it needs the internet). Then the branch's switches
 (`outlets.autoPrintReceipt` on Printer, `offlineAutoSync` on Offline, saved by `saveServiceSwitch` like Kitchen &
 service): **Kitchen tickets** (off by default) — a paper ticket for each new order from the
-Kitchen display / Orders pages (see the ordering README); **Print the receipt after each payment** (off by default) — the POS prints the paid
+POS / Kitchen display / Orders pages (see the ordering README); **Print the receipt after each payment** (off by default) — the POS prints the paid
 invoice's receipt by itself in a hidden frame (`printReceipt`, once per invoice), the offline POS
 too, on a device that prints (offline the kitchen ticket prints on such a device whatever the
 switch); off = Print receipt on a tap. **Send offline sales by themselves** (on by default) — off =

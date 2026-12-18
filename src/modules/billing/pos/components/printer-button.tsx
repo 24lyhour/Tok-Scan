@@ -9,14 +9,18 @@ import { ModalBody, TokScanModal } from '@/shared/components/tok-scan-modal'
 import { DevicePrinterControls } from '../../receipt/components/device-printer-card'
 
 /**
- * The POS's **Printer** tool (decided 2026-12-17): "Print on this device" and Print a test page,
- * for the cashier on the device itself (staff can't open Settings).
+ * The POS's **Printer** tool (decided 2026-12-17): "Print on this device", Paper width and Print a
+ * test page, for the cashier on the device itself (staff can't open Settings). Also on the
+ * offline register.
  */
 export function PrinterButton({
      className,
      labelClassName,
+     offline,
 }: {
      className: string
+     /** On the offline register (no test page, no kitchen switch) */
+     offline?: boolean
      /** The name beside the icon (icons alone when short of room) */
      labelClassName?: string
 }) {
@@ -43,7 +47,7 @@ export function PrinterButton({
                     >
                          <ModalBody className="space-y-4 pb-5">
                               <p className="text-sm text-ink-3">{copy.note}</p>
-                              <DevicePrinterControls />
+                              <DevicePrinterControls offline={offline} />
                               <button
                                    type="button"
                                    autoFocus

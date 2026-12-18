@@ -1,6 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
+import type { ReactNode } from 'react'
 
 import { ModalBody, TokScanModal } from '@/shared/components/tok-scan-modal'
 import { Note } from '@/shared/components/ui/note'
@@ -25,6 +26,7 @@ export function PaySheet({
      note,
      abaQr = null,
      methods,
+     openDrawer,
 }: {
      open: boolean
      /** "Take payment · Table T01" */
@@ -41,6 +43,8 @@ export function PaySheet({
      abaQr?: { payee: string; fake: boolean } | null
      /** The methods switched on for the POS */
      methods: readonly CounterMethod[]
+     /** Cash with the drawer closed: the Open drawer button, right in the payment */
+     openDrawer?: ReactNode
 }) {
      const router = useRouter()
      return (
@@ -64,6 +68,7 @@ export function PaySheet({
                          rielInDrawer={rielInDrawer}
                          abaQr={abaQr}
                          methods={methods}
+                         openDrawer={openDrawer}
                          onPaid={({ invoice }) =>
                               router.replace(posHref({ paid: invoice }), { scroll: false })
                          }

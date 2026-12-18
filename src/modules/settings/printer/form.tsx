@@ -23,7 +23,7 @@ export function SettingsTip({ children }: { children: string }) {
  * Settings → Printer (decided 2026-12-17): first **this device** — print here or not (saved on the
  * device, anyone may set it) and a test page; then the branch's (owner / admin): **Auto print**,
  * the receipt by itself after each payment, and **Kitchen tickets**, one by itself for each new
- * order (Kitchen display, Orders). Each is saved the moment it is flipped.
+ * order (POS, Kitchen display, Orders). Each is saved the moment it is flipped.
  */
 export function PrinterSettingsEditor({
      autoPrintReceipt,
@@ -61,6 +61,7 @@ export function PrinterSettingsEditor({
                               label: copy.kitchenLabel,
                               on: copy.kitchenOn,
                               off: copy.kitchenOff,
+                              tip: <SettingsTip>{copy.kitchenTip}</SettingsTip>,
                          },
                     ]}
                     values={{ autoPrintReceipt, autoPrintKitchen }}

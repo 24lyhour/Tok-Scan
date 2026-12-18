@@ -12,7 +12,7 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { type KeyboardEvent, useEffect, useTransition } from 'react'
+import { type KeyboardEvent, type ReactNode, useEffect, useTransition } from 'react'
 
 import { useTranslations } from '@/i18n/client'
 import { inputClass } from '@/shared/components/form'
@@ -144,6 +144,7 @@ export function PaymentPanel({
      abaQr = null,
      methods = COUNTER_METHODS,
      submit,
+     openDrawer,
 }: {
      sessionId: number
      total: number
@@ -151,6 +152,8 @@ export function PaymentPanel({
      rate: number
      /** Cash only goes into an open drawer */
      drawerOpen: boolean
+     /** Cash with the drawer closed: the Open drawer button, to open it right here (the POS) */
+     openDrawer?: ReactNode
      /** Riel the open drawer should hold: change in Riel can't be more (with what was handed over) */
      rielInDrawer: number
      /** Once paid (the POS shows "Paid" with Print receipt); else the page reloads */
@@ -553,15 +556,28 @@ export function PaymentPanel({
                </div>
 
                {cash && !drawerOpen ? (
-                    <p className="rounded-xl bg-saffron-50 px-3 py-2 text-sm text-ink">
-                         {m.errors.drawerClosed}{' '}
-                         <Link
-                              href={APP_ROUTES.cashDrawer}
-                              className="font-semibold text-brand-700 underline"
-                         >
-                              {copy.openDrawerLink}
-                         </Link>
-                    </p>
+                    // Cash needs an open drawer: open it right here, then pay (decided 2026-12-17)
+                    <div
+                         role="status"
+                         className="space-y-3 rounded-2xl border border-saffron-300 bg-saffron-50 p-4"
+                    >
+                         <p className="flex items-start gap-2 font-semibold text-ink">
+                              <Wallet
+                                   aria-hidden
+                                   className="mt-0.5 size-5 shrink-0 text-brand-700"
+                              />
+                              {m.drawer.closedTitle}
+                         </p>
+                         <p className="text-sm text-ink-2">{copy.drawerClosedPay}</p>
+                         {openDrawer ?? (
+                              <Link
+                                   href={APP_ROUTES.cashDrawer}
+                                   className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-brand-700 px-5 text-sm font-semibold text-white hover:bg-brand-800"
+                              >
+                                   {copy.openDrawerLink}
+                              </Link>
+                         )}
+                    </div>
                ) : cash ? (
                     <>
                          <div>
