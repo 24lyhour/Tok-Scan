@@ -49,5 +49,10 @@ export type * from './types/transfer'
 export type { TransferErrorCode } from './validation/transfer.errors'
 export { TransfersPage, transfersMetadata } from './transfers/page'
 
+/* Stocktakes: count a location (Module 17 spec §3.7) */
+export * from './collections/stocktakes/constants'
+export type * from './types/stocktake'
+export { StocktakesPage, stocktakesMetadata } from './stocktakes/page'
+
 /* The stock ledger tab (Module 17 spec §6) */
 export { MovementsPage, movementsMetadata } from './movements/page'

@@ -75,6 +75,10 @@ export function averageCostAfter(
 /** TRF-MHB-2612- : every transfer number of that restaurant and month starts with this */
 export const transferPrefix = (code: string, month: string) => `TRF-${code.toUpperCase()}-${month}-`
 
+/** STK-MHB-2612- : every stocktake number of that restaurant and month starts with this */
+export const stocktakePrefix = (code: string, month: string) =>
+     `STK-${code.toUpperCase()}-${month}-`
+
 /** GRN-MHB-2612- : every receipt number of that restaurant and month starts with this */
 export const receiptPrefix = (code: string, month: string) => `GRN-${code.toUpperCase()}-${month}-`
 
@@ -127,4 +131,44 @@ export function portionsLeft(
           if (!best || portions < best.portions) best = { portions, limit: item }
      }
      return best
+}
+
+/** One counted line of a stocktake, compared with what is on hand */
+export type CountDifference = {
+     item: number
+     /** On hand now (what tok-scan expects) */
+     expected: number
+     counted: number
+     /** counted − expected: + found more, − missing */
+     difference: number
+     /** difference × the item's average cost, USD */
+     value: number
+}
+
+/**
+ * A stocktake's differences (spec §3.7, §4.3): every COUNTED line against what is on hand now —
+ * Complete sets the stock to what was counted, like Adjust stock → Count. Lines not counted (null)
+ * change nothing and are left out. `value`: Σ difference × average cost (− = stock missing).
+ */
+export function countDifferences(
+     lines: readonly { item: number; counted: number | null }[],
+     onHand: ReadonlyMap<number, number>,
+     averageCost: ReadonlyMap<number, number>,
+): { lines: CountDifference[]; changed: number; value: number } {
+     const out: CountDifference[] = []
+     for (const l of lines) {
+          if (l.counted === null) continue
+          const expected = roundQty(onHand.get(l.item) ?? 0)
+          const counted = roundQty(l.counted)
+          const difference = roundQty(counted - expected)
+          const value = roundUsd(difference * (averageCost.get(l.item) ?? 0))
+          out.push({ item: l.item, expected, counted, difference, value })
+     }
+     return {
+          lines: out,
+          changed: out.filter((l) => l.difference !== 0).length,
+          value: roundUsd(
+               out.reduce((sum, l) => sum + l.difference * (averageCost.get(l.item) ?? 0), 0),
+          ),
+     }
 }

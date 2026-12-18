@@ -102,6 +102,7 @@ export interface Config {
     'stock-levels': StockLevel;
     'stock-receipts': StockReceipt;
     'stock-transfers': StockTransfer;
+    stocktakes: Stocktake;
     'plan-invoices': PlanInvoice;
     'plan-autopay': PlanAutopay;
     media: Media;
@@ -146,6 +147,7 @@ export interface Config {
     'stock-levels': StockLevelsSelect<false> | StockLevelsSelect<true>;
     'stock-receipts': StockReceiptsSelect<false> | StockReceiptsSelect<true>;
     'stock-transfers': StockTransfersSelect<false> | StockTransfersSelect<true>;
+    stocktakes: StocktakesSelect<false> | StocktakesSelect<true>;
     'plan-invoices': PlanInvoicesSelect<false> | PlanInvoicesSelect<true>;
     'plan-autopay': PlanAutopaySelect<false> | PlanAutopaySelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
@@ -1298,6 +1300,39 @@ export interface StockTransfer {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "stocktakes".
+ */
+export interface Stocktake {
+  id: number;
+  tenant?: (number | null) | Organization;
+  number: string;
+  outlet: number | Outlet;
+  location: number | StockLocation;
+  lines?:
+    | {
+        item: number | StockItem;
+        expected: number;
+        counted?: number | null;
+        difference?: number | null;
+        unitCost?: number | null;
+        id?: string | null;
+      }[]
+    | null;
+  status: 'counting' | 'completed' | 'cancelled';
+  note?: string | null;
+  value?: number | null;
+  startedAt: string;
+  by: string;
+  staff?: (number | null) | StaffMember;
+  countedAt?: string | null;
+  completedAt?: string | null;
+  completedBy?: string | null;
+  completedStaff?: (number | null) | StaffMember;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "plan-invoices".
  */
 export interface PlanInvoice {
@@ -1514,6 +1549,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'stock-transfers';
         value: number | StockTransfer;
+      } | null)
+    | ({
+        relationTo: 'stocktakes';
+        value: number | Stocktake;
       } | null)
     | ({
         relationTo: 'plan-invoices';
@@ -2537,6 +2576,38 @@ export interface StockTransfersSelect<T extends boolean = true> {
   receivedAt?: T;
   receivedBy?: T;
   receivedStaff?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "stocktakes_select".
+ */
+export interface StocktakesSelect<T extends boolean = true> {
+  tenant?: T;
+  number?: T;
+  outlet?: T;
+  location?: T;
+  lines?:
+    | T
+    | {
+        item?: T;
+        expected?: T;
+        counted?: T;
+        difference?: T;
+        unitCost?: T;
+        id?: T;
+      };
+  status?: T;
+  note?: T;
+  value?: T;
+  startedAt?: T;
+  by?: T;
+  staff?: T;
+  countedAt?: T;
+  completedAt?: T;
+  completedBy?: T;
+  completedStaff?: T;
   updatedAt?: T;
   createdAt?: T;
 }

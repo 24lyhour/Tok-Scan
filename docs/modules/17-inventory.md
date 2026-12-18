@@ -127,7 +127,21 @@ that branch's owner / manager receives it from **Incoming** with what arrived (�
 `number` (`STK-…`), `location`, `lines[]` {item, expected, counted, difference, reason},
 `status` (`counting` · `completed` · `cancelled`), `startedAt`, `completedAt`, `by`.
 `expected` is frozen when counting starts. **Complete** writes one `adjust` movement per line with a
-difference. Movements during the count **(to decide: block the location, or adjust from the freeze)**.
+difference. Movements during the count **(decided 2026-12-18: neither — Complete compares each count
+with the stock AT THAT MOMENT (levels locked), like Adjust stock → Count: the stock becomes what was
+counted, a sale during the count is not taken twice; the review warns when stock moved while
+counting)**.
+
+_Built 2026-12-18_ (`/inventory/stocktakes`, `server/stocktakes.ts`): **New count** (a location of
+this branch + note; one open count per location) lists every item in use available at the branch,
+plus any item with stock there, with what was expected. **Count**: grouped shelf by shelf (the
+owner's groups), search, "Only not counted", progress, **Same** (= expected), the difference as it
+is typed; empty = not counted (its stock doesn't change); **Save counts** keeps it open, typed values
+stay on the device until saved. **Complete**: review of what changes (now / counted / difference /
+value at average cost, total), then one `adjust` line per difference (`opening` the first time),
+reason = the STK number; the stocktake keeps expected / counted / difference / unit cost and the
+total value. **Cancel** changes nothing. **View** a completed count. Totals row: counts shown and the
+value they found. No Manager PIN: only the owner or a manager can count (`moveStock`).
 
 ### 3.8 `recipes` (org, phase 3)
 
@@ -140,8 +154,8 @@ choice (Large = +50 %) **(to decide)**.
    received), per organization.
 2. **Transfer** between branches: the receiving branch sees **Incoming** and confirms; its staff
    need no access to the sending branch.
-3. **Stocktake**: open → count (phone-friendly list, search, scan) → review differences → Complete
-   (Manager PIN above a value **(to decide)**).
+3. **Stocktake**: open → count (phone-friendly list, search) → review differences → Complete
+   (no Manager PIN: stocktakes are for the owner and managers only — decided 2026-12-18).
 4. **Sales (phase 3)**: when an order is **served** (counter / pay-first: when **paid**), each
    dish's recipe is taken out of the branch's `salesDefault` location as `sale` movements; a
    **void** puts it back (`sale_return`). Cancelled before cooking: nothing moves **(to decide:
@@ -222,7 +236,7 @@ same commit — production only gets tables through migrations.
 
 ## 8. Phases
 
-1. **Items, locations, levels, ledger** — _built (2026-12-11): **Stock** (`/inventory/stock`: on hand per item × location, value, low, below zero in red; **Adjust stock**: add / remove / waste / count with a reason), **Receive** (`/inventory/receipts`: goods received → `GRN-{CODE}-YYMM-NNNNN`, stock up, average cost per §4.1, one transaction), **Movements** (`/inventory/movements`: the whole ledger, tabs per kind with counts, search, 50 a page), **Items**, **Locations**; **Recipes** and **sales deduction** from phase 3 (an `afterChange` hook on orders: the first time an order becomes served or completed its recipes are taken from the `salesDefault` location as `sale` movements, inside the order's own transaction; voiding a sold order puts them back as `sale_return`). Every list uses the shared `TokScanList` table (tabs, search, pages). **Products** (`/inventory/products`): portions each dish can still make from the sales location (recipe ÷ on hand, whole portions), the item that runs out first, tabs All / Low / Out / No recipe. **Transfers** (`/inventory/transfers`, §3.6) between locations and branches. Next: stocktakes (phase 2), low stock → Sold out._ stock items, locations, opening stock, Receive, Waste,
+1. **Items, locations, levels, ledger** — _built (2026-12-11): **Stock** (`/inventory/stock`: on hand per item × location, value, low, below zero in red; **Adjust stock**: add / remove / waste / count with a reason), **Receive** (`/inventory/receipts`: goods received → `GRN-{CODE}-YYMM-NNNNN`, stock up, average cost per §4.1, one transaction), **Movements** (`/inventory/movements`: the whole ledger, tabs per kind with counts, search, 50 a page), **Items**, **Locations**; **Recipes** and **sales deduction** from phase 3 (an `afterChange` hook on orders: the first time an order becomes served or completed its recipes are taken from the `salesDefault` location as `sale` movements, inside the order's own transaction; voiding a sold order puts them back as `sale_return`). Every list uses the shared `TokScanList` table (tabs, search, pages). **Products** (`/inventory/products`): portions each dish can still make from the sales location (recipe ÷ on hand, whole portions), the item that runs out first, tabs All / Low / Out / No recipe. **Transfers** (`/inventory/transfers`, §3.6) between locations and branches. **Stocktakes** (`/inventory/stocktakes`, §3.7, built 2026-12-18). Next: low stock → Sold out._ stock items, locations, opening stock, Receive, Waste,
    manual adjust, Stock levels, Movements.
 2. **Stocktakes and transfers** (between locations and branches).
 3. **Recipes and sales deduction**, low stock, the Sold out link.

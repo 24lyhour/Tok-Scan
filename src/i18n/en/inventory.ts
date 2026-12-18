@@ -8,6 +8,7 @@ export const inventory = {
           stock: 'Stock',
           receipts: 'Receive',
           transfers: 'Transfers',
+          stocktakes: 'Stocktakes',
           movements: 'Movements',
           items: 'Items',
           groups: 'Groups',

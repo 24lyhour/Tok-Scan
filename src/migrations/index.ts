@@ -69,6 +69,7 @@ import * as migration_20261216_102756_orders_offline_id from './20261216_102756_
 import * as migration_20261217_052510_cash_movements_offline_id from './20261217_052510_cash_movements_offline_id';
 import * as migration_20261217_061804_outlets_pos_settings from './20261217_061804_outlets_pos_settings';
 import * as migration_20261217_072449_outlets_auto_print_kitchen from './20261217_072449_outlets_auto_print_kitchen';
+import * as migration_20261218_045657_stocktakes from './20261218_045657_stocktakes';
 
 export const migrations = [
   {
@@ -424,6 +425,11 @@ export const migrations = [
   {
     up: migration_20261217_072449_outlets_auto_print_kitchen.up,
     down: migration_20261217_072449_outlets_auto_print_kitchen.down,
-    name: '20261217_072449_outlets_auto_print_kitchen'
+    name: '20261217_072449_outlets_auto_print_kitchen',
+  },
+  {
+    up: migration_20261218_045657_stocktakes.up,
+    down: migration_20261218_045657_stocktakes.down,
+    name: '20261218_045657_stocktakes'
   },
 ];

@@ -103,6 +103,8 @@ export const APP_ROUTES = {
      inventoryReceipts: '/inventory/receipts',
      /** Stock moved between locations and branches (inventory module) */
      inventoryTransfers: '/inventory/transfers',
+     /** Counts of a location: stock set to what was counted (inventory module) */
+     inventoryStocktakes: '/inventory/stocktakes',
      /** The stock ledger (inventory module) */
      inventoryMovements: '/inventory/movements',
      /** Recipes: what each dish uses from stock (inventory module) */

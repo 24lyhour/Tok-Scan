@@ -10,6 +10,7 @@ export const inventory: InventoryContent = {
           stock: '库存',
           receipts: '收货',
           transfers: '调拨',
+          stocktakes: '盘点',
           movements: '变动',
           items: '物品',
           groups: '分组',

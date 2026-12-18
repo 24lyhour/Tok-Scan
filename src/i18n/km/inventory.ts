@@ -10,6 +10,7 @@ export const inventory: InventoryContent = {
           stock: 'ស្តុក',
           receipts: 'ទទួលទំនិញ',
           transfers: 'ផ្ទេរស្តុក',
+          stocktakes: 'រាប់ស្តុក',
           movements: 'ចលនា',
           items: 'ទំនិញ',
           groups: 'ក្រុម',

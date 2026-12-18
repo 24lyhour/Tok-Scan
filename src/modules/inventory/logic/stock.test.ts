@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+     countDifferences,
+     stocktakePrefix,
      portionsLeft,
      adjustmentLine,
      averageCostAfter,
@@ -183,5 +185,50 @@ describe('portions left from stock (Inventory → Products)', () => {
      it('is null without a recipe', () => {
           expect(portionsLeft([], onHand)).toBeNull()
           expect(portionsLeft([{ item: 1, quantity: 0 }], onHand)).toBeNull()
+     })
+})
+
+describe('stocktake differences (Inventory → Stocktakes)', () => {
+     const onHand = new Map([
+          [1, 10],
+          [2, 4.5],
+          [3, 0],
+     ])
+     const cost = new Map([
+          [1, 0.5],
+          [2, 2],
+     ])
+
+     it('compares each counted line with what is on hand now', () => {
+          const result = countDifferences(
+               [
+                    { item: 1, counted: 8 },
+                    { item: 2, counted: 4.5 },
+                    { item: 3, counted: 2 },
+               ],
+               onHand,
+               cost,
+          )
+          expect(result.lines).toEqual([
+               { item: 1, expected: 10, counted: 8, difference: -2, value: -1 },
+               { item: 2, expected: 4.5, counted: 4.5, difference: 0, value: 0 },
+               { item: 3, expected: 0, counted: 2, difference: 2, value: 0 },
+          ])
+          expect(result.changed).toBe(2)
+          expect(result.value).toBe(-1)
+     })
+
+     it('leaves lines that were not counted out', () => {
+          const result = countDifferences([{ item: 1, counted: null }], onHand, cost)
+          expect(result).toEqual({ lines: [], changed: 0, value: 0 })
+     })
+
+     it('treats an item never stocked here as 0 expected', () => {
+          const result = countDifferences([{ item: 9, counted: 3 }], onHand, cost)
+          expect(result.lines[0]).toMatchObject({ expected: 0, difference: 3 })
+     })
+
+     it('numbers stocktakes per restaurant and month', () => {
+          expect(stocktakePrefix('mhb', '2612')).toBe('STK-MHB-2612-')
      })
 })

@@ -8,6 +8,8 @@ Stock: items, locations, receive, waste, stocktakes, transfers, recipes — spec
 | `validation/`              | error codes + the Zod schema of each form (browser + server)                     |
 | `types/`                   | derived types (database, values, forms, screens)                                 |
 | `inventories/`             | the page `/inventory`: list, add (drawer), delete (confirm)                      |
+| `stocktakes/`              | `/inventory/stocktakes`: New count, Count, Complete, Cancel, View (spec §3.7)    |
+| `server/stocktakes.ts`     | start, save counts, complete (one transaction, locked levels), cancel            |
 
 Who: everyone in the organization sees inventories; owner / admin add and delete them.
 Entry points: `index.ts` (pages) · `rules.ts` (browser-safe) · `payload.ts` (collections).
