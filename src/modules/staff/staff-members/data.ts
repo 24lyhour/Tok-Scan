@@ -113,6 +113,22 @@ export async function loadStaffPage() {
      })
 
      const openOf = new Map(open.docs.map((doc) => [relationId(doc.staff), doc]))
+     // Whose cash drawer is still open (a drawer per cashier)
+     const drawers = open.docs.length
+          ? await payload.find({
+                 collection: 'cash-drawers',
+                 where: {
+                      tenant: { equals: organization.id },
+                      outlet: { equals: outlet.id },
+                      status: { equals: 'open' },
+                 },
+                 pagination: false,
+                 depth: 0,
+                 user,
+                 overrideAccess: false,
+            })
+          : null
+     const drawerOpenOf = new Set(drawers?.docs.map((d) => relationId(d.openedStaff)))
      const rows: StaffMemberRow[] = members.docs.map((doc) => {
           const shift = openOf.get(doc.id)
           const record = shift ? recordOf(shift) : null
@@ -126,7 +142,14 @@ export async function loadStaffPage() {
                autoClock: doc.autoClock !== false,
                active,
                presence: presenceOf(active, record, now),
-               openShift: shift && record ? { id: shift.id, since: record.clockIn } : null,
+               openShift:
+                    shift && record
+                         ? {
+                                id: shift.id,
+                                since: record.clockIn,
+                                drawerOpen: drawerOpenOf.has(doc.id),
+                           }
+                         : null,
                lastActiveAt: doc.lastActiveAt ? Date.parse(doc.lastActiveAt) : null,
                signIn: latestSignIn.get(doc.id) ?? null,
           }

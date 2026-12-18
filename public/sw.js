@@ -77,8 +77,8 @@ self.addEventListener('fetch', (event) => {
      // Anything else: not handled here, the browser asks the server as usual
 })
 
-/** Development: when the offline POS was last saved again (at most once a minute) */
-let devSavedAt = 0
+/** Development: the offline POS is being saved again now (one save at a time) */
+let devSaving = false
 
 /**
  * Development only: the saved offline POS is renewed each time a POS page opens online — the
@@ -88,13 +88,17 @@ let devSavedAt = 0
  */
 function renewOfflinePosInDev(event, path) {
      if (SAVE_APP_FILES || !(path === '/pos' || path.startsWith('/pos/'))) return
-     if (Date.now() - devSavedAt < 60_000) return
-     devSavedAt = Date.now()
+     // Every time (not once a minute): an edit right before going offline must be in the copy
+     if (devSaving) return
+     devSaving = true
      event.waitUntil(
           caches
                .open(CACHE)
                .then((cache) => saveOfflinePos(cache))
-               .catch(() => {}),
+               .catch(() => {})
+               .finally(() => {
+                    devSaving = false
+               }),
      )
 }
 

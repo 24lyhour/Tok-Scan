@@ -58,6 +58,7 @@ export function ShiftButtons({
           return (
                <button
                     type="button"
+                    data-clock-in
                     disabled={pending}
                     onClick={() => run(clockInAction)}
                     className={primary}

@@ -104,7 +104,10 @@ export function RowActions({
                          m.team.closeShift,
                          <LogOut aria-hidden className="size-4" />,
                          interpolate(m.team.closeShiftTitle, { name: row.name }),
-                         m.team.closeShiftBody,
+                         // Their drawer still open: closed anyway, with a warning (decided 2026-12-18)
+                         row.openShift.drawerOpen
+                              ? m.team.closeShiftDrawerOpen
+                              : m.team.closeShiftBody,
                          () => closeStaffShift(row.openShift!.id),
                     )}
                {row.active ? (

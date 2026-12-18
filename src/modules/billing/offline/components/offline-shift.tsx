@@ -22,6 +22,7 @@ import {
      signedMoney,
      typedAmount,
 } from '../../drawer/components/drawer-ui'
+import { CountByNotes } from '../../drawer/components/note-grid'
 import type {
      OfflineCash,
      OfflineShift,
@@ -362,6 +363,22 @@ export function OfflineMyShift({
                                              />
                                         )}
                                    </div>
+                                   <CountByNotes
+                                        currencies={[
+                                             ...(startShown.usd ? (['USD'] as const) : []),
+                                             ...(startShown.khr ? (['KHR'] as const) : []),
+                                        ]}
+                                        onTotal={(currency, text) =>
+                                             setStart({
+                                                  ...start,
+                                                  mode,
+                                                  amount: {
+                                                       ...startAmount,
+                                                       [currency === 'USD' ? 'usd' : 'khr']: text,
+                                                  },
+                                             })
+                                        }
+                                   />
                                    {(carryDiff.usd !== 0 || carryDiff.khr !== 0) && (
                                         <Note>
                                              {interpolate(copy.carryDiff, {
@@ -507,6 +524,21 @@ export function OfflineMyShift({
                                    </div>
                               )}
                          </div>
+                         <CountByNotes
+                              currencies={[
+                                   ...(countShown.usd ? (['USD'] as const) : []),
+                                   ...(countShown.khr ? (['KHR'] as const) : []),
+                              ]}
+                              onTotal={(currency, text) =>
+                                   setCount({
+                                        ...count,
+                                        amount: {
+                                             ...count.amount,
+                                             [currency === 'USD' ? 'usd' : 'khr']: text,
+                                        },
+                                   })
+                              }
+                         />
                          {differs && !countMissing.usd && !countMissing.khr && (
                               <>
                                    <Note>

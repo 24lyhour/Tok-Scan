@@ -65,6 +65,8 @@ export const staff = {
                'They can’t sign in any more and free a staff seat. Their name stays on past orders and shift reports. You can switch them on again.',
           closeShiftTitle: 'Close {name}’s shift?',
           closeShiftBody: 'Their end-of-shift report is saved with the time and sales so far.',
+          closeShiftDrawerOpen:
+               'Their cash drawer is still open. The shift closes, but the drawer stays open: count and close it in Cash drawer.',
           saved: 'Saved',
           view: 'View details',
           /** 👁 View: a person's detail (decided 2026-12-04) */
@@ -222,6 +224,9 @@ export const staff = {
           closeDrawerFirst:
                'Your cash drawer is still open. Count and close it first, then clock out.',
           countDrawer: 'Count drawer',
+          reminderTitle: 'You haven’t clocked in yet',
+          reminderBody: 'Clock in on My shift to start your shift.',
+          reminderLater: 'Later',
           unpaidBills:
                'Bills not paid yet at this branch: {count}. Take the payment, or tell the next cashier.',
           goPos: 'Go to POS',
@@ -244,6 +249,13 @@ export const staff = {
           handoverHint:
                'Count it. Their drawer closes with your count, and yours opens with that cash.',
           newDrawer: 'New drawer',
+          pickDrawer: 'Which cash is in the drawer in front of you? Pick one.',
+          optionHandover: 'Take over {name}’s drawer',
+          optionHandoverSub: 'Still open · {amount} should be in it',
+          optionCarry: 'Use the cash {name} left',
+          optionCarrySub: '{amount} left when they clocked out',
+          optionNew: 'Start a new drawer',
+          optionNewSub: 'Count the cash you start with',
           note: 'Note (why it is different)',
           hello: 'Hello, {name}',
           noShift: 'No fixed shift',

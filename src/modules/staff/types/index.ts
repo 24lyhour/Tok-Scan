@@ -32,8 +32,11 @@ export type StaffMemberRow = Pick<StaffMember, 'id' | 'name' | 'role' | 'shiftKe
      autoClock: boolean
      active: boolean
      presence: StaffPresence
-     /** Their open shift: when it started (ms) and its id (the owner can close it) */
-     openShift: { id: number; since: number } | null
+     /**
+      * Their open shift: when it started (ms) and its id (the owner can close it); `drawerOpen`:
+      * their cash drawer is still open (a warning when the owner closes the shift)
+      */
+     openShift: { id: number; since: number; drawerOpen: boolean } | null
      lastActiveAt: number | null
      /** Their latest PIN sign-in (last 14 days): still on, or when and how it ended */
      signIn: SignInEntry | null

@@ -28,6 +28,7 @@ import type { BillingErrorCode } from '../../validation/errors'
 import { openCashDrawer } from '../actions'
 import type { CarryOver } from '../data'
 import { cashPair, PRIMARY, signedMoney } from './drawer-ui'
+import { CountByNotes } from './note-grid'
 import { RequiredAlert } from './required-alert'
 
 /**
@@ -198,6 +199,17 @@ function FloatFields({
                     {field('float')}
                     {field('floatKhr')}
                </div>
+               <CountByNotes
+                    currencies={[
+                         ...(shown.usd ? (['USD'] as const) : []),
+                         ...(shown.khr ? (['KHR'] as const) : []),
+                    ]}
+                    onTotal={(currency, text) => {
+                         if (currency === 'USD') setUsd(text)
+                         else setKhr(text)
+                         form.clearError(currency === 'USD' ? 'float' : 'floatKhr')
+                    }}
+               />
                {big && <Note>{copy.floatBig}</Note>}
                {(diffUsd !== 0 || diffKhr !== 0) && (
                     <Note>

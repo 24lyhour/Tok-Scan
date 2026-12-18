@@ -5,6 +5,7 @@ import { useState, useTransition } from 'react'
 import { Button } from 'react-aria-components'
 
 import { useTranslations } from '@/i18n/client'
+import { CountByNotes } from '@/modules/billing/client'
 import { type DrawerCurrencies, shownCurrencies } from '@/modules/tenancy/rules'
 import { Field, FormAlert, inputClass } from '@/shared/components/form'
 import { TokScanConfirmModal } from '@/shared/components/tok-scan-modal'
@@ -199,22 +200,31 @@ export function ClockInWithDrawer({ start, className }: { start: DrawerStart; cl
           )
      }
 
-     const labelOf = (o: Option) =>
-          o.kind === 'handover'
-               ? interpolate(copy.openLine, { name: o.by, amount: pair(o.cash) })
+     // Each choice: what to do (bold), then the cash it means (decided 2026-12-18: was confusing)
+     const labelOf = (o: Option) => {
+          const vars = { name: o.by, amount: pair(o.cash) }
+          return o.kind === 'handover'
+               ? {
+                      title: interpolate(copy.optionHandover, vars),
+                      sub: interpolate(copy.optionHandoverSub, vars),
+                 }
                : o.kind === 'carry'
-                 ? interpolate(copy.carryLine, { name: o.by, amount: pair(o.cash) })
-                 : copy.newDrawer
+                 ? {
+                        title: interpolate(copy.optionCarry, vars),
+                        sub: interpolate(copy.optionCarrySub, vars),
+                   }
+                 : { title: copy.optionNew, sub: copy.optionNewSub }
+     }
      const iconOf = (o: Option) =>
           o.kind === 'handover' ? ArrowRightLeft : o.kind === 'carry' ? History : Wallet
 
      return (
           <TokScanConfirmModal
                title={copy.clockInTitle}
-               description={copy.clockInBody}
+               description={options.length > 1 ? copy.pickDrawer : copy.clockInBody}
                size="md"
                trigger={
-                    <Button data-testid="clock-in-drawer" className={className}>
+                    <Button data-testid="clock-in-drawer" data-clock-in className={className}>
                          <LogIn aria-hidden className="size-5" />
                          {copy.clockIn}
                     </Button>
@@ -257,8 +267,13 @@ export function ClockInWithDrawer({ start, className }: { start: DrawerStart; cl
                                                             on ? 'text-brand-700' : 'text-ink-3',
                                                        )}
                                                   />
-                                                  <span className="min-w-0 text-sm font-semibold text-ink">
-                                                       {labelOf(o)}
+                                                  <span className="min-w-0 text-sm">
+                                                       <span className="block font-semibold text-ink">
+                                                            {labelOf(o).title}
+                                                       </span>
+                                                       <span className="block text-ink-2">
+                                                            {labelOf(o).sub}
+                                                       </span>
                                                   </span>
                                              </button>
                                         )
@@ -290,6 +305,18 @@ export function ClockInWithDrawer({ start, className }: { start: DrawerStart; cl
                                         true,
                                    )}
                          </div>
+                         <CountByNotes
+                              currencies={[
+                                   ...(shown.usd ? (['USD'] as const) : []),
+                                   ...(shown.khr ? (['KHR'] as const) : []),
+                              ]}
+                              onTotal={(currency, text) =>
+                                   setAmount((s) => ({
+                                        ...s,
+                                        [currency === 'USD' ? 'usd' : 'khr']: text,
+                                   }))
+                              }
+                         />
                          {different && (
                               <Note>
                                    {interpolate(copy.carryDiff, {
@@ -302,7 +329,7 @@ export function ClockInWithDrawer({ start, className }: { start: DrawerStart; cl
                                    })}
                               </Note>
                          )}
-                         {option.kind === 'handover' && (
+                         {needsNote && (
                               <Field id="clock-in-note" label={copy.note} required={needsNote}>
                                    <textarea
                                         id="clock-in-note"

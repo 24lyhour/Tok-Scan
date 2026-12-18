@@ -74,7 +74,7 @@ export async function MyShiftPage() {
      }
 
      return (
-          <TranslationsProvider namespaces={['staff']}>
+          <TranslationsProvider namespaces={['staff', 'billing']}>
                <LiveRefresh seconds={60} />
                <div className="space-y-6">
                     {OfflineSync && <OfflineSync />}

@@ -40,6 +40,9 @@ export function LiveRefresh({ seconds = 10 }: { seconds?: number }) {
      useEffect(() => {
           const tick = () => {
                if (document.visibilityState !== 'visible' || busy() || loading.current) return
+               // No internet: the refresh can't reach the server, and a failed one breaks the page
+               // ("This page couldn't load"); it starts again once the internet is back
+               if (!navigator.onLine) return
                // Back on the tab right after a refresh: nothing new to fetch yet
                if (Date.now() - lastAt.current < (seconds * 1000) / 2) return
                lastAt.current = Date.now()
