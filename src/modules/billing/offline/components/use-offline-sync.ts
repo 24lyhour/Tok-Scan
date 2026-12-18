@@ -131,69 +131,80 @@ export function useOfflineSync({
      // Said once: the same problem again (every 30 s) isn't shown again
      const told = useRef<OfflineSendProblem | null>(null)
 
-     const sendAll = useCallback(async () => {
-          if (busy.current || !navigator.onLine) return
-          busy.current = true
-          const toSend = await readWaiting()
-          if (!toSend.length) {
-               busy.current = false
-               return
-          }
-          setSending(true)
-          // The popup's bar fills up as each one is answered
-          const progress = toast.info(interpolate(copy.syncing, { count: String(toSend.length) }), {
-               timeout: 0,
-               progress: 0,
-          })
-          let done = 0
-          const step = () => toast.progress(progress, ++done / toSend.length)
-          let sent = 0
-          let problem: OfflineSendProblem | null = null
-          try {
-               const held = new Set<number>()
-               let behind = false
-               for (const item of toSend) {
-                    if ('event' in item && behind) break
-                    if ('tab' in item && held.has(item.tab.table.id)) {
-                         step()
-                         continue
-                    }
-                    const failed = await sendOne(item)
-                    step()
-                    if (!failed) {
-                         sent++
-                         continue
-                    }
-                    if (failed === 'billChanged') {
-                         problem ??= failed
-                         continue
-                    }
-                    if ('event' in item || stopsAll(failed)) {
-                         problem = failed
-                         break
-                    }
-                    if ('tab' in item) held.add(item.tab.table.id)
-                    behind = true
+     // `quiet`: the 30 s retry — no "Sending…" popup (it came back every 30 s while one waited)
+     const sendAll = useCallback(
+          async (quiet = false) => {
+               if (busy.current || !navigator.onLine) return
+               busy.current = true
+               const toSend = await readWaiting()
+               if (!toSend.length) {
+                    busy.current = false
+                    return
                }
-          } catch {
-               // No answer (the internet dropped again, or a new version): tried again later
-          } finally {
-               // All sent: the full bar stays a moment, so the cashier sees it finish
-               if (sent === toSend.length) await new Promise((r) => window.setTimeout(r, 600))
-               busy.current = false
-               setSending(false)
-               toast.dismiss(progress)
-          }
-          if (sent > 0) {
-               toast.success(plural(locale, sent, copy.sent))
-               onSent?.()
-          }
-          if (problem && problem !== 'failed' && told.current !== problem) {
-               told.current = problem
-               setAlert(problem)
-          }
-          if (!problem) told.current = null
-     }, [copy.sent, copy.syncing, locale, onSent])
+               setSending(true)
+               // The popup's bar fills up as each one is answered
+               const progress = quiet
+                    ? null
+                    : toast.info(interpolate(copy.syncing, { count: String(toSend.length) }), {
+                           timeout: 0,
+                           progress: 0,
+                      })
+               let done = 0
+               const step = () => {
+                    done++
+                    if (progress) toast.progress(progress, done / toSend.length)
+               }
+               let sent = 0
+               let problem: OfflineSendProblem | null = null
+               try {
+                    const held = new Set<number>()
+                    let behind = false
+                    for (const item of toSend) {
+                         if ('event' in item && behind) break
+                         if ('tab' in item && held.has(item.tab.table.id)) {
+                              step()
+                              continue
+                         }
+                         const failed = await sendOne(item)
+                         step()
+                         if (!failed) {
+                              sent++
+                              continue
+                         }
+                         if (failed === 'billChanged') {
+                              problem ??= failed
+                              continue
+                         }
+                         if ('event' in item || stopsAll(failed)) {
+                              problem = failed
+                              break
+                         }
+                         if ('tab' in item) held.add(item.tab.table.id)
+                         behind = true
+                    }
+               } catch {
+                    // No answer (the internet dropped again, or a new version): tried again later
+               } finally {
+                    // All sent: the full bar stays a moment, so the cashier sees it finish
+                    if (progress && sent === toSend.length) {
+                         await new Promise((r) => window.setTimeout(r, 600))
+                    }
+                    busy.current = false
+                    setSending(false)
+                    if (progress) toast.dismiss(progress)
+               }
+               if (sent > 0) {
+                    toast.success(plural(locale, sent, copy.sent))
+                    onSent?.()
+               }
+               if (problem && problem !== 'failed' && told.current !== problem) {
+                    told.current = problem
+                    setAlert(problem)
+               }
+               if (!problem) told.current = null
+          },
+          [copy.sent, copy.syncing, locale, onSent],
+     )
 
      const askIfWaiting = useCallback(async () => {
           if (busy.current || !navigator.onLine) return
@@ -213,11 +224,12 @@ export function useOfflineSync({
           }
           // Right after the page shows (not while React is still rendering it)
           const first = window.setTimeout(() => void sendAll(), 0)
-          window.addEventListener('online', sendAll)
-          const timer = window.setInterval(() => void sendAll(), RETRY_MS)
+          const onOnline = () => void sendAll()
+          window.addEventListener('online', onOnline)
+          const timer = window.setInterval(() => void sendAll(true), RETRY_MS)
           return () => {
                window.clearTimeout(first)
-               window.removeEventListener('online', sendAll)
+               window.removeEventListener('online', onOnline)
                window.clearInterval(timer)
           }
      }, [auto, askIfWaiting, sendAll])

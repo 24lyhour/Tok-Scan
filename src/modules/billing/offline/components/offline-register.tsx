@@ -186,6 +186,7 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
           if (next) setPrinting((waiting) => [...waiting, next])
      }, [])
      const [view, setView] = useState<View>('sell')
+     const { m: staffMessages } = useTranslations('staff')
      // A % discount given while charging (null: none / the visit's own)
      const [discount, setDiscount] = useState<OfflineDiscount | null>(null)
      // Back online: sent from here too, by itself (a popup while sending)
@@ -600,6 +601,18 @@ function Register({ snapshot }: { snapshot: OfflineSnapshot | null }) {
                               />
                          ) : view === 'kitchen' ? (
                               <OfflineKitchenBoard queue={queue} onNext={kitchenNext} />
+                         ) : (view === 'sell' || view === 'drawer') && !drawer && snapshot.shift ? (
+                              // Staff not clocked in: their drawer opens with Clock in (My shift)
+                              <Note className="max-w-xl">
+                                   <span className="block">{copy.notReady.drawerClosedShift}</span>
+                                   <button
+                                        type="button"
+                                        onClick={() => setView('shift')}
+                                        className="mt-3 h-10 rounded-xl bg-brand-700 px-4 font-semibold text-white hover:bg-brand-800"
+                                   >
+                                        {staffMessages.myShift.clockIn}
+                                   </button>
+                              </Note>
                          ) : view === 'drawer' ? (
                               <OfflineDrawer
                                    drawer={drawer}
