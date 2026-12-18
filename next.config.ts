@@ -89,6 +89,10 @@ const nextConfig: NextConfig = {
                // also Vercel's own request limit, so a bigger body would fail there anyway.
                bodySizeLimit: '4.5mb',
           },
+          // Dev only: React's debug channel makes every page wait for the dev server's WebSocket
+          // before it renders, so the offline POS (/pos-offline) stays blank on `yarn dev` with no
+          // network (2026-12-18). Production never has it; off = offline works locally too.
+          reactDebugChannel: false,
      },
 }
 

@@ -77,12 +77,34 @@ self.addEventListener('fetch', (event) => {
      // Anything else: not handled here, the browser asks the server as usual
 })
 
+/** Development: when the offline POS was last saved again (at most once a minute) */
+let devSavedAt = 0
+
+/**
+ * Development only: the saved offline POS is renewed each time a POS page opens online — the
+ * dev server's files change with every edit, and the worker's address ('dev') never does, so a
+ * copy saved once at install goes stale and shows a blank page offline (fixed 2026-12-18). A
+ * deploy installs the worker again, so production never needs this.
+ */
+function renewOfflinePosInDev(event, path) {
+     if (SAVE_APP_FILES || !(path === '/pos' || path.startsWith('/pos/'))) return
+     if (Date.now() - devSavedAt < 60_000) return
+     devSavedAt = Date.now()
+     event.waitUntil(
+          caches
+               .open(CACHE)
+               .then((cache) => saveOfflinePos(cache))
+               .catch(() => {}),
+     )
+}
+
 /** Pages: always from the server; the offline page only when the server can't be reached */
 async function pageOrOffline(event) {
      try {
           const preloaded = await event.preloadResponse
-          if (preloaded) return preloaded
-          return await fetch(event.request)
+          const response = preloaded || (await fetch(event.request))
+          renewOfflinePosInDev(event, new URL(event.request.url).pathname)
+          return response
      } catch {
           // The POS (or the offline POS itself): sell offline; anything else: the offline page
           const path = new URL(event.request.url).pathname
