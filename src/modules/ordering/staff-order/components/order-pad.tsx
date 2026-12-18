@@ -131,6 +131,7 @@ function Pad({
      onSend,
 }: Parameters<typeof OrderPad>[0]) {
      const { m, locale } = useTranslations('ordering')
+     const { m: common } = useTranslations('common')
      const copy = m.pad
      const cart = useCart()
      const router = useRouter()
@@ -189,50 +190,57 @@ function Pad({
           })
      }
 
+     // No internet (the page was open before it dropped): a notice, not a crash; the cart stays
      const send = () =>
           startTransition(async () => {
-               if (onSend) {
-                    const done = await onSend({
-                         lines,
-                         guestTag: askGuestTag ? guestTag.trim() : '',
-                         note: cart.note.trim(),
-                    })
-                    if (done) {
-                         cart.clear()
-                         clearGuestTag()
-                    }
-                    return
+               try {
+                    await sendNow()
+               } catch {
+                    toast.error(common.offline.bar)
                }
-               const result = await placeStaffOrder({
-                    tableId,
-                    type: orderType,
+          })
+
+     const sendNow = async () => {
+          if (onSend) {
+               const done = await onSend({
+                    lines,
                     guestTag: askGuestTag ? guestTag.trim() : '',
-                    lines: lines.map(({ dish, quantity, choices, note }) => ({
-                         dish,
-                         quantity,
-                         choices,
-                         note,
-                    })),
                     note: cart.note.trim(),
                })
-               if (!result.ok) {
-                    toast.error(
-                         result.error === 'invalidTable' ? copy.noTable : m.errors[result.error],
-                    )
-                    return
+               if (done) {
+                    cart.clear()
+                    clearGuestTag()
                }
-               cart.clear()
-               clearGuestTag()
-               // Paid first (no table): the kitchen gets it once paid
-               toast.success(
-                    interpolate(charge && pad.kitchen ? copy.sentHeld : copy.sent, {
-                         number: result.number.slice(-4),
-                         table: sentTo,
-                    }),
-               )
-               router.push(doneHref.replace('{visit}', String(result.sessionId)))
-               router.refresh()
+               return
+          }
+          const result = await placeStaffOrder({
+               tableId,
+               type: orderType,
+               guestTag: askGuestTag ? guestTag.trim() : '',
+               lines: lines.map(({ dish, quantity, choices, note }) => ({
+                    dish,
+                    quantity,
+                    choices,
+                    note,
+               })),
+               note: cart.note.trim(),
           })
+          if (!result.ok) {
+               toast.error(result.error === 'invalidTable' ? copy.noTable : m.errors[result.error])
+               return
+          }
+          cart.clear()
+          clearGuestTag()
+          // Paid first (no table): the kitchen gets it once paid
+          toast.success(
+               interpolate(charge && pad.kitchen ? copy.sentHeld : copy.sent, {
+                    number: result.number.slice(-4),
+                    table: sentTo,
+               }),
+          )
+          router.push(doneHref.replace('{visit}', String(result.sessionId)))
+          router.refresh()
+     }
 
      const chip = (active: boolean) =>
           cn(

@@ -9,6 +9,7 @@ import {
      UNSTABLE_ToastQueue as ToastQueue,
      UNSTABLE_ToastRegion as ToastRegion,
 } from 'react-aria-components'
+import { useSyncExternalStore } from 'react'
 
 import { useTranslations } from '@/i18n/client'
 import { cn } from '@/shared/lib/utils'
@@ -20,14 +21,63 @@ export type ToastOptions = {
      description?: string
      /** Milliseconds before it closes itself (default: 4 s; errors 8 s). 0 = stays until closed */
      timeout?: number
+     /** A progress bar (0–1) under the title; `toast.progress(key, value)` moves it */
+     progress?: number
 }
 
 /** One queue for the whole app (react-aria: announced to screen readers, F6 jumps to it) */
 const queue = new ToastQueue<ToastMessage>({ maxVisibleToasts: 4 })
 
-function show(tone: ToastTone, title: string, { description, timeout }: ToastOptions = {}) {
+/** The progress bars of the toasts that have one (0–1), by toast key */
+const progressOf = new Map<string, number>()
+const progressListeners = new Set<() => void>()
+
+function setProgress(key: string, value: number) {
+     progressOf.set(key, Math.min(1, Math.max(0, value)))
+     progressListeners.forEach((listener) => listener())
+}
+
+function subscribeProgress(listener: () => void) {
+     progressListeners.add(listener)
+     return () => {
+          progressListeners.delete(listener)
+     }
+}
+
+function show(
+     tone: ToastTone,
+     title: string,
+     { description, timeout, progress }: ToastOptions = {},
+) {
      const ms = timeout ?? (tone === 'error' ? 8000 : 4000)
-     return queue.add({ tone, title, description }, ms > 0 ? { timeout: ms } : undefined)
+     const key = queue.add({ tone, title, description }, ms > 0 ? { timeout: ms } : undefined)
+     if (progress !== undefined) setProgress(key, progress)
+     return key
+}
+
+/** The bar under a toast's title, filling up as `toast.progress` moves it */
+function ToastProgress({ id }: { id: string }) {
+     const value = useSyncExternalStore(
+          subscribeProgress,
+          () => progressOf.get(id),
+          () => undefined,
+     )
+     if (value === undefined) return null
+     const percent = Math.round(value * 100)
+     return (
+          <div
+               role="progressbar"
+               aria-valuenow={percent}
+               aria-valuemin={0}
+               aria-valuemax={100}
+               className="mt-2 h-1.5 overflow-hidden rounded-full bg-paper"
+          >
+               <div
+                    className="h-full rounded-full bg-progress transition-[width] duration-300"
+                    style={{ width: `${percent}%` }}
+               />
+          </div>
+     )
 }
 
 /**
@@ -46,8 +96,13 @@ export const toast = {
      error: (title: string, options?: ToastOptions) => show('error', title, options),
      warning: (title: string, options?: ToastOptions) => show('warning', title, options),
      info: (title: string, options?: ToastOptions) => show('info', title, options),
+     /** Moves a toast's progress bar (0–1; the key `toast.info(…, { progress: 0 })` returned) */
+     progress: (key: string, value: number) => setProgress(key, value),
      /** Close one toast early (the key `toast.success(…)` returned) */
-     dismiss: (key: string) => queue.close(key),
+     dismiss: (key: string) => {
+          queue.close(key)
+          progressOf.delete(key)
+     },
 }
 
 const TONE = {
@@ -105,6 +160,7 @@ export function Toaster({ position = 'top-right' }: { position?: ToastPosition }
                                              {item.content.description}
                                         </Text>
                                    )}
+                                   <ToastProgress id={item.key} />
                               </ToastContent>
                               <Button
                                    slot="close"

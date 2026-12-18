@@ -65,6 +65,21 @@ export function OfflineKeeper({
           if (snapshot) void saveSnapshot(snapshot)
      }, [snapshot])
 
+     // The POS (it has a snapshot) when the internet drops: straight to the offline POS, like other
+     // POS apps — no tap on Pay / Send that can't reach the server. Only with the service worker
+     // on (it serves the saved offline POS); else the "Sell offline" note below stays
+     const onPos = snapshot !== null
+     useEffect(() => {
+          if (!onPos) return
+          const toOffline = () => {
+               if (navigator.serviceWorker?.controller) {
+                    window.location.assign(APP_ROUTES.posOffline)
+               }
+          }
+          window.addEventListener('offline', toOffline)
+          return () => window.removeEventListener('offline', toOffline)
+     }, [onPos])
+
      const changed = queue.tabs.filter((t) => t.problem === 'billChanged')
      const waiting = waitingCount(queue) - changed.length
      const syncAlert = (

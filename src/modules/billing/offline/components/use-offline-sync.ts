@@ -140,9 +140,13 @@ export function useOfflineSync({
                return
           }
           setSending(true)
+          // The popup's bar fills up as each one is answered
           const progress = toast.info(interpolate(copy.syncing, { count: String(toSend.length) }), {
                timeout: 0,
+               progress: 0,
           })
+          let done = 0
+          const step = () => toast.progress(progress, ++done / toSend.length)
           let sent = 0
           let problem: OfflineSendProblem | null = null
           try {
@@ -150,8 +154,12 @@ export function useOfflineSync({
                let behind = false
                for (const item of toSend) {
                     if ('event' in item && behind) break
-                    if ('tab' in item && held.has(item.tab.table.id)) continue
+                    if ('tab' in item && held.has(item.tab.table.id)) {
+                         step()
+                         continue
+                    }
                     const failed = await sendOne(item)
+                    step()
                     if (!failed) {
                          sent++
                          continue
@@ -170,6 +178,8 @@ export function useOfflineSync({
           } catch {
                // No answer (the internet dropped again, or a new version): tried again later
           } finally {
+               // All sent: the full bar stays a moment, so the cashier sees it finish
+               if (sent === toSend.length) await new Promise((r) => window.setTimeout(r, 600))
                busy.current = false
                setSending(false)
                toast.dismiss(progress)
